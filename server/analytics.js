@@ -1,0 +1,270 @@
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import fs from 'fs-extra';
+import { nanoid } from 'nanoid';
+import axios from 'axios';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = join(__dirname, '..');
+const DATA_DIR = join(ROOT_DIR, 'data');
+const ANALYTICS_DIR = join(DATA_DIR, 'analytics');
+const CACHE_DIR = join(DATA_DIR, 'cache');
+
+const VISITORS_PATH = join(ANALYTICS_DIR, 'visitors.json');
+const STATS_PATH = join(ANALYTICS_DIR, 'stats.json');
+const GEO_CACHE_PATH = join(CACHE_DIR, 'ip-geo.json');
+
+// IP 地理位置缓存
+let geoCache = {};
+
+/**
+ * 初始化访客统计目录和文件
+ */
+export async function initAnalytics() {
+  await fs.ensureDir(ANALYTICS_DIR);
+  await fs.ensureDir(CACHE_DIR);
+  
+  if (!(await fs.pathExists(VISITORS_PATH))) {
+    await fs.writeJSON(VISITORS_PATH, { records: [] }, { spaces: 2 });
+  }
+  
+  if (!(await fs.pathExists(STATS_PATH))) {
+    await fs.writeJSON(STATS_PATH, {
+      lastUpdated: new Date().toISOString(),
+      summary: {
+        totalVisits: 0,
+        uniqueVisitors: 0,
+        last30Days: 0,
+      },
+      byRegion: {},
+      byCountry: {},
+      topPages: [],
+    }, { spaces: 2 });
+  }
+  
+  if (await fs.pathExists(GEO_CACHE_PATH)) {
+    geoCache = await fs.readJSON(GEO_CACHE_PATH);
+  }
+}
+
+/**
+ * 获取 IP 地理位置信息（带缓存）
+ */
+async function getGeoLocation(ip) {
+  // 本地IP或私有IP直接返回
+  if (ip === '127.0.0.1' || ip === 'localhost' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
+    return {
+      country: 'Local',
+      region: 'Local',
+      city: 'Local',
+      latitude: 0,
+      longitude: 0,
+    };
+  }
+  
+  // 检查缓存
+  if (geoCache[ip]) {
+    return geoCache[ip];
+  }
+  
+  try {
+    // 使用免费的 IP 地理位置 API
+    // 选项1: ip-api.com (免费，无需密钥，每分钟45次请求)
+    const response = await axios.get(`http://ip-api.com/json/${ip}?fields=status,country,regionName,city,lat,lon,timezone`, {
+      timeout: 5000,
+    });
+    
+    if (response.data && response.data.status === 'success') {
+      const geo = {
+        country: response.data.country || 'Unknown',
+        region: response.data.regionName || 'Unknown',
+        city: response.data.city || 'Unknown',
+        latitude: response.data.lat || 0,
+        longitude: response.data.lon || 0,
+        timezone: response.data.timezone || 'UTC',
+      };
+      
+      // 保存到缓存
+      geoCache[ip] = geo;
+      await fs.writeJSON(GEO_CACHE_PATH, geoCache, { spaces: 2 });
+      
+      return geo;
+    }
+  } catch (error) {
+    console.error('[Analytics] 获取地理位置失败:', error.message);
+  }
+  
+  // 失败时返回默认值
+  return {
+    country: 'Unknown',
+    region: 'Unknown',
+    city: 'Unknown',
+    latitude: 0,
+    longitude: 0,
+  };
+}
+
+/**
+ * 记录访客信息
+ */
+export async function recordVisitor(req) {
+  try {
+    // 获取真实IP（考虑代理）
+    const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() 
+              || req.headers['x-real-ip'] 
+              || req.socket.remoteAddress 
+              || req.ip;
+    
+    // 获取地理位置
+    const geo = await getGeoLocation(ip);
+    
+    // 创建访客记录
+    const visitor = {
+      id: nanoid(),
+      ip,
+      timestamp: new Date().toISOString(),
+      userAgent: req.headers['user-agent'] || 'Unknown',
+      path: req.path,
+      referer: req.headers['referer'] || req.headers['referrer'] || 'Direct',
+      geo,
+    };
+    
+    // 读取现有记录
+    const data = await fs.readJSON(VISITORS_PATH);
+    data.records.push(visitor);
+    
+    // 只保留最近30天的记录
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    data.records = data.records.filter(r => new Date(r.timestamp) > thirtyDaysAgo);
+    
+    // 保存
+    await fs.writeJSON(VISITORS_PATH, data, { spaces: 2 });
+    
+    // 更新统计数据（异步，不阻塞）
+    updateStats().catch(err => console.error('[Analytics] 更新统计失败:', err));
+    
+    return visitor;
+  } catch (error) {
+    console.error('[Analytics] 记录访客失败:', error);
+    return null;
+  }
+}
+
+/**
+ * 更新统计数据
+ */
+async function updateStats() {
+  try {
+    const data = await fs.readJSON(VISITORS_PATH);
+    const records = data.records || [];
+    
+    // 计算统计
+    const uniqueIPs = new Set(records.map(r => r.ip));
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const last30Days = records.filter(r => new Date(r.timestamp) > thirtyDaysAgo).length;
+    
+    // 按地区统计
+    const byRegion = {};
+    const byCountry = {};
+    records.forEach(r => {
+      if (r.geo) {
+        const region = r.geo.region || 'Unknown';
+        const country = r.geo.country || 'Unknown';
+        byRegion[region] = (byRegion[region] || 0) + 1;
+        byCountry[country] = (byCountry[country] || 0) + 1;
+      }
+    });
+    
+    // 页面访问统计
+    const pageVisits = {};
+    records.forEach(r => {
+      const path = r.path || '/';
+      pageVisits[path] = (pageVisits[path] || 0) + 1;
+    });
+    
+    const topPages = Object.entries(pageVisits)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([path, visits]) => ({ path, visits }));
+    
+    // 保存统计
+    const stats = {
+      lastUpdated: new Date().toISOString(),
+      summary: {
+        totalVisits: records.length,
+        uniqueVisitors: uniqueIPs.size,
+        last30Days,
+      },
+      byRegion,
+      byCountry,
+      topPages,
+    };
+    
+    await fs.writeJSON(STATS_PATH, stats, { spaces: 2 });
+  } catch (error) {
+    console.error('[Analytics] 更新统计失败:', error);
+  }
+}
+
+/**
+ * 获取统计数据
+ */
+export async function getStats() {
+  try {
+    return await fs.readJSON(STATS_PATH);
+  } catch (error) {
+    console.error('[Analytics] 读取统计失败:', error);
+    return null;
+  }
+}
+
+/**
+ * 获取访客记录（支持分页）
+ */
+export async function getVisitors(options = {}) {
+  try {
+    const { page = 1, limit = 50, startDate, endDate } = options;
+    const data = await fs.readJSON(VISITORS_PATH);
+    let records = data.records || [];
+    
+    // 日期过滤
+    if (startDate) {
+      records = records.filter(r => new Date(r.timestamp) >= new Date(startDate));
+    }
+    if (endDate) {
+      records = records.filter(r => new Date(r.timestamp) <= new Date(endDate));
+    }
+    
+    // 排序（最新的在前）
+    records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    
+    // 分页
+    const start = (page - 1) * limit;
+    const end = start + limit;
+    const paginatedRecords = records.slice(start, end);
+    
+    return {
+      records: paginatedRecords,
+      total: records.length,
+      page,
+      limit,
+      totalPages: Math.ceil(records.length / limit),
+    };
+  } catch (error) {
+    console.error('[Analytics] 读取访客记录失败:', error);
+    return { records: [], total: 0, page: 1, limit, totalPages: 0 };
+  }
+}
+
+/**
+ * Express 中间件：记录访客
+ */
+export function analyticsMiddleware(req, res, next) {
+  // 只记录 GET 请求，且排除静态资源和 API 请求
+  if (req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.match(/\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf)$/)) {
+    recordVisitor(req).catch(err => console.error('[Analytics] 中间件错误:', err));
+  }
+  next();
+}

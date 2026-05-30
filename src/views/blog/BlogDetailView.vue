@@ -1,0 +1,659 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch, nextTick } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Skeleton from 'primevue/skeleton';
+import Tag from 'primevue/tag';
+import { useToast } from 'primevue/usetoast';
+import MarkdownIt from 'markdown-it';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import python from 'highlight.js/lib/languages/python';
+import java from 'highlight.js/lib/languages/java';
+import css from 'highlight.js/lib/languages/css';
+import xml from 'highlight.js/lib/languages/xml';
+import 'highlight.js/styles/atom-one-dark.css';
+import SiteTopBar from '../../components/layout/SiteTopBar.vue';
+import ScrollProgress from '../../components/common/ScrollProgress.vue';
+import AppIcon from '../../components/common/AppIcon.vue';
+import { api } from '../../services/api';
+import type { BlogPostPayload } from '../../types/models';
+import { useReadingStore } from '../../stores/reading';
+
+// 注册highlight.js语言
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('xml', xml);
+
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const readingStore = useReadingStore();
+const slug = computed(() => route.params.slug as string);
+const post = ref<BlogPostPayload | null>(null);
+const loading = ref(true);
+const error = ref<string | null>(null);
+
+const markdown: MarkdownIt = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true,
+  highlight: function (str: string, lang: string): string {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        const highlighted = hljs.highlight(str, { language: lang }).value;
+        return `<pre class="hljs"><div class="code-header"><span class="language-label">${lang}</span><button class="copy-code-btn" data-code="${encodeURIComponent(str)}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 复制</button></div><code class="hljs language-${lang}">${highlighted}</code></pre>`;
+      } catch (__) {
+        // 忽略错误
+      }
+    }
+    return `<pre class="hljs"><code>${markdown.utils.escapeHtml(str)}</code></pre>`;
+  },
+});
+
+const renderedContent = computed(() => (post.value ? markdown.render(post.value.content) : ''));
+
+async function loadPost() {
+  loading.value = true;
+  error.value = null;
+  try {
+    post.value = await api.fetchPost(slug.value);
+    await nextTick();
+    attachCodeCopyHandlers();
+  } catch (err) {
+    console.error('[blog] load detail failed', err);
+    error.value = '未找到对应文章，可能已被删除。';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function attachCodeCopyHandlers() {
+  const copyButtons = document.querySelectorAll('.copy-code-btn');
+  copyButtons.forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      const button = e.currentTarget as HTMLButtonElement;
+      const code = decodeURIComponent(button.dataset.code || '');
+      try {
+        await navigator.clipboard.writeText(code);
+        toast.add({
+          severity: 'success',
+          summary: '复制成功',
+          detail: '代码已复制到剪贴板',
+          life: 2000,
+        });
+        button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 已复制';
+        setTimeout(() => {
+          button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 复制';
+        }, 2000);
+      } catch (err) {
+        toast.add({
+          severity: 'error',
+          summary: '复制失败',
+          detail: '无法复制到剪贴板',
+          life: 3000,
+        });
+      }
+    });
+  });
+}
+
+function goBack() {
+  router.back();
+}
+
+onMounted(() => {
+  readingStore.loadSettings();
+  loadPost();
+});
+
+watch(slug, () => {
+  loadPost();
+});
+</script>
+
+<template>
+  <div class="blog-detail">
+    <ScrollProgress />
+    <SiteTopBar />
+    <main class="blog-detail__content">
+      <Button label="返回" text @click="goBack">
+        <template #icon>
+          <AppIcon name="arrow-left" :size="16" />
+        </template>
+      </Button>
+
+      <Skeleton v-if="loading" height="260px" :border-radius="'var(--radius-xl)'" />
+      <section v-else-if="post" class="blog-detail__article card">
+        <header class="blog-detail__header">
+          <h1>{{ post.title }}</h1>
+          <div class="blog-detail__meta">
+            <span>{{ new Date(post.createdAt).toLocaleString() }}</span>
+            <span class="blog-detail__tags">
+              <Tag v-for="tag in post.tags" :key="tag" :value="tag" severity="info" rounded />
+            </span>
+          </div>
+          <p class="blog-detail__summary">{{ post.summary }}</p>
+          <img v-if="post.cover" :src="post.cover" alt="cover" class="blog-detail__cover" />
+        </header>
+        <article class="blog-detail__body article-content" v-html="renderedContent"></article>
+      </section>
+
+      <section v-else class="blog-detail__error card">
+        <p>{{ error }}</p>
+        <Button label="返回列表" @click="router.push({ name: 'Blog' })">
+          <template #icon>
+            <AppIcon name="list" :size="16" />
+          </template>
+        </Button>
+      </section>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.blog-detail {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
+  display: grid;
+  gap: var(--spacing-xl);
+}
+
+.blog-detail__content {
+  display: grid;
+  gap: var(--spacing-xl);
+}
+
+.blog-detail__content > :deep(.p-button) {
+  transition: all var(--transition-normal);
+  position: relative;
+  overflow: hidden;
+}
+
+.blog-detail__content > :deep(.p-button::before) {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 100%;
+  background: rgba(var(--color-primary-rgb), 0.1);
+  transform: translateY(-50%);
+  transition: width 0.3s;
+}
+
+.blog-detail__content > :deep(.p-button:hover) {
+  transform: translateX(-4px);
+}
+
+.blog-detail__content > :deep(.p-button:hover::before) {
+  width: 100%;
+}
+
+.blog-detail__content > :deep(.p-button .pi) {
+  transition: transform var(--transition-normal);
+}
+
+.blog-detail__content > :deep(.p-button:hover .pi) {
+  transform: translateX(-4px);
+}
+
+.blog-detail__article {
+  padding: var(--spacing-3xl);
+  display: grid;
+  gap: var(--spacing-2xl);
+  position: relative;
+  overflow: hidden;
+}
+
+.blog-detail__article::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary), var(--color-accent));
+  background-size: 200% 100%;
+  animation: gradient-flow 3s ease infinite;
+}
+
+@keyframes gradient-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.blog-detail__header h1 {
+  margin: 0 0 var(--spacing-md);
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  line-height: var(--line-height-tight);
+  transition: color var(--transition-normal);
+  position: relative;
+  display: inline-block;
+}
+
+.blog-detail__header h1::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 0;
+  width: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.blog-detail__article:hover .blog-detail__header h1::after {
+  width: 100%;
+}
+
+.blog-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  align-items: center;
+}
+
+.blog-detail__meta > span {
+  transition: color var(--transition-normal);
+}
+
+.blog-detail__meta > span:hover {
+  color: var(--color-text-secondary);
+}
+
+.blog-detail__tags :deep(.p-tag) {
+  transition: all var(--transition-normal);
+}
+
+.blog-detail__tags:hover :deep(.p-tag) {
+  transform: scale(1.05);
+}
+
+.blog-detail__summary {
+  margin: var(--spacing-lg) 0 0;
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+  font-size: var(--font-size-lg);
+  padding: var(--spacing-xl) var(--spacing-2xl);
+  background: var(--color-surface-2);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  position: relative;
+  overflow: hidden;
+  transition: all var(--transition-normal);
+}
+
+.blog-detail__summary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(var(--color-primary-rgb), 0.05), transparent);
+  transition: left 0.6s;
+}
+
+.blog-detail__summary:hover {
+  border-left-width: 6px;
+  padding-left: calc(var(--spacing-2xl) - 2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.blog-detail__summary:hover::before {
+  left: 100%;
+}
+
+.blog-detail__cover {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  max-height: 420px;
+  object-fit: cover;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+}
+
+.blog-detail__cover:hover {
+  transform: scale(1.02);
+  box-shadow: var(--shadow-lg);
+  border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.blog-detail__body {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-relaxed);
+}
+
+.blog-detail__body :deep(p) {
+  line-height: 1.85;
+  color: var(--color-text-secondary);
+  margin: var(--spacing-lg) 0;
+  transition: color var(--transition-fast);
+}
+
+.blog-detail__body :deep(p:hover) {
+  color: var(--color-text);
+}
+
+.blog-detail__body :deep(h2),
+.blog-detail__body :deep(h3),
+.blog-detail__body :deep(h4) {
+  margin-top: var(--spacing-3xl);
+  margin-bottom: var(--spacing-md);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body :deep(h2:hover),
+.blog-detail__body :deep(h3:hover),
+.blog-detail__body :deep(h4:hover) {
+  color: var(--color-primary);
+  transform: translateX(4px);
+}
+
+.blog-detail__body :deep(h2) {
+  font-size: var(--font-size-2xl);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 2px solid var(--color-border);
+}
+
+.blog-detail__body :deep(h2::before) {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.blog-detail__body :deep(h2:hover::before) {
+  width: 100%;
+}
+
+.blog-detail__body :deep(h3) {
+  font-size: var(--font-size-xl);
+}
+
+.blog-detail__body :deep(h4) {
+  font-size: var(--font-size-lg);
+}
+
+.blog-detail__body :deep(pre) {
+  background: var(--color-surface-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-size: var(--font-size-sm);
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body :deep(pre:hover) {
+  border-color: rgba(var(--color-primary-rgb), 0.3);
+  box-shadow: var(--shadow-sm);
+  transform: translateX(4px);
+}
+
+.blog-detail__body :deep(code) {
+  background: var(--color-surface-2);
+  padding: 0.2em 0.4em;
+  border-radius: var(--radius-sm);
+  font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-size: 0.9em;
+  transition: all var(--transition-fast);
+}
+
+.blog-detail__body :deep(code:hover) {
+  background: rgba(var(--color-primary-rgb), 0.1);
+}
+
+.blog-detail__body :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+
+.blog-detail__body :deep(blockquote) {
+  border-left: 4px solid var(--color-primary);
+  padding-left: var(--spacing-lg);
+  margin: var(--spacing-xl) 0;
+  color: var(--color-text-secondary);
+  font-style: italic;
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body :deep(blockquote::before) {
+  content: '"';
+  position: absolute;
+  top: -10px;
+  left: var(--spacing-md);
+  font-size: 3rem;
+  color: var(--color-primary);
+  opacity: 0.2;
+  transition: opacity var(--transition-normal);
+}
+
+.blog-detail__body :deep(blockquote:hover) {
+  border-left-width: 6px;
+  padding-left: calc(var(--spacing-lg) - 2px);
+  background: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.blog-detail__body :deep(blockquote:hover::before) {
+  opacity: 0.4;
+}
+
+.blog-detail__body :deep(a) {
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.blog-detail__body :deep(a::after) {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 1px;
+  background: var(--color-primary);
+  transition: width 0.3s;
+}
+
+.blog-detail__body :deep(a:hover) {
+  color: var(--color-primary-dark);
+}
+
+.blog-detail__body :deep(a:hover::after) {
+  width: 100%;
+}
+
+.blog-detail__body :deep(ul),
+.blog-detail__body :deep(ol) {
+  padding-left: var(--spacing-2xl);
+  margin: var(--spacing-lg) 0;
+}
+
+.blog-detail__body :deep(li) {
+  margin: var(--spacing-sm) 0;
+  line-height: var(--line-height-relaxed);
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.blog-detail__body :deep(li:hover) {
+  color: var(--color-text);
+  transform: translateX(4px);
+}
+
+.blog-detail__body :deep(li::marker) {
+  color: var(--color-primary);
+}
+
+/* 代码块增强样式 */
+.blog-detail__body :deep(pre.hljs) {
+  position: relative;
+  margin: var(--spacing-xl) 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  transition: all var(--transition-smooth);
+}
+
+.blog-detail__body :deep(pre.hljs:hover) {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+.blog-detail__body :deep(.code-header) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-sm) var(--spacing-lg);
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.blog-detail__body :deep(.language-label) {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.blog-detail__body :deep(.copy-code-btn) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-md);
+  background: rgba(52, 152, 219, 0.2);
+  color: white;
+  border: 1px solid rgba(52, 152, 219, 0.3);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.blog-detail__body :deep(.copy-code-btn:hover) {
+  background: rgba(52, 152, 219, 0.4);
+  border-color: rgba(52, 152, 219, 0.6);
+  transform: scale(1.05);
+}
+
+.blog-detail__body :deep(.copy-code-btn:active) {
+  transform: scale(0.95);
+}
+
+.blog-detail__body :deep(pre.hljs code) {
+  display: block;
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  font-family: var(--font-family-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #abb2bf;
+  background: #282c34;
+}
+
+/* 深色主题代码块适配 */
+.dark-theme .blog-detail__body :deep(pre.hljs) {
+  box-shadow: 
+    var(--shadow-md),
+    0 0 20px rgba(var(--color-primary-rgb), 0.1);
+}
+
+.blog-detail__error {
+  padding: var(--spacing-3xl);
+  display: grid;
+  gap: var(--spacing-lg);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 768px) {
+  .blog-detail {
+    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-2xl);
+  }
+  
+  .blog-detail__article {
+    padding: var(--spacing-lg);
+  }
+  
+  .blog-detail__header h1 {
+    font-size: var(--font-size-2xl);
+    line-height: var(--line-height-snug);
+  }
+  
+  .blog-detail__body :deep(h1) {
+    font-size: var(--font-size-xl);
+  }
+  
+  .blog-detail__body :deep(h2) {
+    font-size: var(--font-size-lg);
+  }
+  
+  .blog-detail__body :deep(h3) {
+    font-size: var(--font-size-base);
+  }
+  
+  /* 移动端代码块横向滚动 */
+  .blog-detail__body :deep(pre) {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  
+  /* 移动端图片适配 */
+  .blog-detail__body :deep(img) {
+    max-width: 100%;
+    height: auto;
+  }
+  
+  /* 移动端减少动画复杂度 */
+  .blog-detail__article::before {
+    animation: none;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
+  }
+  
+  .blog-detail__content > :deep(.p-button:hover),
+  .blog-detail__cover:hover,
+  .blog-detail__summary:hover {
+    transform: none;
+  }
+  
+  .blog-detail__header h1::after,
+  .blog-detail__summary::before,
+  .blog-detail__body :deep(h2::before),
+  .blog-detail__body :deep(a::after),
+  .blog-detail__body :deep(blockquote::before) {
+    display: none;
+  }
+  
+  .blog-detail__body :deep(h2:hover),
+  .blog-detail__body :deep(h3:hover),
+  .blog-detail__body :deep(h4:hover),
+  .blog-detail__body :deep(pre:hover),
+  .blog-detail__body :deep(li:hover) {
+    transform: none;
+  }
+}
+</style>

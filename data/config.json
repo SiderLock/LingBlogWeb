@@ -1,0 +1,20 @@
+{
+  "siteTitle": "欢迎来到翎巡的避风港",
+  "heroTitle": "翎巡的个人主页",
+  "heroSubtitle": "FlyWill's Blog",
+  "heroButtonLabel": "展开更多",
+  "splashTagline": "Interactive Web Odyssey",
+  "splashEnabled": true,
+  "homeSignature": "",
+  "homeSignatures": [
+    "创造属于未来的作品",
+    "Code Changing The World",
+    "晓拂遮眼薄雾，细品裘逸辰荟"
+  ],
+  "weatherCity": "已废止",
+  "backgroundImages": [
+    "https://s.panlai.com/zb_users/upload/2025/06/20250605013401174905844197801.png-arthumbs",
+    "https://s.panlai.com/zb_users/upload/2025/06/20250603072914174890695466073.png-arthumbs",
+    "https://s.panlai.com/zb_users/upload/2025/05/20250506224009174654240968719.png-arthumbs"
+  ]
+}

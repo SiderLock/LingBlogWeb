@@ -1,0 +1,756 @@
+/**
+ * 设计系统 - Design Tokens
+ * 「日照金山」配色方案 - 莫奈印象派风格
+ */
+
+:root {
+  /* ============ 颜色系统 - 日照金山配色 ============ */
+  
+  /* 主色调 - 金山橙（日出时的暖金色） */
+  --color-primary: #f59e42;
+  --color-primary-light: #ffb369;
+  --color-primary-dark: #e67e22;
+  --color-primary-rgb: 245, 158, 66;
+  
+  /* 辅助色 - 晨曦粉（天边的柔和粉色） */
+  --color-secondary: #ff8a80;
+  --color-secondary-light: #ffb3a7;
+  --color-secondary-dark: #ff6659;
+  --color-secondary-rgb: 255, 138, 128;
+  
+  /* 强调色 - 霞光紫（紫红色的云彩） */
+  --color-accent: #ce93d8;
+  --color-accent-light: #e1bee7;
+  --color-accent-dark: #ab47bc;
+  --color-accent-rgb: 206, 147, 216;
+  
+  /* 点缀色 - 晨雾蓝（远山的淡蓝色） */
+  --color-mint: #81d4fa;
+  --color-mint-light: #b3e5fc;
+  --color-mint-dark: #4fc3f7;
+  --color-mint-rgb: 129, 212, 250;
+  
+  /* 中性色 - 温暖灰调 */
+  --color-text-primary: #3d2f28;
+  --color-text-secondary: #6b5447;
+  --color-text-tertiary: #997964;
+  --color-text-disabled: #c9bfb3;
+  
+  /* 背景色 - 晨光奶白 */
+  --color-bg-primary: #fffcf8;
+  --color-bg-secondary: #fff8f0;
+  --color-bg-tertiary: #ffebdc;
+  --color-bg-overlay: rgba(255, 252, 248, 0.85);
+  --color-bg-overlay-dark: rgba(245, 237, 225, 0.92);
+  
+  /* 渐变背景 - 日照金山渐变 */
+  --gradient-bg-main: linear-gradient(135deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
+  --gradient-bg-light: linear-gradient(135deg, #fffcf8 0%, #fff8f0 100%);
+  --gradient-primary: linear-gradient(135deg, #f59e42, #ff8a80);
+  --gradient-secondary: linear-gradient(135deg, #ff8a80, #ce93d8);
+  --gradient-accent: linear-gradient(135deg, #f59e42, #e67e22);
+  --gradient-dreamy: linear-gradient(135deg, #ffb369 0%, #ff8a80 50%, #ce93d8 100%);
+  --gradient-sunrise: linear-gradient(180deg, #fff8f0 0%, #ffe4cc 50%, #ffb369 100%);
+  
+  /* 边框 - 温暖边框 */
+  --color-border-light: rgba(245, 158, 66, 0.2);
+  --color-border-medium: rgba(245, 158, 66, 0.35);
+  --color-border-strong: rgba(245, 158, 66, 0.5);
+  
+  /* 阴影 - 温暖阴影 */
+  --color-shadow-light: rgba(245, 158, 66, 0.15);
+  --color-shadow-medium: rgba(245, 158, 66, 0.22);
+  --color-shadow-strong: rgba(245, 158, 66, 0.32);
+  
+  /* ============ 间距系统 ============ */
+  --spacing-xs: 0.25rem;    /* 4px */
+  --spacing-sm: 0.5rem;     /* 8px */
+  --spacing-md: 1rem;       /* 16px */
+  --spacing-lg: 1.5rem;     /* 24px */
+  --spacing-xl: 2rem;       /* 32px */
+  --spacing-2xl: 3rem;      /* 48px */
+  --spacing-3xl: 4rem;      /* 64px */
+  --spacing-4xl: 6rem;      /* 96px */
+  
+  /* ============ 圆角系统 ============ */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+  
+  /* ============ 阴影系统 ============ */
+  --shadow-sm: 0 2px 8px var(--color-shadow-light);
+  --shadow-md: 0 4px 16px var(--color-shadow-medium);
+  --shadow-lg: 0 8px 24px var(--color-shadow-medium);
+  --shadow-xl: 0 12px 32px var(--color-shadow-strong);
+  
+  /* 悬停阴影 */
+  --shadow-hover-sm: 0 4px 12px var(--color-shadow-medium);
+  --shadow-hover-md: 0 8px 20px var(--color-shadow-medium);
+  --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
+  
+  /* ============ 字体系统 ============ */
+  --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-family-mono: 'Fira Code', 'Consolas', 'Monaco', 'Cascadia Code', monospace;
+  
+  /* 字体大小 */
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+  --font-size-5xl: 3rem;      /* 48px */
+  
+  /* 字重 */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  
+  /* 行高 - 针对不同场景优化 */
+  --line-height-tight: 1.25;      /* 标题 */
+  --line-height-snug: 1.375;      /* 副标题 */
+  --line-height-normal: 1.5;      /* 正文短句 */
+  --line-height-relaxed: 1.625;   /* 正文阅读 */
+  --line-height-loose: 1.75;      /* 长文阅读 */
+  
+  /* 字间距 - 更加细腻的控制 */
+  --letter-spacing-tighter: -0.05em;  /* 大标题 */
+  --letter-spacing-tight: -0.025em;   /* 中标题 */
+  --letter-spacing-normal: 0;         /* 正常 */
+  --letter-spacing-wide: 0.015em;     /* 正文 */
+  --letter-spacing-wider: 0.05em;     /* 按钮/标签 */
+  --letter-spacing-widest: 0.1em;     /* 强调文字 */
+  
+  /* ============ 过渡动画 ============ */
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s ease-out;
+  --transition-slow: 0.45s ease-out;
+  --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* 缓动函数 */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-smooth: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-elastic: cubic-bezier(0.68, -0.3, 0.265, 1.3);
+  
+  /* ============ Z-index 层级 ============ */
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1060;
+  --z-tooltip: 1070;
+  --z-notification: 1080;
+  
+  /* ============ 图标系统 ============ */
+  --icon-size-xs: 0.875rem;   /* 14px */
+  --icon-size-sm: 1rem;        /* 16px */
+  --icon-size-base: 1.125rem;  /* 18px */
+  --icon-size-md: 1.25rem;     /* 20px */
+  --icon-size-lg: 1.5rem;      /* 24px */
+  --icon-size-xl: 2rem;        /* 32px */
+  --icon-size-2xl: 2.5rem;     /* 40px */
+  --icon-size-3xl: 3rem;       /* 48px */
+  
+  /* 图标间距 */
+  --icon-gap-sm: 0.375rem;    /* 6px */
+  --icon-gap-base: 0.5rem;    /* 8px */
+  --icon-gap-md: 0.75rem;     /* 12px */
+  --icon-gap-lg: 1rem;        /* 16px */
+  
+  /* ============ 断点系统 ============ */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+  
+  /* ============ 容器宽度 ============ */
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1180px;
+  --container-2xl: 1400px;
+  
+  /* ============ 别名映射 (兼容 ModernCard 等组件) ============ */
+  --surface-primary: var(--color-bg-primary);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --border-color: var(--color-border-light);
+  --primary-500: var(--color-primary);
+  --primary-400: var(--color-primary-light);
+  --primary-600: var(--color-primary-dark);
+}
+
+/* ============ 通用样式类 ============ */
+
+/* 图标基础样式 */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--icon-size-base);
+  line-height: 1;
+  transition: all var(--transition-base);
+}
+
+.icon-xs { font-size: var(--icon-size-xs); }
+.icon-sm { font-size: var(--icon-size-sm); }
+.icon-base { font-size: var(--icon-size-base); }
+.icon-md { font-size: var(--icon-size-md); }
+.icon-lg { font-size: var(--icon-size-lg); }
+.icon-xl { font-size: var(--icon-size-xl); }
+.icon-2xl { font-size: var(--icon-size-2xl); }
+.icon-3xl { font-size: var(--icon-size-3xl); }
+
+/* 图标颜色 */
+.icon-primary { color: var(--color-primary); }
+.icon-secondary { color: var(--color-secondary); }
+.icon-accent { color: var(--color-accent); }
+.icon-muted { color: var(--color-text-secondary); }
+
+/* 图标动画 */
+.icon-spin {
+  animation: icon-spin 1s linear infinite;
+}
+
+.icon-pulse {
+  animation: icon-pulse 2s ease-in-out infinite;
+}
+
+.icon-bounce {
+  animation: icon-bounce 1s ease-in-out infinite;
+}
+
+@keyframes icon-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes icon-pulse {
+  0%, 100% { 
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% { 
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+@keyframes icon-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* 卡片样式 */
+.card {
+  background: var(--color-bg-primary);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--spacing-2xl);
+  transition: all var(--transition-smooth);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-border-light);
+  letter-spacing: var(--letter-spacing-normal);
+  backdrop-filter: blur(10px);
+}
+
+.card h1, .card h2, .card h3 {
+  letter-spacing: var(--letter-spacing-tight);
+  margin-bottom: var(--spacing-lg);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-bold);
+}
+
+.card h1 {
+  font-size: var(--font-size-3xl);
+}
+
+.card h2 {
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-snug);
+}
+
+.card h3 {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-snug);
+}
+
+.card p {
+  letter-spacing: var(--letter-spacing-wide);
+  line-height: var(--line-height-relaxed);
+  margin-bottom: var(--spacing-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(var(--color-primary-rgb), 0.08) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out), transform 0.6s var(--ease-smooth);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card:hover {
+  /* 使用 translate 3D 硬件加速，避免影响内部布局 */
+  transform: translateY(-4px);
+  box-shadow: 
+    var(--shadow-hover-lg), 
+    0 0 0 1px rgba(var(--color-primary-rgb), 0.2),
+    0 0 30px rgba(var(--color-primary-rgb), 0.15);
+  border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.card:hover::before {
+  opacity: 1;
+  animation: card-glow 3s ease-in-out infinite;
+}
+
+@keyframes card-glow {
+  0%, 100% { 
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  50% { 
+    transform: translate(10%, 10%) scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+.card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 按钮基础样式 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) var(--spacing-xl);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  line-height: 1;
+  border-radius: var(--radius-full);
+  transition: all var(--transition-base);
+  cursor: pointer;
+  border: none;
+  text-decoration: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.btn:active::before {
+  width: 300px;
+  height: 300px;
+}
+
+.btn-primary {
+  background: var(--gradient-primary);
+  color: white;
+  box-shadow: var(--shadow-md);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 
+    var(--shadow-hover-md),
+    0 0 20px rgba(var(--color-primary-rgb), 0.3);
+  filter: brightness(1.08) saturate(1.1);
+}
+
+.btn-primary:active {
+  transform: translateY(0) scale(0.98);
+  transition-duration: 0.1s;
+}
+
+/* 输入框样式 */
+.input {
+  width: 100%;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  transition: all var(--transition-base);
+  background: var(--color-bg-primary);
+  position: relative;
+}
+
+.input:hover {
+  border-color: var(--color-border-medium);
+  box-shadow: 0 2px 8px rgba(var(--color-primary-rgb), 0.05);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
+  transform: translateY(-1px);
+}
+
+/* 标签徽章 */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-wide);
+  line-height: 1.2;
+  background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.1), rgba(var(--color-secondary-rgb), 0.08));
+  border: 1px solid var(--color-border-light);
+  color: var(--color-primary);
+  transition: all var(--transition-base);
+  cursor: default;
+  position: relative;
+  overflow: hidden;
+}
+
+.badge::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transition: left 0.5s;
+}
+
+.badge:hover {
+  transform: scale(1.05);
+  border-color: rgba(var(--color-primary-rgb), 0.3);
+  box-shadow: 0 2px 8px rgba(var(--color-primary-rgb), 0.15);
+}
+
+.badge:hover::before {
+  left: 100%;
+}
+
+/* 背景光晕效果 */
+.glow-bg {
+  position: relative;
+  overflow: hidden;
+}
+
+.glow-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: 
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(var(--color-primary-rgb), 0.15), transparent),
+    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(var(--color-secondary-rgb), 0.1), transparent),
+    radial-gradient(ellipse 60% 50% at 0% 50%, rgba(var(--color-accent-rgb), 0.08), transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 渐变文字 */
+.gradient-text {
+  background: var(--gradient-secondary);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: gradient-shift 5s ease infinite;
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* 响应式容器 */
+.container {
+  width: 100%;
+  max-width: var(--container-xl);
+  margin: 0 auto;
+  padding: 0 var(--spacing-lg);
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 var(--spacing-md);
+  }
+}
+
+/* ============ 移动端响应式优化 ============ */
+@media (max-width: 768px) {
+  :root {
+    /* 移动端字体缩放 */
+    --font-size-xs: 0.7rem;     /* 11.2px */
+    --font-size-sm: 0.8rem;     /* 12.8px */
+    --font-size-base: 0.9rem;   /* 14.4px */
+    --font-size-lg: 1rem;       /* 16px */
+    --font-size-xl: 1.1rem;     /* 17.6px */
+    --font-size-2xl: 1.3rem;    /* 20.8px */
+    --font-size-3xl: 1.6rem;    /* 25.6px */
+    --font-size-4xl: 2rem;      /* 32px */
+    --font-size-5xl: 2.5rem;    /* 40px */
+    
+    /* 移动端间距缩减 */
+    --spacing-xs: 0.25rem;   /* 4px */
+    --spacing-sm: 0.375rem;  /* 6px */
+    --spacing-md: 0.75rem;   /* 12px */
+    --spacing-lg: 1rem;      /* 16px */
+    --spacing-xl: 1.5rem;    /* 24px */
+    --spacing-2xl: 2rem;     /* 32px */
+    --spacing-3xl: 2.5rem;   /* 40px */
+    --spacing-4xl: 3rem;     /* 48px */
+    
+    /* 移动端圆角适当缩小 */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+  }
+  
+  /* 减少移动端动画复杂度和持续时间 */
+  .card::before,
+  .btn::before,
+  .badge::before {
+    display: none !important;
+  }
+  
+  .card {
+    padding: var(--spacing-lg);
+    /* 移动端卡片添加增强毛玻璃效果 - 使用!important确保生效 */
+    background: rgba(255, 255, 255, 0.75) !important;
+    backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 
+                inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  }
+  
+  .card:hover {
+    transform: none !important;
+    box-shadow: var(--shadow-md) !important;
+  }
+  
+  .btn-primary:hover {
+    transform: none !important;
+  }
+  
+  .badge:hover {
+    transform: none !important;
+  }
+  
+  /* 简化过渡效果，防止动画过快鬼畜 */
+  * {
+    transition-duration: 0.3s !important;
+    animation-duration: 0.8s !important;
+  }
+  
+  /* 移动端容器适配 */
+  .container {
+    padding: 0 var(--spacing-md);
+  }
+}
+
+/* 用户偏好：减少动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============ 深色主题 - 夜空金山 ============ */
+[data-theme="dark"], .dark-theme {
+  /* 主色调 - 柔和的金橙色（夜空中的暖光） */
+  --color-primary: #ffb369;
+  --color-primary-light: #ffc896;
+  --color-primary-dark: #f59e42;
+  --color-primary-rgb: 255, 179, 105;
+  
+  /* 辅助色 - 温柔的珊瑚粉 */
+  --color-secondary: #ffb3a7;
+  --color-secondary-light: #ffc8be;
+  --color-secondary-dark: #ff8a80;
+  --color-secondary-rgb: 255, 179, 167;
+  
+  /* 强调色 - 淡雅的薰衣草紫 */
+  --color-accent: #e1bee7;
+  --color-accent-light: #f3e5f5;
+  --color-accent-dark: #ce93d8;
+  --color-accent-rgb: 225, 190, 231;
+  
+  /* 点缀色 - 宁静的天空蓝 */
+  --color-mint: #b3e5fc;
+  --color-mint-light: #e1f5fe;
+  --color-mint-dark: #81d4fa;
+  --color-mint-rgb: 179, 229, 252;
+  
+  /* 中性色 - 温暖的夜空灰 -> 改为更高对比度的亮色 */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #e0e0e0;
+  --color-text-tertiary: #b0b0b0;
+  --color-text-disabled: #808080;
+  
+  /* 背景色 - 深邃的夜空蓝黑 */
+  --color-bg-primary: #1a1612;
+  --color-bg-secondary: #241f1a;
+  --color-bg-tertiary: #2e2822;
+  --color-bg-overlay: rgba(26, 22, 18, 0.88);
+  --color-bg-overlay-dark: rgba(36, 31, 26, 0.95);
+  
+  /* 渐变背景 - 夜空渐变 */
+  --gradient-bg-main: linear-gradient(135deg, #1a1612 0%, #241f1a 50%, #2e2822 100%);
+  --gradient-bg-light: linear-gradient(135deg, #1a1612 0%, #241f1a 100%);
+  --gradient-primary: linear-gradient(135deg, #ffb369, #ffb3a7);
+  --gradient-secondary: linear-gradient(135deg, #ffb3a7, #e1bee7);
+  --gradient-accent: linear-gradient(135deg, #ffb369, #f59e42);
+  --gradient-dreamy: linear-gradient(135deg, #ffb369 0%, #ffb3a7 50%, #e1bee7 100%);
+  --gradient-sunrise: linear-gradient(180deg, #241f1a 0%, #2e2822 50%, #3d342b 100%);
+  
+  /* 边框 - 温暖边框（深色模式） */
+  --color-border-light: rgba(255, 179, 105, 0.15);
+  --color-border-medium: rgba(255, 179, 105, 0.25);
+  --color-border-strong: rgba(255, 179, 105, 0.4);
+  
+  /* 阴影 - 深色阴影 */
+  --color-shadow-light: rgba(0, 0, 0, 0.3);
+  --color-shadow-medium: rgba(0, 0, 0, 0.4);
+  --color-shadow-strong: rgba(0, 0, 0, 0.5);
+  
+  /* 阴影系统 */
+  --shadow-sm: 0 2px 8px var(--color-shadow-light);
+  --shadow-md: 0 4px 16px var(--color-shadow-medium);
+  --shadow-lg: 0 8px 24px var(--color-shadow-medium);
+  --shadow-xl: 0 12px 32px var(--color-shadow-strong);
+  
+  --shadow-hover-sm: 0 4px 12px var(--color-shadow-medium);
+  --shadow-hover-md: 0 8px 20px var(--color-shadow-medium);
+  --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
+}
+
+/* 深色主题平滑过渡 */
+:root,
+[data-theme="dark"],
+.dark-theme {
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* 深色模式 body 样式 */
+[data-theme="dark"] body, .dark-theme body {
+  background: var(--gradient-bg-main);
+  color: var(--color-text-primary);
+}
+
+/* 深色模式背景层 */
+[data-theme="dark"] body::before, .dark-theme body::before {
+  background: 
+    radial-gradient(circle at 20% 80%, rgba(255, 179, 105, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(225, 190, 231, 0.03) 0%, transparent 50%);
+}
+
+/* 深色模式卡片优化 */
+[data-theme="dark"] .p-card,
+[data-theme="dark"] .card,
+.dark-theme .p-card,
+.dark-theme .card {
+  background: linear-gradient(135deg, 
+    rgba(36, 31, 26, 0.75), 
+    rgba(46, 40, 34, 0.72)) !important;
+  backdrop-filter: blur(16px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
+  border: 1px solid rgba(255, 179, 105, 0.15) !important;
+  box-shadow: 
+    0 4px 24px rgba(0, 0, 0, 0.3),
+    0 2px 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+[data-theme="dark"] .card:hover,
+.dark-theme .card:hover {
+  background: linear-gradient(135deg, 
+    rgba(46, 40, 34, 0.85), 
+    rgba(56, 50, 44, 0.82)) !important;
+  border-color: var(--color-border-medium) !important;
+  box-shadow: 
+    var(--shadow-hover-md), 
+    0 0 0 1px rgba(var(--color-primary-rgb), 0.32),
+    0 0 30px rgba(var(--color-primary-rgb), 0.18) !important;
+}
+
+/* 深色模式链接 */
+[data-theme="dark"] a, .dark-theme a {
+  color: var(--color-primary);
+}
+
+[data-theme="dark"] a:hover, .dark-theme a:hover {
+  color: var(--color-primary-light);
+}
+
+/* 深色模式滚动条 */
+[data-theme="dark"] ::-webkit-scrollbar-track, .dark-theme ::-webkit-scrollbar-track {
+  background: var(--color-bg-secondary);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb, .dark-theme ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--color-primary-dark), #8b5e34);
+  border: 2px solid var(--color-bg-secondary);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover, .dark-theme ::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--color-primary), var(--color-primary-dark));
+}
+
+/* 深色模式输入框 */
+[data-theme="dark"] .p-inputtext, .dark-theme .p-inputtext {
+  background: rgba(36, 31, 26, 0.8);
+  border-color: var(--color-border-light);
+  color: var(--color-text-primary);
+}
+
+[data-theme="dark"] .p-inputtext:focus, .dark-theme .p-inputtext:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(255, 179, 105, 0.15);
+  background: rgba(46, 40, 34, 0.9);
+}
+
+[data-theme="dark"] .p-inputtext::placeholder, .dark-theme .p-inputtext::placeholder {
+  color: var(--color-text-tertiary);
+}
+

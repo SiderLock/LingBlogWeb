@@ -1,0 +1,52 @@
+{
+  "name": "vue-ts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:client": "vite",
+    "server": "nodemon --watch server --ext js,json --exec node ./server/index.js",
+    "dev:full": "concurrently \"npm:server\" \"npm:dev:client\"",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@primevue/themes": "^4.4.1",
+    "@vueup/vue-quill": "^1.2.0",
+    "@vueuse/core": "^11.1.0",
+    "axios": "^1.7.7",
+    "cors": "^2.8.5",
+    "dayjs": "^1.11.13",
+    "express": "^4.21.1",
+    "fs-extra": "^11.2.0",
+    "fuse.js": "^7.0.0",
+    "gsap": "^3.12.5",
+    "highlight.js": "^11.11.1",
+    "lucide-vue-next": "^0.552.0",
+    "markdown-it": "^14.1.0",
+    "multer": "^2.0.2",
+    "nanoid": "^5.0.7",
+    "pinia": "^2.2.6",
+    "primeflex": "^4.0.0",
+    "primeicons": "^7.0.0",
+    "primevue": "^4.4.1",
+    "quill": "^2.0.3",
+    "vue": "^3.5.22",
+    "vue-router": "^4.4.5"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^24.6.0",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "@vue/tsconfig": "^0.8.1",
+    "concurrently": "^9.1.0",
+    "nodemon": "^3.1.7",
+    "typescript": "~5.9.3",
+    "vite": "npm:rolldown-vite@7.1.14",
+    "vue-tsc": "^3.1.0"
+  },
+  "overrides": {
+    "vite": "npm:rolldown-vite@7.1.14"
+  }
+}

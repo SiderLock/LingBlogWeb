@@ -1,0 +1,47 @@
+{
+  "displayName": "翎巡（FlyWill）",
+  "title": "一只大三老油条！Ciallo～(∠・ω< )⌒★",
+  "bio": "这个入很懒，还没想好自己的Brief",
+  "avatar": "https://avatars.githubusercontent.com/u/156282495?v=4&size=64",
+  "contacts": [
+    {
+      "label": "GitHub",
+      "icon": "pi pi-github",
+      "url": "https://github.com/SiderLock"
+    },
+    {
+      "label": "Bilibili",
+      "icon": "pi pi-video",
+      "url": "https://space.bilibili.com/444750977?spm_id_from=333.1007.0.0"
+    },
+    {
+      "label": "微博",
+      "icon": "pi pi-comments",
+      "url": "https://weibo.com/u/7671100528"
+    },
+    {
+      "label": "QQ",
+      "icon": "pi pi-comment",
+      "url": "https://qm.qq.com/cgi-bin/qm/qr?k=cFo55kBX-lsgWKAFctGcYYF6UVoBeB8O"
+    },
+    {
+      "label": "Email",
+      "icon": "pi pi-envelope",
+      "url": "mailto:ruiaofly233@gmail.com"
+    },
+    {
+      "label": "Steam",
+      "icon": "pi pi-steam",
+      "url": "https://steamcommunity.com/profiles/76561198812704245/"
+    }
+  ],
+  "friendLinks": [
+    {
+      "id": "2275b994-a03f-43ca-85c4-dbdad171d6d1",
+      "name": "鹤川",
+      "url": "https://www.yoseaholic.top/",
+      "avatar": "https://www.yoseaholic.top/img/sign/1.jpg",
+      "description": "据说这里藏着鹤川的小秘密！"
+    }
+  ]
+}

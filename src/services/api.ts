@@ -1,0 +1,120 @@
+import axios from 'axios';
+import type {
+  BlogPostMeta,
+  BlogPostPayload,
+  ProfileInfo,
+  SiteConfig,
+  AnalyticsStats,
+  VisitorsResponse,
+} from '../types/models';
+
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
+
+const client = axios.create({
+  baseURL: apiBaseUrl,
+  timeout: 10000,
+});
+
+client.interceptors.request.use((config) => {
+  const token = localStorage.getItem('nebula-admin-token');
+  if (token) {
+    config.headers = config.headers ?? {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const api = {
+  async ping(): Promise<boolean> {
+    try {
+      await client.get('/status');
+      return true;
+    } catch (error) {
+      console.warn('[api] status check failed', error);
+      return false;
+    }
+  },
+  async fetchConfig(): Promise<SiteConfig> {
+    const { data } = await client.get<SiteConfig>('/config');
+    return data;
+  },
+  async updateConfig(payload: SiteConfig): Promise<SiteConfig> {
+    const { data } = await client.put<SiteConfig>('/config', payload);
+    return data;
+  },
+  async fetchProfile(): Promise<ProfileInfo> {
+    const { data } = await client.get<ProfileInfo>('/profile');
+    return data;
+  },
+  async updateProfile(payload: ProfileInfo): Promise<ProfileInfo> {
+    const { data } = await client.put<ProfileInfo>('/profile', payload);
+    return data;
+  },
+  async fetchPosts(): Promise<BlogPostMeta[]> {
+    const { data } = await client.get<BlogPostMeta[]>('/posts');
+    return data;
+  },
+  async fetchPost(slug: string): Promise<BlogPostPayload> {
+    const { data } = await client.get<BlogPostPayload>(`/posts/${slug}`);
+    return data;
+  },
+  async createPost(payload: BlogPostPayload): Promise<BlogPostMeta> {
+    const { data } = await client.post<BlogPostMeta>('/posts', payload);
+    return data;
+  },
+  async updatePost(slug: string, payload: Partial<BlogPostPayload>): Promise<BlogPostMeta> {
+    const { data } = await client.put<BlogPostMeta>(`/posts/${slug}`, payload);
+    return data;
+  },
+  async deletePost(slug: string): Promise<void> {
+    await client.delete(`/posts/${slug}`);
+  },
+  async login(username: string, password: string): Promise<string> {
+    const { data } = await client.post<{ token: string }>('/auth/login', { username, password });
+    localStorage.setItem('nebula-admin-token', data.token);
+    return data.token;
+  },
+  async logout(): Promise<void> {
+    try {
+      await client.post('/auth/logout');
+    } finally {
+      localStorage.removeItem('nebula-admin-token');
+    }
+  },
+  
+  // ========== 访客统计 API ==========
+  async fetchAnalyticsStats(): Promise<AnalyticsStats> {
+    const { data } = await client.get<AnalyticsStats>('/analytics/stats');
+    return data;
+  },
+  
+  async fetchVisitors(params?: {
+    page?: number;
+    limit?: number;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<VisitorsResponse> {
+    const { data } = await client.get<VisitorsResponse>('/analytics/visitors', { params });
+    return data;
+  },
+  
+  // ========== 图片上传 API ==========
+  async uploadImage(file: File): Promise<{ url: string; filename: string; size: number; mimetype: string }> {
+    const formData = new FormData();
+    formData.append('image', file);
+    
+    const { data } = await client.post<{ url: string; filename: string; size: number; mimetype: string }>(
+      '/upload',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    
+    return data;
+  },
+};
+
+export default client;
