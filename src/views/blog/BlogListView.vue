@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
+import Fuse from 'fuse.js';
 import InputText from 'primevue/inputtext';
 import Tag from 'primevue/tag';
 import Button from 'primevue/button';
@@ -14,6 +15,7 @@ import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import StatsPanel from '../../components/blog/StatsPanel.vue';
 import TagCloud from '../../components/blog/TagCloud.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
+import { setPageMeta } from '../../services/seo';
 
 const router = useRouter();
 const route = useRoute();
@@ -40,19 +42,28 @@ const tagCounts = computed(() => {
   return counts;
 });
 
+const searchIndex = computed(() => new Fuse(publishedPosts.value, {
+  keys: [
+    { name: 'title', weight: 0.4 },
+    { name: 'summary', weight: 0.25 },
+    { name: 'tags', weight: 0.2 },
+    { name: 'searchText', weight: 0.15 },
+  ],
+  threshold: 0.35,
+  ignoreLocation: true,
+}));
+
 const filteredPosts = computed(() => {
   let posts = publishedPosts.value;
   if (activeTag.value) {
     posts = posts.filter((post) => post.tags.includes(activeTag.value!));
   }
   if (searchTerm.value.trim()) {
-    const term = searchTerm.value.trim().toLowerCase();
-    posts = posts.filter(
-      (post) =>
-        post.title.toLowerCase().includes(term) ||
-        post.summary.toLowerCase().includes(term) ||
-        post.tags.some((tag) => tag.toLowerCase().includes(term)),
-    );
+    const allowedSlugs = new Set(posts.map((post) => post.slug));
+    posts = searchIndex.value
+      .search(searchTerm.value.trim())
+      .map((result) => result.item)
+      .filter((post) => allowedSlugs.has(post.slug));
   }
   return [...posts].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 });
@@ -73,6 +84,12 @@ function openPost(post: BlogPostMeta) {
 }
 
 onMounted(async () => {
+  setPageMeta({
+    title: '博客宇宙',
+    description: '阅读翎巡的项目日志、技术笔记与生活记录，支持标签与关键词检索。',
+    type: 'website',
+  });
+
   // 从路由查询参数获取搜索词或标签筛选
   if (route.query.search) {
     searchTerm.value = route.query.search as string;
@@ -137,7 +154,11 @@ onMounted(async () => {
           <div class="blog-card__header">
             <div>
               <h2>{{ post.title }}</h2>
-              <p class="blog-card__date">{{ new Date(post.createdAt).toLocaleString() }}</p>
+              <p class="blog-card__date">
+                {{ new Date(post.createdAt).toLocaleString() }}
+                <span v-if="post.wordCount"> · {{ post.wordCount }} 字</span>
+                <span v-if="post.readingMinutes"> · 约 {{ post.readingMinutes }} 分钟</span>
+              </p>
             </div>
             <div class="blog-card__tags">
               <Tag v-for="tag in post.tags" :key="tag" severity="info" rounded :value="tag" />
@@ -191,7 +212,11 @@ onMounted(async () => {
               <div class="blog-card__header">
                 <div>
                   <h2>{{ post.title }}</h2>
-                  <p class="blog-card__date">{{ new Date(post.createdAt).toLocaleString() }}</p>
+                  <p class="blog-card__date">
+                    {{ new Date(post.createdAt).toLocaleString() }}
+                    <span v-if="post.wordCount"> · {{ post.wordCount }} 字</span>
+                    <span v-if="post.readingMinutes"> · 约 {{ post.readingMinutes }} 分钟</span>
+                  </p>
                 </div>
                 <div class="blog-card__tags">
                   <Tag v-for="tag in post.tags" :key="tag" severity="info" rounded :value="tag" />

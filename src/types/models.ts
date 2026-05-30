@@ -47,6 +47,9 @@ export interface BlogPostMeta {
   createdAt: string;
   updatedAt: string;
   published: boolean;
+  wordCount?: number;
+  readingMinutes?: number;
+  searchText?: string;
 }
 
 export interface BlogPostPayload extends BlogPostMeta {
@@ -73,6 +76,15 @@ export interface AppState {
 export interface BlogQueryOptions {
   search?: string;
   tags?: string[];
+}
+
+export interface TimelineEvent {
+  id: string;
+  date: string;
+  title: string;
+  description: string;
+  type: 'milestone' | 'feature' | 'update' | 'launch' | 'optimization' | 'fix';
+  icon: string;
 }
 
 // ========== 访客统计相关类型 ==========

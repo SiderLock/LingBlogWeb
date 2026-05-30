@@ -18,6 +18,7 @@ const emit = defineEmits<Emits>();
 
 const content = ref(props.modelValue);
 const editorRef = ref<InstanceType<typeof QuillEditor>>();
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 // 监听外部变化
 watch(() => props.modelValue, (newVal) => {
@@ -64,10 +65,10 @@ function imageHandler(this: Quill) {
       formData.append('image', file);
 
       // 获取token
-      const token = localStorage.getItem('authToken');
+      const token = localStorage.getItem('nebula-admin-token');
       
       // 上传图片
-      const response = await axios.post('http://localhost:4000/api/upload', formData, {
+      const response = await axios.post(`${apiBaseUrl}/upload`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           'Authorization': `Bearer ${token}`,
@@ -78,7 +79,7 @@ function imageHandler(this: Quill) {
       this.deleteText(range.index, 10);
       
       // 插入图片
-      const imageUrl = `http://localhost:4000${response.data.url}`;
+      const imageUrl = response.data.url;
       this.insertEmbed(range.index, 'image', imageUrl);
       
       // 移动光标到图片后

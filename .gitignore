@@ -11,9 +11,18 @@ node_modules
 dist
 dist-ssr
 *.local
+.codegraph/
 
 # Local credentials
 data/admin.json
+
+# Runtime data
+data/analytics/*.json
+data/cache/
+server/data/analytics/*.json
+server/data/cache/
+!data/analytics/*.example.json
+!server/data/analytics/*.example.json
 
 # Editor directories and files
 .vscode/*

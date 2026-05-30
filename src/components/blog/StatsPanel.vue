@@ -9,14 +9,15 @@ const props = defineProps<{
 
 const stats = computed(() => {
   const published = props.posts.filter(p => p.published);
-  const totalWords = published.length * 1000; // 估算每篇文章1000字
+  const totalWords = published.reduce((sum, post) => sum + (post.wordCount ?? 0), 0);
   const tags = new Set<string>();
   published.forEach(post => {
     post.tags?.forEach((tag: string) => tags.add(tag));
   });
 
-  const latestPost = published.length > 0 && published[0]
-    ? new Date(published[0].createdAt).toLocaleDateString('zh-CN')
+  const latestPost = [...published].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0];
+  const latestDate = latestPost
+    ? new Date(latestPost.updatedAt).toLocaleDateString('zh-CN')
     : '-';
 
   return [
@@ -31,8 +32,8 @@ const stats = computed(() => {
     {
       icon: 'align-left',
       label: '总字数',
-      value: Math.floor(totalWords / 1000),
-      unit: 'k',
+      value: totalWords >= 1000 ? (totalWords / 1000).toFixed(1) : totalWords,
+      unit: totalWords >= 1000 ? 'k' : '字',
       color: 'var(--color-secondary)',
       gradient: 'linear-gradient(135deg, #ff8a80, #f06292)',
     },
@@ -47,7 +48,7 @@ const stats = computed(() => {
     {
       icon: 'clock',
       label: '最近更新',
-      value: latestPost,
+      value: latestDate,
       unit: '',
       color: '#ffa726',
       gradient: 'linear-gradient(135deg, #ffb74d, #ffa726)',

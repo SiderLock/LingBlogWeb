@@ -14,6 +14,7 @@ import BlogPreviewPanel from '../components/home/BlogPreviewPanel.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeHighlights from '../components/home/HomeHighlights.vue';
 import PageDecorations from '../components/common/PageDecorations.vue';
+import { setPageMeta } from '../services/seo';
 
 const router = useRouter();
 const store = useAppStore();
@@ -328,6 +329,11 @@ function handleComplete() {
 }
 
 onMounted(() => {
+  setPageMeta({
+    title: store.config?.siteTitle || '翎巡の避风港',
+    description: store.config?.heroSubtitle || '翎巡的个人主页、博客、项目记录与网站编年史。',
+    type: 'website',
+  });
   init();
   watch(
     () => store.loading,

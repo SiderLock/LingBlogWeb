@@ -27,6 +27,8 @@ const CONFIG_PATH = join(DATA_DIR, 'config.json');
 const PROFILE_PATH = join(DATA_DIR, 'profile.json');
 const POSTS_PATH = join(DATA_DIR, 'posts.json');
 const ADMIN_PATH = join(DATA_DIR, 'admin.json');
+const TIMELINE_PATH = join(DATA_DIR, 'timeline.json');
+const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:5173').replace(/\/$/, '');
 
 const activeTokens = new Set();
 
@@ -89,6 +91,53 @@ function getEnvAdmin() {
   return { username, password };
 }
 
+function stripMarkup(input = '') {
+  return String(input)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[`*_~>#\-[\]\(\)!]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function countWords(input = '') {
+  const text = stripMarkup(input);
+  const cjkCount = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  const latinCount = (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g) ?? []).length;
+  return cjkCount + latinCount;
+}
+
+function escapeXml(input = '') {
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function readPostContent(slug) {
+  return readFile(join(CONTENT_DIR, `${slug}.md`), 'utf-8').catch(() => '');
+}
+
+async function enrichPostMeta(post, options = {}) {
+  const content = await readPostContent(post.slug);
+  const wordCount = countWords(content);
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
+  const enriched = {
+    ...post,
+    wordCount,
+    readingMinutes,
+  };
+
+  if (options.includeSearchText) {
+    enriched.searchText = stripMarkup(content).slice(0, 6000);
+  }
+
+  return enriched;
+}
+
 async function bootstrapStorage() {
   await ensureDir(DATA_DIR);
   await ensureDir(CONTENT_DIR);
@@ -143,6 +192,13 @@ async function readPosts() {
 
 async function writePosts(data) {
   return writeJSON(POSTS_PATH, data, { spaces: 2 });
+}
+
+async function readTimeline() {
+  if (!(await pathExists(TIMELINE_PATH))) {
+    await writeJSON(TIMELINE_PATH, [], { spaces: 2 });
+  }
+  return readJSON(TIMELINE_PATH);
 }
 
 async function readAdmin() {
@@ -206,13 +262,13 @@ const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB限制
   fileFilter: (_req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|webp|svg/;
+    const allowedTypes = /jpeg|jpg|png|gif|webp/;
     const mimeType = allowedTypes.test(file.mimetype);
     const extName = allowedTypes.test(extname(file.originalname).toLowerCase());
     if (mimeType && extName) {
       return cb(null, true);
     }
-    cb(new Error('只允许上传图片文件 (jpeg, jpg, png, gif, webp, svg)'));
+    cb(new Error('只允许上传图片文件 (jpeg, jpg, png, gif, webp)'));
   }
 });
 
@@ -283,7 +339,7 @@ app.put('/api/profile', requireAuth, async (req, res) => {
 
 app.get('/api/posts', async (req, res) => {
   const { search } = req.query;
-  let posts = await readPosts();
+  let posts = await Promise.all((await readPosts()).map((post) => enrichPostMeta(post, { includeSearchText: true })));
   posts = posts.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   if (search) {
     const term = String(search).toLowerCase();
@@ -291,7 +347,8 @@ app.get('/api/posts', async (req, res) => {
       (post) =>
         post.title.toLowerCase().includes(term) ||
         post.summary.toLowerCase().includes(term) ||
-        post.tags.some((tag) => tag.toLowerCase().includes(term)),
+        post.tags.some((tag) => tag.toLowerCase().includes(term)) ||
+        post.searchText.toLowerCase().includes(term),
     );
   }
   res.json(posts);
@@ -304,9 +361,67 @@ app.get('/api/posts/:slug', async (req, res) => {
   if (!post) {
     return res.status(404).json({ message: '未找到文章' });
   }
-  const filePath = join(CONTENT_DIR, `${slug}.md`);
-  const content = await readFile(filePath, 'utf-8').catch(() => '');
-  res.json({ ...post, content });
+  const content = await readPostContent(slug);
+  const enriched = await enrichPostMeta(post);
+  res.json({ ...enriched, content });
+});
+
+app.get('/api/timeline', async (_req, res) => {
+  const events = await readTimeline();
+  res.json(events);
+});
+
+app.put('/api/timeline', requireAuth, async (req, res) => {
+  const events = req.body;
+  if (!Array.isArray(events)) {
+    return res.status(400).json({ message: 'Timeline 格式不正确' });
+  }
+  await writeJSON(TIMELINE_PATH, events, { spaces: 2 });
+  res.json(events);
+});
+
+app.get('/sitemap.xml', async (_req, res) => {
+  const posts = (await readPosts()).filter((post) => post.published);
+  const urls = [
+    { loc: `${SITE_URL}/`, priority: '1.0' },
+    { loc: `${SITE_URL}/blog`, priority: '0.9' },
+    { loc: `${SITE_URL}/timeline`, priority: '0.7' },
+    { loc: `${SITE_URL}/contact`, priority: '0.6' },
+    ...posts.map((post) => ({
+      loc: `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`,
+      lastmod: post.updatedAt ?? post.createdAt,
+      priority: '0.8',
+    })),
+  ];
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (url) =>
+        `  <url>\n    <loc>${escapeXml(url.loc)}</loc>${url.lastmod ? `\n    <lastmod>${escapeXml(url.lastmod)}</lastmod>` : ''}\n    <priority>${url.priority}</priority>\n  </url>`,
+    )
+    .join('\n')}\n</urlset>\n`;
+
+  res.type('application/xml').send(xml);
+});
+
+app.get('/rss.xml', async (_req, res) => {
+  const config = await readConfig().catch(() => defaultConfig);
+  const posts = (await readPosts())
+    .filter((post) => post.published)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .slice(0, 20);
+
+  const items = await Promise.all(
+    posts.map(async (post) => {
+      const content = await readPostContent(post.slug);
+      const link = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
+      return `    <item>\n      <title>${escapeXml(post.title)}</title>\n      <link>${escapeXml(link)}</link>\n      <guid>${escapeXml(link)}</guid>\n      <pubDate>${new Date(post.createdAt).toUTCString()}</pubDate>\n      <description>${escapeXml(post.summary || stripMarkup(content).slice(0, 200))}</description>\n    </item>`;
+    }),
+  );
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>${escapeXml(config.siteTitle)}</title>\n    <link>${escapeXml(SITE_URL)}</link>\n    <description>${escapeXml(config.heroSubtitle)}</description>\n${items.join('\n')}\n  </channel>\n</rss>\n`;
+
+  res.type('application/rss+xml').send(xml);
 });
 
 app.post('/api/posts', requireAuth, async (req, res) => {

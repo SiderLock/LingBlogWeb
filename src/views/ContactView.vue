@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/app';
 import AppIcon from '../components/common/AppIcon.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import PageDecorations from '../components/common/PageDecorations.vue';
+import { setPageMeta } from '../services/seo';
 
 const store = useAppStore();
 
@@ -21,6 +22,11 @@ function openContact(url: string) {
 }
 
 onMounted(() => {
+  setPageMeta({
+    title: '联系我',
+    description: '通过 GitHub、Bilibili、微博、QQ、Email 等方式联系翎巡。',
+    type: 'website',
+  });
   store.bootstrap();
 });
 </script>

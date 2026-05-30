@@ -5,7 +5,9 @@ import Button from 'primevue/button';
 import Skeleton from 'primevue/skeleton';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
+import { storeToRefs } from 'pinia';
 import MarkdownIt from 'markdown-it';
+import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/core';
 import javascript from 'highlight.js/lib/languages/javascript';
 import typescript from 'highlight.js/lib/languages/typescript';
@@ -20,6 +22,8 @@ import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
 import { useReadingStore } from '../../stores/reading';
+import { useAppStore } from '../../stores/app';
+import { setPageMeta } from '../../services/seo';
 
 // 注册highlight.js语言
 hljs.registerLanguage('javascript', javascript);
@@ -33,10 +37,13 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const readingStore = useReadingStore();
+const appStore = useAppStore();
+const { publishedPosts } = storeToRefs(appStore);
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
+const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -55,15 +62,59 @@ const markdown: MarkdownIt = new MarkdownIt({
   },
 });
 
-const renderedContent = computed(() => (post.value ? markdown.render(post.value.content) : ''));
+const renderedContent = computed(() => {
+  if (!post.value) {
+    return '';
+  }
+
+  return DOMPurify.sanitize(markdown.render(post.value.content), {
+    ADD_ATTR: ['target', 'rel', 'data-code'],
+  });
+});
+
+const sortedPosts = computed(() =>
+  [...publishedPosts.value].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+);
+
+const currentIndex = computed(() => sortedPosts.value.findIndex((item) => item.slug === slug.value));
+
+const previousPost = computed(() => {
+  const index = currentIndex.value;
+  return index > 0 ? sortedPosts.value[index - 1] : null;
+});
+
+const nextPost = computed(() => {
+  const index = currentIndex.value;
+  return index > -1 && index < sortedPosts.value.length - 1 ? sortedPosts.value[index + 1] : null;
+});
+
+const relatedPosts = computed(() => {
+  if (!post.value) {
+    return [];
+  }
+
+  const tags = new Set(post.value.tags);
+  return sortedPosts.value
+    .filter((item) => item.slug !== post.value?.slug && item.tags.some((tag) => tags.has(tag)))
+    .slice(0, 3);
+});
 
 async function loadPost() {
   loading.value = true;
   error.value = null;
   try {
+    if (!appStore.posts.length) {
+      await appStore.refreshPosts();
+    }
     post.value = await api.fetchPost(slug.value);
+    setPageMeta({
+      title: post.value.title,
+      description: post.value.summary,
+      image: post.value.cover,
+      type: 'article',
+    });
     await nextTick();
-    attachCodeCopyHandlers();
+    prepareArticleContent();
   } catch (err) {
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
@@ -72,7 +123,24 @@ async function loadPost() {
   }
 }
 
-function attachCodeCopyHandlers() {
+function prepareArticleContent() {
+  const article = document.querySelector<HTMLElement>('.article-content');
+  if (!article) {
+    tocItems.value = [];
+    return;
+  }
+
+  const headings = Array.from(article.querySelectorAll<HTMLHeadingElement>('h2, h3'));
+  tocItems.value = headings.map((heading, index) => {
+    const id = heading.id || `section-${index + 1}`;
+    heading.id = id;
+    return {
+      id,
+      text: heading.textContent?.trim() || `章节 ${index + 1}`,
+      level: Number(heading.tagName.slice(1)),
+    };
+  });
+
   const copyButtons = document.querySelectorAll('.copy-code-btn');
   copyButtons.forEach((btn) => {
     btn.addEventListener('click', async (e) => {
@@ -100,6 +168,10 @@ function attachCodeCopyHandlers() {
       }
     });
   });
+}
+
+function openPost(slug: string) {
+  router.push({ name: 'BlogDetail', params: { slug } });
 }
 
 function goBack() {
@@ -133,6 +205,8 @@ watch(slug, () => {
           <h1>{{ post.title }}</h1>
           <div class="blog-detail__meta">
             <span>{{ new Date(post.createdAt).toLocaleString() }}</span>
+            <span v-if="post.wordCount">{{ post.wordCount }} 字</span>
+            <span v-if="post.readingMinutes">约 {{ post.readingMinutes }} 分钟</span>
             <span class="blog-detail__tags">
               <Tag v-for="tag in post.tags" :key="tag" :value="tag" severity="info" rounded />
             </span>
@@ -140,7 +214,43 @@ watch(slug, () => {
           <p class="blog-detail__summary">{{ post.summary }}</p>
           <img v-if="post.cover" :src="post.cover" alt="cover" class="blog-detail__cover" />
         </header>
+        <nav v-if="tocItems.length" class="blog-detail__toc" aria-label="文章目录">
+          <strong>目录</strong>
+          <a
+            v-for="item in tocItems"
+            :key="item.id"
+            :href="`#${item.id}`"
+            :class="`toc-link toc-link--level-${item.level}`"
+          >
+            {{ item.text }}
+          </a>
+        </nav>
         <article class="blog-detail__body article-content" v-html="renderedContent"></article>
+        <footer class="blog-detail__footer">
+          <div v-if="previousPost || nextPost" class="post-nav">
+            <button v-if="previousPost" type="button" class="post-nav__item" @click="openPost(previousPost.slug)">
+              <span>上一篇</span>
+              <strong>{{ previousPost.title }}</strong>
+            </button>
+            <button v-if="nextPost" type="button" class="post-nav__item post-nav__item--next" @click="openPost(nextPost.slug)">
+              <span>下一篇</span>
+              <strong>{{ nextPost.title }}</strong>
+            </button>
+          </div>
+          <section v-if="relatedPosts.length" class="related-posts" aria-label="相关文章">
+            <h2>相关文章</h2>
+            <button
+              v-for="item in relatedPosts"
+              :key="item.slug"
+              type="button"
+              class="related-posts__item"
+              @click="openPost(item.slug)"
+            >
+              <span>{{ item.title }}</span>
+              <small>{{ item.summary }}</small>
+            </button>
+          </section>
+        </footer>
       </section>
 
       <section v-else class="blog-detail__error card">
@@ -333,6 +443,37 @@ watch(slug, () => {
 .blog-detail__body {
   font-size: var(--font-size-base);
   line-height: var(--line-height-relaxed);
+}
+
+.blog-detail__toc {
+  display: grid;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-lg) var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.blog-detail__toc strong {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+}
+
+.toc-link {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  line-height: var(--line-height-relaxed);
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.toc-link:hover {
+  color: var(--color-primary);
+  transform: translateX(4px);
+}
+
+.toc-link--level-3 {
+  padding-left: var(--spacing-lg);
+  font-size: var(--font-size-sm);
 }
 
 .blog-detail__body :deep(p) {
@@ -573,6 +714,81 @@ watch(slug, () => {
   line-height: 1.6;
   color: #abb2bf;
   background: #282c34;
+}
+
+.blog-detail__footer {
+  display: grid;
+  gap: var(--spacing-2xl);
+}
+
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.post-nav__item,
+.related-posts__item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-normal);
+}
+
+.post-nav__item {
+  display: grid;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-lg);
+}
+
+.post-nav__item--next {
+  text-align: right;
+}
+
+.post-nav__item span {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+.post-nav__item strong {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-snug);
+}
+
+.related-posts {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.related-posts h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+}
+
+.related-posts__item {
+  display: grid;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-md) var(--spacing-lg);
+}
+
+.related-posts__item span {
+  font-weight: var(--font-weight-semibold);
+}
+
+.related-posts__item small {
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+}
+
+.post-nav__item:hover,
+.related-posts__item:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.35);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
 }
 
 /* 深色主题代码块适配 */
