@@ -181,24 +181,28 @@ onMounted(() => {
     y: 30,
     duration: 0.7,
     ease: 'elastic.out(1, 0.5)',
-    delay: 2.5,
+    delay: 1.2,
   });
 
-  // 标题文字悬浮效果
+  // 标题文字悬浮效果（桌面端启用完整效果）
+  const isDesktop = window.innerWidth > 768;
   const chars = heroRef.value.querySelectorAll('.hero__welcome-text .char');
-  chars.forEach((char, i) => {
-    gsap.to(char, {
-      y: '+=8',
-      duration: 2 + i * 0.1,
-      repeat: -1,
-      yoyo: true,
-      ease: 'sine.inOut',
-      delay: 2.5 + i * 0.05,
+  if (isDesktop) {
+    chars.forEach((char, i) => {
+      gsap.to(char, {
+        y: '+=8',
+        duration: 2 + i * 0.1,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 1.5 + i * 0.05,
+      });
     });
-  });
+  }
 
-  // 鼠标跟随效果
-  const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
+  // 鼠标跟随效果（仅桌面端）
+  if (isDesktop) {
+    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
   if (welcomeElement) {
     welcomeElement.addEventListener('mousemove', (e: Event) => {
       const mouseEvent = e as MouseEvent;
@@ -223,9 +227,10 @@ onMounted(() => {
       });
     });
   }
+  } // end isDesktop (mouse follow)
 
-  // 浮动元素动画
-  if (floatingElements.value) {
+  // 浮动元素动画（仅桌面端）
+  if (isDesktop && floatingElements.value) {
     const shapes = floatingElements.value.querySelectorAll('.floating-shape');
     shapes.forEach((shape, index) => {
       gsap.to(shape, {
@@ -240,19 +245,21 @@ onMounted(() => {
     });
   }
 
-  // 背景光晕动画
-  const glows = heroRef.value.querySelectorAll('.hero__glow');
-  glows.forEach((glow, index) => {
-    gsap.to(glow, {
-      scale: 1.2,
-      opacity: 0.6,
-      duration: 4 + index,
-      repeat: -1,
-      yoyo: true,
-      ease: 'sine.inOut',
-      delay: index * 0.5,
+  // 背景光晕动画（仅桌面端）
+  if (isDesktop) {
+    const glows = heroRef.value.querySelectorAll('.hero__glow');
+    glows.forEach((glow, index) => {
+      gsap.to(glow, {
+        scale: 1.2,
+        opacity: 0.6,
+        duration: 4 + index,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: index * 0.5,
+      });
     });
-  });
+  }
 
   // 签名图标交互动画
   const signatureIcon = heroRef.value.querySelector('.hero__signature i') as HTMLElement;

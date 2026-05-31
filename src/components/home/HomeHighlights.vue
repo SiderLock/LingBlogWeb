@@ -151,8 +151,8 @@ function openExternal(url: string) {
 <style scoped>
 .highlights {
   display: grid;
-  gap: 3rem;
-  margin: 3rem 0;
+  gap: var(--spacing-2xl);
+  margin: var(--spacing-2xl) 0;
 }
 
 .highlights--sidebar {
@@ -193,7 +193,7 @@ function openExternal(url: string) {
 .highlights__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 2rem;
+  gap: var(--spacing-xl);
   margin-bottom: 2rem;
 }
 
@@ -210,7 +210,7 @@ function openExternal(url: string) {
   --tilt-y: 0deg;
   --lift: 0px;
   --glow-opacity: 0;
-  padding: 2rem;
+  padding: var(--spacing-xl);
   background: rgba(255, 255, 255, 0.46);
   backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
@@ -380,7 +380,7 @@ function openExternal(url: string) {
 .highlights__secondary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 2rem;
+  gap: var(--spacing-xl);
 }
 
 .highlights--sidebar .highlights__secondary {
@@ -395,7 +395,7 @@ function openExternal(url: string) {
   --tilt-y: 0deg;
   --lift: 0px;
   --glow-opacity: 0;
-  padding: 2rem;
+  padding: var(--spacing-xl);
   background: rgba(255, 255, 255, 0.46);
   backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(170%) brightness(1.05);

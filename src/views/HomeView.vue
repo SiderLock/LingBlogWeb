@@ -21,46 +21,34 @@ const store = useAppStore();
 
 // SplashScreen 1小时记忆功能
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
+const SPLASH_COOLDOWN_MS = 60 * 60 * 1000;
 
 function shouldShowSplash(): boolean {
-  // 临时禁用 Splash Screen 以排查遮罩问题
-  return false; 
-  
-  /*
   if (!store.config?.splashEnabled) {
     return false;
   }
-  
+
   try {
     const lastSeenStr = localStorage.getItem(SPLASH_STORAGE_KEY);
     if (!lastSeenStr) {
       return true; // 首次访问
     }
-    
+
     const lastSeen = parseInt(lastSeenStr, 10);
     const now = Date.now();
     const elapsed = now - lastSeen;
-    
-    console.log('[HomeView] Splash cooldown check:', {
-      lastSeen: new Date(lastSeen).toLocaleString(),
-      elapsed: Math.floor(elapsed / 1000 / 60) + ' minutes',
-      shouldShow: elapsed >= SPLASH_COOLDOWN_MS
-    });
-    
+
     return elapsed >= SPLASH_COOLDOWN_MS;
-  } catch (error) {
-    console.error('[HomeView] Error checking splash cooldown:', error);
+  } catch {
     return true; // 出错时显示
   }
-  */
 }
 
 function markSplashSeen() {
   try {
     localStorage.setItem(SPLASH_STORAGE_KEY, Date.now().toString());
-    console.log('[HomeView] Splash marked as seen');
-  } catch (error) {
-    console.error('[HomeView] Error marking splash as seen:', error);
+  } catch {
+    // ignore
   }
 }
 
@@ -271,7 +259,6 @@ function handleNavigate(payload: { slug?: string; route?: string }) {
 }
 
 function handleReveal() {
-  console.log('[HomeView] handleReveal called');
   nextTick(() => {
     if (!contentRef.value) return;
     
@@ -323,9 +310,8 @@ function handleReveal() {
 }
 
 function handleComplete() {
-  console.log('[HomeView] handleComplete called - hiding splash');
   showSplash.value = false;
-  markSplashSeen(); // 记录本次显示时间
+  markSplashSeen();
 }
 
 onMounted(() => {
