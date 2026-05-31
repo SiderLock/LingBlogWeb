@@ -166,7 +166,7 @@ const handleError = () => {
   background: #ef4444;
 }
 
-:global(.dark-mode) .modern-avatar {
+:global([data-theme="dark"]) .modern-avatar {
   background: var(--gray-700);
   color: var(--gray-300);
 }

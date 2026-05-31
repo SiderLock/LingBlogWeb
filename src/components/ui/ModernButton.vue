@@ -229,11 +229,11 @@ const handleClick = (event: MouseEvent) => {
 }
 
 /* Dark mode */
-:global(.dark-mode) .modern-btn--ghost {
+:global([data-theme="dark"]) .modern-btn--ghost {
   border-color: var(--border-color);
 }
 
-:global(.dark-mode) .modern-btn--glass {
+:global([data-theme="dark"]) .modern-btn--glass {
   background: rgba(0, 0, 0, 0.3);
   border-color: rgba(255, 255, 255, 0.1);
 }

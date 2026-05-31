@@ -56,6 +56,7 @@
   --color-border-light: rgba(245, 158, 66, 0.2);
   --color-border-medium: rgba(245, 158, 66, 0.35);
   --color-border-strong: rgba(245, 158, 66, 0.5);
+  --color-border-rgb: 245, 158, 66;
   
   /* 阴影 - 温暖阴影 */
   --color-shadow-light: rgba(245, 158, 66, 0.15);
@@ -131,6 +132,7 @@
   /* ============ 过渡动画 ============ */
   --transition-fast: 0.15s ease;
   --transition-base: 0.25s ease-out;
+  --transition-normal: 0.3s ease-out;
   --transition-slow: 0.45s ease-out;
   --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   
@@ -184,9 +186,14 @@
   
   /* ============ 别名映射 (兼容 ModernCard 等组件) ============ */
   --surface-primary: var(--color-bg-primary);
+  --bg-surface-1: var(--color-bg-primary);
+  --bg-surface-2: var(--color-bg-secondary);
   --text-primary: var(--color-text-primary);
   --text-secondary: var(--color-text-secondary);
   --border-color: var(--color-border-light);
+  --border-light: var(--color-border-light);
+  --glass-blur: 12px;
+  --shadow-glow: 0 0 20px rgba(var(--color-primary-rgb), 0.3);
   --primary-500: var(--color-primary);
   --primary-400: var(--color-primary-light);
   --primary-600: var(--color-primary-dark);
@@ -648,6 +655,7 @@
   --color-border-light: rgba(255, 179, 105, 0.15);
   --color-border-medium: rgba(255, 179, 105, 0.25);
   --color-border-strong: rgba(255, 179, 105, 0.4);
+  --color-border-rgb: 255, 179, 105;
   
   /* 阴影 - 深色阴影 */
   --color-shadow-light: rgba(0, 0, 0, 0.3);

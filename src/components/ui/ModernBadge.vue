@@ -147,7 +147,7 @@ const iconSize = computed(() => {
   color: var(--gray-700);
 }
 
-:global(.dark-mode) .modern-badge--gray {
+:global([data-theme="dark"]) .modern-badge--gray {
   background: var(--gray-700);
   color: var(--gray-200);
 }

@@ -118,7 +118,7 @@ const tooltipStyle = computed(() => ({
   transform: translate(-50%, calc(-100% - 4px)) scale(0.9);
 }
 
-:global(.dark-mode) .modern-tooltip {
+:global([data-theme="dark"]) .modern-tooltip {
   background: rgba(255, 255, 255, 0.95);
   color: var(--gray-900);
 }
