@@ -267,7 +267,7 @@ watch(slug, () => {
 
 <style scoped>
 .blog-detail {
-  max-width: 960px;
+  max-width: var(--container-xl);
   margin: 0 auto;
   padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
   display: grid;

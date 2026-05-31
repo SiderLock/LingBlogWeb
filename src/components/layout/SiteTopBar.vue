@@ -79,8 +79,9 @@ function toggleMobileMenu() {
 
 const navItems = [
   { label: '首页', path: '/' },
-  { label: 'Blog', path: '/blog' },
-  { label: 'Contact Me', path: '/contact' },
+  { label: '博客', path: '/blog' },
+  { label: '时间线', path: '/timeline' },
+  { label: '联系方式', path: '/contact' },
 ];
 
 // 更新选中框位置
@@ -389,14 +390,6 @@ onUnmounted(() => {
 .nav-button--active {
   color: var(--color-primary);
   font-weight: var(--font-weight-bold);
-}
-
-/* Contact Me 按钮特殊样式 */
-.nav-button[aria-label="Contact Me"] :deep(.p-button-label) {
-  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0.5px;
 }
 
 .nav-button :deep(.p-button-label) {
