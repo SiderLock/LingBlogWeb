@@ -112,11 +112,11 @@ onMounted(() => {
   position: fixed;
   inset: 0;
   z-index: -2;
-  background: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(52, 152, 219, 0.15), transparent),
-    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(155, 89, 182, 0.1), transparent),
-    radial-gradient(ellipse 60% 50% at 0% 50%, rgba(46, 204, 113, 0.08), transparent),
-    linear-gradient(135deg, #f5f7fa 0%, #e8eef5 50%, #d4dce8 100%);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(245, 158, 66, 0.15), transparent),
+    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(255, 138, 128, 0.1), transparent),
+    radial-gradient(ellipse 60% 50% at 0% 50%, rgba(206, 147, 216, 0.08), transparent),
+    linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 50%, var(--color-bg-tertiary) 100%);
   background-attachment: fixed;
 }
 
@@ -321,11 +321,11 @@ onMounted(() => {
 
 /* 深色主题适配 */
 .dark-theme .contact-view__background {
-  background: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(52, 152, 219, 0.2), transparent),
-    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(155, 89, 182, 0.15), transparent),
-    radial-gradient(ellipse 60% 50% at 0% 50%, rgba(46, 204, 113, 0.12), transparent),
-    linear-gradient(135deg, #1a1f2e 0%, #252b3d 50%, #2d3548 100%);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(245, 158, 66, 0.2), transparent),
+    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(255, 138, 128, 0.15), transparent),
+    radial-gradient(ellipse 60% 50% at 0% 50%, rgba(206, 147, 216, 0.12), transparent),
+    linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 50%, var(--color-bg-tertiary) 100%);
 }
 
 .dark-theme .method-item {
@@ -333,19 +333,19 @@ onMounted(() => {
 }
 
 .dark-theme .method-item:hover {
-  background: rgba(52, 152, 219, 0.12);
+  background: rgba(245, 158, 66, 0.12);
 }
 
 .dark-theme .method-info strong {
-  color: #e8eaf0;
+  color: var(--color-text-primary);
 }
 
 .dark-theme .method-info span {
-  color: #8a8f9d;
+  color: var(--color-text-secondary);
 }
 
 .dark-theme .info-content p {
-  color: #b8bcc8;
+  color: var(--color-text-secondary);
 }
 
 /* 响应式 */
