@@ -2,7 +2,7 @@
   <transition name="modern-tooltip">
     <div
       v-if="visible"
-      ref="tooltipRef"
+      ref="_tooltipRef"
       class="modern-tooltip"
       :class="`modern-tooltip--${position}`"
       :style="tooltipStyle"
@@ -32,7 +32,9 @@ const props = withDefaults(defineProps<Props>(), {
   y: 0,
 });
 
-const tooltipRef = ref<HTMLElement>();
+const _tooltipRef = ref<HTMLElement>();
+// template ref for tooltip positioning
+void _tooltipRef;
 
 const tooltipStyle = computed(() => ({
   left: `${props.x}px`,
