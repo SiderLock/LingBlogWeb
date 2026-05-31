@@ -20,11 +20,6 @@ const router = createRouter({
       props: true,
     },
     {
-      path: '/contact',
-      name: 'Contact',
-      component: () => import('../views/ContactView.vue'),
-    },
-    {
       path: '/timeline',
       name: 'Timeline',
       component: () => import('../views/TimelineView.vue'),

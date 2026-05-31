@@ -81,7 +81,6 @@ const navItems = [
   { label: '首页', path: '/' },
   { label: '博客', path: '/blog' },
   { label: '时间线', path: '/timeline' },
-  { label: '联系方式', path: '/contact' },
 ];
 
 // 更新选中框位置
