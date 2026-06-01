@@ -177,8 +177,8 @@ function setupPointerEffects() {
     const rect = el.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const rx = (y / rect.height - 0.5) * -8;
-    const ry = (x / rect.width - 0.5) * 10;
+    const rx = (y / rect.height - 0.5) * -4;
+    const ry = (x / rect.width - 0.5) * 5;
     el.style.setProperty('--glow-x', `${x}px`);
     el.style.setProperty('--glow-y', `${y}px`);
     el.style.setProperty('--tilt-x', `${rx}deg`);
@@ -538,7 +538,7 @@ watch(activeBackground, (newBg, oldBg) => {
   background-position: center;
   background-repeat: no-repeat;
   opacity: 1;
-  animation: background-pulse 20s ease-in-out infinite;
+  animation: background-pulse 32s ease-in-out infinite;
   transition: none; /* 移除transition，使用GSAP控制 */
 }
 
@@ -565,10 +565,10 @@ watch(activeBackground, (newBg, oldBg) => {
 
 @keyframes background-pulse {
   0%, 100% {
-    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    background-size: 100% 100%;
   }
   50% {
-    background-size: 120% 120%, 110% 110%, 110% 110%, 100% 100%;
+    background-size: 106% 106%;
   }
 }
 
@@ -577,8 +577,8 @@ watch(activeBackground, (newBg, oldBg) => {
   inset: 0;
   z-index: -998;
   background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(30px) saturate(170%) brightness(1.06);
-  -webkit-backdrop-filter: blur(30px) saturate(170%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(145%) brightness(1.04);
+  -webkit-backdrop-filter: blur(18px) saturate(145%) brightness(1.04);
   pointer-events: none;
 }
 
@@ -592,7 +592,7 @@ watch(activeBackground, (newBg, oldBg) => {
     radial-gradient(circle at 42% 88%, rgba(var(--color-secondary-rgb), 0.14), transparent 58%),
     radial-gradient(circle at 12% 78%, rgba(var(--color-mint-rgb), 0.10), transparent 52%);
   filter: blur(18px) saturate(120%);
-  opacity: 0.85;
+  opacity: 0.58;
   transform-origin: 50% 50%;
   animation: liquid-drift 18s ease-in-out infinite alternate;
 }
@@ -707,7 +707,7 @@ watch(activeBackground, (newBg, oldBg) => {
   --tilt-x: 0deg;
   --tilt-y: 0deg;
   --lift: 0px;
-  --glow-opacity: 0.22;
+  --glow-opacity: 0.16;
   background: rgba(255, 255, 255, 0.52) !important;
   backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
@@ -740,8 +740,8 @@ watch(activeBackground, (newBg, oldBg) => {
 }
 
 .home-view :deep(.card:hover) {
-  --lift: -2px;
-  --glow-opacity: 0.34;
+  --lift: -1px;
+  --glow-opacity: 0.24;
   box-shadow:
     0 18px 50px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.62);

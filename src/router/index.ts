@@ -53,15 +53,13 @@ const router = createRouter({
   },
 });
 
-router.beforeEach((to, _from, next) => {
+router.beforeEach((to) => {
   if (to.meta.requiresAuth) {
     const token = localStorage.getItem('nebula-admin-token');
     if (!token) {
-      next({ name: 'AdminLogin', query: { redirect: to.fullPath } });
-      return;
+      return { name: 'AdminLogin', query: { redirect: to.fullPath } };
     }
   }
-  next();
 });
 
 export default router;

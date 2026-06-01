@@ -154,6 +154,8 @@ function openLink(url: string) {
 
 .profile-banner__contact-btn {
   transition: all var(--transition-smooth);
+  min-height: 40px;
+  padding-inline: var(--spacing-md) !important;
 }
 
 .profile-banner__contact-btn:hover {
@@ -251,6 +253,10 @@ function openLink(url: string) {
 
   .profile-banner__contacts {
     justify-content: center;
+  }
+
+  .profile-banner__contact-btn {
+    min-height: 44px;
   }
 
   .profile-banner__bio {

@@ -729,4 +729,16 @@ onUnmounted(() => {
   }
 }
 
+:global([data-theme="dark"] .site-top-bar .nav-button) {
+  color: #fff8f0 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+
+:global([data-theme="dark"] .site-top-bar .nav-button:hover),
+:global([data-theme="dark"] .site-top-bar .nav-button--active) {
+  background: rgba(255, 179, 105, 0.16) !important;
+  color: var(--color-primary) !important;
+  text-shadow: none !important;
+}
+
 </style>
