@@ -18,6 +18,7 @@ const themeStore = useThemeStore();
 const beijingTime = ref('加载中…');
 const lastSyncTime = ref<string>('');
 const clockTicker = ref<number>();
+const remoteSyncTicker = ref<number>();
 const mobileMenuOpen = ref(false);
 
 // 选中框位置状态
@@ -37,6 +38,14 @@ async function syncRemoteTime() {
   themeStore.setBeijingTime(clock.iso);
 }
 
+function seedLocalClock() {
+  const fallback = dayjs().utcOffset(8);
+  const iso = fallback.format('YYYY-MM-DDTHH:mm:ss.SSSZ');
+  lastSyncTime.value = iso;
+  beijingTime.value = fallback.format('HH:mm:ss');
+  themeStore.setBeijingTime(iso);
+}
+
 function updateLocalClock() {
   if (lastSyncTime.value) {
     // 基于上次同步时间,本地递增
@@ -52,18 +61,21 @@ function updateLocalClock() {
 }
 
 function startTickers() {
-  // 立即同步时间
-  syncRemoteTime();
+  seedLocalClock();
+  void syncRemoteTime();
   
   // 每秒更新本地时钟显示
   clockTicker.value = window.setInterval(updateLocalClock, 1000);
   
   // 每5分钟同步一次远程时间
-  window.setInterval(syncRemoteTime, 5 * 60 * 1000);
+  remoteSyncTicker.value = window.setInterval(() => {
+    void syncRemoteTime();
+  }, 5 * 60 * 1000);
 }
 
 function stopTickers() {
   if (clockTicker.value) clearInterval(clockTicker.value);
+  if (remoteSyncTicker.value) clearInterval(remoteSyncTicker.value);
 }
 
 function navigate(path: string) {
@@ -200,7 +212,9 @@ onUnmounted(() => {
     class="mobile-menu-toggle-fixed"
     text
     @click="toggleMobileMenu"
-    aria-label="Toggle menu"
+    :aria-label="mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单'"
+    :aria-expanded="mobileMenuOpen"
+    aria-controls="mobile-site-nav"
   >
     <template #icon>
       <AppIcon :name="mobileMenuOpen ? 'x' : 'menu'" :size="20" />
@@ -208,7 +222,7 @@ onUnmounted(() => {
   </Button>
   
   <!-- 移动端滑出导航 -->
-  <nav class="mobile-nav" :class="{ 'mobile-menu-open': mobileMenuOpen }">
+  <nav id="mobile-site-nav" class="mobile-nav" :class="{ 'mobile-menu-open': mobileMenuOpen }">
     <Button
       v-for="item in navItems"
       :key="'mobile-' + item.path"
@@ -466,12 +480,17 @@ onUnmounted(() => {
 /* 移动端固定汉堡菜单按钮 - 独立于顶栏 */
 .mobile-menu-toggle-fixed {
   display: none;
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 1100;
+  position: fixed !important;
+  top: calc(1rem + env(safe-area-inset-top)) !important;
+  right: calc(1rem + env(safe-area-inset-right)) !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 1100 !important;
   width: 48px;
   height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 !important;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.75) !important;
   backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;

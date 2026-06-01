@@ -186,14 +186,23 @@
   
   /* ============ 别名映射 (兼容 ModernCard 等组件) ============ */
   --surface-primary: var(--color-bg-primary);
+  --color-surface: var(--color-bg-primary);
+  --color-surface-2: var(--color-bg-secondary);
+  --color-surface-3: var(--color-bg-tertiary);
   --bg-surface-1: var(--color-bg-primary);
   --bg-surface-2: var(--color-bg-secondary);
+  --color-text: var(--color-text-primary);
   --text-primary: var(--color-text-primary);
   --text-secondary: var(--color-text-secondary);
+  --color-border: var(--color-border-light);
   --border-color: var(--color-border-light);
   --border-light: var(--color-border-light);
   --glass-blur: 12px;
+  --shadow-focus: 0 0 0 3px rgba(var(--color-primary-rgb), 0.16);
   --shadow-glow: 0 0 20px rgba(var(--color-primary-rgb), 0.3);
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
   --primary-500: var(--color-primary);
   --primary-400: var(--color-primary-light);
   --primary-600: var(--color-primary-dark);
