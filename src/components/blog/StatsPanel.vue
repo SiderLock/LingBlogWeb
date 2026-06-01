@@ -50,6 +50,7 @@ const stats = computed(() => {
       label: '最近更新',
       value: latestDate,
       unit: '',
+      compact: true,
       color: '#ffa726',
       gradient: 'linear-gradient(135deg, #ffb74d, #ffa726)',
     },
@@ -58,7 +59,7 @@ const stats = computed(() => {
 </script>
 
 <template>
-  <div class="stats-panel">
+  <div class="stats-panel" :class="{ 'stats-panel--compact': posts.length < 4 }">
     <div
       v-for="stat in stats"
       :key="stat.label"
@@ -68,7 +69,7 @@ const stats = computed(() => {
         <AppIcon :name="stat.icon" :size="24" />
       </div>
       <div class="stat-content">
-        <div class="stat-value">
+        <div class="stat-value" :class="{ 'stat-value--compact': stat.compact }">
           {{ stat.value }}{{ stat.unit }}
         </div>
         <div class="stat-label">{{ stat.label }}</div>
@@ -86,6 +87,11 @@ const stats = computed(() => {
   margin-bottom: var(--spacing-2xl);
 }
 
+.stats-panel--compact {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-bottom: var(--spacing-xl);
+}
+
 .stat-card {
   position: relative;
   display: flex;
@@ -94,6 +100,10 @@ const stats = computed(() => {
   padding: var(--spacing-xl);
   overflow: hidden;
   animation: stat-slide-in 0.5s ease-out backwards;
+}
+
+.stats-panel--compact .stat-card {
+  padding: var(--spacing-lg);
 }
 
 .stat-card:nth-child(1) { animation-delay: 0.1s; }
@@ -148,6 +158,12 @@ const stats = computed(() => {
   line-height: 1.2;
   margin-bottom: var(--spacing-xs);
   transition: all var(--transition-base);
+  overflow-wrap: anywhere;
+}
+
+.stat-value--compact {
+  font-size: var(--font-size-2xl);
+  white-space: nowrap;
 }
 
 .stat-label {
@@ -215,6 +231,10 @@ const stats = computed(() => {
 
   .stat-value {
     font-size: var(--font-size-2xl);
+  }
+
+  .stat-value--compact {
+    font-size: var(--font-size-xl);
   }
 }
 
