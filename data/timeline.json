@@ -222,5 +222,13 @@
     "description": "主页标题应用科技感扫描线特效，灵感源自 uiverse.io。红色渐变扫描线上下循环移动，配合模糊光晕和文字裁剪动画。Hover 时扫描速度加快，文字发光增强。流畅的 cubic-bezier 缓动和多层动画叠加，营造赛博朋克视觉风格。",
     "type": "optimization",
     "icon": "zap"
+  },
+  {
+    "id": "29",
+    "date": "2026-06-01",
+    "title": "v2.9.0 - UI/UX 诊断修复",
+    "description": "根据前端全维度诊断完成体验修复：修正移动端导航按钮定位，TimeLine 接入全站顶栏并消除横向溢出，补齐设计令牌别名，优化暗色模式可读性、时钟回退、触控目标与博客统计日期展示。",
+    "type": "optimization",
+    "icon": "sparkles"
   }
 ]

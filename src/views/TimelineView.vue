@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Card from 'primevue/card';
 import Tag from 'primevue/tag';
 import AppIcon from '../components/common/AppIcon.vue';
+import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { api } from '../services/api';
 import { setPageMeta } from '../services/seo';
 import type { TimelineEvent } from '../types/models';
@@ -21,13 +22,21 @@ function animateTimeline() {
   if (!timelineRef.value) return;
 
   const items = timelineRef.value.querySelectorAll('.timeline-item');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const offsetX = isMobile ? 0 : 48;
+
+  if (reducedMotion) {
+    gsap.set(items, { opacity: 1, x: 0 });
+    return;
+  }
   
   items.forEach((item, index) => {
     gsap.fromTo(
       item,
       {
         opacity: 0,
-        x: index % 2 === 0 ? -100 : 100,
+        x: index % 2 === 0 ? -offsetX : offsetX,
       },
       {
         opacity: 1,
@@ -71,6 +80,10 @@ onMounted(() => {
   loadTimeline();
 });
 
+onUnmounted(() => {
+  ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+});
+
 function getTypeColor(type: TimelineEvent['type']): string {
   const colors = {
     milestone: 'danger',
@@ -98,6 +111,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 
 <template>
   <div class="timeline-view">
+    <SiteTopBar />
     <div class="timeline-view__header">
       <div class="timeline-view__hero">
         <div class="timeline-view__icon">
@@ -159,16 +173,17 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 <style scoped>
 .timeline-view {
   min-height: 100vh;
-  padding: var(--spacing-2xl) var(--spacing-xl) var(--spacing-4xl);
+  padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
   background: linear-gradient(180deg, 
     rgba(var(--color-primary-rgb), 0.03) 0%,
     transparent 50%,
     rgba(var(--color-secondary-rgb), 0.03) 100%);
+  overflow-x: hidden;
 }
 
 .timeline-view__header {
   max-width: 800px;
-  margin: 0 auto var(--spacing-4xl);
+  margin: var(--spacing-2xl) auto var(--spacing-2xl);
   text-align: center;
 }
 
@@ -177,7 +192,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   flex-direction: column;
   align-items: center;
   gap: var(--spacing-lg);
-  padding: var(--spacing-3xl) var(--spacing-xl);
+  padding: var(--spacing-2xl) var(--spacing-xl);
 }
 
 .timeline-view__icon {
@@ -236,10 +251,12 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 }
 
 .timeline-container {
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   position: relative;
   padding: var(--spacing-2xl) 0;
+  overflow: visible;
 }
 
 .timeline-line {
@@ -414,13 +431,22 @@ function getTypeLabel(type: TimelineEvent['type']): string {
     padding: var(--spacing-xl) var(--spacing-md) var(--spacing-3xl);
   }
 
+  .timeline-view__header {
+    margin: var(--spacing-lg) auto var(--spacing-xl);
+  }
+
+  .timeline-view__hero {
+    padding: var(--spacing-xl) var(--spacing-md);
+  }
+
   .timeline-line {
     left: 30px;
   }
 
   .timeline-item {
-    grid-template-columns: 60px 1fr;
+    grid-template-columns: 60px minmax(0, 1fr);
     gap: var(--spacing-lg);
+    width: 100%;
   }
 
   .timeline-item__dot {
