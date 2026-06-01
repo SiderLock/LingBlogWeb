@@ -34,7 +34,9 @@ export async function fetchBeijingTime(): Promise<BeijingClock> {
       date: dt.format('YYYY年MM月DD日'),
     };
   } catch (error) {
-    console.warn('[clock]', error);
+    if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      console.warn('[clock]', error);
+    }
   } finally {
     window.clearTimeout(timeoutId);
   }
