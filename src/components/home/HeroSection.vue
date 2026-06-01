@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import { gsap } from 'gsap';
 import { TextPlugin } from 'gsap/TextPlugin';
@@ -37,6 +37,50 @@ const currentSignature = computed(() => {
 });
 
 let signatureTicker: number | undefined;
+let titleAnimationStarted = false;
+
+function setupTitleAnimation() {
+  if (!heroRef.value || titleAnimationStarted) return;
+
+  const welcomeText = heroRef.value.querySelector('.hero__welcome-text') as HTMLElement | null;
+  if (!welcomeText) return;
+
+  const text = props.title || welcomeText.textContent || '';
+  if (!text.trim()) return;
+
+  titleAnimationStarted = true;
+  welcomeText.innerHTML = text
+    .split('')
+    .map((char, i) => `<span class="char" style="--char-index: ${i}">${char}</span>`)
+    .join('');
+
+  const chars = welcomeText.querySelectorAll('.char');
+  if (!chars.length) return;
+
+  gsap.from(chars, {
+    opacity: 0,
+    y: 50,
+    rotateX: -90,
+    scale: 0.5,
+    duration: 0.8,
+    stagger: 0.05,
+    ease: 'back.out(1.7)',
+    delay: 0.2,
+  });
+
+  if (window.innerWidth > 768) {
+    chars.forEach((char, i) => {
+      gsap.to(char, {
+        y: '+=8',
+        duration: 2 + i * 0.1,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 1.5 + i * 0.05,
+      });
+    });
+  }
+}
 
 function startSignatureRotation() {
   if (signatureList.value.length <= 1) return;
@@ -99,27 +143,7 @@ onMounted(() => {
     return;
   }
 
-  // 标题文字逐字动画
-  const welcomeText = heroRef.value.querySelector('.hero__welcome-text');
-  if (welcomeText) {
-    const text = welcomeText.textContent || '';
-    welcomeText.innerHTML = text
-      .split('')
-      .map((char, i) => `<span class="char" style="--char-index: ${i}">${char}</span>`)
-      .join('');
-    
-    // 逐字淡入放大动画
-    gsap.from('.hero__welcome-text .char', {
-      opacity: 0,
-      y: 50,
-      rotateX: -90,
-      scale: 0.5,
-      duration: 0.8,
-      stagger: 0.05,
-      ease: 'back.out(1.7)',
-      delay: 0.2,
-    });
-  }
+  setupTitleAnimation();
 
   // 副标题淡入动画
   const subtitle = heroRef.value.querySelector('.hero__subtitle') as HTMLElement;
@@ -175,30 +199,20 @@ onMounted(() => {
   }
 
   // CTA 按钮动画
-  gsap.from(heroRef.value.querySelector('.hero__cta'), {
-    opacity: 0,
-    scale: 0.8,
-    y: 30,
-    duration: 0.7,
-    ease: 'elastic.out(1, 0.5)',
-    delay: 1.2,
-  });
+  const ctaButton = heroRef.value.querySelector('.hero__cta');
+  if (ctaButton) {
+    gsap.from(ctaButton, {
+      opacity: 0,
+      scale: 0.8,
+      y: 30,
+      duration: 0.7,
+      ease: 'elastic.out(1, 0.5)',
+      delay: 1.2,
+    });
+  }
 
   // 标题文字悬浮效果（桌面端启用完整效果）
   const isDesktop = window.innerWidth > 768;
-  const chars = heroRef.value.querySelectorAll('.hero__welcome-text .char');
-  if (isDesktop) {
-    chars.forEach((char, i) => {
-      gsap.to(char, {
-        y: '+=8',
-        duration: 2 + i * 0.1,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: 1.5 + i * 0.05,
-      });
-    });
-  }
 
   // 鼠标跟随效果（仅桌面端）
   if (isDesktop) {
@@ -328,6 +342,14 @@ onMounted(() => {
 onUnmounted(() => {
   stopSignatureRotation();
 });
+
+watch(
+  () => props.title,
+  async () => {
+    await nextTick();
+    setupTitleAnimation();
+  },
+);
 
 function handleExplore() {
   emit('explore');
