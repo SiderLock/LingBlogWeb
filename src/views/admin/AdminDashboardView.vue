@@ -46,7 +46,6 @@ const configDraft = reactive<SiteConfig>({
   splashEnabled: true,
   homeSignature: '保持热爱，奔赴山海。',
   homeSignatures: ['保持热爱，奔赴山海。', '代码改变世界', '创造属于未来的作品'],
-  weatherCity: '北京',
   backgroundImages: [],
 });
 
@@ -97,7 +96,6 @@ watch(profile, hydrateDrafts);
 
 async function saveConfig() {
   try {
-    console.log('[admin] saving config:', configDraft);
     await appStore.saveConfig(deepClone(configDraft));
     toast.add({ severity: 'success', summary: '已保存', detail: '主页配置已更新', life: 3000 });
   } catch (error: any) {
@@ -109,7 +107,6 @@ async function saveConfig() {
 
 async function saveProfile() {
   try {
-    console.log('[admin] saving profile:', profileDraft);
     await appStore.saveProfile(deepClone(profileDraft));
     toast.add({ severity: 'success', summary: '已保存', detail: '个人信息已更新', life: 3000 });
   } catch (error: any) {
@@ -396,11 +393,6 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
               <label class="form-field">
                 <span class="field-label">按钮文案</span>
                 <InputText v-model="configDraft.heroButtonLabel" placeholder="展开更多" />
-              </label>
-              <label class="form-field">
-                <span class="field-label">天气显示城市</span>
-                <InputText v-model="configDraft.weatherCity" placeholder="北京" />
-                <small class="field-hint">在顶栏显示该城市的天气信息</small>
               </label>
               <label class="form-field full-width">
                 <span class="field-label">底部签名（单条，兼容旧版）</span>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, nextTick } from 'vue';
+import { onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import { fetchBeijingTime } from '../../services/time';
@@ -152,6 +152,10 @@ function isActive(path: string): boolean {
 }
 
 onMounted(() => {
+  if (!appStore.config) {
+    void appStore.bootstrap();
+  }
+
   startTickers();
   
   // 初始化选中框位置
@@ -166,6 +170,17 @@ onMounted(() => {
 onUnmounted(() => {
   stopTickers();
 });
+
+watch(
+  () => route.path,
+  async () => {
+    await nextTick();
+    const activeButton = document.querySelector('.site-top-bar__nav .nav-button--active') as HTMLElement;
+    if (activeButton) {
+      updateIndicator(activeButton);
+    }
+  }
+);
 </script>
 
 <template>
@@ -739,6 +754,33 @@ onUnmounted(() => {
   background: rgba(255, 179, 105, 0.16) !important;
   color: var(--color-primary) !important;
   text-shadow: none !important;
+}
+
+:global([data-theme="dark"] .mobile-menu-toggle-fixed),
+:global(.dark-theme .mobile-menu-toggle-fixed) {
+  background: rgba(26, 22, 18, 0.9) !important;
+  border: 1px solid rgba(255, 179, 105, 0.22) !important;
+  color: #fff8f0 !important;
+}
+
+:global([data-theme="dark"] .mobile-nav),
+:global(.dark-theme .mobile-nav) {
+  background: rgba(26, 22, 18, 0.94) !important;
+  border-left: 1px solid rgba(255, 179, 105, 0.22) !important;
+  box-shadow: -4px 0 40px rgba(0, 0, 0, 0.62), inset 1px 0 0 rgba(255, 255, 255, 0.06) !important;
+  color: #fff8f0 !important;
+}
+
+:global([data-theme="dark"] .mobile-nav .nav-button),
+:global(.dark-theme .mobile-nav .nav-button) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #fff8f0 !important;
+}
+
+:global([data-theme="dark"] .mobile-nav .nav-button--active),
+:global(.dark-theme .mobile-nav .nav-button--active) {
+  background: rgba(255, 179, 105, 0.18) !important;
+  color: var(--color-primary) !important;
 }
 
 </style>

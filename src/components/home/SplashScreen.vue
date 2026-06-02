@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue';
+import { onUnmounted, ref, watch, nextTick } from 'vue';
 import { gsap } from 'gsap';
 import AppIcon from '../common/AppIcon.vue';
 import FeatherLogo from '../common/FeatherLogo.vue';
@@ -17,11 +17,8 @@ const canSkip = ref(false);
 const timeline = ref<gsap.core.Timeline | null>(null);
 
 function playIntroTimeline() {
-  console.log('[SplashScreen] Starting intro timeline...');
   const tl = gsap.timeline({ 
     defaults: { ease: 'power3.out' },
-    onStart: () => console.log('[SplashScreen] Timeline started'),
-    onComplete: () => console.log('[SplashScreen] Timeline onComplete callback fired!')
   });
   timeline.value = tl;
 
@@ -57,7 +54,6 @@ function playIntroTimeline() {
   }, '-=0.6')
   .call(() => {
     // 立即允许跳过
-    console.log('[SplashScreen] Animation started, can skip immediately');
     canSkip.value = true;
   }, [], 0) // 在最开始就允许跳过
   // 等待约7秒后自动退出
@@ -86,9 +82,6 @@ function playIntroTimeline() {
     ease: 'power3.in',
   }, '-=0.5')
   .call(() => emit('reveal'), [], '-=0.4')
-  .call(() => {
-    console.log('[SplashScreen] Reveal event emitted');
-  })
   // 背景光晕扩散消失
   .to('.splash-glow', {
     scale: 2,
@@ -104,25 +97,16 @@ function playIntroTimeline() {
     duration: 0.7,
     ease: 'power2.inOut',
     onComplete: () => {
-      console.log('[SplashScreen] Animation complete! Emitting complete event');
       internalVisible.value = false;
       emit('complete');
-      console.log('[SplashScreen] Complete event emitted');
     },
   }, '-=0.5');
-  
-  console.log('[SplashScreen] Timeline created with duration:', tl.duration());
 }
 
 function handleSkip() {
-  console.log('[SplashScreen] handleSkip called, timeline:', !!timeline.value);
-  
   if (!timeline.value) {
-    console.log('[SplashScreen] Skip blocked - timeline not ready');
     return;
   }
-  
-  console.log('[SplashScreen] Skipping to end immediately...');
   
   // 直接跳到最后并立即完成
   const tl = timeline.value;
@@ -137,18 +121,21 @@ watch(
       canSkip.value = false;
       // 清理旧的时间线
       if (timeline.value) {
-        console.log('[SplashScreen] Killing old timeline');
         timeline.value.kill();
         timeline.value = null;
       }
       // 等待 DOM 更新后再创建时间线
       await nextTick();
-      console.log('[SplashScreen] DOM ready, creating timeline');
       playIntroTimeline();
     }
   },
   { immediate: true },
 );
+
+onUnmounted(() => {
+  timeline.value?.kill();
+  timeline.value = null;
+});
 </script>
 
 <template>

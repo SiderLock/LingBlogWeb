@@ -8,6 +8,7 @@ import type {
   TimelineEvent,
   VisitorsResponse,
 } from '../types/models';
+import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -17,7 +18,7 @@ const client = axios.create({
 });
 
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('nebula-admin-token');
+  const token = getAdminToken();
   if (token) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${token}`;
@@ -80,14 +81,14 @@ export const api = {
   },
   async login(username: string, password: string): Promise<string> {
     const { data } = await client.post<{ token: string }>('/auth/login', { username, password });
-    localStorage.setItem('nebula-admin-token', data.token);
+    setAdminToken(data.token);
     return data.token;
   },
   async logout(): Promise<void> {
     try {
       await client.post('/auth/logout');
     } finally {
-      localStorage.removeItem('nebula-admin-token');
+      clearAdminToken();
     }
   },
   

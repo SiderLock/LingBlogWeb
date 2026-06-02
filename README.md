@@ -41,6 +41,15 @@ npm run preview      # 查看生产构建预览
 ```
 
 管理后台账号不会提交到仓库。首次本地运行前，请创建 `data/admin.json`，或设置 `ADMIN_USERNAME` 与 `ADMIN_PASSWORD` 环境变量后启动服务。
+`data/admin.json` 支持保存 `{ "username": "...", "password": "..." }`，服务会在读取时迁移为哈希口令；生产环境建议直接使用环境变量并妥善保管部署密钥。
+
+常用后台环境变量：
+
+- `SITE_URL`：站点公开访问地址，用于 SEO、RSS 与 Sitemap。
+- `CORS_ORIGIN`：允许访问 API 的前端来源，多个来源用英文逗号分隔；默认允许 `SITE_URL`、`localhost:5173` 与 `127.0.0.1:5173`。
+- `ADMIN_TOKEN_TTL_MS`：后台登录 Token 有效期，默认 8 小时。
+- `TRUST_PROXY=true`：部署在反向代理后方时开启，服务才会信任代理转发的客户端 IP。
+- `ENABLE_GEO_LOOKUP=true`：开启外部 IP 地理位置查询；默认关闭，并仅保存匿名化后的访问 IP。
 
 ## 📂 目录概览
 

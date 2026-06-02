@@ -37,20 +37,32 @@ const currentSignature = computed(() => {
 });
 
 let signatureTicker: number | undefined;
-let titleAnimationStarted = false;
+let signatureStartTimer: number | undefined;
+let animatedTitle = '';
+const cleanupListeners: Array<() => void> = [];
 
 function setupTitleAnimation() {
-  if (!heroRef.value || titleAnimationStarted) return;
+  if (!heroRef.value) return;
 
   const welcomeText = heroRef.value.querySelector('.hero__welcome-text') as HTMLElement | null;
   if (!welcomeText) return;
 
   const text = props.title || welcomeText.textContent || '';
   if (!text.trim()) return;
+  if (animatedTitle === text) return;
 
-  titleAnimationStarted = true;
-  welcomeText.innerHTML = text
-    .split('')
+  animatedTitle = text;
+  gsap.killTweensOf(welcomeText);
+  gsap.killTweensOf(welcomeText.children);
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  if (reducedMotion || isMobile) {
+    welcomeText.textContent = text;
+    return;
+  }
+
+  welcomeText.innerHTML = Array.from(text)
     .map((char, i) => `<span class="char" style="--char-index: ${i}">${char}</span>`)
     .join('');
 
@@ -66,20 +78,21 @@ function setupTitleAnimation() {
     stagger: 0.05,
     ease: 'back.out(1.7)',
     delay: 0.2,
+    onComplete: () => {
+      gsap.set(chars, { clearProps: 'opacity,transform' });
+    },
   });
 
-  if (window.innerWidth > 768) {
-    chars.forEach((char, i) => {
-      gsap.to(char, {
-        y: '+=8',
-        duration: 2 + i * 0.1,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: 1.5 + i * 0.05,
-      });
+  chars.forEach((char, i) => {
+    gsap.to(char, {
+      y: '+=8',
+      duration: 2 + i * 0.1,
+      repeat: -1,
+      yoyo: true,
+      ease: 'sine.inOut',
+      delay: 1.5 + i * 0.05,
     });
-  }
+  });
 }
 
 function startSignatureRotation() {
@@ -136,6 +149,10 @@ function stopSignatureRotation() {
     window.clearInterval(signatureTicker);
     signatureTicker = undefined;
   }
+  if (signatureStartTimer) {
+    window.clearTimeout(signatureStartTimer);
+    signatureStartTimer = undefined;
+  }
 }
 
 onMounted(() => {
@@ -189,7 +206,7 @@ onMounted(() => {
             signatureTextElement.classList.add('typing-complete');
             
             // 延迟3秒再启动签名轮播
-            setTimeout(() => {
+            signatureStartTimer = window.setTimeout(() => {
               startSignatureRotation();
             }, 3000);
           },
@@ -218,7 +235,7 @@ onMounted(() => {
   if (isDesktop) {
     const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
   if (welcomeElement) {
-    welcomeElement.addEventListener('mousemove', (e: Event) => {
+    const handleWelcomeMove = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       const rect = welcomeElement.getBoundingClientRect();
       const x = mouseEvent.clientX - rect.left - rect.width / 2;
@@ -230,15 +247,22 @@ onMounted(() => {
         duration: 0.3,
         ease: 'power2.out',
       });
-    });
+    };
     
-    welcomeElement.addEventListener('mouseleave', () => {
+    const handleWelcomeLeave = () => {
       gsap.to(welcomeElement, {
         rotateY: 0,
         rotateX: 0,
         duration: 0.5,
         ease: 'power2.out',
       });
+    };
+
+    welcomeElement.addEventListener('mousemove', handleWelcomeMove);
+    welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
+    cleanupListeners.push(() => {
+      welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
+      welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
     });
   }
   } // end isDesktop (mouse follow)
@@ -279,7 +303,7 @@ onMounted(() => {
   const signatureIcon = heroRef.value.querySelector('.hero__signature i') as HTMLElement;
   if (signatureIcon) {
     // 点击涟漪效果
-    signatureIcon.addEventListener('click', (e: Event) => {
+    const handleSignatureClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       const ripple = document.createElement('span');
       ripple.className = 'icon-ripple';
@@ -308,10 +332,10 @@ onMounted(() => {
       });
       
       setTimeout(() => ripple.remove(), 600);
-    });
+    };
     
     // 鼠标悬停时的倾斜效果
-    signatureIcon.addEventListener('mousemove', (e: Event) => {
+    const handleSignatureMove = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       const rect = signatureIcon.getBoundingClientRect();
       const x = mouseEvent.clientX - rect.left - rect.width / 2;
@@ -323,15 +347,24 @@ onMounted(() => {
         duration: 0.3,
         ease: 'power2.out',
       });
-    });
+    };
     
-    signatureIcon.addEventListener('mouseleave', () => {
+    const handleSignatureLeave = () => {
       gsap.to(signatureIcon, {
         rotateY: 0,
         rotateX: 0,
         duration: 0.5,
         ease: 'power2.out',
       });
+    };
+
+    signatureIcon.addEventListener('click', handleSignatureClick);
+    signatureIcon.addEventListener('mousemove', handleSignatureMove);
+    signatureIcon.addEventListener('mouseleave', handleSignatureLeave);
+    cleanupListeners.push(() => {
+      signatureIcon.removeEventListener('click', handleSignatureClick);
+      signatureIcon.removeEventListener('mousemove', handleSignatureMove);
+      signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
     });
   }
 
@@ -341,6 +374,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopSignatureRotation();
+  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+  if (heroRef.value) {
+    gsap.killTweensOf(heroRef.value.querySelectorAll('*'));
+  }
 });
 
 watch(

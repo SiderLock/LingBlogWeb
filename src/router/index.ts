@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { getAdminToken } from '../services/adminToken';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -55,7 +56,7 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   if (to.meta.requiresAuth) {
-    const token = localStorage.getItem('nebula-admin-token');
+    const token = getAdminToken();
     if (!token) {
       return { name: 'AdminLogin', query: { redirect: to.fullPath } };
     }

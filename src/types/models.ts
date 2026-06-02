@@ -70,6 +70,7 @@ export interface AppState {
   profile: ProfileInfo | null;
   posts: BlogPostMeta[];
   loading: boolean;
+  bootstrapped: boolean;
   error?: string;
 }
 

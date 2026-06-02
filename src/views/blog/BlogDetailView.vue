@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, nextTick } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import Skeleton from 'primevue/skeleton';
@@ -18,6 +18,7 @@ import xml from 'highlight.js/lib/languages/xml';
 import 'highlight.js/styles/atom-one-dark.css';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
+import ReadingToolbar from '../../components/blog/ReadingToolbar.vue';
 import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
@@ -44,6 +45,7 @@ const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
+let copyButtonCleanup: (() => void) | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -61,6 +63,14 @@ const markdown: MarkdownIt = new MarkdownIt({
     return `<pre class="hljs"><code>${markdown.utils.escapeHtml(str)}</code></pre>`;
   },
 });
+
+const defaultLinkOpen = markdown.renderer.rules.link_open;
+markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  token.attrSet('target', '_blank');
+  token.attrSet('rel', 'noopener noreferrer');
+  return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
+};
 
 const renderedContent = computed(() => {
   if (!post.value) {
@@ -124,6 +134,9 @@ async function loadPost() {
 }
 
 function prepareArticleContent() {
+  copyButtonCleanup?.();
+  copyButtonCleanup = undefined;
+
   const article = document.querySelector<HTMLElement>('.article-content');
   if (!article) {
     tocItems.value = [];
@@ -141,33 +154,38 @@ function prepareArticleContent() {
     };
   });
 
-  const copyButtons = document.querySelectorAll('.copy-code-btn');
-  copyButtons.forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      const button = e.currentTarget as HTMLButtonElement;
-      const code = decodeURIComponent(button.dataset.code || '');
-      try {
-        await navigator.clipboard.writeText(code);
-        toast.add({
-          severity: 'success',
-          summary: '复制成功',
-          detail: '代码已复制到剪贴板',
-          life: 2000,
-        });
-        button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 已复制';
-        setTimeout(() => {
-          button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 复制';
-        }, 2000);
-      } catch (err) {
-        toast.add({
-          severity: 'error',
-          summary: '复制失败',
-          detail: '无法复制到剪贴板',
-          life: 3000,
-        });
-      }
-    });
-  });
+  const handleCopyClick = async (event: Event) => {
+    const target = event.target as Element | null;
+    const button = target?.closest<HTMLButtonElement>('.copy-code-btn');
+    if (!button || !article.contains(button)) {
+      return;
+    }
+
+    const code = decodeURIComponent(button.dataset.code || '');
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.add({
+        severity: 'success',
+        summary: '复制成功',
+        detail: '代码已复制到剪贴板',
+        life: 2000,
+      });
+      button.textContent = '已复制';
+      window.setTimeout(() => {
+        button.textContent = '复制';
+      }, 2000);
+    } catch (err) {
+      toast.add({
+        severity: 'error',
+        summary: '复制失败',
+        detail: '无法复制到剪贴板',
+        life: 3000,
+      });
+    }
+  };
+
+  article.addEventListener('click', handleCopyClick);
+  copyButtonCleanup = () => article.removeEventListener('click', handleCopyClick);
 }
 
 function openPost(slug: string) {
@@ -181,6 +199,10 @@ function goBack() {
 onMounted(() => {
   readingStore.loadSettings();
   loadPost();
+});
+
+onUnmounted(() => {
+  copyButtonCleanup?.();
 });
 
 watch(slug, () => {
@@ -198,6 +220,7 @@ watch(slug, () => {
           <AppIcon name="arrow-left" :size="16" />
         </template>
       </Button>
+      <ReadingToolbar />
 
       <Skeleton v-if="loading" height="260px" :border-radius="'var(--radius-xl)'" />
       <section v-else-if="post" class="blog-detail__article card">
@@ -441,8 +464,8 @@ watch(slug, () => {
 }
 
 .blog-detail__body {
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-relaxed);
+  font-size: var(--reading-font-size, var(--font-size-base));
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
 }
 
 .blog-detail__toc {
@@ -477,7 +500,7 @@ watch(slug, () => {
 }
 
 .blog-detail__body :deep(p) {
-  line-height: 1.85;
+  line-height: var(--reading-line-height, 1.85);
   color: var(--color-text-secondary);
   margin: var(--spacing-lg) 0;
   transition: color var(--transition-fast);
@@ -635,7 +658,7 @@ watch(slug, () => {
 
 .blog-detail__body :deep(li) {
   margin: var(--spacing-sm) 0;
-  line-height: var(--line-height-relaxed);
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
   transition: all var(--transition-fast);
   position: relative;
 }
@@ -781,7 +804,17 @@ watch(slug, () => {
 
 .related-posts__item small {
   color: var(--color-text-secondary);
-  line-height: var(--line-height-relaxed);
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
+}
+
+:global(.reading-mode) .blog-detail__article {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+:global(.reading-mode) .blog-detail__cover,
+:global(.reading-mode) .blog-detail__toc {
+  display: none;
 }
 
 .post-nav__item:hover,

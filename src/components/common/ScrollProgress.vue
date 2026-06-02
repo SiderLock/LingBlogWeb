@@ -2,20 +2,40 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 
 const progress = ref(0);
+let rafId: number | undefined;
 
 function updateProgress() {
   const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+  if (scrollHeight <= 0) {
+    progress.value = 0;
+    return;
+  }
   const scrolled = window.scrollY;
-  progress.value = (scrolled / scrollHeight) * 100;
+  progress.value = Math.min(100, Math.max(0, (scrolled / scrollHeight) * 100));
+}
+
+function requestProgressUpdate() {
+  if (rafId !== undefined) {
+    return;
+  }
+  rafId = window.requestAnimationFrame(() => {
+    rafId = undefined;
+    updateProgress();
+  });
 }
 
 onMounted(() => {
-  window.addEventListener('scroll', updateProgress);
+  window.addEventListener('scroll', requestProgressUpdate, { passive: true });
+  window.addEventListener('resize', requestProgressUpdate);
   updateProgress();
 });
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', updateProgress);
+  window.removeEventListener('scroll', requestProgressUpdate);
+  window.removeEventListener('resize', requestProgressUpdate);
+  if (rafId !== undefined) {
+    window.cancelAnimationFrame(rafId);
+  }
 });
 </script>
 

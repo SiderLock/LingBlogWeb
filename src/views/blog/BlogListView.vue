@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import Fuse from 'fuse.js';
@@ -83,6 +83,28 @@ function openPost(post: BlogPostMeta) {
   router.push({ name: 'BlogDetail', params: { slug: post.slug } });
 }
 
+function syncQueryFilters() {
+  searchTerm.value = typeof route.query.search === 'string' ? route.query.search : '';
+  activeTag.value = typeof route.query.tag === 'string' ? route.query.tag : null;
+}
+
+function setActiveTag(tag: string | null) {
+  activeTag.value = tag;
+  router.replace({
+    name: 'Blog',
+    query: {
+      ...route.query,
+      tag: tag || undefined,
+    },
+  });
+}
+
+function clearFilters() {
+  searchTerm.value = '';
+  activeTag.value = null;
+  router.replace({ name: 'Blog' });
+}
+
 onMounted(async () => {
   setPageMeta({
     title: '博客宇宙',
@@ -91,12 +113,7 @@ onMounted(async () => {
   });
 
   // 从路由查询参数获取搜索词或标签筛选
-  if (route.query.search) {
-    searchTerm.value = route.query.search as string;
-  }
-  if (route.query.tag) {
-    activeTag.value = route.query.tag as string;
-  }
+  syncQueryFilters();
 
   if (!store.posts.length) {
     loading.value = true;
@@ -104,6 +121,13 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+watch(
+  () => route.query,
+  () => {
+    syncQueryFilters();
+  }
+);
 </script>
 
 <template>
@@ -132,14 +156,14 @@ onMounted(async () => {
           <Chip
             label="全部"
             :class="{ active: !activeTag }"
-            @click="activeTag = null"
+            @click="setActiveTag(null)"
           />
           <Chip
             v-for="tag in availableTags"
             :key="tag"
             :label="tag"
             :class="{ active: activeTag === tag }"
-            @click="activeTag = tag"
+            @click="setActiveTag(tag)"
           />
         </div>
       </section>
@@ -185,11 +209,11 @@ onMounted(async () => {
           <p class="empty-state__message">
             {{ searchTerm ? `没有找到包含 "${searchTerm}" 的文章` : '暂无符合条件的文章' }}
           </p>
-          <Button 
+          <Button
             v-if="searchTerm || activeTag"
-            label="清除筛选" 
-            outlined 
-            @click="searchTerm = ''; activeTag = null" 
+            label="清除筛选"
+            outlined
+            @click="clearFilters"
           >
             <template #icon>
               <AppIcon name="x" :size="16" />

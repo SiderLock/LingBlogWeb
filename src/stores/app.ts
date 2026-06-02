@@ -8,6 +8,7 @@ export const useAppStore = defineStore('app', {
     profile: null,
     posts: [],
     loading: false,
+    bootstrapped: false,
     error: undefined,
   }),
   //获取相关内容
@@ -23,7 +24,10 @@ export const useAppStore = defineStore('app', {
     },
   },
   actions: {
-    async bootstrap() {
+    async bootstrap(force = false) {
+      if (this.loading || (this.bootstrapped && !force)) {
+        return;
+      }
       this.loading = true;
       try {
         const [config, profile, posts] = await Promise.all([
@@ -34,6 +38,7 @@ export const useAppStore = defineStore('app', {
         this.config = config;
         this.profile = profile;
         this.posts = posts;
+        this.bootstrapped = true;
         this.error = undefined;
       } catch (error) {
         console.error('[store] bootstrap failed', error);

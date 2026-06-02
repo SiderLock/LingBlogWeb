@@ -69,7 +69,7 @@ function formatDate(input: string) {
 }
 
 function openExternal(url: string) {
-  window.open(url, '_blank', 'noopener');
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 </script>
 
@@ -837,6 +837,55 @@ function openExternal(url: string) {
 :global([data-theme="dark"]) .timeline-empty,
 :global([data-theme="dark"]) .secondary-empty {
   color: rgba(255, 255, 255, 0.6);
+}
+
+:global([data-theme="dark"] .highlights .highlight-card),
+:global(.dark-theme .highlights .highlight-card),
+:global([data-theme="dark"] .highlights .secondary-card),
+:global(.dark-theme .highlights .secondary-card) {
+  background: linear-gradient(135deg, rgba(36, 31, 26, 0.9), rgba(46, 40, 34, 0.88)) !important;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.22) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+:global([data-theme="dark"] .highlights .highlight-card:hover),
+:global(.dark-theme .highlights .highlight-card:hover),
+:global([data-theme="dark"] .highlights .secondary-card:hover),
+:global(.dark-theme .highlights .secondary-card:hover) {
+  background: linear-gradient(135deg, rgba(46, 40, 34, 0.96), rgba(56, 50, 44, 0.94)) !important;
+  border-color: rgba(var(--color-primary-rgb), 0.36) !important;
+}
+
+:global([data-theme="dark"] .highlights .highlight-card__title),
+:global(.dark-theme .highlights .highlight-card__title),
+:global([data-theme="dark"] .highlights .highlight-card__description),
+:global(.dark-theme .highlights .highlight-card__description),
+:global([data-theme="dark"] .highlights .secondary-card__header h3),
+:global(.dark-theme .highlights .secondary-card__header h3),
+:global([data-theme="dark"] .highlights .timeline-item__content h4),
+:global(.dark-theme .highlights .timeline-item__content h4),
+:global([data-theme="dark"] .highlights .link-item__info strong),
+:global(.dark-theme .highlights .link-item__info strong) {
+  color: var(--color-text-primary) !important;
+}
+
+:global([data-theme="dark"] .highlights .highlight-card__summary),
+:global(.dark-theme .highlights .highlight-card__summary),
+:global([data-theme="dark"] .highlights .timeline-item__content p),
+:global(.dark-theme .highlights .timeline-item__content p),
+:global([data-theme="dark"] .highlights .link-item__info small),
+:global(.dark-theme .highlights .link-item__info small),
+:global([data-theme="dark"] .highlights .timeline-empty),
+:global(.dark-theme .highlights .timeline-empty),
+:global([data-theme="dark"] .highlights .secondary-empty),
+:global(.dark-theme .highlights .secondary-empty) {
+  color: var(--color-text-secondary) !important;
+}
+
+:global([data-theme="dark"] .highlights .link-item),
+:global(.dark-theme .highlights .link-item) {
+  background: rgba(26, 22, 18, 0.72) !important;
+  border-color: rgba(var(--color-primary-rgb), 0.2) !important;
 }
 
 </style>

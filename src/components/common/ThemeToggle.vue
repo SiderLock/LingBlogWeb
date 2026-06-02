@@ -16,6 +16,9 @@ const handleToggle = () => {
     <input 
       type="checkbox" 
       :checked="isDark"
+      role="switch"
+      aria-label="切换深色模式"
+      :aria-checked="isDark"
       @change="handleToggle"
     />
     <span class="slider">

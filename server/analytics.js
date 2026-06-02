@@ -13,9 +13,101 @@ const CACHE_DIR = join(DATA_DIR, 'cache');
 const VISITORS_PATH = join(ANALYTICS_DIR, 'visitors.json');
 const STATS_PATH = join(ANALYTICS_DIR, 'stats.json');
 const GEO_CACHE_PATH = join(CACHE_DIR, 'ip-geo.json');
+const ENABLE_GEO_LOOKUP = process.env.ENABLE_GEO_LOOKUP === 'true';
+const TRUST_PROXY = process.env.TRUST_PROXY === 'true';
 
 // IP 地理位置缓存
 let geoCache = {};
+let analyticsWriteQueue = Promise.resolve();
+
+function withAnalyticsLock(action) {
+  const run = analyticsWriteQueue.then(action, action);
+  analyticsWriteQueue = run.catch(() => {});
+  return run;
+}
+
+async function writeJSONAtomic(filePath, data) {
+  const tempPath = `${filePath}.${process.pid}.${nanoid(6)}.tmp`;
+  await fs.writeJSON(tempPath, data, { spaces: 2 });
+  await fs.move(tempPath, filePath, { overwrite: true });
+}
+
+function unknownGeo() {
+  return {
+    country: 'Unknown',
+    region: 'Unknown',
+    city: 'Unknown',
+    latitude: 0,
+    longitude: 0,
+  };
+}
+
+function normalizeIp(ip = 'Unknown') {
+  const value = String(ip).split(',')[0].trim();
+  return value.startsWith('::ffff:') ? value.slice(7) : value;
+}
+
+function isPrivateIp(ip) {
+  const normalized = normalizeIp(ip);
+  if (
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized === '::1' ||
+    normalized.startsWith('192.168.') ||
+    normalized.startsWith('10.')
+  ) {
+    return true;
+  }
+
+  const octets = normalized.split('.').map(Number);
+  return octets.length === 4 && octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31;
+}
+
+function localGeo() {
+  return {
+    country: 'Local',
+    region: 'Local',
+    city: 'Local',
+    latitude: 0,
+    longitude: 0,
+  };
+}
+
+function getRequestIp(req) {
+  if (TRUST_PROXY) {
+    const forwardedIp = req.headers['x-forwarded-for']?.split(',')[0].trim();
+    if (forwardedIp) {
+      return normalizeIp(forwardedIp);
+    }
+    if (req.headers['x-real-ip']) {
+      return normalizeIp(req.headers['x-real-ip']);
+    }
+  }
+
+  return normalizeIp(req.ip || req.socket.remoteAddress || 'Unknown');
+}
+
+function anonymizeIp(ip) {
+  const normalized = normalizeIp(ip);
+  const octets = normalized.split('.');
+  if (octets.length === 4 && octets.every((part) => /^\d+$/.test(part))) {
+    return `${octets[0]}.${octets[1]}.${octets[2]}.0`;
+  }
+
+  const segments = normalized.split(':').filter(Boolean);
+  if (segments.length > 2) {
+    return `${segments.slice(0, 4).join(':')}::`;
+  }
+
+  return normalized;
+}
+
+function redactVisitorRecord(record) {
+  return {
+    ...record,
+    ip: anonymizeIp(record.ip),
+  };
+}
 
 /**
  * 初始化访客统计目录和文件
@@ -25,11 +117,11 @@ export async function initAnalytics() {
   await fs.ensureDir(CACHE_DIR);
   
   if (!(await fs.pathExists(VISITORS_PATH))) {
-    await fs.writeJSON(VISITORS_PATH, { records: [] }, { spaces: 2 });
+    await writeJSONAtomic(VISITORS_PATH, { records: [] });
   }
   
   if (!(await fs.pathExists(STATS_PATH))) {
-    await fs.writeJSON(STATS_PATH, {
+    await writeJSONAtomic(STATS_PATH, {
       lastUpdated: new Date().toISOString(),
       summary: {
         totalVisits: 0,
@@ -39,7 +131,7 @@ export async function initAnalytics() {
       byRegion: {},
       byCountry: {},
       topPages: [],
-    }, { spaces: 2 });
+    });
   }
   
   if (await fs.pathExists(GEO_CACHE_PATH)) {
@@ -51,26 +143,26 @@ export async function initAnalytics() {
  * 获取 IP 地理位置信息（带缓存）
  */
 async function getGeoLocation(ip) {
+  const normalizedIp = normalizeIp(ip);
+
+  if (!ENABLE_GEO_LOOKUP) {
+    return unknownGeo();
+  }
+
   // 本地IP或私有IP直接返回
-  if (ip === '127.0.0.1' || ip === 'localhost' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
-    return {
-      country: 'Local',
-      region: 'Local',
-      city: 'Local',
-      latitude: 0,
-      longitude: 0,
-    };
+  if (isPrivateIp(normalizedIp)) {
+    return localGeo();
   }
   
   // 检查缓存
-  if (geoCache[ip]) {
-    return geoCache[ip];
+  if (geoCache[normalizedIp]) {
+    return geoCache[normalizedIp];
   }
   
   try {
     // 使用免费的 IP 地理位置 API
     // 选项1: ip-api.com (免费，无需密钥，每分钟45次请求)
-    const response = await axios.get(`http://ip-api.com/json/${ip}?fields=status,country,regionName,city,lat,lon,timezone`, {
+    const response = await axios.get(`http://ip-api.com/json/${normalizedIp}?fields=status,country,regionName,city,lat,lon,timezone`, {
       timeout: 5000,
     });
     
@@ -85,8 +177,8 @@ async function getGeoLocation(ip) {
       };
       
       // 保存到缓存
-      geoCache[ip] = geo;
-      await fs.writeJSON(GEO_CACHE_PATH, geoCache, { spaces: 2 });
+      geoCache[normalizedIp] = geo;
+      await writeJSONAtomic(GEO_CACHE_PATH, geoCache);
       
       return geo;
     }
@@ -95,13 +187,7 @@ async function getGeoLocation(ip) {
   }
   
   // 失败时返回默认值
-  return {
-    country: 'Unknown',
-    region: 'Unknown',
-    city: 'Unknown',
-    latitude: 0,
-    longitude: 0,
-  };
+  return unknownGeo();
 }
 
 /**
@@ -109,11 +195,8 @@ async function getGeoLocation(ip) {
  */
 export async function recordVisitor(req) {
   try {
-    // 获取真实IP（考虑代理）
-    const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() 
-              || req.headers['x-real-ip'] 
-              || req.socket.remoteAddress 
-              || req.ip;
+    const ip = getRequestIp(req);
+    const anonymizedIp = anonymizeIp(ip);
     
     // 获取地理位置
     const geo = await getGeoLocation(ip);
@@ -121,29 +204,27 @@ export async function recordVisitor(req) {
     // 创建访客记录
     const visitor = {
       id: nanoid(),
-      ip,
+      ip: anonymizedIp,
       timestamp: new Date().toISOString(),
       userAgent: req.headers['user-agent'] || 'Unknown',
       path: req.path,
       referer: req.headers['referer'] || req.headers['referrer'] || 'Direct',
       geo,
     };
-    
-    // 读取现有记录
-    const data = await fs.readJSON(VISITORS_PATH);
-    data.records.push(visitor);
-    
-    // 只保留最近30天的记录
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    data.records = data.records.filter(r => new Date(r.timestamp) > thirtyDaysAgo);
-    
-    // 保存
-    await fs.writeJSON(VISITORS_PATH, data, { spaces: 2 });
-    
-    // 更新统计数据（异步，不阻塞）
-    updateStats().catch(err => console.error('[Analytics] 更新统计失败:', err));
-    
+
+    await withAnalyticsLock(async () => {
+      const data = await fs.readJSON(VISITORS_PATH).catch(() => ({ records: [] }));
+      data.records.push(visitor);
+
+      // 只保留最近30天的记录
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      data.records = data.records.filter((r) => new Date(r.timestamp) > thirtyDaysAgo);
+
+      await writeJSONAtomic(VISITORS_PATH, data);
+      await updateStats(data.records);
+    });
+
     return visitor;
   } catch (error) {
     console.error('[Analytics] 记录访客失败:', error);
@@ -154,13 +235,13 @@ export async function recordVisitor(req) {
 /**
  * 更新统计数据
  */
-async function updateStats() {
+async function updateStats(existingRecords) {
   try {
-    const data = await fs.readJSON(VISITORS_PATH);
-    const records = data.records || [];
+    const data = existingRecords ? null : await fs.readJSON(VISITORS_PATH);
+    const records = existingRecords || data.records || [];
     
     // 计算统计
-    const uniqueIPs = new Set(records.map(r => r.ip));
+    const uniqueIPs = new Set(records.map((r) => anonymizeIp(r.ip)));
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const last30Days = records.filter(r => new Date(r.timestamp) > thirtyDaysAgo).length;
@@ -202,7 +283,7 @@ async function updateStats() {
       topPages,
     };
     
-    await fs.writeJSON(STATS_PATH, stats, { spaces: 2 });
+    await writeJSONAtomic(STATS_PATH, stats);
   } catch (error) {
     console.error('[Analytics] 更新统计失败:', error);
   }
@@ -224,8 +305,11 @@ export async function getStats() {
  * 获取访客记录（支持分页）
  */
 export async function getVisitors(options = {}) {
+  const fallbackPage = Number(options.page) || 1;
+  const fallbackLimit = Number(options.limit) || 50;
+
   try {
-    const { page = 1, limit = 50, startDate, endDate } = options;
+    const { page = fallbackPage, limit = fallbackLimit, startDate, endDate } = options;
     const data = await fs.readJSON(VISITORS_PATH);
     let records = data.records || [];
     
@@ -243,7 +327,7 @@ export async function getVisitors(options = {}) {
     // 分页
     const start = (page - 1) * limit;
     const end = start + limit;
-    const paginatedRecords = records.slice(start, end);
+    const paginatedRecords = records.slice(start, end).map(redactVisitorRecord);
     
     return {
       records: paginatedRecords,
@@ -254,7 +338,7 @@ export async function getVisitors(options = {}) {
     };
   } catch (error) {
     console.error('[Analytics] 读取访客记录失败:', error);
-    return { records: [], total: 0, page: 1, limit, totalPages: 0 };
+    return { records: [], total: 0, page: fallbackPage, limit: fallbackLimit, totalPages: 0 };
   }
 }
 

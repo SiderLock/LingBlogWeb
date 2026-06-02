@@ -3,10 +3,12 @@ import cors from 'cors';
 import multer from 'multer';
 import { dirname, join, extname } from 'path';
 import { fileURLToPath } from 'url';
+import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import fs from 'fs-extra';
 const {
   ensureDir,
   ensureFile,
+  move,
   pathExists,
   readJSON,
   readFile,
@@ -30,7 +32,12 @@ const ADMIN_PATH = join(DATA_DIR, 'admin.json');
 const TIMELINE_PATH = join(DATA_DIR, 'timeline.json');
 const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:5173').replace(/\/$/, '');
 
-const activeTokens = new Set();
+const TOKEN_TTL_MS = Number(process.env.ADMIN_TOKEN_TTL_MS ?? 1000 * 60 * 60 * 8);
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 8;
+const activeTokens = new Map();
+const loginAttempts = new Map();
+const writeLocks = new Map();
 
 const defaultConfig = {
   siteTitle: 'Nebula Nexus',
@@ -80,6 +87,69 @@ const defaultPosts = [
   },
 ];
 
+async function withFileLock(filePath, action) {
+  const previous = writeLocks.get(filePath) ?? Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  writeLocks.set(filePath, current);
+  await previous;
+  try {
+    return await action();
+  } finally {
+    release();
+    if (writeLocks.get(filePath) === current) {
+      writeLocks.delete(filePath);
+    }
+  }
+}
+
+async function writeJSONAtomic(filePath, data) {
+  return withFileLock(filePath, async () => {
+    await ensureDir(dirname(filePath));
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    await writeJSON(tempPath, data, { spaces: 2 });
+    await move(tempPath, filePath, { overwrite: true });
+  });
+}
+
+async function writeFileAtomic(filePath, data, encoding = 'utf-8') {
+  return withFileLock(filePath, async () => {
+    await ensureDir(dirname(filePath));
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(tempPath, data, encoding);
+    await move(tempPath, filePath, { overwrite: true });
+  });
+}
+
+function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function timingSafeStringEqual(a = '', b = '') {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  if (left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+function verifyAdminPassword(password, admin) {
+  if (admin.passwordHash) {
+    const [salt, storedHash] = String(admin.passwordHash).split(':');
+    if (!salt || !storedHash) {
+      return false;
+    }
+    const candidate = hashPassword(password, salt);
+    return timingSafeStringEqual(candidate, admin.passwordHash);
+  }
+
+  return timingSafeStringEqual(password, admin.password);
+}
+
 function getEnvAdmin() {
   const username = process.env.ADMIN_USERNAME?.trim();
   const password = process.env.ADMIN_PASSWORD;
@@ -88,7 +158,7 @@ function getEnvAdmin() {
     return null;
   }
 
-  return { username, password };
+  return { username, passwordHash: hashPassword(password) };
 }
 
 function stripMarkup(input = '') {
@@ -143,17 +213,17 @@ async function bootstrapStorage() {
   await ensureDir(CONTENT_DIR);
 
   if (!(await pathExists(CONFIG_PATH))) {
-    await writeJSON(CONFIG_PATH, defaultConfig, { spaces: 2 });
+    await writeJSONAtomic(CONFIG_PATH, defaultConfig);
   }
 
   if (!(await pathExists(PROFILE_PATH))) {
-    await writeJSON(PROFILE_PATH, defaultProfile, { spaces: 2 });
+    await writeJSONAtomic(PROFILE_PATH, defaultProfile);
   }
 
   if (!(await pathExists(POSTS_PATH))) {
-    await writeJSON(POSTS_PATH, defaultPosts, { spaces: 2 });
+    await writeJSONAtomic(POSTS_PATH, defaultPosts);
     await ensureFile(join(CONTENT_DIR, `${defaultPosts[0].slug}.md`));
-    await writeFile(
+    await writeFileAtomic(
       join(CONTENT_DIR, `${defaultPosts[0].slug}.md`),
       `# 欢迎来到星云日志\n\n这是一个示例博客，用于展示自动生成的页面布局。你可以在管理后台更新这篇文章或删除它。`,
       'utf-8',
@@ -163,7 +233,7 @@ async function bootstrapStorage() {
   if (!(await pathExists(ADMIN_PATH))) {
     const envAdmin = getEnvAdmin();
     if (envAdmin) {
-      await writeJSON(ADMIN_PATH, envAdmin, { spaces: 2 });
+      await writeJSONAtomic(ADMIN_PATH, envAdmin);
     } else {
       console.warn('Admin credentials are not configured. Create data/admin.json or set ADMIN_USERNAME and ADMIN_PASSWORD.');
     }
@@ -175,7 +245,7 @@ async function readConfig() {
 }
 
 async function writeConfig(data) {
-  return writeJSON(CONFIG_PATH, data, { spaces: 2 });
+  return writeJSONAtomic(CONFIG_PATH, data);
 }
 
 async function readProfile() {
@@ -183,7 +253,7 @@ async function readProfile() {
 }
 
 async function writeProfile(data) {
-  return writeJSON(PROFILE_PATH, data, { spaces: 2 });
+  return writeJSONAtomic(PROFILE_PATH, data);
 }
 
 async function readPosts() {
@@ -191,19 +261,28 @@ async function readPosts() {
 }
 
 async function writePosts(data) {
-  return writeJSON(POSTS_PATH, data, { spaces: 2 });
+  return writeJSONAtomic(POSTS_PATH, data);
 }
 
 async function readTimeline() {
   if (!(await pathExists(TIMELINE_PATH))) {
-    await writeJSON(TIMELINE_PATH, [], { spaces: 2 });
+    await writeJSONAtomic(TIMELINE_PATH, []);
   }
   return readJSON(TIMELINE_PATH);
 }
 
 async function readAdmin() {
   if (await pathExists(ADMIN_PATH)) {
-    return readJSON(ADMIN_PATH);
+    const admin = await readJSON(ADMIN_PATH);
+    if (admin.password && !admin.passwordHash) {
+      const migrated = {
+        username: admin.username,
+        passwordHash: hashPassword(admin.password),
+      };
+      await writeJSONAtomic(ADMIN_PATH, migrated);
+      return migrated;
+    }
+    return admin;
   }
 
   const envAdmin = getEnvAdmin();
@@ -224,20 +303,88 @@ function slugify(input) {
     .replace(/\s+/g, '-');
 }
 
-function requireAuth(req, res, next) {
+function getBearerToken(req) {
   const header = req.headers.authorization;
   if (!header) {
-    return res.status(401).json({ message: '缺少身份令牌' });
+    return null;
   }
-  const [, token] = header.split(' ');
-  if (!token || !activeTokens.has(token)) {
+  const [scheme, token] = header.split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    return null;
+  }
+  return token;
+}
+
+function isAuthenticatedRequest(req) {
+  const token = getBearerToken(req);
+  if (!token) {
+    return false;
+  }
+
+  const expiresAt = activeTokens.get(token);
+  if (!expiresAt) {
+    return false;
+  }
+
+  if (Date.now() > expiresAt) {
+    activeTokens.delete(token);
+    return false;
+  }
+
+  return true;
+}
+
+function requireAuth(req, res, next) {
+  if (!isAuthenticatedRequest(req)) {
     return res.status(401).json({ message: '令牌无效或已过期' });
   }
   return next();
 }
 
+function clientKey(req) {
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function loginRateLimit(req, res, next) {
+  const key = clientKey(req);
+  const now = Date.now();
+  const record = loginAttempts.get(key) ?? { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+
+  if (now > record.resetAt) {
+    record.count = 0;
+    record.resetAt = now + LOGIN_WINDOW_MS;
+  }
+
+  if (record.count >= LOGIN_MAX_ATTEMPTS) {
+    return res.status(429).json({ message: '登录尝试过多，请稍后再试' });
+  }
+
+  record.count += 1;
+  loginAttempts.set(key, record);
+  return next();
+}
+
+function clearLoginAttempts(req) {
+  loginAttempts.delete(clientKey(req));
+}
+
+function asyncHandler(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
 const app = express();
 const PORT = process.env.PORT ?? 4000;
+const defaultCorsOrigins = [SITE_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'];
+const allowedOrigins = (process.env.CORS_ORIGIN ?? defaultCorsOrigins.join(','))
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (process.env.TRUST_PROXY === 'true') {
+  app.set('trust proxy', 1);
+}
 
 // 配置 Multer 图片上传
 // 按日期分类存储：uploads/YYYY/MM/timestamp_randomid.ext
@@ -268,11 +415,21 @@ const upload = multer({
     if (mimeType && extName) {
       return cb(null, true);
     }
-    cb(new Error('只允许上传图片文件 (jpeg, jpg, png, gif, webp)'));
+    const error = new Error('只允许上传图片文件 (jpeg, jpg, png, gif, webp)');
+    error.statusCode = 400;
+    cb(error);
   }
 });
 
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error('Not allowed by CORS'));
+  },
+}));
 app.use(express.json({ limit: '2mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR)); // 静态文件服务
 
@@ -283,7 +440,7 @@ app.get('/api/status', (_req, res) => {
   res.json({ ok: true, version: '1.0.0' });
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', loginRateLimit, asyncHandler(async (req, res) => {
   const { username, password } = req.body ?? {};
   if (!username || !password) {
     return res.status(400).json({ message: '缺少账号或密码' });
@@ -291,9 +448,10 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const admin = await readAdmin();
-    if (username === admin.username && password === admin.password) {
-      const token = nanoid();
-      activeTokens.add(token);
+    if (username === admin.username && verifyAdminPassword(password, admin)) {
+      const token = nanoid(32);
+      activeTokens.set(token, Date.now() + TOKEN_TTL_MS);
+      clearLoginAttempts(req);
       return res.json({ token });
     }
   } catch (error) {
@@ -301,45 +459,45 @@ app.post('/api/auth/login', async (req, res) => {
   }
 
   return res.status(401).json({ message: '账号或密码错误' });
-});
+}));
 
 app.post('/api/auth/logout', (req, res) => {
-  const header = req.headers.authorization;
-  if (header) {
-    const [, token] = header.split(' ');
+  const token = getBearerToken(req);
+  if (token) {
     activeTokens.delete(token);
   }
   res.json({ ok: true });
 });
 
-app.get('/api/config', async (_req, res) => {
+app.get('/api/config', asyncHandler(async (_req, res) => {
   const config = await readConfig();
   res.json(config);
-});
+}));
 
-app.put('/api/config', requireAuth, async (req, res) => {
+app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
   const payload = req.body;
   if (!payload || !Array.isArray(payload.backgroundImages)) {
     return res.status(400).json({ message: '配置格式不正确' });
   }
   await writeConfig(payload);
   res.json(payload);
-});
+}));
 
-app.get('/api/profile', async (_req, res) => {
+app.get('/api/profile', asyncHandler(async (_req, res) => {
   const profile = await readProfile();
   res.json(profile);
-});
+}));
 
-app.put('/api/profile', requireAuth, async (req, res) => {
+app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
   const payload = req.body;
   await writeProfile(payload);
   res.json(payload);
-});
+}));
 
-app.get('/api/posts', async (req, res) => {
+app.get('/api/posts', asyncHandler(async (req, res) => {
   const { search } = req.query;
-  let posts = await Promise.all((await readPosts()).map((post) => enrichPostMeta(post, { includeSearchText: true })));
+  const sourcePosts = (await readPosts()).filter((post) => post.published || isAuthenticatedRequest(req));
+  let posts = await Promise.all(sourcePosts.map((post) => enrichPostMeta(post, { includeSearchText: true })));
   posts = posts.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   if (search) {
     const term = String(search).toLowerCase();
@@ -352,41 +510,40 @@ app.get('/api/posts', async (req, res) => {
     );
   }
   res.json(posts);
-});
+}));
 
-app.get('/api/posts/:slug', async (req, res) => {
+app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
   const { slug } = req.params;
   const posts = await readPosts();
   const post = posts.find((item) => item.slug === slug);
-  if (!post) {
+  if (!post || (!post.published && !isAuthenticatedRequest(req))) {
     return res.status(404).json({ message: '未找到文章' });
   }
   const content = await readPostContent(slug);
   const enriched = await enrichPostMeta(post);
   res.json({ ...enriched, content });
-});
+}));
 
-app.get('/api/timeline', async (_req, res) => {
+app.get('/api/timeline', asyncHandler(async (_req, res) => {
   const events = await readTimeline();
   res.json(events);
-});
+}));
 
-app.put('/api/timeline', requireAuth, async (req, res) => {
+app.put('/api/timeline', requireAuth, asyncHandler(async (req, res) => {
   const events = req.body;
   if (!Array.isArray(events)) {
     return res.status(400).json({ message: 'Timeline 格式不正确' });
   }
-  await writeJSON(TIMELINE_PATH, events, { spaces: 2 });
+  await writeJSONAtomic(TIMELINE_PATH, events);
   res.json(events);
-});
+}));
 
-app.get('/sitemap.xml', async (_req, res) => {
+app.get('/sitemap.xml', asyncHandler(async (_req, res) => {
   const posts = (await readPosts()).filter((post) => post.published);
   const urls = [
     { loc: `${SITE_URL}/`, priority: '1.0' },
     { loc: `${SITE_URL}/blog`, priority: '0.9' },
     { loc: `${SITE_URL}/timeline`, priority: '0.7' },
-    { loc: `${SITE_URL}/contact`, priority: '0.6' },
     ...posts.map((post) => ({
       loc: `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`,
       lastmod: post.updatedAt ?? post.createdAt,
@@ -402,9 +559,9 @@ app.get('/sitemap.xml', async (_req, res) => {
     .join('\n')}\n</urlset>\n`;
 
   res.type('application/xml').send(xml);
-});
+}));
 
-app.get('/rss.xml', async (_req, res) => {
+app.get('/rss.xml', asyncHandler(async (_req, res) => {
   const config = await readConfig().catch(() => defaultConfig);
   const posts = (await readPosts())
     .filter((post) => post.published)
@@ -422,9 +579,9 @@ app.get('/rss.xml', async (_req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>${escapeXml(config.siteTitle)}</title>\n    <link>${escapeXml(SITE_URL)}</link>\n    <description>${escapeXml(config.heroSubtitle)}</description>\n${items.join('\n')}\n  </channel>\n</rss>\n`;
 
   res.type('application/rss+xml').send(xml);
-});
+}));
 
-app.post('/api/posts', requireAuth, async (req, res) => {
+app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
   const payload = req.body;
   if (!payload?.title) {
     return res.status(400).json({ message: '标题不能为空' });
@@ -435,6 +592,9 @@ app.post('/api/posts', requireAuth, async (req, res) => {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); // YYYY-MM-DDTHH-MM-SS
   const randomId = nanoid(8); // 8位随机ID
   const slug = payload.slug ? slugify(payload.slug) : `${timestamp}_${randomId}`;
+  if (!slug) {
+    return res.status(400).json({ message: 'slug 不能为空' });
+  }
   
   if (posts.some((post) => post.slug === slug)) {
     return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
@@ -452,11 +612,11 @@ app.post('/api/posts', requireAuth, async (req, res) => {
   };
   posts.push(meta);
   await writePosts(posts);
-  await writeFile(join(CONTENT_DIR, `${slug}.md`), payload.content ?? '', 'utf-8');
+  await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), payload.content ?? '', 'utf-8');
   res.status(201).json(meta);
-});
+}));
 
-app.put('/api/posts/:slug', requireAuth, async (req, res) => {
+app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   const { slug } = req.params;
   const payload = req.body;
   const posts = await readPosts();
@@ -466,6 +626,12 @@ app.put('/api/posts/:slug', requireAuth, async (req, res) => {
   }
   const current = posts[index];
   const newSlug = payload.slug ? slugify(payload.slug) : slug;
+  if (!newSlug) {
+    return res.status(400).json({ message: 'slug 不能为空' });
+  }
+  if (newSlug !== slug && posts.some((post) => post.slug === newSlug)) {
+    return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
+  }
   const updated = {
     ...current,
     ...payload,
@@ -478,16 +644,16 @@ app.put('/api/posts/:slug', requireAuth, async (req, res) => {
   const oldPath = join(CONTENT_DIR, `${slug}.md`);
   const newPath = join(CONTENT_DIR, `${newSlug}.md`);
   if (payload.content !== undefined) {
-    await writeFile(newPath, payload.content, 'utf-8');
+    await writeFileAtomic(newPath, payload.content, 'utf-8');
   } else if (newSlug !== slug) {
     const existingContent = await readFile(oldPath, 'utf-8').catch(() => '');
-    await writeFile(newPath, existingContent, 'utf-8');
+    await writeFileAtomic(newPath, existingContent, 'utf-8');
   }
   if (newSlug !== slug && (await pathExists(oldPath))) {
     await remove(oldPath);
   }
   res.json(updated);
-});
+}));
 
 // ========== 图片上传 API ==========
 app.post('/api/upload', requireAuth, upload.single('image'), (req, res) => {
@@ -510,7 +676,7 @@ app.post('/api/upload', requireAuth, upload.single('image'), (req, res) => {
   });
 });
 
-app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
+app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   const { slug } = req.params;
   const posts = await readPosts();
   const filtered = posts.filter((post) => post.slug !== slug);
@@ -523,23 +689,43 @@ app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
     await remove(filePath);
   }
   res.json({ ok: true });
-});
+}));
 
 // ========== 访客统计 API ==========
-app.get('/api/analytics/stats', requireAuth, async (_req, res) => {
+app.get('/api/analytics/stats', requireAuth, asyncHandler(async (_req, res) => {
   const stats = await getStats();
   res.json(stats || {});
-});
+}));
 
-app.get('/api/analytics/visitors', requireAuth, async (req, res) => {
+app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) => {
   const { page = 1, limit = 50, startDate, endDate } = req.query;
+  const pageNumber = Math.max(1, Number.parseInt(String(page), 10) || 1);
+  const limitNumber = Math.min(200, Math.max(1, Number.parseInt(String(limit), 10) || 50));
   const result = await getVisitors({
-    page: parseInt(page),
-    limit: parseInt(limit),
+    page: pageNumber,
+    limit: limitNumber,
     startDate,
     endDate,
   });
   res.json(result);
+}));
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  const message = error.message === 'Not allowed by CORS'
+    ? '跨域来源未被允许'
+    : error.message || '服务器内部错误';
+  const statusCode = error.statusCode ?? error.status ?? (error.message === 'Not allowed by CORS' ? 403 : 500);
+
+  if (statusCode >= 500) {
+    console.error('[API] 请求处理失败:', error);
+  }
+
+  res.status(statusCode).json({ message });
 });
 
 // 初始化并启动服务器

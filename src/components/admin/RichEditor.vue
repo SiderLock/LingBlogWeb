@@ -4,6 +4,7 @@ import { QuillEditor } from '@vueup/vue-quill';
 import type Quill from 'quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import axios from 'axios';
+import { getAdminToken } from '../../services/adminToken';
 
 interface Props {
   modelValue: string;
@@ -65,7 +66,7 @@ function imageHandler(this: Quill) {
       formData.append('image', file);
 
       // 获取token
-      const token = localStorage.getItem('nebula-admin-token');
+      const token = getAdminToken();
       
       // 上传图片
       const response = await axios.post(`${apiBaseUrl}/upload`, formData, {

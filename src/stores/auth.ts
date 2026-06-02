@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { api } from '../services/api';
+import { getAdminToken } from '../services/adminToken';
 //管理后台验证服务
 interface AuthState {
   token: string | null;
@@ -9,7 +10,7 @@ interface AuthState {
 //存储管理账户及验证
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
-    token: localStorage.getItem('nebula-admin-token'),
+    token: getAdminToken(),
     loading: false,
     error: undefined,
   }),
