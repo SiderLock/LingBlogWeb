@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Card from 'primevue/card';
@@ -17,6 +17,15 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 
 const timelineRef = ref<HTMLElement | null>(null);
+let timelineAnimationContext: gsap.Context | undefined;
+
+const sortedEvents = computed(() => {
+  return [...events.value].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+});
+
+const latestEvent = computed(() => sortedEvents.value[0] ?? null);
+const milestoneCount = computed(() => events.value.filter((event) => event.type === 'milestone' || event.type === 'launch').length);
+const typeCount = computed(() => new Set(events.value.map((event) => event.type)).size);
 
 function animateTimeline() {
   if (!timelineRef.value) return;
@@ -30,28 +39,31 @@ function animateTimeline() {
     gsap.set(items, { opacity: 1, x: 0 });
     return;
   }
-  
-  items.forEach((item, index) => {
-    gsap.fromTo(
-      item,
-      {
-        opacity: 0,
-        x: index % 2 === 0 ? -offsetX : offsetX,
-      },
-      {
-        opacity: 1,
-        x: 0,
-        duration: 0.8,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: item,
-          start: 'top 80%',
-          end: 'top 20%',
-          toggleActions: 'play none none reverse',
+
+  timelineAnimationContext?.revert();
+  timelineAnimationContext = gsap.context(() => {
+    items.forEach((item, index) => {
+      gsap.fromTo(
+        item,
+        {
+          opacity: 0,
+          x: index % 2 === 0 ? -offsetX : offsetX,
         },
-      }
-    );
-  });
+        {
+          opacity: 1,
+          x: 0,
+          duration: 0.8,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: item,
+            start: 'top 82%',
+            end: 'top 18%',
+            toggleActions: 'play none none reverse',
+          },
+        },
+      );
+    });
+  }, timelineRef.value);
 }
 
 async function loadTimeline() {
@@ -73,7 +85,7 @@ async function loadTimeline() {
 
 onMounted(() => {
   setPageMeta({
-    title: 'WebSite TimeLine',
+    title: '网站编年史',
     description: '记录翎巡个人主页从 Demo 到上线和持续优化的开发里程碑。',
     type: 'website',
   });
@@ -81,7 +93,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+  timelineAnimationContext?.revert();
+  timelineAnimationContext = undefined;
 });
 
 function getTypeColor(type: TimelineEvent['type']): string {
@@ -107,6 +120,11 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   };
   return labels[type];
 }
+
+function getEventDateTime(input: string): string {
+  const parsed = new Date(input);
+  return Number.isNaN(parsed.getTime()) ? input : parsed.toISOString();
+}
 </script>
 
 <template>
@@ -117,19 +135,33 @@ function getTypeLabel(type: TimelineEvent['type']): string {
         <div class="timeline-view__icon">
           <AppIcon name="history" :size="48" />
         </div>
-        <h1 class="timeline-view__title">WebSite TimeLine</h1>
-        <p class="timeline-view__subtitle">记录开发时刻的点点滴滴</p>
+        <h1 class="timeline-view__title">网站编年史</h1>
+        <p class="timeline-view__subtitle">把每次上线、修复和体验打磨，整理成一条可回看的成长轨迹。</p>
+        <dl class="timeline-view__stats">
+          <div>
+            <dt>{{ events.length }}</dt>
+            <dd>记录节点</dd>
+          </div>
+          <div>
+            <dt>{{ milestoneCount }}</dt>
+            <dd>发布里程碑</dd>
+          </div>
+          <div>
+            <dt>{{ typeCount }}</dt>
+            <dd>事件类型</dd>
+          </div>
+        </dl>
       </div>
     </div>
 
     <p v-if="error" class="timeline-view__error">{{ error }}</p>
-    <p v-else-if="loading" class="timeline-view__loading">正在加载编年史...</p>
+    <p v-else-if="loading" class="timeline-view__loading" aria-live="polite">正在加载编年史...</p>
 
-    <div v-else ref="timelineRef" class="timeline-container">
+    <div v-else-if="sortedEvents.length" ref="timelineRef" class="timeline-container" aria-label="网站发展时间线">
       <div class="timeline-line"></div>
       
       <div
-        v-for="(event, index) in events"
+        v-for="(event, index) in sortedEvents"
         :key="event.id"
         class="timeline-item"
         :class="{ 'timeline-item--right': index % 2 === 1 }"
@@ -142,7 +174,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
           <template #header>
             <div class="timeline-item__header">
               <Tag :severity="getTypeColor(event.type)" :value="getTypeLabel(event.type)" />
-              <span class="timeline-item__date">{{ event.date }}</span>
+              <time class="timeline-item__date" :datetime="getEventDateTime(event.date)">{{ event.date }}</time>
             </div>
           </template>
           
@@ -156,11 +188,15 @@ function getTypeLabel(type: TimelineEvent['type']): string {
         </Card>
       </div>
     </div>
+    <div v-else class="timeline-view__empty">
+      <AppIcon name="history" :size="32" />
+      <p>还没有编年史记录。</p>
+    </div>
 
     <div class="timeline-view__footer">
       <div class="timeline-view__continue">
         <AppIcon name="arrow-down" :size="24" />
-        <p>未完待续...</p>
+        <p>{{ latestEvent ? '新的变化还会继续写进这里' : '未完待续...' }}</p>
       </div>
       <div class="timeline-view__ai-credit">
         <AppIcon name="sparkles" :size="16" />
@@ -183,7 +219,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 
 .timeline-view__header {
   max-width: 800px;
-  margin: var(--spacing-2xl) auto var(--spacing-2xl);
+  margin: var(--spacing-2xl) auto var(--spacing-xl);
   text-align: center;
 }
 
@@ -219,7 +255,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 
 .timeline-view__title {
   margin: 0;
-  font-size: clamp(2rem, 5vw, 3rem);
+  font-size: clamp(2rem, 5vw, 3.25rem);
   font-weight: var(--font-weight-bold);
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   -webkit-background-clip: text;
@@ -229,13 +265,49 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 
 .timeline-view__subtitle {
   margin: 0;
+  max-width: 620px;
   font-size: var(--font-size-lg);
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-relaxed);
+}
+
+.timeline-view__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-md);
+  width: min(100%, 560px);
+  margin: var(--spacing-md) 0 0;
+}
+
+.timeline-view__stats div {
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.timeline-view__stats dt {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+  font-weight: var(--font-weight-extrabold);
+  color: var(--color-primary);
+}
+
+.timeline-view__stats dd {
+  margin: var(--spacing-xs) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .timeline-view__loading,
-.timeline-view__error {
+.timeline-view__error,
+.timeline-view__empty {
   max-width: 800px;
   margin: 0 auto var(--spacing-2xl);
   padding: var(--spacing-xl);
@@ -250,20 +322,30 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   color: var(--color-danger);
 }
 
+.timeline-view__empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-md);
+}
+
+.timeline-view__empty p {
+  margin: 0;
+}
+
 .timeline-container {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   position: relative;
-  padding: var(--spacing-2xl) 0;
+  padding: var(--spacing-xl) 0;
   overflow: visible;
 }
 
 .timeline-line {
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
+  top: calc(var(--spacing-xl) + 30px);
+  bottom: calc(var(--spacing-xl) + 30px);
   width: 4px;
   background: linear-gradient(180deg,
     transparent 0%,
@@ -279,7 +361,11 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   display: grid;
   grid-template-columns: 1fr 60px 1fr;
   gap: var(--spacing-xl);
-  margin-bottom: var(--spacing-3xl);
+  margin-bottom: var(--spacing-2xl);
+}
+
+.timeline-item:last-child {
+  margin-bottom: 0;
 }
 
 .timeline-item__dot {
@@ -314,6 +400,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 
 .timeline-item__card {
   grid-column: 1;
+  min-width: 0;
   transition: all var(--transition-normal);
 }
 
@@ -330,6 +417,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--spacing-md);
   padding: var(--spacing-xl) var(--spacing-2xl);
   background: var(--color-surface-2);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -340,6 +428,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-tertiary);
   font-family: 'SF Mono', monospace;
+  white-space: nowrap;
 }
 
 .timeline-item__title {
@@ -348,7 +437,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
-  text-align: center;
+  text-align: left;
 }
 
 .timeline-item__description {
@@ -357,7 +446,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   font-size: var(--font-size-base);
   line-height: var(--line-height-relaxed);
   color: var(--color-text-secondary);
-  text-align: center;
+  text-align: left;
 }
 
 .timeline-view__footer {
@@ -428,31 +517,74 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 /* 响应式 */
 @media (max-width: 768px) {
   .timeline-view {
-    padding: var(--spacing-xl) var(--spacing-md) var(--spacing-3xl);
+    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-3xl);
   }
 
   .timeline-view__header {
-    margin: var(--spacing-lg) auto var(--spacing-xl);
+    margin: var(--spacing-md) auto var(--spacing-lg);
   }
 
   .timeline-view__hero {
-    padding: var(--spacing-xl) var(--spacing-md);
+    gap: var(--spacing-md);
+    padding: var(--spacing-lg) var(--spacing-sm);
+  }
+
+  .timeline-view__icon {
+    width: 64px;
+    height: 64px;
+    animation: none;
+  }
+
+  .timeline-view__title {
+    font-size: var(--font-size-3xl);
+  }
+
+  .timeline-view__subtitle {
+    font-size: var(--font-size-base);
+  }
+
+  .timeline-view__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-sm);
+  }
+
+  .timeline-view__stats div {
+    padding: var(--spacing-sm);
+    border-radius: var(--radius-md);
+  }
+
+  .timeline-view__stats dt {
+    font-size: var(--font-size-xl);
+  }
+
+  .timeline-view__stats dd {
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+
+  .timeline-container {
+    padding: var(--spacing-md) 0 0;
   }
 
   .timeline-line {
-    left: 30px;
+    left: 22px;
+    top: calc(var(--spacing-md) + 24px);
+    bottom: 24px;
+    width: 3px;
   }
 
   .timeline-item {
-    grid-template-columns: 60px minmax(0, 1fr);
-    gap: var(--spacing-lg);
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--spacing-md);
     width: 100%;
+    margin-bottom: var(--spacing-xl);
   }
 
   .timeline-item__dot {
     grid-column: 1;
-    width: 50px;
-    height: 50px;
+    width: 44px;
+    height: 44px;
+    border-width: 3px;
   }
 
   .timeline-item__card {
@@ -464,17 +596,29 @@ function getTypeLabel(type: TimelineEvent['type']): string {
   }
 
   .timeline-item__header {
-    padding: var(--spacing-md) var(--spacing-lg);
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
   }
 
   .timeline-item__title {
-    padding: 0 var(--spacing-lg);
+    padding: 0 var(--spacing-md);
     font-size: var(--font-size-lg);
   }
 
   .timeline-item__description {
-    padding: 0 var(--spacing-lg) var(--spacing-md);
+    padding: 0 var(--spacing-md) var(--spacing-md);
     font-size: var(--font-size-sm);
+  }
+
+  .timeline-view__footer {
+    margin-top: var(--spacing-2xl);
+  }
+
+  .timeline-view__continue {
+    padding: var(--spacing-xl) var(--spacing-md);
+    animation: none;
   }
 
   .timeline-view__ai-credit {
@@ -483,6 +627,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 }
 
 /* 深色主题适配 */
+[data-theme="dark"] .timeline-view,
 .dark-theme .timeline-view {
   background: linear-gradient(180deg, 
     rgba(var(--color-primary-rgb), 0.05) 0%,
@@ -490,11 +635,32 @@ function getTypeLabel(type: TimelineEvent['type']): string {
     rgba(var(--color-secondary-rgb), 0.05) 100%);
 }
 
-.dark-theme .timeline-item__header {
-  background: rgba(30, 35, 45, 0.8);
+[data-theme="dark"] .timeline-view__stats div,
+.dark-theme .timeline-view__stats div,
+[data-theme="dark"] .timeline-view__loading,
+.dark-theme .timeline-view__loading,
+[data-theme="dark"] .timeline-view__error,
+.dark-theme .timeline-view__error,
+[data-theme="dark"] .timeline-view__empty,
+.dark-theme .timeline-view__empty {
+  background: rgba(36, 31, 26, 0.72);
+  border-color: rgba(var(--color-primary-rgb), 0.18);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32);
 }
 
+[data-theme="dark"] .timeline-item__header,
+.dark-theme .timeline-item__header {
+  background: rgba(36, 31, 26, 0.82);
+  border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.14);
+}
+
+[data-theme="dark"] .timeline-item__dot,
 .dark-theme .timeline-item__dot {
   border-color: rgba(20, 25, 30, 0.9);
+}
+
+[data-theme="dark"] .timeline-line,
+.dark-theme .timeline-line {
+  box-shadow: 0 0 20px rgba(var(--color-primary-rgb), 0.22);
 }
 </style>
