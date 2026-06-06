@@ -57,14 +57,15 @@ function animateTimeline() {
   const items = timelineRef.value.querySelectorAll('.timeline-item');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const offsetX = isMobile ? 0 : 48;
+  const offsetX = 32;
 
-  if (reducedMotion) {
-    gsap.set(items, { opacity: 1, x: 0 });
+  timelineAnimationContext?.revert();
+
+  if (reducedMotion || isMobile) {
+    gsap.set(items, { opacity: 1, x: 0, clearProps: 'transform,opacity' });
     return;
   }
 
-  timelineAnimationContext?.revert();
   timelineAnimationContext = gsap.context(() => {
     items.forEach((item, index) => {
       gsap.fromTo(
@@ -76,13 +77,14 @@ function animateTimeline() {
         {
           opacity: 1,
           x: 0,
-          duration: 0.8,
+          duration: 0.45,
           ease: 'power2.out',
+          clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: item,
             start: 'top 82%',
             end: 'top 18%',
-            toggleActions: 'play none none reverse',
+            toggleActions: 'play none none none',
           },
         },
       );
@@ -466,8 +468,8 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-item:hover .timeline-item__dot {
-  transform: scale(1.15);
-  box-shadow: 0 8px 24px rgba(var(--color-primary-rgb), 0.6);
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgba(var(--color-primary-rgb), 0.45);
 }
 
 .timeline-item__card {
@@ -481,7 +483,7 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-item__card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-xl);
 }
 
@@ -534,7 +536,6 @@ function getEventDateTime(input: string): string {
   gap: var(--spacing-md);
   padding: var(--spacing-2xl);
   color: var(--color-text-tertiary);
-  animation: pulse 2s ease-in-out infinite;
 }
 
 @keyframes pulse {
@@ -572,7 +573,6 @@ function getEventDateTime(input: string): string {
 
 .timeline-view__ai-credit i {
   font-size: 0.875rem;
-  animation: sparkle 2s ease-in-out infinite;
 }
 
 @keyframes sparkle {
@@ -620,17 +620,17 @@ function getEventDateTime(input: string): string {
   }
 
   .timeline-view__filters {
-    justify-content: flex-start;
-    overflow-x: auto;
+    justify-content: center;
+    overflow-x: visible;
     width: 100%;
-    padding-bottom: var(--spacing-xs);
-    flex-wrap: nowrap;
+    padding-bottom: 0;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
   }
 
   .timeline-filter {
-    flex: 0 0 auto;
-    min-height: 40px;
-    padding-inline: var(--spacing-md);
+    min-height: 36px;
+    padding-inline: var(--spacing-sm);
   }
 
   .timeline-view__stats div {

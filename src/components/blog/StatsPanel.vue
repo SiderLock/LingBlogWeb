@@ -99,27 +99,10 @@ const stats = computed(() => {
   gap: var(--spacing-lg);
   padding: var(--spacing-xl);
   overflow: hidden;
-  animation: stat-slide-in 0.5s ease-out backwards;
 }
 
 .stats-panel--compact .stat-card {
   padding: var(--spacing-lg);
-}
-
-.stat-card:nth-child(1) { animation-delay: 0.1s; }
-.stat-card:nth-child(2) { animation-delay: 0.2s; }
-.stat-card:nth-child(3) { animation-delay: 0.3s; }
-.stat-card:nth-child(4) { animation-delay: 0.4s; }
-
-@keyframes stat-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .stat-icon {
@@ -133,7 +116,7 @@ const stats = computed(() => {
   font-size: 1.5rem;
   flex-shrink: 0;
   box-shadow: var(--shadow-md);
-  transition: all var(--transition-smooth);
+  transition: box-shadow var(--transition-base), transform var(--transition-base);
 }
 
 .stat-icon i {
@@ -142,7 +125,7 @@ const stats = computed(() => {
 }
 
 .stat-card:hover .stat-icon {
-  transform: rotate(5deg) scale(1.1);
+  transform: scale(1.04);
   box-shadow: var(--shadow-lg);
 }
 
@@ -185,16 +168,14 @@ const stats = computed(() => {
 }
 
 .stat-card:hover .stat-decoration {
-  transform: scale(1.5);
   opacity: 0.5;
 }
 
 .stat-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .stat-card:hover .stat-value {
-  transform: scale(1.05);
   color: var(--color-primary);
 }
 

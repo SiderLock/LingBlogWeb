@@ -39,6 +39,14 @@ let signatureStartTimer: number | undefined;
 let animatedTitle = '';
 const cleanupListeners: Array<() => void> = [];
 
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function isMobileViewport() {
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+
 function setupTitleAnimation() {
   if (!heroRef.value) return;
 
@@ -53,8 +61,8 @@ function setupTitleAnimation() {
   gsap.killTweensOf(welcomeText);
   gsap.killTweensOf(welcomeText.children);
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const reducedMotion = prefersReducedMotion();
+  const isMobile = isMobileViewport();
   if (reducedMotion || isMobile) {
     welcomeText.textContent = text;
     return;
@@ -99,17 +107,20 @@ onMounted(() => {
     return;
   }
 
+  const reducedMotion = prefersReducedMotion();
+  const isMobile = isMobileViewport();
   setupTitleAnimation();
 
   // 副标题淡入动画
   const subtitle = heroRef.value.querySelector('.hero__subtitle') as HTMLElement;
-  if (subtitle) {
+  if (subtitle && !reducedMotion && !isMobile) {
     gsap.from(subtitle, {
       opacity: 0,
-      y: 20,
-      duration: 0.8,
+      y: 12,
+      duration: 0.42,
       ease: 'power3.out',
-      delay: 1.2,
+      delay: 0.35,
+      clearProps: 'transform,opacity',
     });
   }
 
@@ -119,56 +130,63 @@ onMounted(() => {
   
   if (signatureElement && signatureTextElement) {
     const originalText = signatureTextElement.textContent || '';
+
+    if (reducedMotion || isMobile) {
+      signatureElement.style.opacity = '1';
+      signatureElement.style.transform = '';
+      signatureTextElement.textContent = originalText;
+      signatureTextElement.classList.add('typing-complete');
+    } else {
     
-    // 先让签名区域可见但透明
-    gsap.set(signatureElement, { opacity: 0, y: 20 });
+      // 先让签名区域可见但透明
+      gsap.set(signatureElement, { opacity: 0, y: 12 });
     
-    // 清空文字准备打字机效果
-    signatureTextElement.textContent = '';
+      // 清空文字准备打字机效果
+      signatureTextElement.textContent = '';
     
-    // 签名区域淡入
-    gsap.to(signatureElement, {
-      opacity: 1,
-      y: 0,
-      rotateX: 0,
-      duration: 0.8,
-      ease: 'power3.out',
-      delay: 1.8,
-      onComplete: () => {
-        // 签名区域显示后开始打字机效果
-        gsap.to(signatureTextElement, {
-          duration: originalText.length * 0.05,
-          text: originalText,
-          ease: 'none',
-          onComplete: () => {
-            // 打字机动画完成后隐藏光标
-            signatureTextElement.classList.add('typing-complete');
-            
-            // Keep the signature readable after the entrance; rotation is intentionally paused.
-          },
-        });
-      },
-    });
+      // 签名区域淡入
+      gsap.to(signatureElement, {
+        opacity: 1,
+        y: 0,
+        rotateX: 0,
+        duration: 0.42,
+        ease: 'power3.out',
+        delay: 0.5,
+        clearProps: 'transform,opacity',
+        onComplete: () => {
+          // 签名区域显示后开始打字机效果
+          gsap.to(signatureTextElement, {
+            duration: Math.min(originalText.length * 0.025, 0.75),
+            text: originalText,
+            ease: 'none',
+            onComplete: () => {
+              signatureTextElement.classList.add('typing-complete');
+            },
+          });
+        },
+      });
+    }
   }
 
   // CTA 按钮动画
   const ctaButton = heroRef.value.querySelector('.hero__cta');
-  if (ctaButton) {
+  if (ctaButton && !reducedMotion && !isMobile) {
     gsap.from(ctaButton, {
       opacity: 0,
-      scale: 0.8,
-      y: 30,
-      duration: 0.7,
-      ease: 'elastic.out(1, 0.5)',
-      delay: 1.2,
+      scale: 0.96,
+      y: 12,
+      duration: 0.36,
+      ease: 'power2.out',
+      delay: 0.48,
+      clearProps: 'transform,opacity',
     });
   }
 
   // 标题文字悬浮效果（桌面端启用完整效果）
-  const isDesktop = window.innerWidth > 768;
+  const isDesktop = !isMobile;
 
   // 鼠标跟随效果（仅桌面端）
-  if (isDesktop) {
+  if (isDesktop && !reducedMotion) {
     const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
   if (welcomeElement) {
     const handleWelcomeMove = (e: Event) => {
@@ -205,7 +223,7 @@ onMounted(() => {
 
   // 签名图标交互动画
   const signatureIcon = heroRef.value.querySelector('.hero__signature i') as HTMLElement;
-  if (signatureIcon) {
+  if (signatureIcon && isDesktop && !reducedMotion) {
     // 点击涟漪效果
     const handleSignatureClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
@@ -520,7 +538,6 @@ function handleExplore() {
   font-weight: 500;
   color: #e67e22;
   box-shadow: 0 2px 10px rgba(245, 158, 66, 0.12);
-  animation: badge-float 3s ease-in-out infinite;
   text-decoration: none;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -544,7 +561,7 @@ function handleExplore() {
   background: linear-gradient(135deg, rgba(245, 158, 66, 0.2), rgba(255, 138, 128, 0.15));
   border-color: rgba(245, 158, 66, 0.4);
   box-shadow: 0 4px 20px rgba(245, 158, 66, 0.25);
-  transform: translateY(-2px) scale(1.05);
+  transform: translateY(-1px);
   color: #d35400;
   animation: none;
 }
@@ -564,7 +581,6 @@ function handleExplore() {
 
 .hero__badge i {
   font-size: 1.1rem;
-  animation: sparkle 2s ease-in-out infinite;
 }
 
 @keyframes sparkle {
@@ -681,19 +697,17 @@ function handleExplore() {
   width: 40px;
   height: 2px;
   background: linear-gradient(90deg, transparent, #f59e42, transparent);
-  animation: line-expand 1.5s ease forwards;
+  animation: none;
   transform-origin: center;
-  opacity: 0;
+  opacity: 0.56;
 }
 
 .hero__subtitle::before {
   left: -60px;
-  animation-delay: 1.8s;
 }
 
 .hero__subtitle::after {
   right: -60px;
-  animation-delay: 2s;
 }
 
 @keyframes line-expand {
@@ -735,7 +749,7 @@ function handleExplore() {
 }
 
 .hero__signature:hover {
-  transform: translateY(-6px);
+  transform: translateY(-2px);
   box-shadow: 
     0 12px 48px rgba(var(--color-primary-rgb), 0.25),
     0 4px 12px rgba(0, 0, 0, 0.08),
@@ -868,7 +882,7 @@ function handleExplore() {
 }
 
 .hero__signature:hover i {
-  transform: rotate(360deg) scale(1.15);
+  transform: scale(1.06);
   box-shadow: 
     0 8px 32px rgba(245, 158, 66, 0.8),
     0 4px 16px rgba(255, 138, 128, 0.6),
@@ -1000,7 +1014,7 @@ function handleExplore() {
 }
 
 .hero__cta:hover {
-  transform: translateY(-2px) scale(1.05) !important;
+  transform: translateY(-2px) !important;
   box-shadow: 0 8px 30px rgba(245, 158, 66, 0.4),
               0 0 0 6px rgba(245, 158, 66, 0.08) !important;
   animation: none;
@@ -1012,7 +1026,6 @@ function handleExplore() {
 
 .hero__cta-icon {
   font-size: 1.1rem;
-  animation: bounce-arrow 2s ease-in-out infinite;
   transition: transform 0.3s ease;
 }
 

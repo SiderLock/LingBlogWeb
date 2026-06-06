@@ -113,7 +113,7 @@ function handleTagClick(tagName: string) {
   border-radius: var(--radius-full);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition: all var(--transition-smooth);
+  transition: background-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), color var(--transition-base);
   border: none;
   outline: none;
 }
@@ -129,7 +129,7 @@ function handleTagClick(tagName: string) {
 }
 
 .tag-item:hover {
-  transform: translateY(-3px) scale(1.05);
+  transform: translateY(-1px);
   background: linear-gradient(135deg,
     rgba(var(--color-primary-rgb), 0.15),
     rgba(var(--color-secondary-rgb), 0.1)
@@ -141,7 +141,7 @@ function handleTagClick(tagName: string) {
 }
 
 .tag-item:active {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(0);
   transition-duration: 0.1s;
 }
 
@@ -162,29 +162,6 @@ function handleTagClick(tagName: string) {
   box-shadow:
     0 4px 12px rgba(93, 173, 226, 0.3),
     0 0 20px rgba(93, 173, 226, 0.15);
-}
-
-/* 动画入场效果 */
-.tag-item {
-  animation: tag-fade-in 0.4s ease-out backwards;
-}
-
-.tag-item:nth-child(1) { animation-delay: 0.05s; }
-.tag-item:nth-child(2) { animation-delay: 0.1s; }
-.tag-item:nth-child(3) { animation-delay: 0.15s; }
-.tag-item:nth-child(4) { animation-delay: 0.2s; }
-.tag-item:nth-child(5) { animation-delay: 0.25s; }
-.tag-item:nth-child(n+6) { animation-delay: 0.3s; }
-
-@keyframes tag-fade-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5) rotate(-5deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(0);
-  }
 }
 
 /* 移动端优化 */

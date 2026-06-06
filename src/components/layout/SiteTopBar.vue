@@ -169,6 +169,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopTickers();
+  document.body.style.overflow = '';
 });
 
 watch(
@@ -181,6 +182,10 @@ watch(
     }
   }
 );
+
+watch(mobileMenuOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : '';
+});
 </script>
 
 <template>
@@ -235,43 +240,45 @@ watch(
     </Button>
   </header>
   
-  <!-- 移动端滑出导航 -->
-  <Transition name="mobile-nav-slide">
-    <nav
+  <Teleport to="body">
+    <!-- 移动端滑出导航 -->
+    <Transition name="mobile-nav-slide">
+      <nav
+        v-if="mobileMenuOpen"
+        id="mobile-site-nav"
+        class="mobile-nav"
+        aria-label="移动端导航"
+      >
+        <div class="mobile-nav__header">
+          <span>导航</span>
+          <Button text rounded aria-label="关闭导航菜单" @click="toggleMobileMenu">
+            <template #icon>
+              <AppIcon name="x" :size="18" />
+            </template>
+          </Button>
+        </div>
+        <Button
+          v-for="item in navItems"
+          :key="'mobile-' + item.path"
+          :label="item.label"
+          :aria-label="item.label"
+          text
+          :class="['nav-button', { 'nav-button--active': isActive(item.path) }]"
+          @click="navigate(item.path)"
+        />
+        <div class="mobile-theme-toggle">
+          <ThemeToggle />
+        </div>
+      </nav>
+    </Transition>
+
+    <!-- 移动端遮罩层 -->
+    <div
       v-if="mobileMenuOpen"
-      id="mobile-site-nav"
-      class="mobile-nav"
-      aria-label="移动端导航"
-    >
-      <div class="mobile-nav__header">
-        <span>导航</span>
-        <Button text rounded aria-label="关闭导航菜单" @click="toggleMobileMenu">
-          <template #icon>
-            <AppIcon name="x" :size="18" />
-          </template>
-        </Button>
-      </div>
-      <Button
-        v-for="item in navItems"
-        :key="'mobile-' + item.path"
-        :label="item.label"
-        :aria-label="item.label"
-        text
-        :class="['nav-button', { 'nav-button--active': isActive(item.path) }]"
-        @click="navigate(item.path)"
-      />
-      <div class="mobile-theme-toggle">
-        <ThemeToggle />
-      </div>
-    </nav>
-  </Transition>
-  
-  <!-- 移动端遮罩层 -->
-  <div 
-    v-if="mobileMenuOpen" 
-    class="mobile-menu-overlay"
-    @click="toggleMobileMenu"
-  ></div>
+      class="mobile-menu-overlay"
+      @click="toggleMobileMenu"
+    ></div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -283,7 +290,7 @@ watch(
   padding: var(--spacing-lg) var(--spacing-2xl);
   margin: var(--spacing-xl) auto 0;
   max-width: 1200px;
-  transition: all var(--transition-smooth);
+  transition: box-shadow var(--transition-base), border-color var(--transition-base), background-color var(--transition-base);
   position: relative;
   z-index: 1000;
   backdrop-filter: blur(10px);
@@ -308,7 +315,6 @@ watch(
 
 .site-top-bar:hover {
   box-shadow: var(--shadow-lg), 0 0 0 1px rgba(245, 158, 66, 0.15);
-  transform: translateY(-2px);
 }
 
 .site-top-bar__left {
@@ -333,7 +339,7 @@ watch(
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  transition: all var(--transition-smooth);
+  transition: color var(--transition-base);
   cursor: default;
   position: relative;
   display: inline-block;
@@ -363,7 +369,7 @@ watch(
   align-items: center;
   gap: var(--spacing-sm);
   color: var(--color-text-secondary);
-  transition: all var(--transition-smooth);
+  transition: background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base);
   padding: var(--spacing-sm) var(--spacing-lg);
   border-radius: var(--radius-lg);
   background: rgba(var(--color-primary-rgb), 0.06);
@@ -376,7 +382,6 @@ watch(
 
 .site-clock:hover {
   background: rgba(var(--color-primary-rgb), 0.12);
-  transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.15);
   border-color: rgba(var(--color-primary-rgb), 0.2);
 }
@@ -384,11 +389,6 @@ watch(
 .site-clock i {
   font-size: 1rem;
   color: var(--color-primary);
-  transition: transform 0.6s ease;
-}
-
-.site-clock:hover i {
-  transform: rotate(360deg);
 }
 
 .clock-time {
@@ -400,7 +400,6 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  transition: transform 0.6s ease;
   position: relative;
   flex-wrap: nowrap; /* 防止换行 */
 }
@@ -418,7 +417,7 @@ watch(
 }
 
 .nav-button {
-  transition: all var(--transition-smooth);
+  transition: background-color var(--transition-base), color var(--transition-base), box-shadow var(--transition-base);
   position: relative;
   overflow: visible;
   padding: var(--spacing-sm) var(--spacing-lg);
@@ -440,28 +439,11 @@ watch(
 }
 
 .site-top-bar__nav :deep(.p-button::before) {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  background: rgba(var(--color-primary-rgb), 0.15);
-  transform: translate(-50%, -50%);
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 0;
-}
-
-.site-top-bar__nav :deep(.p-button:hover::before) {
-  width: 250px;
-  height: 250px;
+  display: none;
 }
 
 .site-top-bar__nav :deep(.p-button:hover) {
-  transform: translateY(-3px) scale(1.05);
   box-shadow: var(--shadow-md);
-  letter-spacing: var(--letter-spacing-wider);
 }
 
 @media (max-width: 768px) {

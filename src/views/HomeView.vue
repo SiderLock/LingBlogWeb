@@ -80,6 +80,8 @@ const heroMetrics = computed(() => {
 });
 const heroBackgrounds = computed(() => store.heroBackgrounds);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
+const isReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobileViewport = () => window.matchMedia('(max-width: 768px)').matches;
 
 const activeBackground = computed(() => {
   const images = heroBackgrounds.value;
@@ -261,50 +263,55 @@ function handleNavigate(payload: { slug?: string; route?: string }) {
 function handleReveal() {
   nextTick(() => {
     if (!contentRef.value) return;
+
+    const isMobile = isMobileViewport();
+    if (isReducedMotion()) {
+      gsap.set(contentRef.value, { opacity: 1, clearProps: 'transform,filter' });
+      return;
+    }
     
-    // 检测是否为移动端
-    const isMobile = window.innerWidth <= 768;
-    
-    // 主容器淡入 - 移动端使用更快更简单的动画
     gsap.fromTo(
       contentRef.value,
-      { opacity: 0, y: isMobile ? 30 : 60, filter: isMobile ? 'blur(10px)' : 'blur(20px)', scale: 0.95 },
-      { opacity: 1, y: 0, filter: 'blur(0px)', scale: 1, duration: isMobile ? 0.8 : 1.5, ease: 'power4.out' },
+      { opacity: 0, y: isMobile ? 16 : 32, filter: isMobile ? 'blur(6px)' : 'blur(10px)', scale: 0.98 },
+      {
+        opacity: 1,
+        y: 0,
+        filter: 'blur(0px)',
+        scale: 1,
+        duration: isMobile ? 0.42 : 0.72,
+        ease: 'power3.out',
+        clearProps: 'transform,filter,opacity',
+      },
     );
     
-    // 渐进式展示各个部分
-    const timeline = gsap.timeline({ delay: isMobile ? 0.1 : 0.2 });
+    const timeline = gsap.timeline({ delay: isMobile ? 0.04 : 0.08 });
     
-    // SiteTopBar 动画
     timeline.fromTo(
       '.site-top-bar',
-      { opacity: 0, y: -30 },
-      { opacity: 1, y: 0, duration: 0.8, ease: 'back.out(1.2)' },
+      { opacity: 0, y: -14 },
+      { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out', clearProps: 'transform,opacity' },
       0
     );
     
-    // HeroSection 动画 - 更富有弹性的入场
     timeline.fromTo(
       '.hero__content',
-      { opacity: 0, y: 50, scale: 0.9 },
-      { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'elastic.out(1, 0.75)' },
-      0.2
+      { opacity: 0, y: 18, scale: 0.98 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.46, ease: 'power2.out', clearProps: 'transform,opacity' },
+      0.08
     );
     
-    // 卡片逐个出现 - 更加流畅的交错动画
     timeline.fromTo(
       '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
-      { opacity: 0, y: 50, rotationX: 10 },
-      { 
-        opacity: 1, 
-        y: 0, 
-        rotationX: 0,
-        duration: 1, 
-        stagger: 0.15,
-        ease: 'power3.out',
-        clearProps: 'all' // 动画结束后清除属性，避免影响交互
+      { opacity: 0, y: 18 },
+      {
+        opacity: 1,
+        y: 0,
+        duration: 0.38,
+        stagger: isMobile ? 0.04 : 0.08,
+        ease: 'power2.out',
+        clearProps: 'all'
       },
-      0.4
+      0.18
     );
   });
 }
@@ -345,37 +352,37 @@ watch(showSplash, async (value) => {
       
       timeline.fromTo(
         contentRef.value,
-        { opacity: 0.4, y: 40, filter: 'blur(18px)' },
-        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 1.3, ease: 'power3.out' },
+        { opacity: 0.6, y: 16, filter: 'blur(6px)' },
+        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out', clearProps: 'transform,filter,opacity' },
       );
       
-      // 内容分层动画
       timeline.fromTo(
         '.site-top-bar',
-        { opacity: 0, y: -25 },
-        { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' },
-        0.3
+        { opacity: 0, y: -12 },
+        { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out', clearProps: 'transform,opacity' },
+        0.08
       );
       
       timeline.fromTo(
         '.hero',
-        { opacity: 0, y: 35 },
-        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' },
-        0.4
+        { opacity: 0, y: 14 },
+        { opacity: 1, y: 0, duration: 0.38, ease: 'power2.out', clearProps: 'transform,opacity' },
+        0.12
       );
       
       timeline.fromTo(
         '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
-        { opacity: 0, y: 50, scale: 0.96 },
-        { 
-          opacity: 1, 
-          y: 0, 
-          scale: 1, 
-          duration: 0.7, 
-          stagger: 0.12,
-          ease: 'power3.out' 
+        { opacity: 0, y: 18, scale: 0.99 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.34,
+          stagger: isMobileViewport() ? 0.04 : 0.07,
+          ease: 'power2.out',
+          clearProps: 'all',
         },
-        0.6
+        0.18
       );
     }
   }

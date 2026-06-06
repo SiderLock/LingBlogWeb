@@ -17,90 +17,60 @@ const canSkip = ref(false);
 const timeline = ref<gsap.core.Timeline | null>(null);
 
 function playIntroTimeline() {
-  const tl = gsap.timeline({ 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tl = gsap.timeline({
     defaults: { ease: 'power3.out' },
   });
   timeline.value = tl;
 
-  // 现代化的动画效果 - 优化入场
-  tl.from('.splash-logo-wrapper', { 
-    opacity: 0, 
-    scale: 0.3, 
-    rotation: -180,
-    duration: 1, 
-    delay: 0.1,
-    ease: 'back.out(2)',
+  canSkip.value = true;
+
+  if (reducedMotion) {
+    tl.to({}, { duration: 0.15 })
+      .call(() => emit('reveal'))
+      .to('.splash-overlay', {
+        opacity: 0,
+        duration: 0.18,
+        onComplete: () => {
+          internalVisible.value = false;
+          emit('complete');
+        },
+      });
+    return;
+  }
+
+  tl.from(['.splash-logo-wrapper', '.splash-title', '.splash-subtitle', '.splash-skip-btn'], {
+    opacity: 0,
+    y: 14,
+    scale: 0.96,
+    stagger: 0.04,
+    duration: 0.34,
+    ease: 'power2.out',
   })
-  .from('.splash-title', {
-    opacity: 0,
-    y: 50,
-    scale: 0.9,
-    duration: 0.8,
-    ease: 'power4.out', 
-  }, '-=0.5')
-  .from('.splash-subtitle', {
-    opacity: 0,
-    y: 30,
-    duration: 0.7,
-    ease: 'power3.out',
-  }, '-=0.4')
-  .from('.splash-particles .particle', {
-    opacity: 0,
-    scale: 0,
-    rotation: 360,
-    stagger: 0.08,
-    duration: 0.6,
-    ease: 'back.out(1.7)',
-  }, '-=0.6')
-  .call(() => {
-    // 立即允许跳过
-    canSkip.value = true;
-  }, [], 0) // 在最开始就允许跳过
-  // Keep the welcome moment brief so repeat visits reach content quickly.
-  .to({}, { duration: 1.8 })
-  // 优化退出动画 - 添加更多层次
-  .to('.splash-particles .particle', {
-    scale: 0,
-    opacity: 0,
-    rotation: -180,
-    stagger: 0.03,
-    duration: 0.4,
-    ease: 'back.in(1.5)',
-  }, '-=0.2')
-  .to('.splash-logo-wrapper', {
-    scale: 0.8,
-    opacity: 0,
-    rotation: 180,
-    duration: 0.6,
-    ease: 'back.in(1.5)',
-  }, '-=0.3')
-  .to(['.splash-title', '.splash-subtitle'], {
-    y: -30,
-    opacity: 0,
-    stagger: 0.1,
-    duration: 0.5,
-    ease: 'power3.in',
-  }, '-=0.5')
-  .call(() => emit('reveal'), [], '-=0.4')
-  // 背景光晕扩散消失
-  .to('.splash-glow', {
-    scale: 2,
-    opacity: 0,
-    stagger: 0.1,
-    duration: 0.8,
-    ease: 'power2.in',
-  }, '-=0.6')
-  .to('.splash-overlay', {
-    opacity: 0,
-    scale: 1.05,
-    filter: 'blur(20px)',
-    duration: 0.7,
-    ease: 'power2.inOut',
-    onComplete: () => {
-      internalVisible.value = false;
-      emit('complete');
-    },
-  }, '-=0.5');
+    .to({}, { duration: 0.45 })
+    .call(() => emit('reveal'))
+    .to(['.splash-logo-wrapper', '.splash-title', '.splash-subtitle', '.splash-skip-btn'], {
+      opacity: 0,
+      y: -10,
+      stagger: 0.02,
+      duration: 0.24,
+      ease: 'power2.in',
+    })
+    .to('.splash-glow', {
+      scale: 1.22,
+      opacity: 0,
+      duration: 0.28,
+      ease: 'power2.in',
+    }, '<')
+    .to('.splash-overlay', {
+      opacity: 0,
+      duration: 0.24,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        internalVisible.value = false;
+        emit('complete');
+      },
+    }, '-=0.12');
 }
 
 function handleSkip() {
@@ -148,13 +118,9 @@ onUnmounted(() => {
       </div>
       
       <div class="splash-content">
-        <div 
-          class="splash-logo-wrapper" 
-          :class="{ 'can-skip': canSkip }"
-          @click.stop="handleSkip"
-        >
+        <div class="splash-logo-wrapper" :class="{ 'can-skip': canSkip }" @click.stop="handleSkip">
           <div class="splash-logo">
-            <FeatherLogo :size="120" :animated="true" />
+            <FeatherLogo :size="104" :animated="false" />
           </div>
         </div>
         
@@ -162,14 +128,10 @@ onUnmounted(() => {
         <p class="splash-subtitle">Welcome to My Creative Space</p>
         
         <!-- 立即进入按钮 - 居中显示 -->
-        <button class="splash-skip-btn" @click="handleSkip">
+        <button class="splash-skip-btn" aria-label="立即进入主页" @click="handleSkip">
           <AppIcon name="arrow-right" :size="20" />
           <span>立即进入</span>
         </button>
-        
-        <div class="splash-particles">
-          <span class="particle" v-for="i in 4" :key="i"></span>
-        </div>
       </div>
     </div>
   </transition>
@@ -189,7 +151,7 @@ onUnmounted(() => {
     radial-gradient(ellipse 80% 50% at 0% 50%, rgba(206, 147, 216, 0.18), transparent),
     linear-gradient(180deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
   overflow: hidden;
-  will-change: transform, opacity, filter;
+  will-change: opacity;
 }
 
 .splash-background {
@@ -201,8 +163,8 @@ onUnmounted(() => {
 .splash-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.24;
+  filter: blur(72px);
+  opacity: 0.18;
   will-change: transform, opacity;
 }
 
@@ -238,7 +200,7 @@ onUnmounted(() => {
   text-align: center;
   padding: 2rem;
   z-index: 1;
-  will-change: transform, opacity;
+  will-change: opacity;
 }
 
 .splash-logo-wrapper {
@@ -253,28 +215,26 @@ onUnmounted(() => {
 }
 
 .splash-logo-wrapper.can-skip:hover {
-  transform: scale(1.05);
+  transform: translateY(-1px);
 }
 
 .splash-logo-wrapper.can-skip:hover .splash-logo {
-  box-shadow: 
-    0 12px 40px rgba(245, 158, 66, 0.45),
-    0 0 0 10px rgba(245, 158, 66, 0.15),
-    0 0 0 18px rgba(245, 158, 66, 0.08);
+  box-shadow:
+    0 12px 36px rgba(245, 158, 66, 0.28),
+    0 0 0 10px rgba(245, 158, 66, 0.08);
 }
 
 .splash-logo {
   position: relative;
-  width: 160px;
-  height: 160px;
+  width: 128px;
+  height: 128px;
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.15), transparent);
   border-radius: 50%;
   box-shadow: 
-    0 10px 40px rgba(245, 158, 66, 0.35),
-    0 0 0 10px rgba(245, 158, 66, 0.08),
-    0 0 0 20px rgba(245, 158, 66, 0.04);
+    0 10px 32px rgba(245, 158, 66, 0.24),
+    0 0 0 10px rgba(245, 158, 66, 0.06);
   position: relative;
   overflow: visible;
 }
@@ -319,7 +279,7 @@ onUnmounted(() => {
 
 .splash-title {
   margin: 2rem 0 1rem 0;
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-size: clamp(2rem, 5vw, 3.6rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -336,28 +296,13 @@ onUnmounted(() => {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   animation: none;
-  will-change: transform, opacity, background-position;
-  text-shadow: 0 0 40px rgba(245, 158, 66, 0.35);
+  will-change: opacity;
+  text-shadow: 0 0 28px rgba(245, 158, 66, 0.22);
   position: relative;
 }
 
 .splash-title::before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg, 
-    rgba(245, 158, 66, 0.25) 0%, 
-    rgba(255, 138, 128, 0.25) 50%,
-    rgba(206, 147, 216, 0.25) 100%
-  );
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: blur(20px);
-  opacity: 0.6;
-  z-index: -1;
-  animation: glow-shift 6s ease-in-out infinite alternate;
+  display: none;
 }
 
 @keyframes title-gradient {
@@ -387,7 +332,7 @@ onUnmounted(() => {
   letter-spacing: 0.12em;
   font-weight: 500;
   text-transform: capitalize;
-  will-change: transform, opacity;
+  will-change: opacity;
   position: relative;
   padding: 0.5rem 0;
   opacity: 0.8;
@@ -468,109 +413,17 @@ onUnmounted(() => {
   }
 }
 
-.splash-particles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.particle {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  background: linear-gradient(135deg, rgba(52, 152, 219, 0.6), rgba(155, 89, 182, 0.6));
-  border-radius: 50%;
-  opacity: 0.5;
-  animation: particle-float 3s ease-in-out infinite;
-  will-change: transform, opacity;
-  box-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
-}
-
-.particle:nth-child(1) {
-  top: 20%;
-  left: 15%;
-  animation-delay: 0s;
-}
-
-.particle:nth-child(2) {
-  top: 30%;
-  right: 20%;
-  animation-delay: 0.5s;
-  width: 7px;
-  height: 7px;
-}
-
-.particle:nth-child(3) {
-  bottom: 25%;
-  left: 25%;
-  animation-delay: 1s;
-}
-
-.particle:nth-child(4) {
-  bottom: 35%;
-  right: 15%;
-  animation-delay: 1.5s;
-  width: 7px;
-  height: 7px;
-}
-
-.particle:nth-child(5) {
-  top: 50%;
-  left: 10%;
-  width: 5px;
-  height: 5px;
-  animation-delay: 0.3s;
-}
-
-.particle:nth-child(6) {
-  top: 60%;
-  right: 10%;
-  width: 5px;
-  height: 5px;
-  animation-delay: 0.8s;
-}
-
-.particle:nth-child(7) {
-  bottom: 15%;
-  left: 40%;
-  width: 4px;
-  height: 4px;
-  animation-delay: 1.2s;
-}
-
-.particle:nth-child(8) {
-  top: 40%;
-  right: 40%;
-  width: 4px;
-  height: 4px;
-  animation-delay: 1.8s;
-}
-
-@keyframes particle-float {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-    opacity: 0.4;
-  }
-  50% {
-    transform: translateY(-15px) scale(1.1);
-    opacity: 0.7;
-  }
-}
-
 .smooth-fade-enter-active,
 .smooth-fade-leave-active {
-  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1), 
-              transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.24s ease;
 }
 
 .smooth-fade-enter-from {
   opacity: 0;
-  transform: scale(1.05);
 }
 
 .smooth-fade-leave-to {
   opacity: 0;
-  transform: scale(0.95);
 }
 
 /* 立即进入按钮 - 居中显示 */
@@ -597,12 +450,12 @@ onUnmounted(() => {
   cursor: pointer;
   outline: none;
   
-  box-shadow: 
-    0 6px 24px rgba(245, 158, 66, 0.30),
+  box-shadow:
+    0 6px 20px rgba(245, 158, 66, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
   
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  will-change: transform;
+  transition: transform 180ms ease, box-shadow 180ms ease, background-position 180ms ease;
+  will-change: auto;
   overflow: hidden;
 }
 
@@ -625,11 +478,11 @@ onUnmounted(() => {
 }
 
 .splash-skip-btn:hover {
-  transform: translateY(-4px) scale(1.05);
+  transform: translateY(-2px);
   background-position: 100% 50%;
   border-color: rgba(255, 255, 255, 0.5);
   box-shadow: 
-    0 10px 32px rgba(245, 158, 66, 0.36),
+    0 10px 28px rgba(245, 158, 66, 0.30),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
   letter-spacing: 0.08em;
 }
@@ -643,7 +496,6 @@ onUnmounted(() => {
 
 .splash-skip-btn i {
   font-size: 1.1rem;
-  animation: skip-icon-slide 1.5s ease-in-out infinite;
   transition: transform 0.3s;
 }
 
