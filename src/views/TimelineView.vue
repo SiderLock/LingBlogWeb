@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Card from 'primevue/card';
@@ -19,6 +19,9 @@ const error = ref<string | null>(null);
 const timelineRef = ref<HTMLElement | null>(null);
 let timelineAnimationContext: gsap.Context | undefined;
 
+type TimelineFilter = TimelineEvent['type'] | 'all';
+const activeType = ref<TimelineFilter>('all');
+
 const sortedEvents = computed(() => {
   return [...events.value].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 });
@@ -26,6 +29,27 @@ const sortedEvents = computed(() => {
 const latestEvent = computed(() => sortedEvents.value[0] ?? null);
 const milestoneCount = computed(() => events.value.filter((event) => event.type === 'milestone' || event.type === 'launch').length);
 const typeCount = computed(() => new Set(events.value.map((event) => event.type)).size);
+const filteredEvents = computed(() => {
+  if (activeType.value === 'all') {
+    return sortedEvents.value;
+  }
+  return sortedEvents.value.filter((event) => event.type === activeType.value);
+});
+
+const filterOptions = computed(() => {
+  const counts = events.value.reduce<Record<string, number>>((acc, event) => {
+    acc[event.type] = (acc[event.type] ?? 0) + 1;
+    return acc;
+  }, {});
+  return [
+    { value: 'all' as const, label: '全部', count: events.value.length },
+    ...Object.entries(counts).map(([type, count]) => ({
+      value: type as TimelineEvent['type'],
+      label: getTypeLabel(type as TimelineEvent['type']),
+      count,
+    })),
+  ];
+});
 
 function animateTimeline() {
   if (!timelineRef.value) return;
@@ -97,6 +121,12 @@ onUnmounted(() => {
   timelineAnimationContext = undefined;
 });
 
+watch(activeType, async () => {
+  await nextTick();
+  animateTimeline();
+  ScrollTrigger.refresh();
+});
+
 function getTypeColor(type: TimelineEvent['type']): string {
   const colors = {
     milestone: 'danger',
@@ -151,17 +181,30 @@ function getEventDateTime(input: string): string {
             <dd>事件类型</dd>
           </div>
         </dl>
+        <div class="timeline-view__filters" aria-label="时间线筛选">
+          <button
+            v-for="option in filterOptions"
+            :key="option.value"
+            type="button"
+            class="timeline-filter"
+            :class="{ 'timeline-filter--active': activeType === option.value }"
+            @click="activeType = option.value"
+          >
+            <span>{{ option.label }}</span>
+            <small>{{ option.count }}</small>
+          </button>
+        </div>
       </div>
     </div>
 
     <p v-if="error" class="timeline-view__error">{{ error }}</p>
     <p v-else-if="loading" class="timeline-view__loading" aria-live="polite">正在加载编年史...</p>
 
-    <div v-else-if="sortedEvents.length" ref="timelineRef" class="timeline-container" aria-label="网站发展时间线">
+    <div v-else-if="filteredEvents.length" ref="timelineRef" class="timeline-container" aria-label="网站发展时间线">
       <div class="timeline-line"></div>
       
       <div
-        v-for="(event, index) in sortedEvents"
+        v-for="(event, index) in filteredEvents"
         :key="event.id"
         class="timeline-item"
         :class="{ 'timeline-item--right': index % 2 === 1 }"
@@ -219,7 +262,7 @@ function getEventDateTime(input: string): string {
 
 .timeline-view__header {
   max-width: 800px;
-  margin: var(--spacing-2xl) auto var(--spacing-xl);
+  margin: var(--spacing-xl) auto var(--spacing-lg);
   text-align: center;
 }
 
@@ -227,25 +270,19 @@ function getEventDateTime(input: string): string {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-lg);
-  padding: var(--spacing-2xl) var(--spacing-xl);
+  gap: var(--spacing-md);
+  padding: var(--spacing-xl) var(--spacing-xl) var(--spacing-lg);
 }
 
 .timeline-view__icon {
-  width: 80px;
-  height: 80px;
+  width: 64px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   border-radius: 50%;
   box-shadow: 0 8px 24px rgba(var(--color-primary-rgb), 0.3);
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
 }
 
 .timeline-view__icon i {
@@ -278,6 +315,41 @@ function getEventDateTime(input: string): string {
   gap: var(--spacing-md);
   width: min(100%, 560px);
   margin: var(--spacing-md) 0 0;
+}
+
+.timeline-view__filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+  max-width: 720px;
+}
+
+.timeline-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: 36px;
+  padding: var(--spacing-xs) var(--spacing-md);
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+  transition: background-color var(--transition-base), border-color var(--transition-base), color var(--transition-base);
+}
+
+.timeline-filter small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.timeline-filter:hover,
+.timeline-filter--active {
+  background: rgba(var(--color-primary-rgb), 0.14);
+  border-color: rgba(var(--color-primary-rgb), 0.34);
+  color: var(--color-primary-dark);
 }
 
 .timeline-view__stats div {
@@ -337,7 +409,7 @@ function getEventDateTime(input: string): string {
   max-width: 1200px;
   margin: 0 auto;
   position: relative;
-  padding: var(--spacing-xl) 0;
+  padding: var(--spacing-lg) 0;
   overflow: visible;
 }
 
@@ -361,7 +433,7 @@ function getEventDateTime(input: string): string {
   display: grid;
   grid-template-columns: 1fr 60px 1fr;
   gap: var(--spacing-xl);
-  margin-bottom: var(--spacing-2xl);
+  margin-bottom: var(--spacing-xl);
 }
 
 .timeline-item:last-child {
@@ -530,9 +602,8 @@ function getEventDateTime(input: string): string {
   }
 
   .timeline-view__icon {
-    width: 64px;
-    height: 64px;
-    animation: none;
+    width: 56px;
+    height: 56px;
   }
 
   .timeline-view__title {
@@ -546,6 +617,20 @@ function getEventDateTime(input: string): string {
   .timeline-view__stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--spacing-sm);
+  }
+
+  .timeline-view__filters {
+    justify-content: flex-start;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: var(--spacing-xs);
+    flex-wrap: nowrap;
+  }
+
+  .timeline-filter {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding-inline: var(--spacing-md);
   }
 
   .timeline-view__stats div {
@@ -637,6 +722,8 @@ function getEventDateTime(input: string): string {
 
 [data-theme="dark"] .timeline-view__stats div,
 .dark-theme .timeline-view__stats div,
+[data-theme="dark"] .timeline-filter,
+.dark-theme .timeline-filter,
 [data-theme="dark"] .timeline-view__loading,
 .dark-theme .timeline-view__loading,
 [data-theme="dark"] .timeline-view__error,

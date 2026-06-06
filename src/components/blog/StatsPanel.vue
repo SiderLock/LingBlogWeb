@@ -214,33 +214,39 @@ const stats = computed(() => {
 @media (max-width: 768px) {
   .stats-panel {
     grid-template-columns: repeat(2, 1fr);
-    gap: var(--spacing-md);
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-lg);
   }
 
   .stat-card {
-    flex-direction: column;
-    text-align: center;
-    padding: var(--spacing-lg);
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
   }
 
   .stat-icon {
-    width: 50px;
-    height: 50px;
-    font-size: 1.25rem;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
   }
 
   .stat-value {
-    font-size: var(--font-size-2xl);
+    font-size: var(--font-size-xl);
+    margin-bottom: 0;
   }
 
   .stat-value--compact {
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-lg);
+  }
+
+  .stat-label {
+    font-size: var(--font-size-xs);
   }
 }
 
 @media (max-width: 480px) {
   .stats-panel {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

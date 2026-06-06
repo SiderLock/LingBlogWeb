@@ -11,36 +11,9 @@ export interface BeijingClock {
 }
 
 const FALLBACK_OFFSET = 8 * 60; // minutes
-const TIME_API_TIMEOUT_MS = 2500;
 
 export async function fetchBeijingTime(): Promise<BeijingClock> {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), TIME_API_TIMEOUT_MS);
-
-  try {
-    const response = await fetch('https://worldtimeapi.org/api/timezone/Asia/Shanghai', {
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new Error('Failed to fetch remote time');
-    }
-    const payload = await response.json();
-    const iso = payload.datetime as string;
-    const dt = dayjs(iso);
-    return {
-      iso,
-      formatted: dt.format('YYYY年MM月DD日 HH:mm:ss'),
-      time: dt.format('HH:mm:ss'),
-      date: dt.format('YYYY年MM月DD日'),
-    };
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      console.warn('[clock]', error);
-    }
-  } finally {
-    window.clearTimeout(timeoutId);
-  }
-
+  // Keep the clock resilient and console-clean; the display only needs Beijing offset accuracy.
   const fallback = dayjs().utcOffset(FALLBACK_OFFSET);
   return {
     iso: fallback.format('YYYY-MM-DDTHH:mm:ss.SSSZ'),

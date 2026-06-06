@@ -235,7 +235,7 @@ watch(slug, () => {
             </span>
           </div>
           <p class="blog-detail__summary">{{ post.summary }}</p>
-          <img v-if="post.cover" :src="post.cover" alt="cover" class="blog-detail__cover" />
+          <img v-if="post.cover" :src="post.cover" :alt="post.title" class="blog-detail__cover" />
         </header>
         <nav v-if="tocItems.length" class="blog-detail__toc" aria-label="文章目录">
           <strong>目录</strong>
@@ -438,8 +438,6 @@ watch(slug, () => {
 }
 
 .blog-detail__summary:hover {
-  border-left-width: 6px;
-  padding-left: calc(var(--spacing-2xl) - 2px);
   box-shadow: var(--shadow-sm);
 }
 
@@ -458,8 +456,6 @@ watch(slug, () => {
 }
 
 .blog-detail__cover:hover {
-  transform: scale(1.02);
-  box-shadow: var(--shadow-lg);
   border-color: rgba(var(--color-primary-rgb), 0.3);
 }
 
@@ -506,10 +502,6 @@ watch(slug, () => {
   transition: color var(--transition-fast);
 }
 
-.blog-detail__body :deep(p:hover) {
-  color: var(--color-text);
-}
-
 .blog-detail__body :deep(h2),
 .blog-detail__body :deep(h3),
 .blog-detail__body :deep(h4) {
@@ -519,13 +511,6 @@ watch(slug, () => {
   font-weight: var(--font-weight-semibold);
   transition: all var(--transition-normal);
   position: relative;
-}
-
-.blog-detail__body :deep(h2:hover),
-.blog-detail__body :deep(h3:hover),
-.blog-detail__body :deep(h4:hover) {
-  color: var(--color-primary);
-  transform: translateX(4px);
 }
 
 .blog-detail__body :deep(h2) {
@@ -543,10 +528,6 @@ watch(slug, () => {
   height: 2px;
   background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
   transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.blog-detail__body :deep(h2:hover::before) {
-  width: 100%;
 }
 
 .blog-detail__body :deep(h3) {
@@ -569,12 +550,6 @@ watch(slug, () => {
   position: relative;
 }
 
-.blog-detail__body :deep(pre:hover) {
-  border-color: rgba(var(--color-primary-rgb), 0.3);
-  box-shadow: var(--shadow-sm);
-  transform: translateX(4px);
-}
-
 .blog-detail__body :deep(code) {
   background: var(--color-surface-2);
   padding: 0.2em 0.4em;
@@ -582,10 +557,6 @@ watch(slug, () => {
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   font-size: 0.9em;
   transition: all var(--transition-fast);
-}
-
-.blog-detail__body :deep(code:hover) {
-  background: rgba(var(--color-primary-rgb), 0.1);
 }
 
 .blog-detail__body :deep(pre code) {
@@ -663,11 +634,6 @@ watch(slug, () => {
   position: relative;
 }
 
-.blog-detail__body :deep(li:hover) {
-  color: var(--color-text);
-  transform: translateX(4px);
-}
-
 .blog-detail__body :deep(li::marker) {
   color: var(--color-primary);
 }
@@ -680,11 +646,6 @@ watch(slug, () => {
   overflow: hidden;
   box-shadow: var(--shadow-md);
   transition: all var(--transition-smooth);
-}
-
-.blog-detail__body :deep(pre.hljs:hover) {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
 }
 
 .blog-detail__body :deep(.code-header) {

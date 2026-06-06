@@ -71,6 +71,10 @@ function formatDate(input: string) {
 function openExternal(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
+
+function getInitial(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase() || 'L';
+}
 </script>
 
 <template>
@@ -133,7 +137,7 @@ function openExternal(url: string) {
             type="button"
             @click="openExternal(link.url)"
           >
-            <span class="link-item__avatar" :style="{ backgroundImage: `url(${link.avatar})` }"></span>
+            <span class="link-item__avatar">{{ getInitial(link.name) }}</span>
             <div class="link-item__info">
               <strong>{{ link.name }}</strong>
               <small>{{ link.description ?? link.url }}</small>
@@ -648,11 +652,17 @@ function openExternal(url: string) {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background-size: cover;
-  background-position: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gradient-primary);
+  color: white;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   flex-shrink: 0;
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   border: 2px solid transparent;
+  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.22);
 }
 
 .link-item:hover .link-item__avatar {

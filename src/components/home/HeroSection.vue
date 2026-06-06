@@ -20,9 +20,7 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ (event: 'explore'): void }>();
 
 const heroRef = ref<HTMLElement | null>(null);
-const floatingElements = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
-const signatureRef = ref<HTMLElement | null>(null);
 
 // 使用多条签名或回退到单条签名
 const signatureList = computed(() => {
@@ -83,65 +81,6 @@ function setupTitleAnimation() {
     },
   });
 
-  chars.forEach((char, i) => {
-    gsap.to(char, {
-      y: '+=8',
-      duration: 2 + i * 0.1,
-      repeat: -1,
-      yoyo: true,
-      ease: 'sine.inOut',
-      delay: 1.5 + i * 0.05,
-    });
-  });
-}
-
-function startSignatureRotation() {
-  if (signatureList.value.length <= 1) return;
-  
-  stopSignatureRotation();
-  signatureTicker = window.setInterval(() => {
-    if (!signatureRef.value) return;
-    
-    const textElement = signatureRef.value.querySelector('.hero__signature-text') as HTMLElement;
-    if (!textElement) return;
-    
-    // 淡出当前签名
-    gsap.to(textElement, {
-      opacity: 0,
-      y: -10,
-      duration: 0.5,
-      ease: 'power2.in',
-      onComplete: () => {
-        // 切换到下一条签名
-        currentSignatureIndex.value = (currentSignatureIndex.value + 1) % signatureList.value.length;
-        const newText = currentSignature.value || '';
-        textElement.textContent = '';
-        
-        // 移除 typing-complete 类,显示光标
-        textElement.classList.remove('typing-complete');
-        
-        // 淡入新签名
-        gsap.to(textElement, {
-          opacity: 1,
-          y: 0,
-          duration: 0.3,
-          ease: 'power2.out',
-          onComplete: () => {
-            // 使用打字机效果显示新签名
-            gsap.to(textElement, {
-              duration: newText.length * 0.05,
-              text: newText,
-              ease: 'none',
-              onComplete: () => {
-                // 打字完成后隐藏光标
-                textElement.classList.add('typing-complete');
-              },
-            });
-          },
-        });
-      },
-    });
-  }, 8000); // 每8秒切换一次,给打字机效果更多时间
 }
 
 function stopSignatureRotation() {
@@ -205,10 +144,7 @@ onMounted(() => {
             // 打字机动画完成后隐藏光标
             signatureTextElement.classList.add('typing-complete');
             
-            // 延迟3秒再启动签名轮播
-            signatureStartTimer = window.setTimeout(() => {
-              startSignatureRotation();
-            }, 3000);
+            // Keep the signature readable after the entrance; rotation is intentionally paused.
           },
         });
       },
@@ -266,38 +202,6 @@ onMounted(() => {
     });
   }
   } // end isDesktop (mouse follow)
-
-  // 浮动元素动画（仅桌面端）
-  if (isDesktop && floatingElements.value) {
-    const shapes = floatingElements.value.querySelectorAll('.floating-shape');
-    shapes.forEach((shape, index) => {
-      gsap.to(shape, {
-        y: '+=30',
-        rotation: '+=10',
-        duration: 3 + index * 0.5,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: index * 0.3,
-      });
-    });
-  }
-
-  // 背景光晕动画（仅桌面端）
-  if (isDesktop) {
-    const glows = heroRef.value.querySelectorAll('.hero__glow');
-    glows.forEach((glow, index) => {
-      gsap.to(glow, {
-        scale: 1.2,
-        opacity: 0.6,
-        duration: 4 + index,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: index * 0.5,
-      });
-    });
-  }
 
   // 签名图标交互动画
   const signatureIcon = heroRef.value.querySelector('.hero__signature i') as HTMLElement;
@@ -415,7 +319,7 @@ function handleExplore() {
     </div>
 
     <!-- 浮动装饰形状 -->
-    <div ref="floatingElements" class="floating-elements">
+    <div class="floating-elements">
       <div class="floating-shape floating-shape--1"></div>
       <div class="floating-shape floating-shape--2"></div>
       <div class="floating-shape floating-shape--3"></div>
@@ -435,7 +339,7 @@ function handleExplore() {
       
       <p class="hero__subtitle">{{ props.subtitle }}</p>
       
-      <div ref="signatureRef" v-if="signatureList.length > 0" class="hero__signature">
+      <div v-if="signatureList.length > 0" class="hero__signature">
         <AppIcon name="feather" :size="24" :stroke-width="1.5" />
         <span class="hero__signature-text">{{ currentSignature }}</span>
       </div>
@@ -456,9 +360,9 @@ function handleExplore() {
 <style scoped>
 .hero {
   position: relative;
-  margin: 8vh auto 6rem;
+  margin: clamp(2.5rem, 5vh, 4.5rem) auto clamp(2.5rem, 5vw, 4rem);
   max-width: 1100px;
-  padding: clamp(4rem, 8vw, 8rem) clamp(1.5rem, 4vw, 3rem);
+  padding: clamp(2.5rem, 5vw, 5rem) clamp(1.5rem, 4vw, 3rem);
   text-align: center;
   overflow: hidden;
 }
@@ -469,6 +373,7 @@ function handleExplore() {
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  display: none;
 }
 
 .hero__glow {
@@ -522,6 +427,7 @@ function handleExplore() {
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  display: none;
 }
 
 .floating-shape {
@@ -701,7 +607,7 @@ function handleExplore() {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   color: transparent; /* 确保文字透明 */
-  animation: text-shimmer 8s linear infinite;
+  animation: none;
 }
 
 @keyframes text-shimmer {
@@ -740,7 +646,7 @@ function handleExplore() {
 }
 
 .hero__welcome-cursor {
-  display: inline-block;
+  display: none;
   width: 4px;
   height: 0.8em;
   background: #f59e42;
@@ -894,7 +800,6 @@ function handleExplore() {
   position: relative;
   cursor: pointer;
   transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-  animation: icon-pulse 3s ease-in-out infinite;
   transform-style: preserve-3d;
 }
 
@@ -934,7 +839,6 @@ function handleExplore() {
   filter: blur(10px);
   transition: opacity 0.5s ease;
   z-index: -1;
-  animation: icon-glow-breath 4s ease-in-out infinite;
 }
 
 /* 图标呼吸光环动画 */
@@ -977,7 +881,7 @@ function handleExplore() {
 .hero__signature:hover i::before {
   opacity: 1 !important;
   inset: -12px;
-  animation: glow-rotate 2s linear infinite, icon-glow-breath 4s ease-in-out infinite;
+  animation: none;
 }
 
 /* 光晕旋转动画 */
@@ -1062,7 +966,6 @@ function handleExplore() {
   position: relative;
   overflow: hidden;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  animation: btn-pulse 2s ease-in-out infinite;
 }
 
 @keyframes btn-pulse {
@@ -1138,9 +1041,8 @@ function handleExplore() {
 /* 响应式 */
 @media (max-width: 768px) {
   .hero {
-    margin-top: 6vh;
-    margin-bottom: 4rem;
-    padding: 3rem 1.5rem;
+    margin: var(--spacing-2xl) auto var(--spacing-xl);
+    padding: var(--spacing-xl) var(--spacing-md) var(--spacing-lg);
   }
   
   /* 移动端禁用渐变文字动画和3D效果，让文字正常显示 */
@@ -1191,7 +1093,7 @@ function handleExplore() {
     opacity: 1 !important;
     padding: 1.5rem 1.5rem;
     font-size: 0.95rem;
-    margin-top: 1.5rem;
+    margin-top: var(--spacing-md);
     max-width: 100%;
     gap: 1rem;
     backdrop-filter: blur(15px) saturate(160%);
@@ -1205,7 +1107,7 @@ function handleExplore() {
     width: 44px;
     height: 44px;
     font-size: 1.3rem;
-    animation: icon-pulse 3s ease-in-out infinite;
+    animation: none;
   }
   
   /* 移动端禁用 hover 时的复杂动画 */

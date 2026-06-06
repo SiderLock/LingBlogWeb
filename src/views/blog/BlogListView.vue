@@ -150,7 +150,12 @@ watch(
       <section class="blog-list__filters card">
         <span class="p-input-icon-left blog-list__search">
           <AppIcon name="search" :size="16" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%);" />
-          <InputText v-model="searchTerm" placeholder="搜索标题、摘要或标签" style="padding-left: 36px;" />
+          <InputText
+            v-model="searchTerm"
+            aria-label="搜索标题、摘要或标签"
+            placeholder="搜索标题、摘要或标签"
+            style="padding-left: 36px;"
+          />
         </span>
         <div class="blog-list__tags">
           <Chip

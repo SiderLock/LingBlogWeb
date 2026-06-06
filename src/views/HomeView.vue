@@ -538,7 +538,6 @@ watch(activeBackground, (newBg, oldBg) => {
   background-position: center;
   background-repeat: no-repeat;
   opacity: 1;
-  animation: background-pulse 32s ease-in-out infinite;
   transition: none; /* 移除transition，使用GSAP控制 */
 }
 
@@ -563,15 +562,6 @@ watch(activeBackground, (newBg, oldBg) => {
   z-index: 1;
 }
 
-@keyframes background-pulse {
-  0%, 100% {
-    background-size: 100% 100%;
-  }
-  50% {
-    background-size: 106% 106%;
-  }
-}
-
 .home-view__overlay {
   position: fixed;
   inset: 0;
@@ -594,7 +584,6 @@ watch(activeBackground, (newBg, oldBg) => {
   filter: blur(18px) saturate(120%);
   opacity: 0.58;
   transform-origin: 50% 50%;
-  animation: liquid-drift 18s ease-in-out infinite alternate;
 }
 
 .home-view__overlay::after {
@@ -606,34 +595,6 @@ watch(activeBackground, (newBg, oldBg) => {
   mix-blend-mode: overlay;
   opacity: 0.10;
   filter: contrast(120%);
-  animation: grain-shift 8s steps(2) infinite;
-}
-
-@keyframes liquid-drift {
-  0% {
-    transform: translate3d(-2%, -1%, 0) scale(1.02) rotate(-1deg);
-  }
-  100% {
-    transform: translate3d(2%, 1%, 0) scale(1.08) rotate(1.5deg);
-  }
-}
-
-@keyframes grain-shift {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  25% {
-    transform: translate3d(-2%, 1%, 0);
-  }
-  50% {
-    transform: translate3d(1%, -2%, 0);
-  }
-  75% {
-    transform: translate3d(2%, 2%, 0);
-  }
-  100% {
-    transform: translate3d(-1%, -1%, 0);
-  }
 }
 
 .home-view__content {
@@ -658,20 +619,8 @@ watch(activeBackground, (newBg, oldBg) => {
   border-radius: 50%;
   filter: blur(80px);
   opacity: 0;
-  animation: content-glow 10s ease-in-out infinite;
   pointer-events: none;
   z-index: -1;
-}
-
-@keyframes content-glow {
-  0%, 100% { 
-    opacity: 0; 
-    transform: translateX(-50%) scale(0.8);
-  }
-  50% { 
-    opacity: 0.7; 
-    transform: translateX(-50%) scale(1.1);
-  }
 }
 
 .home-view__content::after {
@@ -912,7 +861,7 @@ watch(activeBackground, (newBg, oldBg) => {
   /* 移动端优化：减少动画复杂度 */
   .home-view__background {
     animation: none;
-    background-size: 100% 100%;
+    background-size: cover;
   }
   
   .home-view__overlay {
@@ -947,17 +896,7 @@ watch(activeBackground, (newBg, oldBg) => {
     background-attachment: scroll !important;
     background-size: cover !important;
     background-position: center center !important;
-    /* 添加缩放动画减少拉伸感 */
-    animation: mobile-background-zoom 20s ease-in-out infinite !important;
-  }
-  
-  @keyframes mobile-background-zoom {
-    0%, 100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.05);
-    }
+    animation: none !important;
   }
   
   /* 移动端添加毛玻璃遮罩效果 */

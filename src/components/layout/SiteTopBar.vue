@@ -186,7 +186,7 @@ watch(
 <template>
   <header class="site-top-bar card">
     <div class="site-top-bar__left">
-      <FeatherLogo :size="32" :animated="true" class="site-logo" />
+      <FeatherLogo :size="32" :animated="false" class="site-logo" />
       <span class="site-title">{{ appStore.config?.siteTitle ?? '' }}</span>
       <span class="site-clock">
         <AppIcon name="clock" :size="14" />
@@ -220,37 +220,51 @@ watch(
         <ThemeToggle />
       </div>
     </nav>
+
+    <Button 
+      class="mobile-menu-toggle"
+      text
+      @click="toggleMobileMenu"
+      :aria-label="mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单'"
+      :aria-expanded="mobileMenuOpen"
+      aria-controls="mobile-site-nav"
+    >
+      <template #icon>
+        <AppIcon :name="mobileMenuOpen ? 'x' : 'menu'" :size="20" />
+      </template>
+    </Button>
   </header>
   
-  <!-- 移动端固定汉堡菜单按钮 - 独立于顶栏卡片 -->
-  <Button 
-    class="mobile-menu-toggle-fixed"
-    text
-    @click="toggleMobileMenu"
-    :aria-label="mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单'"
-    :aria-expanded="mobileMenuOpen"
-    aria-controls="mobile-site-nav"
-  >
-    <template #icon>
-      <AppIcon :name="mobileMenuOpen ? 'x' : 'menu'" :size="20" />
-    </template>
-  </Button>
-  
   <!-- 移动端滑出导航 -->
-  <nav id="mobile-site-nav" class="mobile-nav" :class="{ 'mobile-menu-open': mobileMenuOpen }">
-    <Button
-      v-for="item in navItems"
-      :key="'mobile-' + item.path"
-      :label="item.label"
-      :aria-label="item.label"
-      text
-      :class="['nav-button', { 'nav-button--active': isActive(item.path) }]"
-      @click="navigate(item.path)"
-    />
-    <div class="mobile-theme-toggle">
-      <ThemeToggle />
-    </div>
-  </nav>
+  <Transition name="mobile-nav-slide">
+    <nav
+      v-if="mobileMenuOpen"
+      id="mobile-site-nav"
+      class="mobile-nav"
+      aria-label="移动端导航"
+    >
+      <div class="mobile-nav__header">
+        <span>导航</span>
+        <Button text rounded aria-label="关闭导航菜单" @click="toggleMobileMenu">
+          <template #icon>
+            <AppIcon name="x" :size="18" />
+          </template>
+        </Button>
+      </div>
+      <Button
+        v-for="item in navItems"
+        :key="'mobile-' + item.path"
+        :label="item.label"
+        :aria-label="item.label"
+        text
+        :class="['nav-button', { 'nav-button--active': isActive(item.path) }]"
+        @click="navigate(item.path)"
+      />
+      <div class="mobile-theme-toggle">
+        <ThemeToggle />
+      </div>
+    </nav>
+  </Transition>
   
   <!-- 移动端遮罩层 -->
   <div 
@@ -452,7 +466,7 @@ watch(
 
 @media (max-width: 768px) {
   .site-top-bar {
-    gap: var(--spacing-md);
+    gap: var(--spacing-sm);
     padding: var(--spacing-md) var(--spacing-lg);
     /* 移动端增强毛玻璃效果 */
     background: rgba(255, 255, 255, 0.75) !important;
@@ -472,12 +486,12 @@ watch(
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 65%;
+    max-width: 48%;
   }
   
   .site-clock {
     padding: var(--spacing-xs) var(--spacing-sm);
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     flex-shrink: 0;
     white-space: nowrap;
     /* 移动端时钟毛玻璃效果 */
@@ -492,52 +506,45 @@ watch(
   }
 }
 
-/* 移动端固定汉堡菜单按钮 - 独立于顶栏 */
-.mobile-menu-toggle-fixed {
+/* 移动端菜单按钮 */
+.mobile-menu-toggle {
   display: none;
-  position: fixed !important;
-  top: calc(1rem + env(safe-area-inset-top)) !important;
-  right: calc(1rem + env(safe-area-inset-right)) !important;
-  bottom: auto !important;
-  left: auto !important;
-  z-index: 1100 !important;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 !important;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.75) !important;
-  backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  font-size: 1.3rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: var(--radius-full);
+  background: rgba(var(--color-primary-rgb), 0.11) !important;
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  box-shadow: none;
+  color: var(--color-primary) !important;
+  transition: background-color var(--transition-base), color var(--transition-base), border-color var(--transition-base);
 }
 
-.mobile-menu-toggle-fixed:hover {
-  transform: scale(1.1);
-  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.2);
+.mobile-menu-toggle:hover {
+  background: rgba(var(--color-primary-rgb), 0.18) !important;
+  border-color: rgba(var(--color-primary-rgb), 0.28);
 }
 
 @media (max-width: 768px) {
-  .mobile-menu-toggle-fixed {
+  .mobile-menu-toggle {
     display: flex !important;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
 }
 
 /* 移动端滑出导航 */
 .mobile-nav {
-  display: none;
   position: fixed;
   top: 0;
-  right: -100%;
+  right: 0;
   width: 280px;
   height: 100vh;
   height: 100dvh;
+  display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--spacing-md);
@@ -549,7 +556,6 @@ watch(
   -webkit-backdrop-filter: blur(28px) saturate(170%) brightness(1.08) !important;
   box-shadow: -4px 0 40px rgba(0, 0, 0, 0.25), inset 1px 0 0 rgba(255, 255, 255, 0.6);
   border-left: 1px solid rgba(255, 255, 255, 0.4);
-  transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 1050;
   overflow-y: auto;
   overflow-x: hidden;
@@ -557,14 +563,19 @@ watch(
 }
 
 @media (max-width: 768px) {
-  .mobile-nav {
+  .mobile-nav__header {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+    padding-bottom: var(--spacing-md);
+    margin-bottom: var(--spacing-sm);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
   }
-  
-  .mobile-nav.mobile-menu-open {
-    right: 0;
-  }
-  
+
   .mobile-nav .nav-button {
     width: 100%;
     justify-content: flex-start;
@@ -624,11 +635,10 @@ watch(
     border: 1px solid rgba(255, 179, 105, 0.2) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-menu-toggle-fixed {
-    background: rgba(26, 22, 18, 0.8) !important;
-    backdrop-filter: blur(20px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
-    border: 1px solid rgba(255, 179, 105, 0.15) !important;
+  :global([data-theme="dark"]) .mobile-menu-toggle {
+    background: rgba(255, 179, 105, 0.14) !important;
+    border-color: rgba(255, 179, 105, 0.24) !important;
+    color: #fff8f0 !important;
   }
   
   :global([data-theme="dark"]) .mobile-nav {
@@ -656,7 +666,7 @@ watch(
 
 /* 桌面端隐藏移动端元素 */
 @media (min-width: 769px) {
-  .mobile-menu-toggle-fixed {
+  .mobile-menu-toggle {
     display: none !important;
   }
   
@@ -718,11 +728,9 @@ watch(
     background: rgba(26, 22, 18, 0.85) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-menu-toggle-fixed {
-    background: rgba(26, 22, 18, 0.88) !important;
-    backdrop-filter: blur(20px) saturate(130%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(130%) !important;
-    border: 1px solid rgba(255, 179, 105, 0.2) !important;
+  :global([data-theme="dark"]) .mobile-menu-toggle {
+    background: rgba(255, 179, 105, 0.14) !important;
+    border-color: rgba(255, 179, 105, 0.24) !important;
   }
   
   :global([data-theme="dark"]) .mobile-nav {
@@ -742,6 +750,22 @@ watch(
     background: rgba(255, 179, 105, 0.18) !important;
     color: var(--color-primary) !important;
   }
+
+  :global([data-theme="dark"]) .mobile-nav__header {
+    border-bottom-color: rgba(255, 179, 105, 0.18);
+    color: #fff8f0;
+  }
+}
+
+.mobile-nav-slide-enter-active,
+.mobile-nav-slide-leave-active {
+  transition: transform 0.28s var(--ease-out), opacity 0.2s ease;
+}
+
+.mobile-nav-slide-enter-from,
+.mobile-nav-slide-leave-to {
+  opacity: 0;
+  transform: translateX(100%);
 }
 
 :global([data-theme="dark"] .site-top-bar .nav-button) {
@@ -756,8 +780,8 @@ watch(
   text-shadow: none !important;
 }
 
-:global([data-theme="dark"] .mobile-menu-toggle-fixed),
-:global(.dark-theme .mobile-menu-toggle-fixed) {
+:global([data-theme="dark"] .mobile-menu-toggle),
+:global(.dark-theme .mobile-menu-toggle) {
   background: rgba(26, 22, 18, 0.9) !important;
   border: 1px solid rgba(255, 179, 105, 0.22) !important;
   color: #fff8f0 !important;

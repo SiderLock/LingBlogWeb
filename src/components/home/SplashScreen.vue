@@ -56,8 +56,8 @@ function playIntroTimeline() {
     // 立即允许跳过
     canSkip.value = true;
   }, [], 0) // 在最开始就允许跳过
-  // 等待约7秒后自动退出
-  .to({}, { duration: 7 })
+  // Keep the welcome moment brief so repeat visits reach content quickly.
+  .to({}, { duration: 1.8 })
   // 优化退出动画 - 添加更多层次
   .to('.splash-particles .particle', {
     scale: 0,
@@ -168,7 +168,7 @@ onUnmounted(() => {
         </button>
         
         <div class="splash-particles">
-          <span class="particle" v-for="i in 8" :key="i"></span>
+          <span class="particle" v-for="i in 4" :key="i"></span>
         </div>
       </div>
     </div>
@@ -190,16 +190,6 @@ onUnmounted(() => {
     linear-gradient(180deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
   overflow: hidden;
   will-change: transform, opacity, filter;
-  animation: splash-bg-shift 20s ease-in-out infinite;
-}
-
-@keyframes splash-bg-shift {
-  0%, 100% {
-    background-position: 0% 50%, 0% 0%, 0% 0%, 0% 0%;
-  }
-  50% {
-    background-position: 100% 50%, 100% 100%, 100% 100%, 0% 0%;
-  }
 }
 
 .splash-background {
@@ -212,8 +202,7 @@ onUnmounted(() => {
   position: absolute;
   border-radius: 50%;
   filter: blur(80px);
-  opacity: 0.35;
-  animation: glow-pulse 4s ease-in-out infinite;
+  opacity: 0.24;
   will-change: transform, opacity;
 }
 
@@ -242,17 +231,6 @@ onUnmounted(() => {
   height: 380px;
   background: radial-gradient(circle, rgba(206, 147, 216, 0.35), transparent);
   animation-delay: 3s;
-}
-
-@keyframes glow-pulse {
-  0%, 100% {
-    transform: scale(1) translate(0, 0);
-    opacity: 0.35;
-  }
-  50% {
-    transform: scale(1.15) translate(5px, 5px);
-    opacity: 0.45;
-  }
 }
 
 .splash-content {
@@ -297,7 +275,6 @@ onUnmounted(() => {
     0 10px 40px rgba(245, 158, 66, 0.35),
     0 0 0 10px rgba(245, 158, 66, 0.08),
     0 0 0 20px rgba(245, 158, 66, 0.04);
-  animation: logo-float 4s ease-in-out infinite;
   position: relative;
   overflow: visible;
 }
@@ -312,31 +289,6 @@ onUnmounted(() => {
     transparent 60%
   );
   border-radius: 50%;
-  animation: logo-glow-pulse 3s ease-in-out infinite;
-}
-
-@keyframes logo-float {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-    box-shadow: 
-      0 10px 40px rgba(245, 158, 66, 0.35),
-      0 0 0 10px rgba(245, 158, 66, 0.08);
-  }
-  50% {
-    transform: translateY(-10px) scale(1.03);
-    box-shadow: 
-      0 20px 50px rgba(245, 158, 66, 0.45),
-      0 0 0 15px rgba(245, 158, 66, 0.12);
-  }
-}
-
-@keyframes logo-glow-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
 }
 
 @keyframes logo-bg-shift {
@@ -361,20 +313,8 @@ onUnmounted(() => {
   font-size: 3rem;
   color: white;
   filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
-  animation: logo-icon-pulse 2.5s ease-in-out infinite;
   position: relative;
   z-index: 1;
-}
-
-@keyframes logo-icon-pulse {
-  0%, 100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.12) rotate(5deg);
-    opacity: 0.9;
-  }
 }
 
 .splash-title {
@@ -395,7 +335,7 @@ onUnmounted(() => {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  animation: title-gradient 8s ease-in-out infinite;
+  animation: none;
   will-change: transform, opacity, background-position;
   text-shadow: 0 0 40px rgba(245, 158, 66, 0.35);
   position: relative;
@@ -451,7 +391,6 @@ onUnmounted(() => {
   position: relative;
   padding: 0.5rem 0;
   opacity: 0.8;
-  animation: subtitle-shimmer 6s ease-in-out infinite; /* 从3s改为6s */
   line-height: 1.6;
 }
 
@@ -468,7 +407,6 @@ onUnmounted(() => {
   );
   left: 50%;
   transform: translateX(-50%);
-  animation: line-expand 4s ease-in-out infinite; /* 从2s改为4s */
 }
 
 .splash-subtitle::before {
@@ -480,28 +418,6 @@ onUnmounted(() => {
   bottom: 0;
   width: 70px;
   animation-delay: 0.3s;
-}
-
-@keyframes subtitle-shimmer {
-  0%, 100% {
-    opacity: 0.75;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 0.95;
-    transform: translateY(-2px);
-  }
-}
-
-@keyframes line-expand {
-  0%, 100% {
-    width: 50px;
-    opacity: 0.3;
-  }
-  50% {
-    width: 120px;
-    opacity: 0.8;
-  }
 }
 
 .splash-hint {
@@ -682,12 +598,10 @@ onUnmounted(() => {
   outline: none;
   
   box-shadow: 
-    0 6px 25px rgba(52, 152, 219, 0.35),
-    0 0 0 0 rgba(52, 152, 219, 0.5),
+    0 6px 24px rgba(245, 158, 66, 0.30),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
   
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  animation: skip-btn-pulse 2.5s ease-in-out infinite;
   will-change: transform;
   overflow: hidden;
 }
@@ -715,8 +629,7 @@ onUnmounted(() => {
   background-position: 100% 50%;
   border-color: rgba(255, 255, 255, 0.5);
   box-shadow: 
-    0 10px 40px rgba(52, 152, 219, 0.5),
-    0 0 0 10px rgba(52, 152, 219, 0.1),
+    0 10px 32px rgba(245, 158, 66, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
   letter-spacing: 0.08em;
 }
@@ -724,7 +637,7 @@ onUnmounted(() => {
 .splash-skip-btn:active {
   transform: translateY(-2px) scale(1.02);
   box-shadow: 
-    0 4px 20px rgba(52, 152, 219, 0.4),
+    0 4px 20px rgba(245, 158, 66, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -736,21 +649,6 @@ onUnmounted(() => {
 
 .splash-skip-btn:hover i {
   transform: translateX(3px) scale(1.1);
-}
-
-@keyframes skip-btn-pulse {
-  0%, 100% {
-    box-shadow: 
-      0 6px 25px rgba(52, 152, 219, 0.35),
-      0 0 0 0 rgba(52, 152, 219, 0.5),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
-  50% {
-    box-shadow: 
-      0 8px 30px rgba(52, 152, 219, 0.45),
-      0 0 0 12px rgba(52, 152, 219, 0),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  }
 }
 
 @keyframes skip-icon-slide {

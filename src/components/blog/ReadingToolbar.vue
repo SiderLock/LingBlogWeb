@@ -137,6 +137,7 @@ const readingModeIcon = computed(() =>
   .reading-toolbar {
     flex-direction: column;
     gap: var(--spacing-md);
+    padding: var(--spacing-md);
   }
 
   .reading-toolbar__section {
@@ -147,7 +148,12 @@ const readingModeIcon = computed(() =>
 
   .button-group {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .button-group :deep(.p-button) {
+    min-height: 36px;
   }
 }
 </style>

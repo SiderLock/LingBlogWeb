@@ -162,18 +162,6 @@ const handleToggle = () => {
 
 .theme-switch input:checked + .slider .star {
   opacity: 1;
-  animation: twinkle 2s ease-in-out infinite;
-}
-
-@keyframes twinkle {
-  0%, 100% { 
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% { 
-    opacity: 0.5;
-    transform: scale(0.8);
-  }
 }
 
 /* Cloud */
@@ -186,16 +174,6 @@ const handleToggle = () => {
   opacity: 1;
   transition: all 0.4s ease-out;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
 }
 
 .theme-switch input:checked + .slider .cloud {

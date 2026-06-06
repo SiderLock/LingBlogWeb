@@ -26,7 +26,7 @@ const maxCount = computed(() => Math.max(...tagList.value.map(t => t.count), 1))
 
 function getTagSize(count: number): number {
   const minSize = 0.8;
-  const maxSize = 2;
+  const maxSize = 1.35;
   return minSize + ((count / maxCount.value) * (maxSize - minSize));
 }
 
@@ -92,10 +92,10 @@ function handleTagClick(tagName: string) {
 .tag-cloud__content {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-md);
+  gap: var(--spacing-sm);
   align-items: center;
-  justify-content: center;
-  padding: var(--spacing-lg);
+  justify-content: flex-start;
+  padding: var(--spacing-md) 0 0;
 }
 
 .tag-item {
@@ -189,13 +189,17 @@ function handleTagClick(tagName: string) {
 
 /* 移动端优化 */
 @media (max-width: 768px) {
+  .tag-cloud {
+    padding: var(--spacing-lg);
+  }
+
   .tag-cloud__content {
     gap: var(--spacing-sm);
-    padding: var(--spacing-md);
+    padding: var(--spacing-sm) 0 0;
   }
 
   .tag-item {
-    font-size: clamp(0.8rem, 2vw, 1.5rem) !important;
+    font-size: var(--font-size-sm) !important;
   }
 }
 </style>
