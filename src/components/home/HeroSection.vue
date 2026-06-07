@@ -60,32 +60,27 @@ function setupTitleAnimation() {
   animatedTitle = text;
   gsap.killTweensOf(welcomeText);
   gsap.killTweensOf(welcomeText.children);
+  welcomeText.textContent = text;
 
   const reducedMotion = prefersReducedMotion();
   const isMobile = isMobileViewport();
   if (reducedMotion || isMobile) {
-    welcomeText.textContent = text;
     return;
   }
 
-  welcomeText.innerHTML = Array.from(text)
-    .map((char, i) => `<span class="char" style="--char-index: ${i}">${char}</span>`)
-    .join('');
-
-  const chars = welcomeText.querySelectorAll('.char');
-  if (!chars.length) return;
-
-  gsap.from(chars, {
+  gsap.fromTo(welcomeText, {
     opacity: 0,
-    y: 50,
-    rotateX: -90,
-    scale: 0.5,
-    duration: 0.8,
-    stagger: 0.05,
-    ease: 'back.out(1.7)',
-    delay: 0.2,
+    y: 16,
+    filter: 'blur(6px)',
+  }, {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    duration: 0.52,
+    ease: 'power2.out',
+    delay: 0.12,
     onComplete: () => {
-      gsap.set(chars, { clearProps: 'opacity,transform' });
+      gsap.set(welcomeText, { clearProps: 'opacity,transform,filter' });
     },
   });
 
@@ -526,6 +521,7 @@ function handleExplore() {
 }
 
 .hero__badge {
+  font-family: var(--font-family-subtitle);
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -589,11 +585,12 @@ function handleExplore() {
 }
 
 .hero__welcome {
+  font-family: var(--font-family-title);
   margin: 0;
   font-size: clamp(3rem, 6vw, 5rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.08;
   color: #f59e42; /* 回退颜色 */
   position: relative;
   display: inline-block;
@@ -609,26 +606,27 @@ function handleExplore() {
   position: relative;
   display: inline-block;
   z-index: 501;
-  /* 移除旧的裁剪动画，使用更现代的渐变流光 */
   background: linear-gradient(
-    120deg, 
-    #d35400 0%, 
-    #f59e42 25%, 
-    #ffcc80 50%, 
-    #f59e42 75%, 
-    #d35400 100%
+    100deg,
+    #3d2f28 0%,
+    #9b5f33 16%,
+    #c96442 30%,
+    #f59e42 45%,
+    #ffbf7b 58%,
+    #c96442 74%,
+    #3d2f28 100%
   );
-  background-size: 200% auto;
+  background-size: 260% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  color: transparent; /* 确保文字透明 */
-  animation: none;
+  color: transparent;
+  animation: hero-title-flow 9s ease-in-out infinite alternate;
 }
 
-@keyframes text-shimmer {
+@keyframes hero-title-flow {
   0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+  100% { background-position: 100% 50%; }
 }
 
 /* 移除旧的扫描线效果 */
@@ -643,19 +641,6 @@ function handleExplore() {
 }
 
 /* 标题文字单个字符样式 */
-.hero__welcome-text .char {
-  display: inline-block;
-  position: relative;
-  transform-origin: center;
-  will-change: transform;
-  transition: transform 0.3s ease;
-}
-
-.hero__welcome-text .char:hover {
-  transform: translateY(-10px) scale(1.1) !important;
-  color: #ffcc80;
-}
-
 @keyframes gradient-shift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
@@ -677,10 +662,11 @@ function handleExplore() {
 }
 
 .hero__subtitle {
+  font-family: var(--font-family-subtitle);
   margin: 0;
   font-size: clamp(1.3rem, 2.8vw, 1.8rem);
   line-height: 1.7;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   color: var(--hero-foreground, var(--color-text-primary));
   max-width: 700px;
   font-weight: 600;
@@ -722,6 +708,7 @@ function handleExplore() {
 }
 
 .hero__signature {
+  font-family: var(--font-family-body);
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -802,7 +789,9 @@ function handleExplore() {
   align-items: center;
   justify-content: center;
   font-size: 1.6rem;
-  background: linear-gradient(135deg, #f59e42 0%, #ff8a80 50%, #ce93d8 100%);
+  background:
+    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.64), transparent 35%),
+    linear-gradient(135deg, #f59e42 0%, #ff8a80 58%, #ce93d8 100%);
   color: white;
   border-radius: 50%;
   flex-shrink: 0;
@@ -965,6 +954,7 @@ function handleExplore() {
 }
 
 .hero__cta {
+  font-family: var(--font-family-subtitle) !important;
   margin-top: 1rem;
   padding: 1rem 2.5rem !important;
   font-size: 1.05rem !important;
@@ -1073,8 +1063,9 @@ function handleExplore() {
   }
 
   .hero__welcome-text {
-    background: linear-gradient(135deg, #f59e42 0%, #ffb3a7 50%, #ce93d8 100%) !important;
-    background-size: 100% auto !important;
+    background: linear-gradient(100deg, #f59e42 0%, #ffb3a7 48%, #ce93d8 100%) !important;
+    background-size: 220% 100% !important;
+    animation: hero-title-flow 10s ease-in-out infinite alternate !important;
     -webkit-background-clip: text !important;
     -webkit-text-fill-color: transparent !important;
     background-clip: text !important;
@@ -1184,10 +1175,12 @@ function handleExplore() {
 }
 
 :global([data-theme="dark"]) .hero__welcome-text {
-  background: linear-gradient(135deg, #ffb369 0%, #ffb3a7 50%, #e1bee7 100%);
+  background: linear-gradient(100deg, #fff3df 0%, #ffcf9c 24%, #ff9f7e 48%, #e1bee7 68%, #fff3df 100%);
+  background-size: 260% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  animation: hero-title-flow 10s ease-in-out infinite alternate;
 }
 
 :global([data-theme="dark"]) .hero__subtitle {

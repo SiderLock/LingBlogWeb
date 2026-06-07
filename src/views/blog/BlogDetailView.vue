@@ -405,11 +405,13 @@ watch(slug, () => {
 }
 
 .blog-detail__tags :deep(.p-tag) {
+  border-radius: clamp(12px, 3.6vw, 18px);
+  font-family: var(--font-family-subtitle);
   transition: all var(--transition-normal);
 }
 
 .blog-detail__tags:hover :deep(.p-tag) {
-  transform: scale(1.05);
+  transform: translateY(-1px);
 }
 
 .blog-detail__summary {

@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Card from 'primevue/card';
-import Tag from 'primevue/tag';
 import AppIcon from '../components/common/AppIcon.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { api } from '../services/api';
@@ -21,9 +20,25 @@ let timelineAnimationContext: gsap.Context | undefined;
 
 type TimelineFilter = TimelineEvent['type'] | 'all';
 const activeType = ref<TimelineFilter>('all');
+const typeOrder: TimelineFilter[] = ['all', 'launch', 'milestone', 'feature', 'update', 'optimization', 'fix'];
+
+function getEventTimestamp(input: string): number {
+  const normalized = input.includes(' ') ? input.replace(' ', 'T') : input;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+}
+
+function getEventSequence(event: TimelineEvent): number {
+  const parsed = Number.parseInt(event.id, 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
 
 const sortedEvents = computed(() => {
-  return [...events.value].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  return [...events.value].sort((a, b) => {
+    const dateDiff = getEventTimestamp(b.date) - getEventTimestamp(a.date);
+    if (dateDiff !== 0) return dateDiff;
+    return getEventSequence(b) - getEventSequence(a);
+  });
 });
 
 const latestEvent = computed(() => sortedEvents.value[0] ?? null);
@@ -47,7 +62,7 @@ const filterOptions = computed(() => {
       value: type as TimelineEvent['type'],
       label: getTypeLabel(type as TimelineEvent['type']),
       count,
-    })),
+    })).sort((a, b) => typeOrder.indexOf(a.value) - typeOrder.indexOf(b.value)),
   ];
 });
 
@@ -129,18 +144,6 @@ watch(activeType, async () => {
   ScrollTrigger.refresh();
 });
 
-function getTypeColor(type: TimelineEvent['type']): string {
-  const colors = {
-    milestone: 'danger',
-    feature: 'success',
-    update: 'info',
-    launch: 'warn',
-    optimization: 'secondary',
-    fix: 'danger',
-  };
-  return colors[type];
-}
-
 function getTypeLabel(type: TimelineEvent['type']): string {
   const labels = {
     milestone: '里程碑',
@@ -154,7 +157,7 @@ function getTypeLabel(type: TimelineEvent['type']): string {
 }
 
 function getEventDateTime(input: string): string {
-  const parsed = new Date(input);
+  const parsed = new Date(input.includes(' ') ? input.replace(' ', 'T') : input);
   return Number.isNaN(parsed.getTime()) ? input : parsed.toISOString();
 }
 </script>
@@ -218,7 +221,7 @@ function getEventDateTime(input: string): string {
         <Card class="timeline-item__card">
           <template #header>
             <div class="timeline-item__header">
-              <Tag :severity="getTypeColor(event.type)" :value="getTypeLabel(event.type)" />
+              <span class="timeline-type" :data-type="event.type">{{ getTypeLabel(event.type) }}</span>
               <time class="timeline-item__date" :datetime="getEventDateTime(event.date)">{{ event.date }}</time>
             </div>
           </template>
@@ -282,9 +285,12 @@ function getEventDateTime(input: string): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  border-radius: 50%;
-  box-shadow: 0 8px 24px rgba(var(--color-primary-rgb), 0.3);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.48), transparent 36%),
+    linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: clamp(18px, 4vw, 24px);
+  box-shadow: 0 8px 22px rgba(var(--color-primary-rgb), 0.24);
 }
 
 .timeline-view__icon i {
@@ -293,9 +299,10 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-view__title {
+  font-family: var(--font-family-title);
   margin: 0;
   font-size: clamp(2rem, 5vw, 3.25rem);
-  font-weight: var(--font-weight-bold);
+  font-weight: 650;
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -303,6 +310,7 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-view__subtitle {
+  font-family: var(--font-family-subtitle);
   margin: 0;
   max-width: 620px;
   font-size: var(--font-size-lg);
@@ -335,11 +343,44 @@ function getEventDateTime(input: string): string {
   min-height: 36px;
   padding: var(--spacing-xs) var(--spacing-md);
   border: 1px solid rgba(var(--color-primary-rgb), 0.18);
-  border-radius: var(--radius-full);
+  border-radius: clamp(14px, 4vw, 22px);
   background: rgba(255, 255, 255, 0.58);
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-semibold);
   transition: background-color var(--transition-base), border-color var(--transition-base), color var(--transition-base);
+}
+
+.timeline-type {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--spacing-sm);
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  border-radius: clamp(10px, 3vw, 16px);
+  background: rgba(var(--color-primary-rgb), 0.12);
+  color: var(--color-primary-dark);
+  font-family: var(--font-family-subtitle);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.timeline-type[data-type="launch"],
+.timeline-type[data-type="milestone"] {
+  background: rgba(var(--color-secondary-rgb), 0.14);
+  border-color: rgba(var(--color-secondary-rgb), 0.26);
+  color: var(--color-secondary-dark);
+}
+
+.timeline-type[data-type="feature"] {
+  background: rgba(var(--color-mint-rgb), 0.18);
+  border-color: rgba(var(--color-mint-rgb), 0.30);
+  color: #33718b;
+}
+
+.timeline-type[data-type="fix"] {
+  background: rgba(220, 38, 38, 0.10);
+  border-color: rgba(220, 38, 38, 0.20);
+  color: #b91c1c;
 }
 
 .timeline-filter small {
@@ -450,11 +491,13 @@ function getEventDateTime(input: string): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.50), transparent 34%),
+    linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   border: 4px solid var(--color-surface);
   border-radius: 50%;
   z-index: 2;
-  box-shadow: 0 4px 16px rgba(var(--color-primary-rgb), 0.4);
+  box-shadow: 0 4px 14px rgba(var(--color-primary-rgb), 0.30);
   transition: all var(--transition-normal);
   flex-shrink: 0;
 }
@@ -506,6 +549,7 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-item__title {
+  font-family: var(--font-family-subtitle);
   margin: 0;
   padding: 0 var(--spacing-2xl);
   font-size: var(--font-size-xl);
@@ -515,6 +559,7 @@ function getEventDateTime(input: string): string {
 }
 
 .timeline-item__description {
+  font-family: var(--font-family-body);
   margin: 0;
   padding: 0 var(--spacing-2xl) var(--spacing-xl);
   font-size: var(--font-size-base);
@@ -631,6 +676,7 @@ function getEventDateTime(input: string): string {
   .timeline-filter {
     min-height: 36px;
     padding-inline: var(--spacing-sm);
+    border-radius: clamp(16px, 5.8vw, 24px);
   }
 
   .timeline-view__stats div {
@@ -744,6 +790,36 @@ function getEventDateTime(input: string): string {
 [data-theme="dark"] .timeline-item__dot,
 .dark-theme .timeline-item__dot {
   border-color: rgba(20, 25, 30, 0.9);
+}
+
+[data-theme="dark"] .timeline-type,
+.dark-theme .timeline-type {
+  background: rgba(255, 179, 105, 0.14);
+  border-color: rgba(255, 179, 105, 0.26);
+  color: #ffd0a3;
+}
+
+[data-theme="dark"] .timeline-type[data-type="launch"],
+[data-theme="dark"] .timeline-type[data-type="milestone"],
+.dark-theme .timeline-type[data-type="launch"],
+.dark-theme .timeline-type[data-type="milestone"] {
+  background: rgba(255, 179, 167, 0.15);
+  border-color: rgba(255, 179, 167, 0.26);
+  color: #ffc8be;
+}
+
+[data-theme="dark"] .timeline-type[data-type="feature"],
+.dark-theme .timeline-type[data-type="feature"] {
+  background: rgba(179, 229, 252, 0.12);
+  border-color: rgba(179, 229, 252, 0.22);
+  color: #dff4ff;
+}
+
+[data-theme="dark"] .timeline-type[data-type="fix"],
+.dark-theme .timeline-type[data-type="fix"] {
+  background: rgba(255, 138, 128, 0.14);
+  border-color: rgba(255, 138, 128, 0.28);
+  color: #ffcbc5;
 }
 
 [data-theme="dark"] .timeline-line,

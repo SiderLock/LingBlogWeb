@@ -104,10 +104,11 @@ const containerClass = computed(() => {
 }
 
 .page-layout__title {
+  font-family: var(--font-family-title);
   margin: 0 0 var(--spacing-md) 0;
   font-size: clamp(var(--font-size-3xl), 5vw, var(--font-size-5xl));
-  font-weight: var(--font-weight-extrabold);
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  letter-spacing: 0;
   background: var(--gradient-secondary);
   background-size: 200% auto;
   -webkit-background-clip: text;
@@ -117,6 +118,7 @@ const containerClass = computed(() => {
 }
 
 .page-layout__subtitle {
+  font-family: var(--font-family-subtitle);
   margin: 0;
   font-size: var(--font-size-lg);
   color: var(--color-text-secondary);

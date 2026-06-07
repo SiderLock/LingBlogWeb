@@ -283,6 +283,8 @@ watch(mobileMenuOpen, (open) => {
 
 <style scoped>
 .site-top-bar {
+  --site-nav-color: #6b5447;
+  --site-nav-active: var(--color-primary-dark);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -293,7 +295,8 @@ watch(mobileMenuOpen, (open) => {
   transition: box-shadow var(--transition-base), border-color var(--transition-base), background-color var(--transition-base);
   position: relative;
   z-index: 1000;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
   flex-wrap: nowrap; /* 防止换行 */
 }
 
@@ -332,6 +335,7 @@ watch(mobileMenuOpen, (open) => {
 }
 
 .site-title {
+  font-family: var(--font-family-subtitle);
   font-size: var(--font-size-2xl);
   font-weight: 700;
   letter-spacing: var(--letter-spacing-tight);
@@ -417,6 +421,7 @@ watch(mobileMenuOpen, (open) => {
 }
 
 .nav-button {
+  color: var(--site-nav-color) !important;
   transition: background-color var(--transition-base), color var(--transition-base), box-shadow var(--transition-base);
   position: relative;
   overflow: visible;
@@ -429,13 +434,21 @@ watch(mobileMenuOpen, (open) => {
 }
 
 .nav-button--active {
-  color: var(--color-primary);
+  color: var(--site-nav-active) !important;
   font-weight: var(--font-weight-bold);
 }
 
 .nav-button :deep(.p-button-label) {
   position: relative;
   z-index: 1;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+.nav-button :deep(.app-icon),
+.nav-button :deep(svg) {
+  color: inherit !important;
+  stroke: currentColor;
 }
 
 .site-top-bar__nav :deep(.p-button::before) {
@@ -554,6 +567,7 @@ watch(mobileMenuOpen, (open) => {
     margin-bottom: var(--spacing-sm);
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     color: var(--color-text-primary);
+    -webkit-text-fill-color: currentColor;
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-bold);
   }
@@ -568,6 +582,7 @@ watch(mobileMenuOpen, (open) => {
     margin-bottom: var(--spacing-xs);
     min-height: 48px;
     transition: all 0.3s ease;
+    -webkit-text-fill-color: currentColor !important;
   }
   
   .mobile-nav .nav-button--active {
@@ -666,9 +681,11 @@ watch(mobileMenuOpen, (open) => {
 
 /* ============ 深色模式优化 (data-theme) ============ */
 :global([data-theme="dark"]) .site-top-bar {
+  --site-nav-color: #f4eadf;
+  --site-nav-active: #ffd0a3;
   background: rgba(26, 22, 18, 0.82);
-  backdrop-filter: blur(20px) saturate(130%);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(24px) saturate(135%) brightness(0.92);
+  -webkit-backdrop-filter: blur(24px) saturate(135%) brightness(0.92);
   border-bottom: 1px solid rgba(255, 179, 105, 0.15);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
 }
@@ -681,19 +698,19 @@ watch(mobileMenuOpen, (open) => {
 }
 
 :global([data-theme="dark"]) .nav-button {
-  color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  color: #f4eadf !important;
+  text-shadow: none;
 }
 
 :global([data-theme="dark"]) .nav-button:hover {
-  background: rgba(255, 179, 105, 0.15);
-  color: var(--color-primary) !important;
+  background: rgba(255, 179, 105, 0.12);
+  color: #ffd0a3 !important;
   text-shadow: none;
 }
 
 :global([data-theme="dark"]) .nav-button--active {
-  background: rgba(255, 179, 105, 0.2);
-  color: var(--color-primary) !important;
+  background: rgba(255, 179, 105, 0.16);
+  color: #ffd0a3 !important;
   text-shadow: none;
 }
 
@@ -751,14 +768,20 @@ watch(mobileMenuOpen, (open) => {
 }
 
 :global([data-theme="dark"] .site-top-bar .nav-button) {
-  color: #fff8f0 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+  color: #f4eadf !important;
+  text-shadow: none !important;
+}
+
+:global([data-theme="dark"] .site-top-bar .nav-button .p-button-label),
+:global([data-theme="dark"] .mobile-nav .nav-button .p-button-label) {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 
 :global([data-theme="dark"] .site-top-bar .nav-button:hover),
 :global([data-theme="dark"] .site-top-bar .nav-button--active) {
-  background: rgba(255, 179, 105, 0.16) !important;
-  color: var(--color-primary) !important;
+  background: rgba(255, 179, 105, 0.14) !important;
+  color: #ffd0a3 !important;
   text-shadow: none !important;
 }
 

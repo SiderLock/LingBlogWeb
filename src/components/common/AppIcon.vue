@@ -176,7 +176,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   size: 20,
-  strokeWidth: 2,
+  strokeWidth: 1.85,
 });
 
 const iconMap: Record<string, any> = {
@@ -432,5 +432,8 @@ const iconSize = computed(() => {
   justify-content: center;
   flex-shrink: 0;
   transition: all var(--transition-base);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 </style>

@@ -436,10 +436,12 @@ watch(
   cursor: pointer;
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
+  border-radius: clamp(14px, 4vw, 22px);
   transition: all var(--transition-normal);
   padding: var(--spacing-xs) var(--spacing-md);
   position: relative;
   overflow: hidden;
+  font-family: var(--font-family-subtitle);
 }
 
 .blog-list__tags :deep(.p-chip::before) {
@@ -454,7 +456,7 @@ watch(
 }
 
 .blog-list__tags :deep(.p-chip:hover) {
-  transform: translateY(-2px) scale(1.05);
+  transform: translateY(-1px);
   border-color: var(--color-primary);
   box-shadow: var(--shadow-sm);
 }
@@ -567,11 +569,13 @@ watch(
 }
 
 .blog-card__tags :deep(.p-tag) {
+  border-radius: clamp(12px, 3.6vw, 18px);
+  font-family: var(--font-family-subtitle);
   transition: all var(--transition-normal);
 }
 
 .blog-card:hover .blog-card__tags :deep(.p-tag) {
-  transform: scale(1.05);
+  transform: translateY(-1px);
 }
 
 .blog-card__summary {
@@ -773,6 +777,11 @@ watch(
   .blog-card:hover,
   .blog-card:hover .blog-card__header h2 {
     transform: none;
+  }
+
+  .blog-list__tags :deep(.p-chip),
+  .blog-card__tags :deep(.p-tag) {
+    border-radius: clamp(16px, 5.8vw, 24px);
   }
   
   .blog-list__header h1::after,

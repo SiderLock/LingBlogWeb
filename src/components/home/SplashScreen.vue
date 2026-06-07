@@ -281,7 +281,7 @@ onUnmounted(() => {
   margin: 2rem 0 1rem 0;
   font-size: clamp(2rem, 5vw, 3.6rem);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   line-height: 1.15;
   background: linear-gradient(
     135deg, 

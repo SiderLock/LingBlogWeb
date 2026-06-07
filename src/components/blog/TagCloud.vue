@@ -72,6 +72,7 @@ function handleTagClick(tagName: string) {
 
 <style scoped>
 .tag-cloud {
+  --tag-radius-adaptive: clamp(14px, 4.8vw, 22px);
   padding: var(--spacing-xl);
 }
 
@@ -109,13 +110,14 @@ function handleTagClick(tagName: string) {
     rgba(var(--color-secondary-rgb), 0.05)
   );
   color: var(--tag-color);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.2);
-  border-radius: var(--radius-full);
+  border: 1px solid rgba(var(--color-primary-rgb), 0.18);
+  border-radius: var(--tag-radius-adaptive);
   font-weight: var(--font-weight-medium);
+  font-family: var(--font-family-subtitle);
   cursor: pointer;
   transition: background-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), color var(--transition-base);
-  border: none;
   outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .tag-item::before {
@@ -147,21 +149,14 @@ function handleTagClick(tagName: string) {
 
 /* 深色主题 */
 :global(.dark-theme) .tag-item {
-  background: linear-gradient(135deg,
-    rgba(93, 173, 226, 0.1),
-    rgba(155, 89, 182, 0.08)
-  );
-  border-color: rgba(93, 173, 226, 0.3);
+  background: linear-gradient(135deg, rgba(255, 179, 105, 0.12), rgba(255, 179, 167, 0.08));
+  border-color: rgba(255, 179, 105, 0.22);
+  color: #ffd0a3;
 }
 
 :global(.dark-theme) .tag-item:hover {
-  background: linear-gradient(135deg,
-    rgba(93, 173, 226, 0.2),
-    rgba(155, 89, 182, 0.15)
-  );
-  box-shadow:
-    0 4px 12px rgba(93, 173, 226, 0.3),
-    0 0 20px rgba(93, 173, 226, 0.15);
+  background: linear-gradient(135deg, rgba(255, 179, 105, 0.18), rgba(255, 179, 167, 0.12));
+  box-shadow: 0 4px 12px rgba(255, 179, 105, 0.18);
 }
 
 /* 移动端优化 */
@@ -177,6 +172,8 @@ function handleTagClick(tagName: string) {
 
   .tag-item {
     font-size: var(--font-size-sm) !important;
+    min-height: 40px;
+    border-radius: clamp(16px, 5.8vw, 24px);
   }
 }
 </style>

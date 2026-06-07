@@ -93,9 +93,14 @@
   --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
   
   /* ============ 字体系统 ============ */
-  --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-family-title: 'Anthropic Serif', 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', serif;
+  --font-family-subtitle: 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'MiSans', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+  --font-family-body: 'MiSans', 'MiSans Latin', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+  --font-family-ui: var(--font-family-subtitle);
+  --font-family-base: var(--font-family-body);
   --font-family-mono: 'Fira Code', 'Consolas', 'Monaco', 'Cascadia Code', monospace;
   --font-family: var(--font-family-base);
+  --font-family-display: var(--font-family-title);
   
   /* 字体大小 */
   --font-size-xs: 0.75rem;    /* 12px */
@@ -124,8 +129,8 @@
   --line-height-loose: 1.75;      /* 长文阅读 */
   
   /* 字间距 - 更加细腻的控制 */
-  --letter-spacing-tighter: -0.05em;  /* 大标题 */
-  --letter-spacing-tight: -0.025em;   /* 中标题 */
+  --letter-spacing-tighter: 0;         /* 大标题 */
+  --letter-spacing-tight: 0;           /* 中标题 */
   --letter-spacing-normal: 0;         /* 正常 */
   --letter-spacing-wide: 0.015em;     /* 正文 */
   --letter-spacing-wider: 0.05em;     /* 按钮/标签 */
@@ -201,7 +206,13 @@
   --border-color: var(--color-border-light);
   --border-light: var(--color-border-light);
   --surface-hover: rgba(var(--color-primary-rgb), 0.08);
-  --glass-blur: 12px;
+  --glass-blur: 18px;
+  --glass-bg: rgba(255, 255, 255, 0.52);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.38);
+  --glass-shadow: 0 16px 42px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.56);
+  --glass-saturation: 172%;
+  --glass-brightness: 1.05;
   --shadow-focus: 0 0 0 3px rgba(var(--color-primary-rgb), 0.16);
   --shadow-glow: 0 0 20px rgba(var(--color-primary-rgb), 0.3);
   --color-danger: #dc2626;
@@ -682,6 +693,12 @@
   --color-shadow-light: rgba(0, 0, 0, 0.3);
   --color-shadow-medium: rgba(0, 0, 0, 0.4);
   --color-shadow-strong: rgba(0, 0, 0, 0.5);
+  --glass-bg: rgba(23, 20, 17, 0.54);
+  --glass-bg-strong: rgba(34, 29, 24, 0.72);
+  --glass-border: rgba(255, 230, 205, 0.15);
+  --glass-shadow: 0 18px 52px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --glass-saturation: 145%;
+  --glass-brightness: 0.94;
   
   /* 阴影系统 */
   --shadow-sm: 0 2px 8px var(--color-shadow-light);

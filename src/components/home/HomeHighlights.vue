@@ -191,7 +191,7 @@ function getInitial(name: string): string {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 .highlights__grid {

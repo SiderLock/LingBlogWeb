@@ -59,6 +59,8 @@ const backgroundRef = ref<HTMLElement | null>(null);
 const backgroundNextRef = ref<HTMLElement | null>(null);
 const backgroundIndex = ref(0);
 const isTransitioning = ref(false);
+const displayedBackground = ref('');
+const incomingBackground = ref('');
 
 const fallbackBackground =
   'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80';
@@ -91,8 +93,12 @@ const activeBackground = computed(() => {
   return images[backgroundIndex.value % images.length];
 });
 
-const activeBackgroundStyle = computed(() => ({
-  backgroundImage: `url(${activeBackground.value})`,
+const currentBackgroundStyle = computed(() => ({
+  backgroundImage: `url(${displayedBackground.value || activeBackground.value})`,
+}));
+
+const nextBackgroundStyle = computed(() => ({
+  backgroundImage: incomingBackground.value ? `url(${incomingBackground.value})` : 'none',
 }));
 
 const autoContrastDark = ref(false);
@@ -316,6 +322,22 @@ function handleReveal() {
   });
 }
 
+function preloadBackground(url: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = window.setTimeout(() => resolve(), 2500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    img.src = url;
+  });
+}
+
 function handleComplete() {
   showSplash.value = false;
   markSplashSeen();
@@ -390,6 +412,8 @@ watch(showSplash, async (value) => {
 
 watch(heroBackgrounds, (images) => {
   backgroundIndex.value = 0;
+  displayedBackground.value = images[0] ?? fallbackBackground;
+  incomingBackground.value = '';
   if (images.length > 1) {
     startBackgroundCycle();
   } else {
@@ -397,33 +421,39 @@ watch(heroBackgrounds, (images) => {
   }
 }, { immediate: true });
 
-watch(activeBackground, (newBg, oldBg) => {
+watch(activeBackground, async (newBg, oldBg) => {
   if (!newBg) return;
   void updateAutoContrast(newBg);
   if (!backgroundRef.value || !backgroundNextRef.value) return;
-  if (!oldBg) {
-    gsap.set(backgroundRef.value, { opacity: 1 });
+  if (!oldBg || !displayedBackground.value) {
+    displayedBackground.value = newBg;
+    gsap.set(backgroundRef.value, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
     return;
   }
-  
+
+  if (newBg === displayedBackground.value) return;
+
   // 防止重复触发
   if (isTransitioning.value) return;
   isTransitioning.value = true;
 
-  // 交叉淡入淡出效果：当前背景淡出，下一个背景淡入
   const currentBg = backgroundRef.value;
   const nextBg = backgroundNextRef.value;
 
-  // 设置下一个背景图片
-  nextBg.style.backgroundImage = `url(${newBg})`;
+  await preloadBackground(newBg);
+  incomingBackground.value = newBg;
+  await nextTick();
+
   nextBg.style.zIndex = '-1';
-  
+  gsap.set(nextBg, { opacity: 0, filter: 'blur(18px)', scale: 1.055 });
+  gsap.set(currentBg, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
+
   const tl = gsap.timeline({
     onComplete: () => {
-      // 切换完成后交换引用
-      currentBg.style.backgroundImage = nextBg.style.backgroundImage;
-      currentBg.style.opacity = '1';
-      nextBg.style.opacity = '0';
+      displayedBackground.value = newBg;
+      incomingBackground.value = '';
+      gsap.set(currentBg, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
+      gsap.set(nextBg, { opacity: 0, clearProps: 'filter,scale' });
       nextBg.style.zIndex = '-2';
       isTransitioning.value = false;
     }
@@ -431,14 +461,18 @@ watch(activeBackground, (newBg, oldBg) => {
 
   tl.to(nextBg, {
     opacity: 1,
-    duration: 1.5,
-    ease: 'power2.inOut',
+    filter: 'blur(0px)',
+    scale: 1.02,
+    duration: 2.4,
+    ease: 'sine.inOut',
   }, 0)
   .to(currentBg, {
     opacity: 0,
-    duration: 1.5,
-    ease: 'power2.inOut',
-  }, 0);
+    filter: 'blur(10px)',
+    scale: 1.035,
+    duration: 2.4,
+    ease: 'sine.inOut',
+  }, 0)
 });
 </script>
 
@@ -452,8 +486,8 @@ watch(activeBackground, (newBg, oldBg) => {
       @complete="handleComplete"
     />
     <PageDecorations />
-    <div ref="backgroundRef" class="home-view__background" :style="activeBackgroundStyle"></div>
-    <div ref="backgroundNextRef" class="home-view__background home-view__background--next" :style="activeBackgroundStyle"></div>
+    <div ref="backgroundRef" class="home-view__background" :style="currentBackgroundStyle"></div>
+    <div ref="backgroundNextRef" class="home-view__background home-view__background--next" :style="nextBackgroundStyle"></div>
     <div class="home-view__overlay"></div>
     <div
       ref="contentRef"
@@ -540,12 +574,14 @@ watch(activeBackground, (newBg, oldBg) => {
   position: fixed;
   inset: 0;
   z-index: -999;
-  /* 背景图片通过 inline style 设置 */
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   opacity: 1;
-  transition: none; /* 移除transition，使用GSAP控制 */
+  transform: scale(1.02);
+  transform-origin: center;
+  filter: blur(0);
+  will-change: opacity, filter, transform;
 }
 
 .home-view__background--next {
@@ -573,10 +609,11 @@ watch(activeBackground, (newBg, oldBg) => {
   position: fixed;
   inset: 0;
   z-index: -998;
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(18px) saturate(145%) brightness(1.04);
-  -webkit-backdrop-filter: blur(18px) saturate(145%) brightness(1.04);
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
+  -webkit-backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
   pointer-events: none;
+  transition: background-color 900ms ease, backdrop-filter 900ms ease;
 }
 
 .home-view__overlay::before {
@@ -664,13 +701,11 @@ watch(activeBackground, (newBg, oldBg) => {
   --tilt-y: 0deg;
   --lift: 0px;
   --glow-opacity: 0.16;
-  background: rgba(255, 255, 255, 0.52) !important;
-  backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
-  -webkit-backdrop-filter: blur(22px) saturate(170%) brightness(1.05);
-  border: 1px solid rgba(255, 255, 255, 0.38) !important;
-  box-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg)) !important;
+  backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-shadow);
   transform: perspective(950px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, var(--lift), 0) !important;
   transform-style: preserve-3d;
   transition: transform 180ms ease, box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
@@ -714,6 +749,11 @@ watch(activeBackground, (newBg, oldBg) => {
   --hero-glass-bg: linear-gradient(135deg, rgba(18, 18, 18, 0.42), rgba(18, 18, 18, 0.26));
   --hero-glass-border: rgba(255, 255, 255, 0.14);
   --hero-glass-shadow: 0 12px 44px rgba(0, 0, 0, 0.28), 0 2px 10px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-bg: rgba(15, 14, 13, 0.38);
+  --glass-bg-strong: rgba(24, 22, 20, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 18px 56px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --glass-brightness: 0.98;
 }
 
 [data-theme="light"] .home-view--auto-dark .home-view__background::before {
@@ -729,14 +769,6 @@ watch(activeBackground, (newBg, oldBg) => {
 
 [data-theme="light"] .home-view--auto-dark .home-view__overlay {
   background: rgba(0, 0, 0, 0.10);
-}
-
-[data-theme="light"] .home-view--auto-dark :deep(.card) {
-  background: rgba(10, 10, 10, 0.28) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  box-shadow:
-    0 18px 56px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .home-view__error {
@@ -803,8 +835,8 @@ watch(activeBackground, (newBg, oldBg) => {
 }
 
 .timeline-entry-card:hover .timeline-entry-card__icon {
-  transform: rotate(360deg) scale(1.1);
-  box-shadow: 0 8px 24px rgba(245, 158, 66, 0.5);
+  transform: scale(1.06);
+  box-shadow: 0 8px 22px rgba(245, 158, 66, 0.38);
 }
 
 .timeline-entry-card__content {
