@@ -191,9 +191,9 @@ onMounted(() => {
       const y = mouseEvent.clientY - rect.top - rect.height / 2;
       
       gsap.to(welcomeElement, {
-        rotateY: x / 50,
-        rotateX: -y / 50,
-        duration: 0.3,
+        rotateY: x / 160,
+        rotateX: -y / 160,
+        duration: 0.45,
         ease: 'power2.out',
       });
     };
@@ -217,7 +217,7 @@ onMounted(() => {
   } // end isDesktop (mouse follow)
 
   // 签名图标交互动画
-  const signatureIcon = heroRef.value.querySelector('.hero__signature i') as HTMLElement;
+  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
   if (signatureIcon && isDesktop && !reducedMotion) {
     // 点击涟漪效果
     const handleSignatureClick = (e: Event) => {
@@ -236,14 +236,14 @@ onMounted(() => {
       
       // 点击缩放动画
       gsap.to(signatureIcon, {
-        scale: 0.85,
-        duration: 0.15,
+        scale: 0.94,
+        duration: 0.12,
         ease: 'power2.out',
         onComplete: () => {
           gsap.to(signatureIcon, {
             scale: 1,
-            duration: 0.3,
-            ease: 'elastic.out(1, 0.4)',
+            duration: 0.22,
+            ease: 'power2.out',
           });
         },
       });
@@ -259,9 +259,9 @@ onMounted(() => {
       const y = mouseEvent.clientY - rect.top - rect.height / 2;
       
       gsap.to(signatureIcon, {
-        rotateY: x / 5,
-        rotateX: -y / 5,
-        duration: 0.3,
+        rotateY: x / 22,
+        rotateX: -y / 22,
+        duration: 0.36,
         ease: 'power2.out',
       });
     };
@@ -353,7 +353,9 @@ function handleExplore() {
       <p class="hero__subtitle">{{ props.subtitle }}</p>
       
       <div v-if="signatureList.length > 0" class="hero__signature">
-        <AppIcon name="feather" :size="24" :stroke-width="1.5" />
+        <span class="hero__signature-mark" aria-hidden="true">
+          <AppIcon name="feather" :size="22" :stroke-width="1.5" />
+        </span>
         <span class="hero__signature-text">{{ currentSignature }}</span>
       </div>
       
@@ -373,11 +375,56 @@ function handleExplore() {
 <style scoped>
 .hero {
   position: relative;
-  margin: clamp(2.5rem, 5vh, 4.5rem) auto clamp(2.5rem, 5vw, 4rem);
-  max-width: 1100px;
-  padding: clamp(2.5rem, 5vw, 5rem) clamp(1.5rem, 4vw, 3rem);
+  margin: clamp(2.5rem, 6vh, 5rem) auto clamp(2rem, 5vh, 4rem);
+  max-width: min(1180px, calc(100vw - 48px));
+  min-height: min(72vh, 680px);
+  padding: clamp(3rem, 7vw, 5.5rem) clamp(1.5rem, 6vw, 5rem);
   text-align: center;
   overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: clamp(28px, 4vw, 46px);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.18) 58%, rgba(255, 244, 230, 0.20)),
+    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.24) 0%, rgba(var(--color-mint-rgb), 0.12) 34%, transparent 56%);
+  backdrop-filter: blur(var(--home-bg-glass-blur, 20px)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 20px)) saturate(150%);
+  box-shadow:
+    0 28px 70px rgba(61, 47, 40, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(56%, 620px);
+  height: 55%;
+  border-bottom-right-radius: 100% 78%;
+  background:
+    linear-gradient(135deg, rgba(var(--color-mint-rgb), 0.28), rgba(255, 255, 255, 0.04) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), transparent);
+  opacity: 0.76;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(61, 47, 40, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 47, 40, 0.026) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.82), transparent 78%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.82), transparent 78%);
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* 背景装饰 */
@@ -513,52 +560,47 @@ function handleExplore() {
 /* 内容区域 */
 .hero__content {
   position: relative;
-  z-index: 500;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2rem;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 860px;
+  padding-top: 0.5rem;
 }
 
 .hero__badge {
   font-family: var(--font-family-subtitle);
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.6rem 1.5rem;
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.1), rgba(255, 138, 128, 0.08));
-  border: 1px solid rgba(245, 158, 66, 0.25);
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.45rem 1rem;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(61, 47, 40, 0.10);
   border-radius: 50px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: #e67e22;
-  box-shadow: 0 2px 10px rgba(245, 158, 66, 0.12);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: rgba(61, 47, 40, 0.78);
+  box-shadow: 0 8px 24px rgba(61, 47, 40, 0.06);
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease, color 180ms ease;
   position: relative;
   overflow: hidden;
-  z-index: 501;
+  z-index: 3;
 }
 
 .hero__badge::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-  transition: left 0.5s ease;
+  display: none;
 }
 
 .hero__badge:hover {
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.2), rgba(255, 138, 128, 0.15));
-  border-color: rgba(245, 158, 66, 0.4);
-  box-shadow: 0 4px 20px rgba(245, 158, 66, 0.25);
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(var(--color-primary-rgb), 0.28);
   transform: translateY(-1px);
-  color: #d35400;
+  color: var(--color-text-primary);
   animation: none;
 }
 
@@ -586,19 +628,21 @@ function handleExplore() {
 
 .hero__welcome {
   font-family: var(--font-family-title);
-  margin: 0;
-  font-size: clamp(3rem, 6vw, 5rem);
-  font-weight: 650;
+  margin: 0.2rem 0 0;
+  font-size: 7rem;
+  font-weight: 720;
   letter-spacing: 0;
-  line-height: 1.08;
+  line-height: 0.98;
   color: #f59e42; /* 回退颜色 */
   position: relative;
   display: inline-block;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.15));
+  filter: drop-shadow(0 14px 28px rgba(61, 47, 40, 0.12));
   perspective: 1000px;
   transform-style: preserve-3d;
   transition: transform 0.3s ease;
-  max-width: fit-content;
+  max-width: 960px;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 /* 标题文字裁剪动画 - 配合扫描线 */
@@ -607,26 +651,27 @@ function handleExplore() {
   display: inline-block;
   z-index: 501;
   background: linear-gradient(
-    100deg,
-    #3d2f28 0%,
-    #9b5f33 16%,
-    #c96442 30%,
-    #f59e42 45%,
-    #ffbf7b 58%,
-    #c96442 74%,
-    #3d2f28 100%
+    95deg,
+    #2c241f 0%,
+    #72513f 18%,
+    #c96442 34%,
+    #f59e42 48%,
+    #d67f62 62%,
+    #8d6fbd 78%,
+    #2c241f 100%
   );
-  background-size: 260% 100%;
+  background-size: 320% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
   color: transparent;
-  animation: hero-title-flow 9s ease-in-out infinite alternate;
+  animation: hero-title-flow 12s linear infinite;
 }
 
 @keyframes hero-title-flow {
   0% { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 /* 移除旧的扫描线效果 */
@@ -636,8 +681,7 @@ function handleExplore() {
 }
 
 .hero__welcome:hover {
-  filter: drop-shadow(0 0 15px rgba(245, 158, 66, 0.4));
-  transform: scale(1.02);
+  filter: drop-shadow(0 16px 34px rgba(61, 47, 40, 0.16));
 }
 
 /* 标题文字单个字符样式 */
@@ -663,29 +707,21 @@ function handleExplore() {
 
 .hero__subtitle {
   font-family: var(--font-family-subtitle);
-  margin: 0;
-  font-size: clamp(1.3rem, 2.8vw, 1.8rem);
-  line-height: 1.7;
+  margin: 0.35rem 0 0;
+  font-size: 1.38rem;
+  line-height: 1.55;
   letter-spacing: 0;
   color: var(--hero-foreground, var(--color-text-primary));
-  max-width: 700px;
-  font-weight: 600;
+  max-width: 720px;
+  font-weight: 520;
   position: relative;
-  z-index: 501;
-  text-shadow: var(--hero-subtitle-shadow, 0 2px 12px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.2));
+  z-index: 3;
+  text-shadow: var(--hero-subtitle-shadow, 0 2px 12px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.22));
 }
 
 .hero__subtitle::before,
 .hero__subtitle::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: 40px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #f59e42, transparent);
-  animation: none;
-  transform-origin: center;
-  opacity: 0.56;
+  display: none;
 }
 
 .hero__subtitle::before {
@@ -711,51 +747,40 @@ function handleExplore() {
   font-family: var(--font-family-body);
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  margin: 0;
-  padding: 2rem 2.5rem;
-  max-width: 700px;
-  font-size: 1.05rem;
-  line-height: 1.7;
-  letter-spacing: 0.015em;
+  gap: 0.9rem;
+  margin: 0.45rem 0 0;
+  padding: 0.95rem 1.15rem;
+  max-width: 560px;
+  min-height: 56px;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  letter-spacing: 0;
   color: var(--hero-foreground, var(--color-text-primary));
   font-weight: 500;
-  /* 高级毛玻璃效果 */
-  background: var(--hero-glass-bg, linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.5)));
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: var(--hero-glass-bg, linear-gradient(135deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.34)));
+  backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
+  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
   border: 1px solid var(--hero-glass-border, rgba(255, 255, 255, 0.18));
-  border-radius: 20px;
+  border-radius: clamp(18px, 5vw, 28px);
   text-align: left;
-  box-shadow: var(--hero-glass-shadow, 0 8px 32px rgba(245, 158, 66, 0.15), 0 2px 8px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.6));
+  box-shadow: var(--hero-glass-shadow, 0 12px 28px rgba(61, 47, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55));
   position: relative;
   overflow: hidden;
   text-shadow: none;
   transform-style: preserve-3d;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 180ms ease, box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
 }
 
 .hero__signature:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: 
-    0 12px 48px rgba(var(--color-primary-rgb), 0.25),
-    0 4px 12px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  border-color: rgba(var(--color-primary-rgb), 0.3);
+    0 16px 36px rgba(61, 47, 40, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.64);
+  border-color: rgba(var(--color-primary-rgb), 0.24);
 }
 
 .hero__signature::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, 
-    transparent, 
-    rgba(245, 158, 66, 0.15), 
-    transparent);
-  transition: left 0.6s ease;
+  display: none;
 }
 
 .hero__signature:hover::before {
@@ -763,47 +788,37 @@ function handleExplore() {
 }
 
 .hero__signature::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: linear-gradient(90deg, 
-    transparent, 
-    #f59e42, 
-    #ff8a80, 
-    transparent);
-  opacity: 0;
-  transition: opacity 0.4s ease;
+  display: none;
 }
 
 .hero__signature:hover::after {
   opacity: 1;
 }
 
-.hero__signature i {
-  width: 56px;
-  height: 56px;
+.hero__signature-mark {
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.6rem;
   background:
-    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.64), transparent 35%),
-    linear-gradient(135deg, #f59e42 0%, #ff8a80 58%, #ce93d8 100%);
+    linear-gradient(135deg, rgba(245, 158, 66, 0.96) 0%, rgba(255, 138, 128, 0.88) 100%);
   color: white;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 
-    0 4px 20px rgba(245, 158, 66, 0.5),
-    0 2px 8px rgba(255, 138, 128, 0.3),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.1);
+    0 8px 20px rgba(245, 158, 66, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
   position: relative;
   cursor: pointer;
-  transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 220ms ease, box-shadow 220ms ease;
   transform-style: preserve-3d;
+}
+
+.hero__signature-mark :deep(svg) {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
 }
 
 /* 图标脉冲动画 */
@@ -825,22 +840,15 @@ function handleExplore() {
 }
 
 /* 图标外圈光晕（悬停时旋转） */
-.hero__signature i::before {
+.hero__signature-mark::before {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -5px;
   border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    #f59e42,
-    #ff8a80,
-    #ce93d8,
-    #81d4fa,
-    #f59e42
-  );
+  background: rgba(var(--color-primary-rgb), 0.16);
   opacity: 0;
-  filter: blur(10px);
-  transition: opacity 0.5s ease;
+  filter: blur(8px);
+  transition: opacity 220ms ease;
   z-index: -1;
 }
 
@@ -857,33 +865,29 @@ function handleExplore() {
 }
 
 /* 图标内圈高光 */
-.hero__signature i::after {
+.hero__signature-mark::after {
   content: '';
   position: absolute;
-  top: 6px;
-  left: 10px;
-  width: 20px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.6);
+  top: 7px;
+  left: 9px;
+  width: 14px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.48);
   border-radius: 50%;
-  filter: blur(6px);
+  filter: blur(5px);
   transform: rotate(-45deg);
 }
 
-.hero__signature:hover i {
-  transform: scale(1.06);
+.hero__signature:hover .hero__signature-mark {
+  transform: scale(1.03);
   box-shadow: 
-    0 8px 32px rgba(245, 158, 66, 0.8),
-    0 4px 16px rgba(255, 138, 128, 0.6),
-    0 0 0 4px rgba(245, 158, 66, 0.1),
-    inset 0 2px 4px rgba(255, 255, 255, 0.5),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.15);
+    0 10px 24px rgba(245, 158, 66, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
   animation: none;
 }
 
-.hero__signature:hover i::before {
+.hero__signature:hover .hero__signature-mark::before {
   opacity: 1 !important;
-  inset: -12px;
   animation: none;
 }
 
@@ -955,18 +959,17 @@ function handleExplore() {
 
 .hero__cta {
   font-family: var(--font-family-subtitle) !important;
-  margin-top: 1rem;
-  padding: 1rem 2.5rem !important;
-  font-size: 1.05rem !important;
+  margin-top: 0.45rem;
+  min-height: 42px;
+  padding: 0.75rem 1.5rem !important;
+  font-size: 0.95rem !important;
   font-weight: 600 !important;
   background: linear-gradient(135deg, #f59e42, #e67e22) !important;
   border: none !important;
   border-radius: 50px !important;
   color: white !important;
-  box-shadow: 0 4px 20px rgba(245, 158, 66, 0.35),
-              0 2px 10px rgba(0, 0, 0, 0.15),
-              0 0 0 0 rgba(245, 158, 66, 0.3);
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-shadow: 0 10px 24px rgba(245, 158, 66, 0.24);
+  transition: transform 180ms ease, box-shadow 220ms ease, background 220ms ease !important;
   position: relative;
   overflow: hidden;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -986,16 +989,7 @@ function handleExplore() {
 }
 
 .hero__cta::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
-  transform: translate(-50%, -50%);
-  transition: width 0.6s, height 0.6s;
+  display: none;
 }
 
 .hero__cta:hover::before {
@@ -1004,9 +998,8 @@ function handleExplore() {
 }
 
 .hero__cta:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 8px 30px rgba(245, 158, 66, 0.4),
-              0 0 0 6px rgba(245, 158, 66, 0.08) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 14px 30px rgba(245, 158, 66, 0.30) !important;
   animation: none;
 }
 
@@ -1021,7 +1014,7 @@ function handleExplore() {
 
 .hero__cta:hover .hero__cta-icon {
   animation: none;
-  transform: translateY(6px) scale(1.2);
+  transform: translateY(3px);
 }
 
 @keyframes bounce-arrow {
@@ -1044,28 +1037,43 @@ function handleExplore() {
 /* 响应式 */
 @media (max-width: 768px) {
   .hero {
-    margin: var(--spacing-2xl) auto var(--spacing-xl);
-    padding: var(--spacing-xl) var(--spacing-md) var(--spacing-lg);
+    max-width: calc(100vw - 24px);
+    min-height: 560px;
+    margin: var(--spacing-xl) auto var(--spacing-xl);
+    padding: 2.25rem 1.1rem 1.75rem;
+    border-radius: 28px;
+    align-items: flex-start;
+  }
+
+  .hero::before {
+    width: 86%;
+    height: 40%;
+    opacity: 0.68;
+  }
+
+  .hero__content {
+    gap: 1rem;
+    padding-top: 0;
   }
   
-  /* 移动端禁用渐变文字动画和3D效果，让文字正常显示 */
   .hero__welcome {
-    font-size: clamp(1.6rem, 5vw, 3rem) !important;
+    font-size: 3.1rem !important;
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: initial !important;
     color: #f59e42 !important;
-    line-height: 1.3 !important;
+    line-height: 1.08 !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
     perspective: none !important;
     transform: none !important;
+    filter: drop-shadow(0 10px 22px rgba(61, 47, 40, 0.12));
   }
 
   .hero__welcome-text {
     background: linear-gradient(100deg, #f59e42 0%, #ffb3a7 48%, #ce93d8 100%) !important;
-    background-size: 220% 100% !important;
-    animation: hero-title-flow 10s ease-in-out infinite alternate !important;
+    background-size: 280% 100% !important;
+    animation: hero-title-flow 13s linear infinite !important;
     -webkit-background-clip: text !important;
     -webkit-text-fill-color: transparent !important;
     background-clip: text !important;
@@ -1095,31 +1103,30 @@ function handleExplore() {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    padding: 1.5rem 1.5rem;
-    font-size: 0.95rem;
-    margin-top: var(--spacing-md);
+    padding: 0.9rem 1rem;
+    font-size: 0.92rem;
+    margin-top: 0.35rem;
     max-width: 100%;
-    gap: 1rem;
-    backdrop-filter: blur(15px) saturate(160%);
-    -webkit-backdrop-filter: blur(15px) saturate(160%);
+    gap: 0.75rem;
+    border-radius: 22px;
+    backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
     box-shadow: 
-      0 4px 20px rgba(245, 158, 66, 0.12),
-      0 2px 6px rgba(0, 0, 0, 0.05);
+      0 10px 24px rgba(61, 47, 40, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.52);
   }
 
-  .hero__signature i {
-    width: 44px;
-    height: 44px;
-    font-size: 1.3rem;
+  .hero__signature-mark {
+    width: 38px;
+    height: 38px;
     animation: none;
   }
   
-  /* 移动端禁用 hover 时的复杂动画 */
-  .hero__signature:hover i {
-    transform: scale(1.05);
+  .hero__signature:hover .hero__signature-mark {
+    transform: none;
   }
   
-  .hero__signature:hover i::before {
+  .hero__signature:hover .hero__signature-mark::before {
     animation: none;
   }
 
@@ -1139,57 +1146,77 @@ function handleExplore() {
 
 @media (max-width: 480px) {
   .hero__welcome {
-    font-size: clamp(1.4rem, 5.5vw, 2.2rem) !important;
+    font-size: 2.25rem !important;
   }
 
-.hero__badge {
+  .hero__badge {
     font-size: 0.85rem;
-    padding: 0.5rem 1.2rem;
-    min-height: 44px;
+    padding: 0.45rem 0.95rem;
+    min-height: 36px;
   }
 
   .hero__signature {
-    padding: 1.2rem 1.2rem !important;
-    font-size: 0.9rem !important;
+    padding: 0.85rem 0.9rem !important;
+    font-size: 0.88rem !important;
     gap: 0.8rem;
   }
 
-  .hero__signature i {
-    width: 38px;
-    height: 38px;
-    font-size: 1.1rem;
+  .hero__signature-mark {
+    width: 36px;
+    height: 36px;
   }
 
   .hero__cta {
-    padding: 0.9rem 2rem !important;
-    font-size: 1rem !important;
+    padding: 0.72rem 1.25rem !important;
+    font-size: 0.92rem !important;
   }
 }
 
 /* ============ 深色模式优化 ============ */
-:global([data-theme="dark"]) .hero__welcome {
+:global([data-theme="dark"] .hero){
+  background:
+    linear-gradient(135deg, rgba(36, 31, 26, 0.70), rgba(22, 19, 16, 0.52) 58%, rgba(46, 35, 28, 0.42)),
+    linear-gradient(150deg, rgba(255, 179, 105, 0.13) 0%, rgba(225, 190, 231, 0.10) 34%, transparent 58%);
+  border-color: rgba(255, 244, 230, 0.13);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:global([data-theme="dark"] .hero::before){
+  background:
+    linear-gradient(135deg, rgba(255, 179, 105, 0.16), rgba(255, 255, 255, 0.02) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent);
+  opacity: 0.62;
+}
+
+:global([data-theme="dark"] .hero::after){
+  opacity: 0.18;
+}
+
+:global([data-theme="dark"] .hero__welcome){
   /* 移除父级渐变，避免冲突 */
   background: none;
   -webkit-text-fill-color: initial;
   color: #ffb369;
 }
 
-:global([data-theme="dark"]) .hero__welcome-text {
+:global([data-theme="dark"] .hero__welcome-text){
   background: linear-gradient(100deg, #fff3df 0%, #ffcf9c 24%, #ff9f7e 48%, #e1bee7 68%, #fff3df 100%);
   background-size: 260% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  animation: hero-title-flow 10s ease-in-out infinite alternate;
+  animation: hero-title-flow 13s linear infinite;
 }
 
-:global([data-theme="dark"]) .hero__subtitle {
+:global([data-theme="dark"] .hero__subtitle){
   color: #ffffff;
   text-shadow: 0 2px 4px rgba(0,0,0,0.6);
   font-weight: 500;
 }
 
-:global([data-theme="dark"]) .hero__signature {
+:global([data-theme="dark"] .hero__signature){
   background: linear-gradient(135deg, 
     rgba(36, 31, 26, 0.85), 
     rgba(46, 40, 34, 0.82));
@@ -1200,7 +1227,7 @@ function handleExplore() {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-:global([data-theme="dark"]) .hero__signature:hover {
+:global([data-theme="dark"] .hero__signature:hover){
   border-color: rgba(255, 179, 105, 0.5);
   box-shadow: 
     0 12px 48px rgba(255, 179, 105, 0.25),
@@ -1209,16 +1236,16 @@ function handleExplore() {
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-:global([data-theme="dark"]) .hero__signature i {
+:global([data-theme="dark"] .hero__signature-mark){
   background: linear-gradient(135deg, #ffb369 0%, #ffb3a7 50%, #e1bee7 100%);
 }
 
-:global([data-theme="dark"]) .hero__signature-text {
+:global([data-theme="dark"] .hero__signature-text){
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0,0,0,0.5);
 }
 
-:global([data-theme="dark"]) .hero__badge {
+:global([data-theme="dark"] .hero__badge){
   background: linear-gradient(135deg, 
     rgba(255, 179, 105, 0.18), 
     rgba(255, 179, 167, 0.15));
@@ -1227,7 +1254,7 @@ function handleExplore() {
   text-shadow: 0 1px 2px rgba(0,0,0,0.5);
 }
 
-:global([data-theme="dark"]) .hero__badge:hover {
+:global([data-theme="dark"] .hero__badge:hover){
   background: linear-gradient(135deg, 
     rgba(255, 179, 105, 0.25), 
     rgba(255, 179, 167, 0.22));
@@ -1236,11 +1263,11 @@ function handleExplore() {
   color: #ffffff;
 }
 
-:global([data-theme="dark"]) .hero__glow {
+:global([data-theme="dark"] .hero__glow){
   background: radial-gradient(circle, rgba(255, 179, 105, 0.12), transparent 70%);
 }
 
-:global([data-theme="dark"]) .floating-shape {
+:global([data-theme="dark"] .floating-shape){
   background: linear-gradient(135deg, 
     rgba(255, 179, 105, 0.05), 
     rgba(225, 190, 231, 0.05));
@@ -1270,6 +1297,69 @@ function handleExplore() {
 :global([data-theme="dark"] .hero__signature-text) {
   color: #fff8f0 !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55) !important;
+}
+
+:global([data-theme="dark"] .hero),
+:global(.dark-theme .hero) {
+  background:
+    linear-gradient(135deg, rgba(78, 68, 58, 0.58), rgba(43, 36, 30, 0.48) 58%, rgba(82, 58, 48, 0.42)),
+    linear-gradient(150deg, rgba(255, 179, 105, 0.24) 0%, rgba(225, 190, 231, 0.16) 34%, transparent 58%) !important;
+  border-color: rgba(255, 244, 230, 0.24) !important;
+}
+
+:global([data-theme="dark"] .hero__welcome-text),
+:global(.dark-theme .hero__welcome-text) {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #fff8ee !important;
+  background-clip: initial !important;
+  color: #fff8ee !important;
+  animation: hero-title-color-flow 11s linear infinite !important;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.36));
+  text-shadow:
+    0 0 1px rgba(255, 248, 238, 0.92),
+    0 12px 32px rgba(255, 179, 105, 0.34) !important;
+}
+
+:global([data-theme="dark"] .hero__subtitle),
+:global(.dark-theme .hero__subtitle),
+:global([data-theme="dark"] .hero__signature-text),
+:global(.dark-theme .hero__signature-text) {
+  color: #fff8f0 !important;
+  -webkit-text-fill-color: #fff8f0 !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.58) !important;
+}
+
+:global([data-theme="dark"] .hero__signature),
+:global(.dark-theme .hero__signature) {
+  background: linear-gradient(135deg, rgba(34, 29, 25, 0.70), rgba(54, 43, 35, 0.50)) !important;
+  border-color: rgba(255, 208, 163, 0.24) !important;
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+
+:global([data-theme="dark"] .hero__badge),
+:global(.dark-theme .hero__badge) {
+  background: rgba(255, 244, 230, 0.12) !important;
+  border-color: rgba(255, 208, 163, 0.22) !important;
+  color: #fff8f0 !important;
+  -webkit-text-fill-color: #fff8f0 !important;
+}
+
+@keyframes hero-title-color-flow {
+  0%, 100% {
+    color: #fff8ee;
+    -webkit-text-fill-color: #fff8ee;
+  }
+  34% {
+    color: #ffd0a3;
+    -webkit-text-fill-color: #ffd0a3;
+  }
+  68% {
+    color: #e9c2ff;
+    -webkit-text-fill-color: #e9c2ff;
+  }
 }
 
 </style>

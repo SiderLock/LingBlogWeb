@@ -53,6 +53,7 @@ function markSplashSeen() {
 }
 
 const showSplash = ref(shouldShowSplash());
+const homeRef = ref<HTMLElement | null>(null);
 const highlightsAnchor = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
 const backgroundRef = ref<HTMLElement | null>(null);
@@ -65,6 +66,12 @@ const incomingBackground = ref('');
 const fallbackBackground =
   'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80';
 let backgroundTicker: number | undefined;
+
+const BACKGROUND_BLUR_REST = 20;
+const BACKGROUND_GLASS_REST = 20;
+const BACKGROUND_BLUR_MIN = 2;
+const BACKGROUND_GLASS_MIN = 2;
+const BACKGROUND_SCALE = 1.045;
 
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
@@ -235,6 +242,12 @@ function stopBackgroundCycle() {
   }
 }
 
+function setBackgroundBlurState(imageBlur = BACKGROUND_BLUR_REST, glassBlur = BACKGROUND_GLASS_REST) {
+  if (!homeRef.value) return;
+  homeRef.value.style.setProperty('--home-bg-blur', `${imageBlur}px`);
+  homeRef.value.style.setProperty('--home-bg-glass-blur', `${glassBlur}px`);
+}
+
 async function init() {
   await store.bootstrap();
   if (store.config?.splashEnabled === false) {
@@ -344,6 +357,7 @@ function handleComplete() {
 }
 
 onMounted(() => {
+  setBackgroundBlurState();
   setPageMeta({
     title: store.config?.siteTitle || '翎巡の避风港',
     description: store.config?.heroSubtitle || '翎巡的个人主页、博客、项目记录与网站编年史。',
@@ -427,57 +441,86 @@ watch(activeBackground, async (newBg, oldBg) => {
   if (!backgroundRef.value || !backgroundNextRef.value) return;
   if (!oldBg || !displayedBackground.value) {
     displayedBackground.value = newBg;
-    gsap.set(backgroundRef.value, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
+    setBackgroundBlurState();
+    gsap.set(backgroundRef.value, { opacity: 1, scale: BACKGROUND_SCALE, clearProps: 'filter' });
     return;
   }
 
   if (newBg === displayedBackground.value) return;
 
-  // 防止重复触发
   if (isTransitioning.value) return;
   isTransitioning.value = true;
 
   const currentBg = backgroundRef.value;
   const nextBg = backgroundNextRef.value;
+  const root = homeRef.value;
 
   await preloadBackground(newBg);
+  if (activeBackground.value !== newBg) {
+    isTransitioning.value = false;
+    return;
+  }
+
   incomingBackground.value = newBg;
   await nextTick();
 
-  nextBg.style.zIndex = '-1';
-  gsap.set(nextBg, { opacity: 0, filter: 'blur(18px)', scale: 1.055 });
-  gsap.set(currentBg, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
+  gsap.killTweensOf([root, currentBg, nextBg].filter(Boolean));
+  gsap.set(nextBg, { opacity: 0, scale: BACKGROUND_SCALE, clearProps: 'filter' });
+  gsap.set(currentBg, { opacity: 1, scale: BACKGROUND_SCALE, clearProps: 'filter' });
+
+  const completeSwap = () => {
+    currentBg.style.backgroundImage = `url("${newBg}")`;
+    displayedBackground.value = newBg;
+    incomingBackground.value = '';
+    gsap.set(currentBg, { opacity: 1, scale: BACKGROUND_SCALE, clearProps: 'filter' });
+    gsap.set(nextBg, { opacity: 0, scale: BACKGROUND_SCALE, clearProps: 'filter' });
+  };
+
+  if (isReducedMotion()) {
+    completeSwap();
+    setBackgroundBlurState();
+    isTransitioning.value = false;
+    return;
+  }
 
   const tl = gsap.timeline({
     onComplete: () => {
-      displayedBackground.value = newBg;
-      incomingBackground.value = '';
-      gsap.set(currentBg, { opacity: 1, filter: 'blur(0px)', scale: 1.02 });
-      gsap.set(nextBg, { opacity: 0, clearProps: 'filter,scale' });
-      nextBg.style.zIndex = '-2';
+      setBackgroundBlurState();
       isTransitioning.value = false;
     }
   });
 
+  if (root) {
+    tl.to(root, {
+      '--home-bg-blur': `${BACKGROUND_BLUR_MIN}px`,
+      '--home-bg-glass-blur': `${BACKGROUND_GLASS_MIN}px`,
+      duration: 0.72,
+      ease: 'sine.inOut',
+    }, 0);
+  }
+
   tl.to(nextBg, {
     opacity: 1,
-    filter: 'blur(0px)',
-    scale: 1.02,
-    duration: 2.4,
+    duration: 1.08,
     ease: 'sine.inOut',
-  }, 0)
+  }, '>')
   .to(currentBg, {
     opacity: 0,
-    filter: 'blur(10px)',
-    scale: 1.035,
-    duration: 2.4,
+    duration: 1.08,
     ease: 'sine.inOut',
-  }, 0)
+  }, '<')
+  .add(completeSwap)
+  .to(root ?? currentBg, {
+    '--home-bg-blur': `${BACKGROUND_BLUR_REST}px`,
+    '--home-bg-glass-blur': `${BACKGROUND_GLASS_REST}px`,
+    duration: 2.55,
+    ease: 'sine.inOut',
+  }, '+=0.02');
 });
 </script>
 
 <template>
-  <div class="home-view" :class="autoContrastDark ? 'home-view--auto-dark' : undefined">
+  <div ref="homeRef" class="home-view" :class="autoContrastDark ? 'home-view--auto-dark' : undefined">
     <SplashScreen
       v-if="splashEnabled"
       :visible="showSplash"
@@ -568,24 +611,27 @@ watch(activeBackground, async (newBg, oldBg) => {
   min-height: 100vh;
   padding-bottom: var(--spacing-2xl);
   overflow-x: hidden;
+  --home-bg-blur: 20px;
+  --home-bg-glass-blur: 20px;
+  --home-bg-scale: 1.045;
 }
 
 .home-view__background {
   position: fixed;
   inset: 0;
-  z-index: -999;
+  z-index: -1000;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   opacity: 1;
-  transform: scale(1.02);
+  transform: scale(var(--home-bg-scale));
   transform-origin: center;
-  filter: blur(0);
+  filter: blur(var(--home-bg-blur)) saturate(1.07);
   will-change: opacity, filter, transform;
 }
 
 .home-view__background--next {
-  z-index: -1000;
+  z-index: -999;
   opacity: 0;
 }
 
@@ -610,10 +656,10 @@ watch(activeBackground, async (newBg, oldBg) => {
   inset: 0;
   z-index: -998;
   background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
-  -webkit-backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
+  backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(154%) brightness(1.035);
+  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(154%) brightness(1.035);
   pointer-events: none;
-  transition: background-color 900ms ease, backdrop-filter 900ms ease;
+  transition: background-color 900ms ease;
 }
 
 .home-view__overlay::before {
@@ -771,6 +817,12 @@ watch(activeBackground, async (newBg, oldBg) => {
   background: rgba(0, 0, 0, 0.10);
 }
 
+[data-theme="dark"] .home-view__content,
+.dark-theme .home-view__content {
+  text-shadow: none;
+  -webkit-text-fill-color: currentColor;
+}
+
 .home-view__error {
   text-align: center;
   color: rgba(248, 113, 113, 0.85);
@@ -863,6 +915,11 @@ watch(activeBackground, async (newBg, oldBg) => {
 }
 
 @media (max-width: 1024px) {
+  .home-view {
+    --home-bg-blur: 22px;
+    --home-bg-glass-blur: 24px;
+  }
+
   .home-view__dashboard {
     grid-template-columns: 1fr;
   }
@@ -904,8 +961,8 @@ watch(activeBackground, async (newBg, oldBg) => {
   }
   
   .home-view__overlay {
-    backdrop-filter: blur(26px) saturate(165%) brightness(1.04);
-    -webkit-backdrop-filter: blur(26px) saturate(165%) brightness(1.04);
+    backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(165%) brightness(1.04);
+    -webkit-backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(165%) brightness(1.04);
   }
   
   .home-view__content::before {
@@ -952,8 +1009,8 @@ watch(activeBackground, async (newBg, oldBg) => {
   
   .home-view__overlay {
     background: rgba(255, 255, 255, 0.08) !important;
-    backdrop-filter: blur(24px) saturate(160%) brightness(1.05) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(160%) brightness(1.05) !important;
+    backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(160%) brightness(1.05) !important;
+    -webkit-backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(160%) brightness(1.05) !important;
   }
 
   .home-view__overlay::after {
@@ -986,18 +1043,18 @@ watch(activeBackground, async (newBg, oldBg) => {
   background: 
     linear-gradient(
       180deg, 
-      rgba(26, 22, 18, 0.65) 0%, 
-      rgba(36, 31, 26, 0.55) 30%, 
-      rgba(46, 40, 34, 0.45) 70%, 
-      rgba(36, 31, 26, 0.6) 100%
+      rgba(20, 17, 14, 0.42) 0%,
+      rgba(30, 25, 21, 0.34) 30%,
+      rgba(46, 40, 34, 0.24) 70%,
+      rgba(24, 20, 17, 0.38) 100%
     );
 }
 
 [data-theme="dark"] .home-view__overlay,
 .dark-theme .home-view__overlay {
-  background: rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(30px) saturate(150%) brightness(0.95);
-  -webkit-backdrop-filter: blur(30px) saturate(150%) brightness(0.95);
+  background: rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(148%) brightness(1.02);
+  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(148%) brightness(1.02);
 }
 
 [data-theme="dark"] .home-view :deep(.card),
@@ -1035,18 +1092,18 @@ watch(activeBackground, async (newBg, oldBg) => {
     background: 
       linear-gradient(
         180deg, 
-        rgba(26, 22, 18, 0.75) 0%, 
-        rgba(36, 31, 26, 0.68) 30%, 
-        rgba(46, 40, 34, 0.58) 70%, 
-        rgba(26, 22, 18, 0.70) 100%
+        rgba(20, 17, 14, 0.48) 0%,
+        rgba(36, 31, 26, 0.40) 30%,
+        rgba(46, 40, 34, 0.30) 70%,
+        rgba(20, 17, 14, 0.44) 100%
       ) !important;
   }
   
   [data-theme="dark"] .home-view__overlay,
   .dark-theme .home-view__overlay {
-    background: rgba(0, 0, 0, 0.18) !important;
-    backdrop-filter: blur(26px) saturate(150%) brightness(0.92) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(150%) brightness(0.92) !important;
+    background: rgba(0, 0, 0, 0.08) !important;
+    backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(148%) brightness(0.98) !important;
+    -webkit-backdrop-filter: blur(var(--home-bg-glass-blur)) saturate(148%) brightness(0.98) !important;
   }
 
   [data-theme="dark"] .home-view__overlay::after,
@@ -1065,6 +1122,12 @@ watch(activeBackground, async (newBg, oldBg) => {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 
                 inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   }
+}
+
+:global(html[data-theme="dark"]),
+:global(html.dark-theme) {
+  opacity: 1 !important;
+  background: transparent !important;
 }
 
 </style>

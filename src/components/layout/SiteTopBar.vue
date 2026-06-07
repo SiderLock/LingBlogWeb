@@ -422,6 +422,7 @@ watch(mobileMenuOpen, (open) => {
 
 .nav-button {
   color: var(--site-nav-color) !important;
+  -webkit-text-fill-color: currentColor !important;
   transition: background-color var(--transition-base), color var(--transition-base), box-shadow var(--transition-base);
   position: relative;
   overflow: visible;
@@ -435,6 +436,7 @@ watch(mobileMenuOpen, (open) => {
 
 .nav-button--active {
   color: var(--site-nav-active) !important;
+  -webkit-text-fill-color: currentColor !important;
   font-weight: var(--font-weight-bold);
 }
 
@@ -625,20 +627,20 @@ watch(mobileMenuOpen, (open) => {
 
 /* 深色主题移动端优化 */
 @media (max-width: 768px) {
-  :global([data-theme="dark"]) .site-top-bar {
+  :global([data-theme="dark"] .site-top-bar){
     background: rgba(26, 22, 18, 0.85) !important;
     backdrop-filter: blur(20px) saturate(140%) brightness(0.95) !important;
     -webkit-backdrop-filter: blur(20px) saturate(140%) brightness(0.95) !important;
     border: 1px solid rgba(255, 179, 105, 0.2) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-menu-toggle {
+  :global([data-theme="dark"] .mobile-menu-toggle){
     background: rgba(255, 179, 105, 0.14) !important;
     border-color: rgba(255, 179, 105, 0.24) !important;
     color: #fff8f0 !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav {
+  :global([data-theme="dark"] .mobile-nav){
     background: rgba(26, 22, 18, 0.8) !important;
     backdrop-filter: blur(32px) saturate(160%) brightness(0.9) !important;
     -webkit-backdrop-filter: blur(32px) saturate(160%) brightness(0.9) !important;
@@ -646,15 +648,15 @@ watch(mobileMenuOpen, (open) => {
     border-left: 1px solid rgba(255, 179, 105, 0.15) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav .nav-button {
+  :global([data-theme="dark"] .mobile-nav .nav-button){
     background: rgba(255, 255, 255, 0.05) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav .nav-button--active {
+  :global([data-theme="dark"] .mobile-nav .nav-button--active){
     background: rgba(255, 179, 105, 0.25) !important;
   }
   
-  :global([data-theme="dark"]) .site-clock {
+  :global([data-theme="dark"] .site-clock){
     background: rgba(255, 179, 105, 0.15) !important;
     backdrop-filter: blur(10px) !important;
     -webkit-backdrop-filter: blur(10px) !important;
@@ -680,7 +682,7 @@ watch(mobileMenuOpen, (open) => {
 }
 
 /* ============ 深色模式优化 (data-theme) ============ */
-:global([data-theme="dark"]) .site-top-bar {
+:global([data-theme="dark"] .site-top-bar){
   --site-nav-color: #f4eadf;
   --site-nav-active: #ffd0a3;
   background: rgba(26, 22, 18, 0.82);
@@ -690,31 +692,42 @@ watch(mobileMenuOpen, (open) => {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
 }
 
-:global([data-theme="dark"]) .site-logo__text {
+:global([data-theme="dark"] .site-logo__text){
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-:global([data-theme="dark"]) .nav-button {
+:global([data-theme="dark"] .site-title){
+  background: linear-gradient(135deg, #ffd0a3, #ff9f7e);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+:global([data-theme="dark"] .nav-button){
   color: #f4eadf !important;
+  -webkit-text-fill-color: #f4eadf !important;
+  background-image: none !important;
   text-shadow: none;
 }
 
-:global([data-theme="dark"]) .nav-button:hover {
+:global([data-theme="dark"] .nav-button:hover){
   background: rgba(255, 179, 105, 0.12);
   color: #ffd0a3 !important;
+  -webkit-text-fill-color: #ffd0a3 !important;
   text-shadow: none;
 }
 
-:global([data-theme="dark"]) .nav-button--active {
+:global([data-theme="dark"] .nav-button--active){
   background: rgba(255, 179, 105, 0.16);
   color: #ffd0a3 !important;
+  -webkit-text-fill-color: #ffd0a3 !important;
   text-shadow: none;
 }
 
-:global([data-theme="dark"]) .site-clock {
+:global([data-theme="dark"] .site-clock){
   background: rgba(255, 179, 105, 0.15);
   border-color: rgba(255, 179, 105, 0.25);
   color: #ffffff !important;
@@ -723,16 +736,16 @@ watch(mobileMenuOpen, (open) => {
 
 /* 深色模式移动端优化 */
 @media (max-width: 768px) {
-  :global([data-theme="dark"]) .site-top-bar {
+  :global([data-theme="dark"] .site-top-bar){
     background: rgba(26, 22, 18, 0.85) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-menu-toggle {
+  :global([data-theme="dark"] .mobile-menu-toggle){
     background: rgba(255, 179, 105, 0.14) !important;
     border-color: rgba(255, 179, 105, 0.24) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav {
+  :global([data-theme="dark"] .mobile-nav){
     background: rgba(26, 22, 18, 0.92) !important;
     backdrop-filter: blur(32px) saturate(140%) !important;
     -webkit-backdrop-filter: blur(32px) saturate(140%) !important;
@@ -740,17 +753,17 @@ watch(mobileMenuOpen, (open) => {
     border-left: 1px solid rgba(255, 179, 105, 0.2) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav .nav-button {
+  :global([data-theme="dark"] .mobile-nav .nav-button){
     background: rgba(255, 255, 255, 0.03) !important;
     color: var(--color-text-primary) !important;
   }
   
-  :global([data-theme="dark"]) .mobile-nav .nav-button--active {
+  :global([data-theme="dark"] .mobile-nav .nav-button--active){
     background: rgba(255, 179, 105, 0.18) !important;
     color: var(--color-primary) !important;
   }
 
-  :global([data-theme="dark"]) .mobile-nav__header {
+  :global([data-theme="dark"] .mobile-nav__header){
     border-bottom-color: rgba(255, 179, 105, 0.18);
     color: #fff8f0;
   }
@@ -769,13 +782,23 @@ watch(mobileMenuOpen, (open) => {
 
 :global([data-theme="dark"] .site-top-bar .nav-button) {
   color: #f4eadf !important;
+  -webkit-text-fill-color: #f4eadf !important;
+  background-image: none !important;
   text-shadow: none !important;
+}
+
+:global([data-theme="dark"] .site-top-bar .nav-button--active),
+:global([data-theme="dark"] .site-top-bar .nav-button:hover) {
+  color: #ffd0a3 !important;
+  -webkit-text-fill-color: #ffd0a3 !important;
 }
 
 :global([data-theme="dark"] .site-top-bar .nav-button .p-button-label),
 :global([data-theme="dark"] .mobile-nav .nav-button .p-button-label) {
   color: inherit !important;
-  -webkit-text-fill-color: currentColor !important;
+  -webkit-text-fill-color: inherit !important;
+  background-image: none !important;
+  background: none !important;
 }
 
 :global([data-theme="dark"] .site-top-bar .nav-button:hover),
