@@ -166,7 +166,7 @@ function openLink(url: string) {
 }
 
 /* 深色主题适配 */
-:global([data-theme="dark"]) .profile-banner {
+:global([data-theme="dark"] .profile-banner) {
   background: linear-gradient(135deg, 
     rgba(36, 31, 26, 0.9), 
     rgba(46, 40, 34, 0.9));
@@ -176,7 +176,7 @@ function openLink(url: string) {
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
 
-:global([data-theme="dark"]) .profile-banner:hover {
+:global([data-theme="dark"] .profile-banner:hover) {
   background: linear-gradient(135deg, 
     rgba(46, 40, 34, 0.95), 
     rgba(56, 50, 44, 0.95));
@@ -186,7 +186,7 @@ function openLink(url: string) {
   border-color: rgba(255, 179, 105, 0.4);
 }
 
-:global([data-theme="dark"]) .profile-banner__name {
+:global([data-theme="dark"] .profile-banner__name) {
   background: linear-gradient(135deg, #ffb369, #ffb3a7);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -194,19 +194,19 @@ function openLink(url: string) {
   text-shadow: 0 2px 4px rgba(0,0,0,0.3);
 }
 
-:global([data-theme="dark"]) .profile-banner__title {
+:global([data-theme="dark"] .profile-banner__title) {
   color: rgba(255, 255, 255, 0.9);
 }
 
-:global([data-theme="dark"]) .profile-banner__bio {
+:global([data-theme="dark"] .profile-banner__bio) {
   color: rgba(255, 255, 255, 0.7);
 }
 
-:global([data-theme="dark"]) .profile-banner__contact-btn {
+:global([data-theme="dark"] .profile-banner__contact-btn) {
   color: var(--color-text-secondary) !important;
 }
 
-:global([data-theme="dark"]) .profile-banner__contact-btn:hover {
+:global([data-theme="dark"] .profile-banner__contact-btn:hover) {
   background: rgba(255, 179, 105, 0.15) !important;
   color: var(--color-primary) !important;
   box-shadow: 0 4px 12px rgba(255, 179, 105, 0.2);

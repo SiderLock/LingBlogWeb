@@ -718,6 +718,12 @@
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+html[data-theme="dark"],
+html.dark-theme {
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+
 /* 深色模式 body 样式 */
 [data-theme="dark"] body, .dark-theme body {
   background: var(--gradient-bg-main);
