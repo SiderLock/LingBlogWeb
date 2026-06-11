@@ -7,7 +7,7 @@ import ConfirmDialog from 'primevue/confirmdialog';
 <template>
   <RouterView v-slot="{ Component, route }">
     <Transition
-      :name="String(route.meta.transition) || 'page-fade'"
+      :name="typeof route.meta.transition === 'string' ? route.meta.transition : 'page-fade'"
       mode="out-in"
     >
       <component :is="Component" :key="route.path" />
@@ -21,22 +21,42 @@ import ConfirmDialog from 'primevue/confirmdialog';
 /* 页面过渡动画 */
 .page-fade-enter-active {
   animation: page-fade-in 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+  position: relative;
+  z-index: 1;
 }
 /* 页面淡入淡出动画 */
 .page-fade-leave-active {
-  animation: page-fade-out 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: page-fade-out 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 0;
+}
+
+/* 过渡期间，清除进入和离开页面所有后代的 backdrop-filter，
+   防止层叠上下文干扰文字光栅化（图标是 SVG 不受影响，文字依赖正确的层叠上下文） */
+#app .page-fade-enter-active *,
+#app .page-fade-enter-active *::before,
+#app .page-fade-enter-active *::after,
+#app .page-fade-leave-active *,
+#app .page-fade-leave-active *::before,
+#app .page-fade-leave-active *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#app .page-fade-leave-active *,
+#app .page-fade-leave-active *::before,
+#app .page-fade-leave-active *::after {
+  transition: none !important;
 }
 
 @keyframes page-fade-in {
   0% {
     opacity: 0;
-    transform: translateY(20px) scale(0.98);
-    filter: blur(8px);
+    transform: translateY(16px) scale(0.99);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
@@ -44,12 +64,10 @@ import ConfirmDialog from 'primevue/confirmdialog';
   0% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
   100% {
     opacity: 0;
-    transform: translateY(-20px) scale(0.98);
-    filter: blur(8px);
+    transform: translateY(-12px) scale(0.99);
   }
 }
 

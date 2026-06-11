@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import Skeleton from 'primevue/skeleton';
 import { gsap } from 'gsap';
 import { useAppStore } from '../stores/app';
@@ -53,6 +53,7 @@ function markSplashSeen() {
 }
 
 const showSplash = ref(shouldShowSplash());
+const leaving = ref(false);
 const homeRef = ref<HTMLElement | null>(null);
 const highlightsAnchor = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
@@ -248,6 +249,34 @@ function setBackgroundBlurState(imageBlur = BACKGROUND_BLUR_REST, glassBlur = BA
   homeRef.value.style.setProperty('--home-bg-glass-blur', `${glassBlur}px`);
 }
 
+function disableHomeFixedLayer(el: HTMLElement | null | undefined) {
+  if (!el) return;
+  el.style.setProperty('opacity', '0', 'important');
+  el.style.setProperty('filter', 'none', 'important');
+  el.style.setProperty('backdrop-filter', 'none', 'important');
+  el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+  el.style.setProperty('pointer-events', 'none', 'important');
+}
+
+function teardownHomeBackdrop() {
+  leaving.value = true;
+  stopBackgroundCycle();
+  isTransitioning.value = false;
+
+  const layers = [
+    homeRef.value,
+    backgroundRef.value,
+    backgroundNextRef.value,
+    contentRef.value,
+    homeRef.value?.querySelector<HTMLElement>('.home-view__overlay'),
+  ].filter(Boolean);
+
+  gsap.killTweensOf(layers);
+  disableHomeFixedLayer(backgroundRef.value);
+  disableHomeFixedLayer(backgroundNextRef.value);
+  disableHomeFixedLayer(homeRef.value?.querySelector<HTMLElement>('.home-view__overlay'));
+}
+
 async function init() {
   await store.bootstrap();
   if (store.config?.splashEnabled === false) {
@@ -374,6 +403,15 @@ onMounted(() => {
   );
 });
 
+// 离开首页时同步熄掉 fixed 背景与毛玻璃层，避免暗色模式下旧页面透过路由过渡残留。
+onBeforeRouteLeave(() => {
+  teardownHomeBackdrop();
+});
+
+onBeforeUnmount(() => {
+  teardownHomeBackdrop();
+});
+
 onUnmounted(() => {
   stopBackgroundCycle();
   teardownPointerEffects?.();
@@ -438,6 +476,7 @@ watch(heroBackgrounds, (images) => {
 watch(activeBackground, async (newBg, oldBg) => {
   if (!newBg) return;
   void updateAutoContrast(newBg);
+  if (leaving.value) return;
   if (!backgroundRef.value || !backgroundNextRef.value) return;
   if (!oldBg || !displayedBackground.value) {
     displayedBackground.value = newBg;
@@ -456,7 +495,7 @@ watch(activeBackground, async (newBg, oldBg) => {
   const root = homeRef.value;
 
   await preloadBackground(newBg);
-  if (activeBackground.value !== newBg) {
+  if (leaving.value || activeBackground.value !== newBg) {
     isTransitioning.value = false;
     return;
   }
@@ -528,10 +567,10 @@ watch(activeBackground, async (newBg, oldBg) => {
       @reveal="handleReveal"
       @complete="handleComplete"
     />
-    <PageDecorations />
-    <div ref="backgroundRef" class="home-view__background" :style="currentBackgroundStyle"></div>
-    <div ref="backgroundNextRef" class="home-view__background home-view__background--next" :style="nextBackgroundStyle"></div>
-    <div class="home-view__overlay"></div>
+    <PageDecorations v-if="!leaving" />
+    <div v-if="!leaving" ref="backgroundRef" class="home-view__background" :style="currentBackgroundStyle"></div>
+    <div v-if="!leaving" ref="backgroundNextRef" class="home-view__background home-view__background--next" :style="nextBackgroundStyle"></div>
+    <div v-if="!leaving" class="home-view__overlay"></div>
     <div
       ref="contentRef"
       class="home-view__content"
@@ -693,7 +732,6 @@ watch(activeBackground, async (newBg, oldBg) => {
   max-width: var(--container-xl);
   margin: 0 auto;
   padding: 0 var(--spacing-2xl) var(--spacing-2xl);
-  transition: transform 1s ease, filter 1s ease, opacity 1s ease;
   letter-spacing: var(--letter-spacing-normal);
 }
 
