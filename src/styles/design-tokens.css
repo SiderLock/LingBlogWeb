@@ -32,6 +32,7 @@
   
   /* 中性色 - 温暖灰调 */
   --color-text-primary: #3d2f28;
+  --color-text-primary-rgb: 61, 47, 40;
   --color-text-secondary: #6b5447;
   --color-text-tertiary: #997964;
   --color-text-disabled: #c9bfb3;
@@ -663,6 +664,7 @@
   
   /* 中性色 - 温暖的夜空灰 -> 改为更高对比度的亮色 */
   --color-text-primary: #ffffff;
+  --color-text-primary-rgb: 255, 255, 255;
   --color-text-secondary: #e0e0e0;
   --color-text-tertiary: #b0b0b0;
   --color-text-disabled: #808080;

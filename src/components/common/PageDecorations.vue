@@ -34,8 +34,8 @@
 .page-decorations__grain {
   opacity: 0.04;
   background-image:
-    linear-gradient(rgba(61, 47, 40, 0.18) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(61, 47, 40, 0.18) 1px, transparent 1px);
+    linear-gradient(rgba(var(--color-text-primary-rgb, 61, 47, 40), 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--color-text-primary-rgb, 61, 47, 40), 0.18) 1px, transparent 1px);
   background-size: 64px 64px;
   mask-image: linear-gradient(180deg, transparent 0%, black 18%, black 82%, transparent 100%);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 18%, black 82%, transparent 100%);

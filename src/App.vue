@@ -49,7 +49,23 @@ import ConfirmDialog from 'primevue/confirmdialog';
   transition: none !important;
 }
 
+/* 深色模式过渡优化：确保背景色平滑切换 */
+[data-theme="dark"] .page-fade-enter-active {
+  animation: page-fade-in-dark 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
 @keyframes page-fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes page-fade-in-dark {
   0% {
     opacity: 0;
     transform: translateY(16px) scale(0.99);
