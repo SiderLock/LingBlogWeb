@@ -57,33 +57,33 @@ import ConfirmDialog from 'primevue/confirmdialog';
 @keyframes page-fade-in {
   0% {
     opacity: 0;
-    transform: translateY(16px) scale(0.99);
+    transform: translateY(16px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 @keyframes page-fade-in-dark {
   0% {
     opacity: 0;
-    transform: translateY(16px) scale(0.99);
+    transform: translateY(16px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 @keyframes page-fade-out {
   0% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.99);
+    transform: translateY(-12px);
   }
 }
 
@@ -103,14 +103,14 @@ import ConfirmDialog from 'primevue/confirmdialog';
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
   }
 }
 
 @keyframes page-slide-out {
   0% {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
   }
   100% {
     opacity: 0;
@@ -134,14 +134,14 @@ import ConfirmDialog from 'primevue/confirmdialog';
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 
 @keyframes page-scale-out {
   0% {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
   100% {
     opacity: 0;
