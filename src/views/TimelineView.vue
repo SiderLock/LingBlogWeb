@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Card from 'primevue/card';
 import AppIcon from '../components/common/AppIcon.vue';
+import PageDecorations from '../components/common/PageDecorations.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { api } from '../services/api';
 import { setPageMeta } from '../services/seo';
@@ -164,6 +165,7 @@ function getEventDateTime(input: string): string {
 
 <template>
   <div class="timeline-view">
+    <PageDecorations />
     <SiteTopBar />
     <div class="timeline-view__header">
       <div class="timeline-view__hero">
@@ -257,7 +259,7 @@ function getEventDateTime(input: string): string {
 <style scoped>
 .timeline-view {
   min-height: 100vh;
-  padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
+  padding: var(--spacing-md) var(--spacing-xl) 80px;
   background: linear-gradient(180deg, 
     rgba(var(--color-primary-rgb), 0.03) 0%,
     transparent 50%,
@@ -449,7 +451,7 @@ function getEventDateTime(input: string): string {
 
 .timeline-container {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--container-xl);
   margin: 0 auto;
   position: relative;
   padding: var(--spacing-lg) 0;
@@ -634,7 +636,7 @@ function getEventDateTime(input: string): string {
 /* 响应式 */
 @media (max-width: 768px) {
   .timeline-view {
-    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-3xl);
+    padding: var(--spacing-lg) var(--spacing-md) 80px;
   }
 
   .timeline-view__header {

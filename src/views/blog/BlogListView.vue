@@ -11,6 +11,7 @@ import Skeleton from 'primevue/skeleton';
 import type { BlogPostMeta } from '../../types/models';
 import { useAppStore } from '../../stores/app';
 import AppIcon from '../../components/common/AppIcon.vue';
+import PageDecorations from '../../components/common/PageDecorations.vue';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import StatsPanel from '../../components/blog/StatsPanel.vue';
 import TagCloud from '../../components/blog/TagCloud.vue';
@@ -132,6 +133,7 @@ watch(
 
 <template>
   <div class="blog-list">
+    <PageDecorations />
     <ScrollProgress />
     <SiteTopBar />
     <main class="blog-list__content">
@@ -271,9 +273,9 @@ watch(
 
 <style scoped>
 .blog-list {
-  max-width: 1180px;
+  max-width: var(--container-xl);
   margin: 0 auto;
-  padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
+  padding: var(--spacing-md) var(--spacing-xl) 80px;
   display: grid;
   gap: var(--spacing-2xl);
 }
@@ -724,7 +726,7 @@ watch(
 
 @media (max-width: 768px) {
   .blog-list {
-    padding: var(--spacing-xl) var(--spacing-md);
+    padding: var(--spacing-xl) var(--spacing-md) 80px;
   }
   
   .blog-list__header,
