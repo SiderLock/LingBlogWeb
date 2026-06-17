@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
+import CardCarousel from '../common/CardCarousel.vue';
 import type { BlogPostMeta } from '../../types/models';
 
 interface Props {
@@ -20,37 +21,49 @@ function openPost(slug: string) {
 
 <template>
   <div class="preview card">
-    <header class="preview__header">
-      <div>
-        <h2>最新发布</h2>
-        <p class="preview__subtitle">自动生成并按时间排序的博客内容</p>
-      </div>
-  <Button label="查看全部" outlined @click="emit('viewAll')" />
-    </header>
-    <div v-if="props.posts.length" class="preview__list">
-      <article v-for="post in props.posts" :key="post.slug" class="preview__item">
-        <div class="preview__meta">
-          <h3 class="preview__title" @click="openPost(post.slug)">
-            {{ post.title }}
-          </h3>
-          <p class="preview__summary">{{ post.summary }}</p>
-          <div class="preview__tags">
-            <Tag
-              v-for="tag in post.tags"
-              :key="tag"
-              :value="tag"
-              severity="info"
-              rounded
-            />
+    <div v-if="props.posts.length" class="preview__carousel">
+      <CardCarousel :total="props.posts.length">
+        <template #header>
+          <div class="preview__header">
+            <div>
+              <h2>最新发布</h2>
+              <p class="preview__subtitle">自动生成并按时间排序的博客内容</p>
+            </div>
+            <Button label="查看全部" outlined @click="emit('viewAll')" />
           </div>
-        </div>
-        <div class="preview__time">
-          <span class="preview__date">{{ new Date(post.createdAt).toLocaleDateString() }}</span>
-          <Button label="阅读全文" text size="small" @click="openPost(post.slug)" />
-        </div>
-      </article>
+        </template>
+
+        <template #default="{ index }">
+          <article class="preview__item" @click="openPost(props.posts[index].slug)">
+            <div class="preview__meta">
+              <h3 class="preview__title">{{ props.posts[index].title }}</h3>
+              <p class="preview__summary">{{ props.posts[index].summary }}</p>
+              <div class="preview__tags">
+                <Tag
+                  v-for="tag in props.posts[index].tags"
+                  :key="tag"
+                  :value="tag"
+                  severity="info"
+                  rounded
+                />
+              </div>
+            </div>
+            <div class="preview__time">
+              <span class="preview__date">{{ new Date(props.posts[index].createdAt).toLocaleDateString() }}</span>
+              <Button label="阅读全文" text size="small" @click.stop="openPost(props.posts[index].slug)" />
+            </div>
+          </article>
+        </template>
+      </CardCarousel>
     </div>
+
     <div v-else class="preview__empty">
+      <header class="preview__header">
+        <div>
+          <h2>最新发布</h2>
+          <p class="preview__subtitle">自动生成并按时间排序的博客内容</p>
+        </div>
+      </header>
       <p>暂时还没有文章，快去管理后台发布第一篇内容吧。</p>
     </div>
   </div>
@@ -94,6 +107,7 @@ function openPost(slug: string) {
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--spacing-lg);
+  flex: 1;
 }
 
 .preview__header h2 {
@@ -112,21 +126,17 @@ function openPost(slug: string) {
   font-size: var(--font-size-sm);
 }
 
-.preview__list {
-  display: grid;
-  gap: var(--spacing-lg);
-}
-
 .preview__item {
   display: flex;
   justify-content: space-between;
   gap: var(--spacing-lg);
   padding: var(--spacing-lg);
   padding-bottom: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
+  cursor: pointer;
   transition: all var(--transition-normal);
   position: relative;
+  border-bottom: 1px solid var(--color-border-light);
 }
 
 .preview__item::before {
@@ -142,7 +152,6 @@ function openPost(slug: string) {
 }
 
 .preview__item:hover {
-  transform: translateX(8px);
   background: rgba(245, 158, 66, 0.04);
   box-shadow: var(--shadow-sm);
   border-color: rgba(245, 158, 66, 0.2);
@@ -156,7 +165,6 @@ function openPost(slug: string) {
   margin: 0;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
-  cursor: pointer;
   color: var(--color-text-primary);
   transition: all var(--transition-normal);
   position: relative;
@@ -174,12 +182,11 @@ function openPost(slug: string) {
   transition: width var(--transition-normal);
 }
 
-.preview__title:hover {
+.preview__item:hover .preview__title {
   color: #f59e42;
-  transform: translateX(4px);
 }
 
-.preview__title:hover::after {
+.preview__item:hover .preview__title::after {
   width: 100%;
 }
 
@@ -224,6 +231,7 @@ function openPost(slug: string) {
 .preview__empty {
   display: grid;
   place-items: center;
+  gap: var(--spacing-xl);
   color: var(--color-text-secondary);
   border: 2px dashed var(--color-border);
   border-radius: var(--radius-lg);
@@ -254,7 +262,6 @@ function openPost(slug: string) {
     padding: var(--spacing-lg);
   }
   
-  /* 移动端减少动画复杂度 */
   .preview::before,
   .preview__item::before {
     display: none;
@@ -265,7 +272,7 @@ function openPost(slug: string) {
     transform: none;
   }
   
-  .preview__item-title::after {
+  .preview__title::after {
     display: none;
   }
 }
@@ -296,7 +303,7 @@ function openPost(slug: string) {
   font-weight: 600;
 }
 
-[data-theme="dark"] .preview__title:hover {
+[data-theme="dark"] .preview__item:hover .preview__title {
   color: var(--color-primary);
 }
 
@@ -322,5 +329,4 @@ function openPost(slug: string) {
   border-color: rgba(255, 179, 105, 0.3);
   background: rgba(255, 179, 105, 0.05);
 }
-
 </style>
