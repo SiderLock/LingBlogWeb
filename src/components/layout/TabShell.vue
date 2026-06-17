@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted, provide, computed } from 'vue'
+import { ref, watch, onUnmounted, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TabBar from './TabBar.vue'
 
@@ -13,7 +13,6 @@ const route = useRoute()
 const router = useRouter()
 
 const activeTab = ref<TabId>('home')
-const transitionKey = ref(0)
 const isTransitioning = ref(false)
 
 let blurTimeout: ReturnType<typeof setTimeout> | undefined
@@ -35,14 +34,14 @@ syncTabFromRoute()
 
 watch(() => route.path, syncTabFromRoute, { immediate: true })
 
-function handleTabChange(tab: TabId): void {
+function handleTabChange(tab: string): void {
   const routeMap: Record<TabId, string> = {
     home: '/',
     blog: '/blog',
     timeline: '/timeline',
   }
-  const target = routeMap[tab]
-  if (route.path !== target) {
+  const target = routeMap[tab as TabId]
+  if (target && route.path !== target) {
     router.replace(target)
   }
 }
@@ -105,7 +104,7 @@ onUnmounted(() => {
         </div>
       </Transition>
     </div>
-    <TabBar />
+    <TabBar :active-tab="activeTab" @update:active-tab="handleTabChange" />
   </div>
 </template>
 

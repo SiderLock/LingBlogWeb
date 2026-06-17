@@ -1,74 +1,65 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router';
+import { computed } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
+import TabShell from './components/layout/TabShell.vue';
+import HomeView from './views/HomeView.vue';
+import BlogListView from './views/blog/BlogListView.vue';
+import TimelineView from './views/TimelineView.vue';
+
+const route = useRoute();
+
+const isTabRoute = computed(() => {
+  const tab = route.meta.tab;
+  return tab === 'home' || tab === 'blog' || tab === 'timeline';
+});
 </script>
 
 <template>
-  <RouterView v-slot="{ Component, route }">
+  <TabShell v-if="isTabRoute">
+    <template #home>
+      <HomeView />
+    </template>
+    <template #blog>
+      <BlogListView />
+    </template>
+    <template #timeline>
+      <TimelineView />
+    </template>
+  </TabShell>
+
+  <RouterView v-else v-slot="{ Component, route: r }">
     <Transition
-      :name="typeof route.meta.transition === 'string' ? route.meta.transition : 'page-fade'"
+      :name="typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade'"
       mode="out-in"
     >
-      <component :is="Component" :key="route.path" />
+      <component :is="Component" :key="r.path" />
     </Transition>
   </RouterView>
+
   <Toast position="top-right" />
   <ConfirmDialog />
 </template>
 
 <style>
-/* 页面过渡动画 */
+/* 非 Tab 路由的页面过渡动画（博客详情、管理后台） */
 .page-fade-enter-active {
-  animation: page-fade-in 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation: page-fade-in 0.4s cubic-bezier(0.25, 0.1, 0.25, 1);
   position: relative;
   z-index: 1;
 }
-/* 页面淡入淡出动画 */
+
 .page-fade-leave-active {
-  animation: page-fade-out 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: page-fade-out 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   z-index: 0;
-}
-
-/* 过渡期间，清除进入和离开页面所有后代的 backdrop-filter，
-   防止层叠上下文干扰文字光栅化（图标是 SVG 不受影响，文字依赖正确的层叠上下文） */
-#app .page-fade-enter-active *,
-#app .page-fade-enter-active *::before,
-#app .page-fade-enter-active *::after,
-#app .page-fade-leave-active *,
-#app .page-fade-leave-active *::before,
-#app .page-fade-leave-active *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-#app .page-fade-leave-active *,
-#app .page-fade-leave-active *::before,
-#app .page-fade-leave-active *::after {
-  transition: none !important;
-}
-
-/* 深色模式过渡优化：确保背景色平滑切换 */
-[data-theme="dark"] .page-fade-enter-active {
-  animation: page-fade-in-dark 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 @keyframes page-fade-in {
   0% {
     opacity: 0;
-    transform: translateY(16px);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-fade-in-dark {
-  0% {
-    opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -83,7 +74,7 @@ import ConfirmDialog from 'primevue/confirmdialog';
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(-8px);
   }
 }
 
@@ -156,7 +147,7 @@ import ConfirmDialog from 'primevue/confirmdialog';
   .page-scale-enter-active {
     animation-duration: 0.3s;
   }
-  
+
   .page-fade-leave-active,
   .page-slide-leave-active,
   .page-scale-leave-active {
