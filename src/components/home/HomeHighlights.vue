@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
+import CardCarousel from '../common/CardCarousel.vue';
 import type { BlogPostMeta, ProfileInfo, SiteConfig } from '../../types/models';
 
 interface Props {
@@ -124,27 +125,44 @@ function getInitial(name: string): string {
         </ul>
       </article>
 
-      <article class="secondary-card">
-        <header class="secondary-card__header">
-          <AppIcon name="link" :size="20" />
-          <h3>友情链接</h3>
-        </header>
-        <div class="links-grid">
-          <button
-            v-for="link in friendSpotlight"
-            :key="link.id"
-            class="link-item"
-            type="button"
-            @click="openExternal(link.url)"
-          >
-            <span class="link-item__avatar">{{ getInitial(link.name) }}</span>
-            <div class="link-item__info">
-              <strong>{{ link.name }}</strong>
-              <small>{{ link.description ?? link.url }}</small>
+      <article class="secondary-card friend-card">
+        <CardCarousel
+          v-if="friendSpotlight.length > 0"
+          :total="friendSpotlight.length"
+          :auto-play="true"
+          :interval="6000"
+        >
+          <template #header>
+            <div class="secondary-card__header" style="margin-bottom: 0; padding-bottom: 0; border-bottom: none;">
+              <AppIcon name="link" :size="20" />
+              <h3>友情链接</h3>
             </div>
-          </button>
-        </div>
-        <p v-if="friendSpotlight.length === 0" class="secondary-empty">
+          </template>
+          <template #default="{ index }">
+            <button
+              class="friend-card__slide"
+              type="button"
+              @click="openExternal(friendSpotlight[index].url)"
+            >
+              <div class="friend-card__avatar-group">
+                <span class="friend-card__avatar">{{ getInitial(friendSpotlight[index].name) }}</span>
+                <div class="friend-card__edge-avatars">
+                  <span
+                    v-for="(edge, ei) in friendSpotlight.filter((_, i) => i !== index).slice(0, 3)"
+                    :key="edge.id"
+                    class="friend-card__edge-avatar"
+                    :style="{ zIndex: 3 - ei }"
+                  >{{ getInitial(edge.name) }}</span>
+                </div>
+              </div>
+              <div class="friend-card__info">
+                <strong>{{ friendSpotlight[index].name }}</strong>
+                <p>{{ friendSpotlight[index].description ?? friendSpotlight[index].url }}</p>
+              </div>
+            </button>
+          </template>
+        </CardCarousel>
+        <p v-else class="secondary-empty">
           在管理后台添加友链。
         </p>
       </article>
@@ -607,93 +625,116 @@ function getInitial(name: string): string {
   font-size: 0.95rem;
 }
 
-.links-grid {
-  display: grid;
-  gap: 1rem;
-}
-
-.link-item {
+.friend-card__slide {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: 1.5rem;
+  padding: 1.5rem;
   background: var(--color-bg-secondary);
   border: none;
-  border-radius: 12px;
+  border-radius: 16px;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   text-align: left;
-  position: relative;
-  overflow: hidden;
-}
-
-.link-item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
   width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(var(--color-primary-rgb), 0.12), transparent);
-  transition: left 0.5s ease;
 }
 
-.link-item:hover::before {
-  left: 100%;
-}
-
-.link-item:hover {
+.friend-card__slide:hover {
   background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.06), var(--color-bg-secondary));
-  transform: translateX(8px) scale(1.02);
-  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.18);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(var(--color-primary-rgb), 0.15);
 }
 
-.link-item__avatar {
-  width: 48px;
-  height: 48px;
+.friend-card__avatar-group {
+  position: relative;
+  flex-shrink: 0;
+  padding-right: 2rem;
+}
+
+.friend-card__avatar {
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--gradient-primary);
   color: white;
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
-  flex-shrink: 0;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   border: 2px solid transparent;
   box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.22);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 4;
 }
 
-.link-item:hover .link-item__avatar {
-  transform: scale(1.15) rotate(5deg);
+.friend-card__slide:hover .friend-card__avatar {
+  transform: scale(1.1) rotate(5deg);
   border-color: var(--color-primary);
-  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.35);
+  box-shadow: 0 6px 16px rgba(var(--color-primary-rgb), 0.35);
 }
 
-.link-item__info {
+.friend-card__edge-avatars {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+}
+
+.friend-card__edge-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gradient-secondary, var(--gradient-primary));
+  color: white;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  border: 2px solid var(--color-bg-secondary);
+  margin-left: -10px;
+  transition: all 0.3s ease;
+}
+
+.friend-card__slide:hover .friend-card__edge-avatar {
+  border-color: rgba(var(--color-primary-rgb), 0.2);
+}
+
+.friend-card__info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
   flex: 1;
   min-width: 0;
 }
 
-.link-item__info strong {
-  font-size: 1rem;
+.friend-card__info strong {
+  font-size: 1.1rem;
   font-weight: 600;
   color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.3s ease;
 }
 
-.link-item__info small {
-  font-size: 0.85rem;
+.friend-card__slide:hover .friend-card__info strong {
+  color: var(--color-primary);
+}
+
+.friend-card__info p {
+  margin: 0;
+  font-size: 0.9rem;
   color: var(--color-text-secondary);
-  white-space: nowrap;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 @media (max-width: 768px) {
@@ -826,22 +867,26 @@ function getInitial(name: string): string {
   color: rgba(255, 255, 255, 0.7);
 }
 
-:global([data-theme="dark"] .link-item) {
+:global([data-theme="dark"] .friend-card__slide) {
   background: rgba(36, 31, 26, 0.8);
   border: 1px solid rgba(var(--color-primary-rgb), 0.2);
 }
 
-:global([data-theme="dark"] .link-item:hover) {
+:global([data-theme="dark"] .friend-card__slide:hover) {
   background: rgba(var(--color-primary-rgb), 0.15);
-  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.25);
+  box-shadow: 0 4px 16px rgba(var(--color-primary-rgb), 0.25);
 }
 
-:global([data-theme="dark"] .link-item__info strong) {
+:global([data-theme="dark"] .friend-card__info strong) {
   color: var(--color-text-primary);
 }
 
-:global([data-theme="dark"] .link-item__info small) {
+:global([data-theme="dark"] .friend-card__info p) {
   color: rgba(255, 255, 255, 0.7);
+}
+
+:global([data-theme="dark"] .friend-card__edge-avatar) {
+  border-color: rgba(36, 31, 26, 0.9);
 }
 
 :global([data-theme="dark"] .timeline-empty),
@@ -874,17 +919,13 @@ function getInitial(name: string): string {
 :global(.dark-theme .highlights .secondary-card__header h3),
 :global([data-theme="dark"] .highlights .timeline-item__content h4),
 :global(.dark-theme .highlights .timeline-item__content h4),
-:global([data-theme="dark"] .highlights .link-item__info strong),
-:global(.dark-theme .highlights .link-item__info strong) {
+:global([data-theme="dark"] .highlights .friend-card__info strong),
+:global(.dark-theme .highlights .friend-card__info strong) {
   color: var(--color-text-primary) !important;
 }
 
-:global([data-theme="dark"] .highlights .highlight-card__summary),
-:global(.dark-theme .highlights .highlight-card__summary),
-:global([data-theme="dark"] .highlights .timeline-item__content p),
-:global(.dark-theme .highlights .timeline-item__content p),
-:global([data-theme="dark"] .highlights .link-item__info small),
-:global(.dark-theme .highlights .link-item__info small),
+:global([data-theme="dark"] .highlights .friend-card__info p),
+:global(.dark-theme .highlights .friend-card__info p),
 :global([data-theme="dark"] .highlights .timeline-empty),
 :global(.dark-theme .highlights .timeline-empty),
 :global([data-theme="dark"] .highlights .secondary-empty),
@@ -892,8 +933,8 @@ function getInitial(name: string): string {
   color: var(--color-text-secondary) !important;
 }
 
-:global([data-theme="dark"] .highlights .link-item),
-:global(.dark-theme .highlights .link-item) {
+:global([data-theme="dark"] .highlights .friend-card__slide),
+:global(.dark-theme .highlights .friend-card__slide) {
   background: rgba(26, 22, 18, 0.72) !important;
   border-color: rgba(var(--color-primary-rgb), 0.2) !important;
 }
