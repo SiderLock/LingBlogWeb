@@ -648,7 +648,7 @@ watch(activeBackground, async (newBg, oldBg) => {
 .home-view {
   position: relative;
   min-height: 100vh;
-  padding-bottom: var(--spacing-2xl);
+  padding-bottom: calc(var(--spacing-2xl) + 80px);
   overflow-x: hidden;
   --home-bg-blur: 20px;
   --home-bg-glass-blur: 20px;
