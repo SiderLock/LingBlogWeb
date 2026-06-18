@@ -93,6 +93,12 @@
   --shadow-hover-md: 0 8px 20px var(--color-shadow-medium);
   --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
   
+  /* ============ 标准缓动曲线 ============ */
+  /* 全站只允许这 3 条，新代码强制使用 */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);       /* 入场动画：快进慢停 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);     /* 交互反馈：弹性回弹 */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);        /* 滚动触发/通用过渡 */
+
   /* ============ 字体系统 ============ */
   --font-family-title: 'Anthropic Serif', 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', serif;
   --font-family-subtitle: 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'MiSans', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
