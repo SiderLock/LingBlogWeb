@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import Skeleton from 'primevue/skeleton';
 import { gsap } from 'gsap';
 import { useAppStore } from '../stores/app';
+import { EASE } from '../styles/easing';
 import AppIcon from '../components/common/AppIcon.vue';
 import ModernButton from '../components/ui/ModernButton.vue';
 import ModernCard from '../components/ui/ModernCard.vue';
@@ -315,6 +316,9 @@ function handleReveal() {
     const isMobile = isMobileViewport();
     if (isReducedMotion()) {
       gsap.set(contentRef.value, { opacity: 1, clearProps: 'transform,filter' });
+      // reduced-motion 下直接显示 Hero
+      const heroEl = contentRef.value.querySelector('.hero');
+      if (heroEl) heroEl.classList.add('hero--revealed');
       return;
     }
     
@@ -327,7 +331,7 @@ function handleReveal() {
         filter: 'blur(0px)',
         scale: 1,
         duration: isMobile ? 0.42 : 0.72,
-        ease: 'power3.out',
+        ease: EASE.outExpo,
         clearProps: 'transform,filter,opacity',
       },
     );
@@ -337,16 +341,15 @@ function handleReveal() {
     timeline.fromTo(
       '.site-top-bar',
       { opacity: 0, y: -14 },
-      { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out', clearProps: 'transform,opacity' },
+      { opacity: 1, y: 0, duration: 0.36, ease: EASE.outExpo, clearProps: 'transform,opacity' },
       0
     );
     
-    timeline.fromTo(
-      '.hero__content',
-      { opacity: 0, y: 18, scale: 0.98 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.46, ease: 'power2.out', clearProps: 'transform,opacity' },
-      0.08
-    );
+    // Hero 入场由 CSS keyframes 接管（.hero--revealed class 触发）
+    const heroEl = contentRef.value.querySelector('.hero');
+    if (heroEl) {
+      heroEl.classList.add('hero--revealed');
+    }
     
     timeline.fromTo(
       '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
@@ -356,7 +359,7 @@ function handleReveal() {
         y: 0,
         duration: 0.38,
         stagger: isMobile ? 0.04 : 0.08,
-        ease: 'power2.out',
+        ease: EASE.outExpo,
         clearProps: 'all'
       },
       0.18
@@ -427,33 +430,31 @@ watch(showSplash, async (value) => {
       timeline.fromTo(
         contentRef.value,
         { opacity: 0.6, y: 16, filter: 'blur(6px)' },
-        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out', clearProps: 'transform,filter,opacity' },
+        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: EASE.outExpo, clearProps: 'transform,filter,opacity' },
       );
       
       timeline.fromTo(
         '.site-top-bar',
         { opacity: 0, y: -12 },
-        { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out', clearProps: 'transform,opacity' },
+        { opacity: 1, y: 0, duration: 0.32, ease: EASE.outExpo, clearProps: 'transform,opacity' },
         0.08
       );
       
-      timeline.fromTo(
-        '.hero',
-        { opacity: 0, y: 14 },
-        { opacity: 1, y: 0, duration: 0.38, ease: 'power2.out', clearProps: 'transform,opacity' },
-        0.12
-      );
+      // Hero 入场由 CSS keyframes 接管（.hero--revealed class 触发）
+      const heroEl = contentRef.value.querySelector('.hero');
+      if (heroEl) {
+        heroEl.classList.add('hero--revealed');
+      }
       
       timeline.fromTo(
         '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
-        { opacity: 0, y: 18, scale: 0.99 },
+        { opacity: 0, y: 18 },
         {
           opacity: 1,
           y: 0,
-          scale: 1,
           duration: 0.34,
           stagger: isMobileViewport() ? 0.04 : 0.07,
-          ease: 'power2.out',
+          ease: EASE.outExpo,
           clearProps: 'all',
         },
         0.18
