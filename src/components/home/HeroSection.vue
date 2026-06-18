@@ -61,29 +61,6 @@ function setupTitleAnimation() {
   gsap.killTweensOf(welcomeText);
   gsap.killTweensOf(welcomeText.children);
   welcomeText.textContent = text;
-
-  const reducedMotion = prefersReducedMotion();
-  const isMobile = isMobileViewport();
-  if (reducedMotion || isMobile) {
-    return;
-  }
-
-  gsap.fromTo(welcomeText, {
-    opacity: 0,
-    y: 16,
-    filter: 'blur(6px)',
-  }, {
-    opacity: 1,
-    y: 0,
-    filter: 'blur(0px)',
-    duration: 0.52,
-    ease: 'power2.out',
-    delay: 0.12,
-    onComplete: () => {
-      gsap.set(welcomeText, { clearProps: 'opacity,transform,filter' });
-    },
-  });
-
 }
 
 function stopSignatureRotation() {
@@ -106,20 +83,10 @@ onMounted(() => {
   const isMobile = isMobileViewport();
   setupTitleAnimation();
 
-  // 副标题淡入动画
-  const subtitle = heroRef.value.querySelector('.hero__subtitle') as HTMLElement;
-  if (subtitle && !reducedMotion && !isMobile) {
-    gsap.from(subtitle, {
-      opacity: 0,
-      y: 12,
-      duration: 0.42,
-      ease: 'power3.out',
-      delay: 0.35,
-      clearProps: 'transform,opacity',
-    });
-  }
+  // 触发 CSS 阶梯入场动画（.hero--revealed class 由父组件 HomeView 添加）
+  // HeroSection 只负责打字动画，入场由 CSS keyframes 接管
 
-  // 签名区域淡入后打字机效果
+  // 签名区域打字机效果（在 CSS 入场完成后触发）
   const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement;
   const signatureTextElement = heroRef.value.querySelector('.hero__signature-text') as HTMLElement;
   
@@ -132,50 +99,24 @@ onMounted(() => {
       signatureTextElement.textContent = originalText;
       signatureTextElement.classList.add('typing-complete');
     } else {
-    
-      // 先让签名区域可见但透明
-      gsap.set(signatureElement, { opacity: 0, y: 12 });
-    
       // 清空文字准备打字机效果
       signatureTextElement.textContent = '';
     
-      // 签名区域淡入
-      gsap.to(signatureElement, {
-        opacity: 1,
-        y: 0,
-        rotateX: 0,
-        duration: 0.42,
-        ease: 'power3.out',
-        delay: 0.5,
-        clearProps: 'transform,opacity',
-        onComplete: () => {
-          // 签名区域显示后开始打字机效果
-          gsap.to(signatureTextElement, {
-            duration: Math.min(originalText.length * 0.025, 0.75),
-            text: originalText,
-            ease: 'none',
-            onComplete: () => {
-              signatureTextElement.classList.add('typing-complete');
-            },
-          });
-        },
+      // CSS 入场完成后开始打字（signature 入场: 0.30s delay + 0.50s duration = 0.80s）
+      gsap.delayedCall(0.85, () => {
+        gsap.to(signatureTextElement, {
+          duration: Math.min(originalText.length * 0.025, 0.75),
+          text: originalText,
+          ease: 'none',
+          onComplete: () => {
+            signatureTextElement.classList.add('typing-complete');
+          },
+        });
       });
     }
   }
 
-  // CTA 按钮动画
-  const ctaButton = heroRef.value.querySelector('.hero__cta');
-  if (ctaButton && !reducedMotion && !isMobile) {
-    gsap.from(ctaButton, {
-      opacity: 0,
-      scale: 0.96,
-      y: 12,
-      duration: 0.36,
-      ease: 'power2.out',
-      delay: 0.48,
-      clearProps: 'transform,opacity',
-    });
-  }
+  // CTA 按钮和副标题的入场已由 CSS keyframes 接管，不再需要 GSAP 动画
 
   // 标题文字悬浮效果（桌面端启用完整效果）
   const isDesktop = !isMobile;
