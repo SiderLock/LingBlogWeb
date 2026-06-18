@@ -825,6 +825,42 @@ watch(activeBackground, async (newBg, oldBg) => {
   display: none !important;
 }
 
+/* ===== 卡片光泽扫过（与 ::after radial glow 叠加）===== */
+.home-view :deep(.card.card-shine::before) {
+  display: block !important;
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 60%
+  );
+  transition: left 0.6s var(--ease-standard);
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+.home-view :deep(.card.card-shine:hover::before) {
+  left: 100%;
+}
+
+/* 深色模式：光泽更明显 */
+[data-theme='dark'] .home-view :deep(.card.card-shine::before),
+.dark-theme .home-view :deep(.card.card-shine::before) {
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.04) 50%,
+    transparent 60%
+  );
+}
+
 .home-view :deep(.card:hover) {
   --lift: -1px;
   --glow-opacity: 0.24;
