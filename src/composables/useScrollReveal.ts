@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref, type Ref } from 'vue';
+import { onMounted, onUnmounted, watch, type Ref } from 'vue';
 
 interface ScrollRevealOptions {
   /** 视口交叉比例阈值，默认 0.15 */
@@ -14,11 +14,14 @@ interface ScrollRevealOptions {
  * 配合 CSS [data-reveal] / [data-reveal-stagger] 选择器使用。
  *
  * 用法：
- *   const { target } = useScrollReveal();
+ *   const target = ref<HTMLElement | null>(null);
+ *   useScrollReveal(target);
  *   // <div ref="target" data-reveal>...</div>
  */
-export function useScrollReveal(options?: ScrollRevealOptions): { target: Ref<HTMLElement | null> } {
-  const target = ref<HTMLElement | null>(null);
+export function useScrollReveal(
+  target: Ref<HTMLElement | null>,
+  options?: ScrollRevealOptions,
+): void {
   let observer: IntersectionObserver | null = null;
 
   const opts = {
@@ -27,8 +30,8 @@ export function useScrollReveal(options?: ScrollRevealOptions): { target: Ref<HT
     once: options?.once ?? true,
   };
 
-  onMounted(() => {
-    if (!target.value) return;
+  function startObserving(el: HTMLElement) {
+    if (observer) observer.disconnect();
 
     observer = new IntersectionObserver(
       (entries) => {
@@ -49,13 +52,27 @@ export function useScrollReveal(options?: ScrollRevealOptions): { target: Ref<HT
       },
     );
 
-    observer.observe(target.value);
+    observer.observe(el);
+  }
+
+  onMounted(() => {
+    if (target.value) {
+      startObserving(target.value);
+    }
+  });
+
+  // 如果 target 在 mounted 后才赋值（异步场景），watch 捕获
+  watch(target, (el, oldEl) => {
+    if (oldEl && observer) {
+      observer.unobserve(oldEl);
+    }
+    if (el) {
+      startObserving(el);
+    }
   });
 
   onUnmounted(() => {
     observer?.disconnect();
     observer = null;
   });
-
-  return { target };
 }

@@ -16,6 +16,7 @@ import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeHighlights from '../components/home/HomeHighlights.vue';
 import PageDecorations from '../components/common/PageDecorations.vue';
 import { setPageMeta } from '../services/seo';
+import { useScrollReveal } from '../composables/useScrollReveal';
 
 const router = useRouter();
 const store = useAppStore();
@@ -64,6 +65,14 @@ const backgroundIndex = ref(0);
 const isTransitioning = ref(false);
 const displayedBackground = ref('');
 const incomingBackground = ref('');
+
+// 滚动触发入场
+const profileRevealRef = ref<HTMLElement | null>(null);
+const dashboardMainRevealRef = ref<HTMLElement | null>(null);
+const dashboardSideRevealRef = ref<HTMLElement | null>(null);
+useScrollReveal(profileRevealRef);
+useScrollReveal(dashboardMainRevealRef);
+useScrollReveal(dashboardSideRevealRef);
 
 const fallbackBackground =
   'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80';
@@ -591,13 +600,14 @@ watch(activeBackground, async (newBg, oldBg) => {
 
         <p v-if="store.error" class="home-view__error">{{ store.error }}</p>
 
-        <section ref="highlightsAnchor" class="home-view__profile">
+        <section ref="profileRevealRef" class="home-view__profile" data-reveal>
+          <div ref="highlightsAnchor" style="position: relative; top: -120px;"></div>
           <Skeleton v-if="store.loading" height="160px" border-radius="24px" class="profile-banner-skeleton" />
           <ProfileBanner v-else :profile="store.profile" />
         </section>
 
         <section class="home-view__dashboard">
-          <div class="home-view__dashboard-main">
+          <div ref="dashboardMainRevealRef" data-reveal-stagger class="home-view__dashboard-main">
             <Skeleton v-if="store.loading" height="640px" border-radius="24px" />
             <BlogPreviewPanel
               v-else
@@ -628,7 +638,7 @@ watch(activeBackground, async (newBg, oldBg) => {
             </div>
           </div>
 
-          <aside class="home-view__dashboard-side">
+          <aside ref="dashboardSideRevealRef" data-reveal class="home-view__dashboard-side">
             <Skeleton v-if="store.loading" height="680px" border-radius="24px" />
             <HomeHighlights
               v-else
