@@ -85,7 +85,7 @@ function getInitial(name: string): string {
     </header>
 
     <div class="highlights__grid">
-      <article v-for="card in primaryHighlights" :key="card.id" class="highlight-card">
+      <article v-for="card in primaryHighlights" :key="card.id" class="highlight-card card card-shine">
         <div class="highlight-card__icon">
           <AppIcon :name="card.icon" :size="32" />
         </div>
@@ -106,7 +106,7 @@ function getInitial(name: string): string {
     </div>
 
     <div class="highlights__secondary">
-      <article class="secondary-card">
+      <article class="secondary-card card card-shine">
         <header class="secondary-card__header">
           <AppIcon name="clock" :size="20" />
           <h3>最近更新</h3>
@@ -125,7 +125,7 @@ function getInitial(name: string): string {
         </ul>
       </article>
 
-      <article class="secondary-card friend-card">
+      <article class="secondary-card friend-card card card-shine">
         <CardCarousel
           v-if="friendSpotlight.length > 0"
           :total="friendSpotlight.length"

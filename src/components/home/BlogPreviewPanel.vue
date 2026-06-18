@@ -20,7 +20,7 @@ function openPost(slug: string) {
 </script>
 
 <template>
-  <div class="preview card">
+  <div class="preview card card-shine">
     <div v-if="props.posts.length" class="preview__carousel">
       <CardCarousel :total="props.posts.length">
         <template #header>
