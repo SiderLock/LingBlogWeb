@@ -12,6 +12,7 @@ import Aura from '@primevue/themes/aura';
 import 'primeicons/primeicons.css';
 import 'primeflex/primeflex.css';
 import './styles/main.css';
+import './styles/scroll-reveal.css';
 
 const app = createApp(App);
 const pinia = createPinia();
