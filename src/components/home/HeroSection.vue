@@ -1263,6 +1263,58 @@ function handleExplore() {
   color: #ffffff;
 }
 
+/* ===== Hero 阶梯入场动画 ===== */
+.hero__badge,
+.hero__welcome,
+.hero__subtitle,
+.hero__signature,
+.hero__cta {
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.hero--revealed .hero__badge {
+  --stagger-distance: 12px;
+  animation: hero-in 0.45s var(--ease-out-expo) 0.00s both;
+}
+.hero--revealed .hero__welcome {
+  --stagger-distance: 20px;
+  animation: hero-in 0.60s var(--ease-out-expo) 0.08s both;
+}
+.hero--revealed .hero__subtitle {
+  --stagger-distance: 16px;
+  animation: hero-in 0.55s var(--ease-out-expo) 0.18s both;
+}
+.hero--revealed .hero__signature {
+  --stagger-distance: 14px;
+  animation: hero-in 0.50s var(--ease-out-expo) 0.30s both;
+}
+.hero--revealed .hero__cta {
+  --stagger-distance: 12px;
+  animation: hero-in 0.45s var(--ease-out-expo) 0.42s both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--stagger-distance, 16px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero--revealed .hero__badge,
+  .hero--revealed .hero__welcome,
+  .hero--revealed .hero__subtitle,
+  .hero--revealed .hero__signature,
+  .hero--revealed .hero__cta {
+    animation-duration: 0.01ms !important;
+  }
+}
+
 :global([data-theme="dark"] .hero__glow){
   background: radial-gradient(circle, rgba(255, 179, 105, 0.12), transparent 70%);
 }
