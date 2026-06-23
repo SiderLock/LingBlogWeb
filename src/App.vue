@@ -1,35 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
-import TabShell from './components/layout/TabShell.vue';
-import HomeView from './views/HomeView.vue';
-import BlogListView from './views/blog/BlogListView.vue';
-import TimelineView from './views/TimelineView.vue';
-
-const route = useRoute();
-
-const isTabRoute = computed(() => {
-  const tab = route.meta.tab;
-  return tab === 'home' || tab === 'blog' || tab === 'timeline';
-});
 </script>
 
 <template>
-  <TabShell v-if="isTabRoute">
-    <template #home>
-      <HomeView />
-    </template>
-    <template #blog>
-      <BlogListView />
-    </template>
-    <template #timeline>
-      <TimelineView />
-    </template>
-  </TabShell>
-
-  <RouterView v-else v-slot="{ Component, route: r }">
+  <RouterView v-slot="{ Component, route: r }">
     <Transition
       :name="typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade'"
       mode="out-in"
@@ -43,7 +19,7 @@ const isTabRoute = computed(() => {
 </template>
 
 <style>
-/* 非 Tab 路由的页面过渡动画（博客详情、管理后台） */
+/* 页面过渡动画 */
 .page-fade-enter-active {
   animation: page-fade-in 0.4s cubic-bezier(0.25, 0.1, 0.25, 1);
   position: relative;
