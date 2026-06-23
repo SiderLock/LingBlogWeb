@@ -296,6 +296,10 @@ async function init() {
   if (heroBackgrounds.value.length > 1) {
     startBackgroundCycle();
   }
+  // 非 Splash 路径：直接触发入场动画
+  if (!showSplash.value) {
+    handleReveal();
+  }
 }
 
 function handleExplore() {
@@ -360,19 +364,7 @@ function handleReveal() {
       heroEl.classList.add('hero--revealed');
     }
     
-    timeline.fromTo(
-      '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
-      { opacity: 0, y: 18 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.38,
-        stagger: isMobile ? 0.04 : 0.08,
-        ease: EASE.outExpo,
-        clearProps: 'all'
-      },
-      0.18
-    );
+    // dashboard 子元素入场由 scroll-reveal CSS 接管，不再用 GSAP
   });
 }
 
@@ -455,19 +447,7 @@ watch(showSplash, async (value) => {
         heroEl.classList.add('hero--revealed');
       }
       
-      timeline.fromTo(
-        '.home-view__profile > *, .home-view__dashboard-main > *, .home-view__dashboard-side > *',
-        { opacity: 0, y: 18 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.34,
-          stagger: isMobileViewport() ? 0.04 : 0.07,
-          ease: EASE.outExpo,
-          clearProps: 'all',
-        },
-        0.18
-      );
+      // dashboard 子元素入场由 scroll-reveal CSS 接管，不再用 GSAP
     }
   }
 });
@@ -826,7 +806,7 @@ watch(activeBackground, async (newBg, oldBg) => {
 }
 
 /* ===== 卡片光泽扫过（与 ::after radial glow 叠加）===== */
-.home-view :deep(.card.card-shine::before) {
+.home-view :deep(.card-shine::before) {
   display: block !important;
   content: '';
   position: absolute;
@@ -846,13 +826,13 @@ watch(activeBackground, async (newBg, oldBg) => {
   z-index: 0;
 }
 
-.home-view :deep(.card.card-shine:hover::before) {
+.home-view :deep(.card-shine:hover::before) {
   left: 100%;
 }
 
 /* 深色模式：光泽更明显 */
-[data-theme='dark'] .home-view :deep(.card.card-shine::before),
-.dark-theme .home-view :deep(.card.card-shine::before) {
+[data-theme='dark'] .home-view :deep(.card-shine::before),
+.dark-theme .home-view :deep(.card-shine::before) {
   background: linear-gradient(
     105deg,
     transparent 40%,
