@@ -15,7 +15,7 @@ const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '')
 <template>
   <div
     class="vinyl-disc"
-    :style="{ transform: `translate(-50%, -50%) rotate(${vinylRotation}deg)` }"
+    :style="{ '--vinyl-rotation': `${vinylRotation}deg` }"
   >
     <div class="vinyl-disc__label">
       <span class="vinyl-disc__kaomoji">{{ currentKaomoji }}</span>
@@ -27,9 +27,9 @@ const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '')
 .vinyl-disc {
   position: absolute;
   top: 50%;
-  left: 50%;
-  width: min(120vh, 120vw);
-  height: min(120vh, 120vw);
+  right: -15%;
+  width: min(100vh, 80vw);
+  height: min(100vh, 80vw);
   border-radius: 50%;
   background:
     repeating-radial-gradient(
@@ -44,7 +44,8 @@ const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '')
   pointer-events: none;
   will-change: transform;
   transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  opacity: 0.2;
+  opacity: 0.15;
+  transform: translateY(-50%) rotate(var(--vinyl-rotation, 0deg));
 }
 
 .vinyl-disc__label {
@@ -52,13 +53,13 @@ const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '')
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: clamp(80px, 12vw, 120px);
-  height: clamp(80px, 12vw, 120px);
+  width: clamp(60px, 8vw, 100px);
+  height: clamp(60px, 8vw, 100px);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(16px, 2.5vw, 24px);
+  font-size: clamp(14px, 2vw, 20px);
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   color: white;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);

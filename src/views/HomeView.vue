@@ -344,19 +344,22 @@ watch(heroBackgrounds, (images) => {
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   padding: 80px 24px 120px;
+  padding-right: 40%;
   overflow: hidden;
 }
 
 .vinyl-track--hero {
   padding: 0;
+  padding-right: 0;
 }
 
 .vinyl-track__content {
   width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
+  max-width: 600px;
+  margin: 0;
+  padding-left: clamp(24px, 5vw, 80px);
 }
 
 .vinyl-track__content--centered {
