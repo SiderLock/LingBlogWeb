@@ -8,25 +8,12 @@ const router = createRouter({
       path: '/',
       name: 'Home',
       component: () => import('../views/HomeView.vue'),
-      meta: { tab: 'home' },
-    },
-    {
-      path: '/blog',
-      name: 'Blog',
-      component: () => import('../views/blog/BlogListView.vue'),
-      meta: { tab: 'blog' },
     },
     {
       path: '/blog/:slug',
       name: 'BlogDetail',
       component: () => import('../views/blog/BlogDetailView.vue'),
       props: true,
-    },
-    {
-      path: '/timeline',
-      name: 'Timeline',
-      component: () => import('../views/TimelineView.vue'),
-      meta: { tab: 'timeline' },
     },
     {
       path: '/admin/login',
