@@ -165,6 +165,17 @@ function handleScroll() {
       <SiteTopBar v-show="showTopBar" />
     </Transition>
 
+    <!-- 浮动标题（FLIP 飞行效果） -->
+    <Transition name="title-fly">
+      <div
+        v-if="heroTitle"
+        class="floating-title"
+        :class="{ 'floating-title--topbar': showTopBar }"
+      >
+        <span class="floating-title__text">{{ heroTitle }}</span>
+      </div>
+    </Transition>
+
     <!-- 主容器：左右分栏 -->
     <div class="vinyl-home__layout">
       <!-- 左栏：视觉锚点区（留空，唱片在背景层） -->
@@ -411,6 +422,61 @@ function handleScroll() {
 .topbar-fade-leave-to {
   opacity: 0;
   transform: translateY(-10px);
+}
+
+/* ===== 浮动标题 FLIP 飞行 ===== */
+.floating-title {
+  position: fixed;
+  z-index: 1001;
+  pointer-events: none;
+  transition:
+    top 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    left 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.3s ease;
+
+  /* 默认位置：屏幕中心（Hero 标题位置） */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 0;
+}
+
+.floating-title__text {
+  font-family: var(--font-family-title);
+  font-size: clamp(2rem, 5vw, 4.5rem);
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  white-space: nowrap;
+}
+
+/* 飞到顶栏位置 */
+.floating-title--topbar {
+  top: 12px;
+  left: 160px;
+  transform: translate(0, 0) scale(0.35);
+  opacity: 0.9;
+}
+
+.floating-title--topbar .floating-title__text {
+  font-size: var(--font-size-lg);
+}
+
+/* 进入/离开动画 */
+.title-fly-enter-active {
+  transition: opacity 0.3s ease;
+}
+
+.title-fly-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.title-fly-enter-from,
+.title-fly-leave-to {
+  opacity: 0;
 }
 
 /* 时间线入口卡片 */
