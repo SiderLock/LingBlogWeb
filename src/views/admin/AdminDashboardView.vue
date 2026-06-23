@@ -782,7 +782,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
 
 <style scoped>
 .admin-dashboard {
-  max-width: 1280px;
+  max-width: var(--container-2xl);
   margin: 0 auto;
   padding: var(--spacing-2xl) var(--spacing-xl) var(--spacing-4xl);
   display: grid;
@@ -829,9 +829,11 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
   flex-direction: column;
   gap: var(--spacing-xs);
   padding: var(--spacing-md) var(--spacing-lg);
-  background: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg));
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.1);
+  border: 1px solid var(--glass-border);
   min-width: 100px;
   text-align: center;
 }
@@ -863,11 +865,12 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
   display: grid;
   gap: var(--spacing-xl);
   padding: var(--spacing-3xl);
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.15);
+  background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--glass-shadow);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -1136,7 +1139,7 @@ label {
 
 :deep(.p-inputtext),
 :deep(.p-textarea) {
-  background: white;
+  background: var(--color-surface);
   border: 2px solid rgba(var(--color-primary-rgb), 0.15);
   border-radius: var(--radius-md);
   color: var(--color-text);

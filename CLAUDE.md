@@ -11,12 +11,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run dev:full     # 同时启动前端(Vite) + 后端(Express)，开发时首选
 npm run dev          # 仅启动前端 Vite dev server (localhost:5173)
+npm run dev:client   # 同 dev（别名）
 npm run server       # 仅启动后端 Express API (localhost:4000)，nodemon 热重载
-npm run build        # TypeScript 编译 + Vite 生产构建
+npm run build        # vue-tsc 类型检查 + Vite 生产构建
 npm run preview      # 预览生产构建产物
 ```
 
-无测试框架、无 linter 配置。构建前 `vue-tsc -b` 执行类型检查，TypeScript 严格模式已开启。
+无测试框架、无 linter 配置。构建前 `vue-tsc -b` 执行类型检查，TypeScript 严格模式已开启（含 `noUnusedLocals`、`noUnusedParameters`、`erasableSyntaxOnly`）。
+
+首次本地运行需创建 `data/admin.json`（含 `username` + `password`），或设置 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 环境变量。
+
+常用后端环境变量：
+- `SITE_URL` — 站点公开地址，用于 SEO/RSS/Sitemap（默认 `http://localhost:5173`）
+- `CORS_ORIGIN` — 允许访问 API 的前端来源，逗号分隔
+- `ADMIN_TOKEN_TTL_MS` — 登录 Token 有效期（默认 8 小时）
+- `TRUST_PROXY` — 部署在反向代理后时设为 `true`
+- `ENABLE_GEO_LOOKUP` — 设为 `true` 开启 IP 地理位置查询（默认关闭）
 
 ## 架构
 
@@ -47,7 +57,8 @@ npm run preview      # 预览生产构建产物
 ### 设计系统
 - "日照金山" 配色 (莫奈印象派风格)，CSS 自定义属性定义亮/暗两套 token (`src/styles/design-tokens.css`)
 - 主题三模式：light / dark / auto (auto 模式按北京时间 18:00-06:00 切换暗色)
-- 暗色模式：`data-theme="dark"` + `.dark-theme` class 同时作用于 `<html>`
+- 暗色模式：`data-theme="dark"` + `.dark-theme` class 同时作用于 `<html>`；PrimeVue 暗色选择器配置为 `.dark-theme`
+- 自定义组件暗色适配用 `[data-theme="dark"]` 选择器，不要用 `.dark-mode`
 - 移动端断点：768px，毛玻璃效果 (`backdrop-filter: blur`)
 - 详细规范见 `DESIGN_SYSTEM.md`
 
@@ -59,7 +70,7 @@ npm run preview      # 预览生产构建产物
 ## 关键约定
 
 - **路径别名:** `@` → `src/`，在 `vite.config.ts` 和 `tsconfig.app.json` 中配置
-- **API 代理:** Vite dev server 将 `/api` 请求代理到 `http://localhost:4000`
+- **API 代理:** Vite dev server 将 `/api` 请求代理到 `http://localhost:4000`；可通过 `VITE_API_BASE_URL` 环境变量覆盖前端 API 地址
 - **模块类型:** ESM (`"type": "module"`)，前端 TypeScript，后端纯 JavaScript
-- **构建工具:** rolldown-vite (通过 npm overrides 替代标准 Vite)
+- **构建工具:** Vite 8 (内置 Rolldown 打包器)
 - **无测试套件**，修改后需手动验证功能

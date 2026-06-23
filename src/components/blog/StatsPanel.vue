@@ -180,15 +180,27 @@ const stats = computed(() => {
 }
 
 /* 深色主题 */
+:global([data-theme="dark"]) .stat-card,
 :global(.dark-theme) .stat-card {
-  background: rgba(37, 43, 59, 0.6);
-  backdrop-filter: blur(10px);
+  background: linear-gradient(135deg, rgba(36, 31, 26, 0.72), rgba(46, 40, 34, 0.68)) !important;
+  border-color: rgba(var(--color-primary-rgb), 0.18) !important;
 }
 
+:global([data-theme="dark"]) .stat-icon,
 :global(.dark-theme) .stat-icon {
-  box-shadow: 
+  box-shadow:
     var(--shadow-md),
     0 0 20px rgba(var(--color-primary-rgb), 0.3);
+}
+
+:global([data-theme="dark"]) .stat-value,
+:global(.dark-theme) .stat-value {
+  color: var(--color-text-primary);
+}
+
+:global([data-theme="dark"]) .stat-card:hover .stat-value,
+:global(.dark-theme) .stat-card:hover .stat-value {
+  color: var(--color-primary-light);
 }
 
 /* 移动端优化 */

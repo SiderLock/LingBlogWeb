@@ -127,9 +127,15 @@ const readingModeIcon = computed(() =>
 }
 
 /* 深色主题适配 */
+:global([data-theme="dark"]) .reading-toolbar,
 :global(.dark-theme) .reading-toolbar {
-  background: rgba(37, 43, 59, 0.6);
-  border-color: var(--color-border-medium);
+  background: linear-gradient(135deg, rgba(36, 31, 26, 0.72), rgba(46, 40, 34, 0.68)) !important;
+  border-color: rgba(var(--color-primary-rgb), 0.18) !important;
+}
+
+:global([data-theme="dark"]) .section-label,
+:global(.dark-theme) .section-label {
+  color: var(--color-text-secondary);
 }
 
 /* 移动端优化 */

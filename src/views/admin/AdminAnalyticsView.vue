@@ -218,7 +218,7 @@ onMounted(() => {
 
 <style scoped>
 .analytics-view {
-  max-width: 1400px;
+  max-width: var(--container-2xl);
   margin: 0 auto;
   padding: var(--spacing-2xl);
 }
@@ -235,8 +235,8 @@ onMounted(() => {
 
 .analytics-view__error {
   padding: var(--spacing-lg);
-  background: rgba(255, 138, 128, 0.1);
-  color: #ff5252;
+  background: rgba(var(--color-danger-rgb, 239, 68, 68), 0.1);
+  color: var(--color-danger, #ff5252);
   border-radius: var(--radius-md);
   margin-bottom: var(--spacing-xl);
 }
@@ -348,13 +348,39 @@ onMounted(() => {
   .analytics-view {
     padding: var(--spacing-lg);
   }
-  
+
   .analytics-view__charts {
     grid-template-columns: 1fr;
   }
-  
+
   .chart-card {
     min-height: 350px;
   }
+
+  .bar-chart__item {
+    grid-template-columns: 80px 1fr 50px;
+  }
+}
+
+/* 深色模式适配 */
+[data-theme="dark"] .analytics-view__error,
+.dark-theme .analytics-view__error {
+  background: rgba(255, 138, 128, 0.15);
+  color: #ff8a80;
+}
+
+[data-theme="dark"] .bar-chart__bar-wrapper,
+.dark-theme .bar-chart__bar-wrapper {
+  background: rgba(var(--color-primary-rgb), 0.15);
+}
+
+[data-theme="dark"] .bar-chart__label,
+.dark-theme .bar-chart__label {
+  color: var(--color-text-primary);
+}
+
+[data-theme="dark"] .bar-chart__percentage,
+.dark-theme .bar-chart__percentage {
+  color: var(--color-text-secondary);
 }
 </style>

@@ -19,6 +19,7 @@ import 'highlight.js/styles/atom-one-dark.css';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingToolbar from '../../components/blog/ReadingToolbar.vue';
+import PageDecorations from '../../components/common/PageDecorations.vue';
 import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
@@ -212,6 +213,7 @@ watch(slug, () => {
 
 <template>
   <div class="blog-detail">
+    <PageDecorations />
     <ScrollProgress />
     <SiteTopBar />
     <main class="blog-detail__content">

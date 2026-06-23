@@ -148,15 +148,23 @@ function handleTagClick(tagName: string) {
 }
 
 /* 深色主题 */
+:global([data-theme="dark"]) .tag-item,
 :global(.dark-theme) .tag-item {
   background: linear-gradient(135deg, rgba(255, 179, 105, 0.12), rgba(255, 179, 167, 0.08));
   border-color: rgba(255, 179, 105, 0.22);
   color: #ffd0a3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+:global([data-theme="dark"]) .tag-item:hover,
 :global(.dark-theme) .tag-item:hover {
   background: linear-gradient(135deg, rgba(255, 179, 105, 0.18), rgba(255, 179, 167, 0.12));
   box-shadow: 0 4px 12px rgba(255, 179, 105, 0.18);
+}
+
+:global([data-theme="dark"]) .tag-cloud__title,
+:global(.dark-theme) .tag-cloud__title {
+  color: var(--color-text-primary);
 }
 
 /* 移动端优化 */
