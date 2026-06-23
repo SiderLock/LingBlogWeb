@@ -16,72 +16,69 @@ import VinylDisc from '../components/home/VinylDisc.vue';
 import TrackIndicator from '../components/home/TrackIndicator.vue';
 import KaomojiPop from '../components/home/KaomojiPop.vue';
 import { setPageMeta } from '../services/seo';
-import { useVinylScroll, goToTrack } from '../composables/useVinylScroll';
+import { useVinylScroll } from '../composables/useVinylScroll';
 import { TRACKS } from '../data/tracks';
 
 const router = useRouter();
 const store = useAppStore();
 
-// SplashScreen 1小时记忆功能
+// SplashScreen
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
 const SPLASH_COOLDOWN_MS = 60 * 60 * 1000;
-
 function shouldShowSplash(): boolean {
   if (!store.config?.splashEnabled) return false;
   try {
     const lastSeenStr = localStorage.getItem(SPLASH_STORAGE_KEY);
     if (!lastSeenStr) return true;
-    const lastSeen = parseInt(lastSeenStr, 10);
-    return Date.now() - lastSeen >= SPLASH_COOLDOWN_MS;
-  } catch {
-    return true;
-  }
+    return Date.now() - parseInt(lastSeenStr, 10) >= SPLASH_COOLDOWN_MS;
+  } catch { return true; }
 }
-
 function markSplashSeen() {
   try { localStorage.setItem(SPLASH_STORAGE_KEY, Date.now().toString()); } catch { /* ignore */ }
 }
-
 const showSplash = ref(shouldShowSplash());
 const leaving = ref(false);
 
-// 背景图轮播
+// 背景图
 const backgroundIndex = ref(0);
 const displayedBackground = ref('');
 const incomingBackground = ref('');
 const isTransitioning = ref(false);
-
 const fallbackBackground = 'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80';
 let backgroundTicker: number | undefined;
 
+// 数据
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
 const heroButton = computed(() => store.config?.heroButtonLabel ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const recentPosts = computed(() => store.recentPosts);
-
-// 黑胶唱片滚动
-const { currentTrack, vinylRotation } = useVinylScroll();
-
 const heroBackgrounds = computed(() => store.heroBackgrounds);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
+// 右栏滚动容器 ref
+const scrollContainerRef = ref<HTMLElement | null>(null);
+
+// 滚动驱动的唱片交互
+const { currentTrack, vinylRotation, onScroll, checkLoop, scrollToTrack } = useVinylScroll(scrollContainerRef);
+
+// 顶栏显示状态（轨道 0 隐藏）
+const showTopBar = computed(() => currentTrack.value > 0);
+
+// 背景图逻辑
 const activeBackground = computed(() => {
   const images = heroBackgrounds.value;
   if (!images.length) return fallbackBackground;
   return images[backgroundIndex.value % images.length];
 });
-
 const currentBackgroundStyle = computed(() => ({
   backgroundImage: `url(${displayedBackground.value || activeBackground.value})`,
 }));
-
 const nextBackgroundStyle = computed(() => ({
   backgroundImage: incomingBackground.value ? `url(${incomingBackground.value})` : 'none',
 }));
 
-// 背景图自动轮播
 function startBackgroundCycle() {
   stopBackgroundCycle();
   if (heroBackgrounds.value.length <= 1) return;
@@ -89,14 +86,9 @@ function startBackgroundCycle() {
     backgroundIndex.value = (backgroundIndex.value + 1) % heroBackgrounds.value.length;
   }, 10000);
 }
-
 function stopBackgroundCycle() {
-  if (backgroundTicker) {
-    window.clearInterval(backgroundTicker);
-    backgroundTicker = undefined;
-  }
+  if (backgroundTicker) { window.clearInterval(backgroundTicker); backgroundTicker = undefined; }
 }
-
 function preloadBackground(url: string): Promise<void> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -107,52 +99,29 @@ function preloadBackground(url: string): Promise<void> {
   });
 }
 
-// 背景图切换动画（保留原有逻辑）
 watch(activeBackground, async (newBg) => {
   if (!newBg || leaving.value) return;
-  if (newBg === displayedBackground.value) return;
-  if (isTransitioning.value) return;
-
+  if (newBg === displayedBackground.value || isTransitioning.value) return;
   isTransitioning.value = true;
   await preloadBackground(newBg);
-  if (leaving.value || activeBackground.value !== newBg) {
-    isTransitioning.value = false;
-    return;
-  }
-
+  if (leaving.value || activeBackground.value !== newBg) { isTransitioning.value = false; return; }
   displayedBackground.value = newBg;
   isTransitioning.value = false;
 });
 
 async function init() {
   await store.bootstrap();
-  if (store.config?.splashEnabled === false) {
-    showSplash.value = false;
-  }
-  if (heroBackgrounds.value.length > 1) {
-    startBackgroundCycle();
-  }
+  if (store.config?.splashEnabled === false) showSplash.value = false;
+  if (heroBackgrounds.value.length > 1) startBackgroundCycle();
 }
 
-function handleOpenPost(slug: string) {
-  router.push({ name: 'BlogDetail', params: { slug } });
-}
-
+function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
 function handleNavigate(payload: { slug?: string; route?: string }) {
   if (payload.slug) { handleOpenPost(payload.slug); return; }
   if (payload.route) { router.push(payload.route); }
 }
-
-function handleComplete() {
-  showSplash.value = false;
-  markSplashSeen();
-}
-
-function teardownHomeBackdrop() {
-  leaving.value = true;
-  stopBackgroundCycle();
-  isTransitioning.value = false;
-}
+function handleComplete() { showSplash.value = false; markSplashSeen(); }
+function teardownHomeBackdrop() { leaving.value = true; stopBackgroundCycle(); isTransitioning.value = false; }
 
 onMounted(() => {
   setPageMeta({
@@ -162,7 +131,6 @@ onMounted(() => {
   });
   init();
 });
-
 onBeforeRouteLeave(() => { teardownHomeBackdrop(); });
 onBeforeUnmount(() => { teardownHomeBackdrop(); });
 onUnmounted(() => { stopBackgroundCycle(); });
@@ -174,6 +142,12 @@ watch(heroBackgrounds, (images) => {
   if (images.length > 1) startBackgroundCycle();
   else stopBackgroundCycle();
 }, { immediate: true });
+
+// 无限循环：滚动到克隆轨道后瞬间跳回
+function handleScroll() {
+  onScroll();
+  checkLoop();
+}
 </script>
 
 <template>
@@ -183,102 +157,104 @@ watch(heroBackgrounds, (images) => {
     <div v-if="!leaving" class="vinyl-home__background vinyl-home__background--next" :style="nextBackgroundStyle"></div>
     <div v-if="!leaving" class="vinyl-home__overlay"></div>
 
-    <!-- 唱片背景 -->
+    <!-- 唱片（fixed 定位在左侧） -->
     <VinylDisc :current-track="currentTrack" :vinyl-rotation="vinylRotation" />
 
-    <!-- 顶栏（轨道 0 隐藏） -->
+    <!-- 顶栏 -->
     <Transition name="topbar-fade">
-      <SiteTopBar v-show="currentTrack > 0" />
+      <SiteTopBar v-show="showTopBar" />
     </Transition>
 
-    <!-- 轨道内容 -->
-    <div class="vinyl-home__tracks">
-      <!-- 轨道 0: Hero -->
-      <section
-        class="vinyl-track vinyl-track--hero"
-        :class="{ 'vinyl-track--active': currentTrack === 0, 'vinyl-track--inactive': currentTrack !== 0 }"
-      >
-        <HeroSection
-          :title="heroTitle"
-          :subtitle="heroSubtitle"
-          :button-label="heroButton"
-          :signature="heroSignature"
-          :signatures="heroSignatures"
-          @explore="goToTrack(1)"
-        />
-      </section>
+    <!-- 主容器：左右分栏 -->
+    <div class="vinyl-home__layout">
+      <!-- 左栏：视觉锚点区（留空，唱片在背景层） -->
+      <div class="vinyl-home__left" aria-hidden="true"></div>
 
-      <!-- 轨道 1: 个人信息 -->
-      <section
-        class="vinyl-track"
-        :class="{ 'vinyl-track--active': currentTrack === 1, 'vinyl-track--inactive': currentTrack !== 1 }"
+      <!-- 右栏：滚动内容区 -->
+      <div
+        ref="scrollContainerRef"
+        class="vinyl-home__right"
+        @scroll="handleScroll"
       >
-        <div class="vinyl-track__content">
-          <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
-          <ProfileBanner v-else :profile="store.profile" />
-        </div>
-      </section>
-
-      <!-- 轨道 2: 博客预览 -->
-      <section
-        class="vinyl-track"
-        :class="{ 'vinyl-track--active': currentTrack === 2, 'vinyl-track--inactive': currentTrack !== 2 }"
-      >
-        <div class="vinyl-track__content">
-          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
-          <BlogPreviewPanel
-            v-else
-            :posts="store.publishedPosts"
-            @open="handleOpenPost"
-            @view-all="goToTrack(2)"
+        <!-- 轨道 0: Hero -->
+        <section class="vinyl-section vinyl-section--hero" data-track="0">
+          <HeroSection
+            :title="heroTitle"
+            :subtitle="heroSubtitle"
+            :button-label="heroButton"
+            :signature="heroSignature"
+            :signatures="heroSignatures"
+            @explore="scrollToTrack(1)"
           />
-        </div>
-      </section>
+        </section>
 
-      <!-- 轨道 3: 友链 -->
-      <section
-        class="vinyl-track"
-        :class="{ 'vinyl-track--active': currentTrack === 3, 'vinyl-track--inactive': currentTrack !== 3 }"
-      >
-        <div class="vinyl-track__content">
-          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
-          <HomeHighlights
-            v-else
-            variant="sidebar"
-            :posts="recentPosts"
-            :profile="store.profile"
-            :config="store.config"
-            @navigate="handleNavigate"
+        <!-- 轨道 1: 个人信息 -->
+        <section class="vinyl-section" data-track="1">
+          <div class="vinyl-section__content">
+            <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
+            <ProfileBanner v-else :profile="store.profile" />
+          </div>
+        </section>
+
+        <!-- 轨道 2: 博客预览 -->
+        <section class="vinyl-section" data-track="2">
+          <div class="vinyl-section__content">
+            <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+            <BlogPreviewPanel
+              v-else
+              :posts="store.publishedPosts"
+              @open="handleOpenPost"
+              @view-all="scrollToTrack(2)"
+            />
+          </div>
+        </section>
+
+        <!-- 轨道 3: 友链 -->
+        <section class="vinyl-section" data-track="3">
+          <div class="vinyl-section__content">
+            <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+            <HomeHighlights
+              v-else
+              variant="sidebar"
+              :posts="recentPosts"
+              :profile="store.profile"
+              :config="store.config"
+              @navigate="handleNavigate"
+            />
+          </div>
+        </section>
+
+        <!-- 轨道 4: 时间线入口 -->
+        <section class="vinyl-section" data-track="4">
+          <div class="vinyl-section__content vinyl-section__content--centered">
+            <ModernCard variant="gradient" hoverable class="timeline-entry-card">
+              <div class="timeline-entry-card__wrapper">
+                <div class="timeline-entry-card__icon">
+                  <AppIcon name="history" :size="32" />
+                </div>
+                <div class="timeline-entry-card__content">
+                  <h3>网站编年史</h3>
+                  <p>记录每一个重要时刻与成长轨迹</p>
+                </div>
+                <ModernButton variant="primary" icon-right="arrow-right" @click="router.push({ name: 'Timeline' })">
+                  查看时间线
+                </ModernButton>
+              </div>
+            </ModernCard>
+          </div>
+        </section>
+
+        <!-- 克隆轨道 0（用于无限循环触发） -->
+        <section class="vinyl-section vinyl-section--clone" data-track="clone" aria-hidden="true">
+          <HeroSection
+            :title="heroTitle"
+            :subtitle="heroSubtitle"
+            :button-label="heroButton"
+            :signature="heroSignature"
+            :signatures="heroSignatures"
           />
-        </div>
-      </section>
-
-      <!-- 轨道 4: 时间线入口 -->
-      <section
-        class="vinyl-track"
-        :class="{ 'vinyl-track--active': currentTrack === 4, 'vinyl-track--inactive': currentTrack !== 4 }"
-      >
-        <div class="vinyl-track__content vinyl-track__content--centered">
-          <ModernCard variant="gradient" hoverable class="timeline-entry-card">
-            <div class="timeline-entry-card__wrapper">
-              <div class="timeline-entry-card__icon">
-                <AppIcon name="history" :size="32" />
-              </div>
-              <div class="timeline-entry-card__content">
-                <h3>网站编年史</h3>
-                <p>记录每一个重要时刻与成长轨迹</p>
-              </div>
-              <ModernButton
-                variant="primary"
-                icon-right="arrow-right"
-                @click="router.push({ name: 'Timeline' })"
-              >
-                查看时间线
-              </ModernButton>
-            </div>
-          </ModernCard>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
 
     <!-- 轨道指示器 -->
@@ -348,58 +324,78 @@ watch(heroBackgrounds, (images) => {
   pointer-events: none;
 }
 
-/* 轨道容器 */
-.vinyl-home__tracks {
-  position: relative;
-  z-index: 10;
+/* ===== 左右分栏布局 ===== */
+.vinyl-home__layout {
+  display: flex;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
+  position: relative;
+  z-index: 10;
 }
 
-.vinyl-track {
-  position: absolute;
-  inset: 0;
+/* 左栏：视觉锚点区（唱片在此区域露出） */
+.vinyl-home__left {
+  width: 35%;
+  height: 100%;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* 右栏：滚动内容区 */
+.vinyl-home__right {
+  width: 65%;
+  height: 100%;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 隐藏滚动条但保留功能 */
+.vinyl-home__right::-webkit-scrollbar {
+  width: 0;
+  display: none;
+}
+.vinyl-home__right {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ===== 轨道 section ===== */
+.vinyl-section {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  padding: 80px 24px 120px;
-  padding-right: 40%;
-  overflow: hidden;
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.vinyl-track--active {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-  visibility: visible;
-}
-
-.vinyl-track--inactive {
-  opacity: 0;
-  transform: translateY(-20px);
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.vinyl-track--hero {
-  padding: 0;
-  padding-right: 0;
   justify-content: center;
+  padding: 80px 48px 120px;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
-.vinyl-track__content {
+.vinyl-section--hero {
+  padding: 0;
+}
+
+.vinyl-section--clone {
+  /* 克隆轨道：不可见，仅用于触发循环 */
+  opacity: 0;
+  pointer-events: none;
+  height: 1px;
+  min-height: 1px;
+  scroll-snap-align: none;
+}
+
+.vinyl-section__content {
   width: 100%;
   max-width: 600px;
-  margin: 0;
-  padding-left: clamp(24px, 5vw, 80px);
 }
 
-.vinyl-track__content--centered {
+.vinyl-section__content--centered {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -420,7 +416,7 @@ watch(heroBackgrounds, (images) => {
 /* 时间线入口卡片 */
 .timeline-entry-card {
   padding: 0 !important;
-  max-width: 600px;
+  max-width: 500px;
   width: 100%;
 }
 
@@ -428,12 +424,12 @@ watch(heroBackgrounds, (images) => {
   display: flex;
   align-items: center;
   gap: var(--spacing-xl);
-  padding: var(--spacing-3xl);
+  padding: var(--spacing-2xl);
 }
 
 .timeline-entry-card__icon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -446,7 +442,7 @@ watch(heroBackgrounds, (images) => {
 
 .timeline-entry-card__content h3 {
   margin: 0 0 var(--spacing-xs);
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
   background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
   -webkit-background-clip: text;
@@ -457,8 +453,8 @@ watch(heroBackgrounds, (images) => {
 .timeline-entry-card__content p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--font-size-base);
-  line-height: 1.7;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
 }
 
 /* 深色模式 */
@@ -483,11 +479,18 @@ watch(heroBackgrounds, (images) => {
   background-clip: text;
 }
 
-/* 移动端 */
+/* 移动端：单栏布局，唱片移到底部 */
 @media (max-width: 768px) {
-  .vinyl-track {
+  .vinyl-home__left {
+    display: none;
+  }
+
+  .vinyl-home__right {
+    width: 100%;
+  }
+
+  .vinyl-section {
     padding: 60px 16px calc(80px + env(safe-area-inset-bottom));
-    padding-right: 16px;
   }
 
   .timeline-entry-card__wrapper {

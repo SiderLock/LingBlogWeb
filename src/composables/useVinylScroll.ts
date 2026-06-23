@@ -1,73 +1,76 @@
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, type Ref } from 'vue';
+import { useScroll } from '@vueuse/core';
 import { TOTAL_TRACKS, DEGREES_PER_TRACK } from '../data/tracks';
 
 const currentTrack = ref(0);
-const isTransitioning = ref(false);
 const vinylRotation = ref(0);
+const scrollProgress = ref(0);
 
-let onTrackChange: ((newTrack: number, oldTrack: number) => void) | null = null;
-
-export function setOnTrackChange(cb: (newTrack: number, oldTrack: number) => void) {
-  onTrackChange = cb;
-}
-
-export function goToTrack(index: number) {
-  if (index < 0 || index >= TOTAL_TRACKS) return;
-  if (isTransitioning.value) return;
-  if (index === currentTrack.value) return;
-
-  const oldTrack = currentTrack.value;
-  isTransitioning.value = true;
-  currentTrack.value = index;
-  vinylRotation.value = index * DEGREES_PER_TRACK;
-
-  onTrackChange?.(index, oldTrack);
-
-  setTimeout(() => {
-    isTransitioning.value = false;
-  }, 600);
-}
-
-function onWheel(e: WheelEvent) {
-  e.preventDefault();
-  if (isTransitioning.value) return;
-
-  const direction = e.deltaY > 0 ? 1 : -1;
-  goToTrack(currentTrack.value + direction);
-}
-
-let touchStartY = 0;
-
-function onTouchStart(e: TouchEvent) {
-  touchStartY = e.touches[0].clientY;
-}
-
-function onTouchEnd(e: TouchEvent) {
-  const deltaY = touchStartY - e.changedTouches[0].clientY;
-  if (Math.abs(deltaY) < 50) return;
-
-  const direction = deltaY > 0 ? 1 : -1;
-  goToTrack(currentTrack.value + direction);
-}
-
-export function useVinylScroll() {
-  onMounted(() => {
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
+/**
+ * 滚动驱动的唱片交互
+ * 监听右栏滚动容器，映射滚动进度到唱片旋转角度
+ */
+export function useVinylScroll(containerRef: Ref<HTMLElement | null>) {
+  const { arrivedState, y } = useScroll(containerRef, {
+    throttle: 16, // ~60fps
   });
 
-  onUnmounted(() => {
-    window.removeEventListener('wheel', onWheel);
-    window.removeEventListener('touchstart', onTouchStart);
-    window.removeEventListener('touchend', onTouchEnd);
-  });
+  // 计算滚动进度 0~1
+  function updateProgress() {
+    const el = containerRef.value;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 0) return;
+    scrollProgress.value = el.scrollTop / maxScroll;
+  }
+
+  // 计算当前轨道（基于 IntersectionObserver 或 scrollTop 区间判断）
+  function updateCurrentTrack() {
+    const el = containerRef.value;
+    if (!el) return;
+    const sectionHeight = el.clientHeight;
+    const trackIndex = Math.round(el.scrollTop / sectionHeight);
+    currentTrack.value = Math.max(0, Math.min(trackIndex, TOTAL_TRACKS - 1));
+  }
+
+  // 监听滚动事件
+function onScroll() {
+    updateProgress();
+    updateCurrentTrack();
+    // 进度映射到旋转角度：0~1 → 0~288°（4个间隔 × 72°）
+    vinylRotation.value = scrollProgress.value * (TOTAL_TRACKS - 1) * DEGREES_PER_TRACK;
+  }
+
+  // 无限循环：滚动到克隆轨道后瞬间跳回开头
+  function checkLoop() {
+    const el = containerRef.value;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    // 接近底部（克隆轨道区域）时跳回
+    if (el.scrollTop >= maxScroll - 10) {
+      el.scrollTop = 0;
+    }
+  }
+
+  // 滚动到指定轨道
+  function scrollToTrack(index: number) {
+    const el = containerRef.value;
+    if (!el) return;
+    const sectionHeight = el.clientHeight;
+    el.scrollTo({
+      top: index * sectionHeight,
+      behavior: 'smooth',
+    });
+  }
 
   return {
     currentTrack,
-    isTransitioning,
     vinylRotation,
-    goToTrack,
-    setOnTrackChange,
+    scrollProgress,
+    arrivedState,
+    scrollTop: y,
+    onScroll,
+    checkLoop,
+    scrollToTrack,
   };
 }
