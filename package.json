@@ -23,7 +23,6 @@
     "express": "^4.21.1",
     "fs-extra": "^11.2.0",
     "fuse.js": "^7.0.0",
-    "gsap": "^3.12.5",
     "highlight.js": "^11.11.1",
     "lucide-vue-next": "^1.0.0",
     "markdown-it": "^14.1.0",

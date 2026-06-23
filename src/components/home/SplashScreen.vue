@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch, nextTick } from 'vue';
-import { gsap } from 'gsap';
 import AppIcon from '../common/AppIcon.vue';
 import FeatherLogo from '../common/FeatherLogo.vue';
 
@@ -13,88 +12,59 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ (event: 'reveal'): void; (event: 'complete'): void }>();
 
 const internalVisible = ref(props.visible);
+const isLeaving = ref(false);
 const canSkip = ref(false);
-const timeline = ref<gsap.core.Timeline | null>(null);
+let phaseTimer: number | undefined;
+let exitTimer: number | undefined;
 
 function playIntroTimeline() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const tl = gsap.timeline({
-    defaults: { ease: 'power3.out' },
-  });
-  timeline.value = tl;
-
   canSkip.value = true;
 
   if (reducedMotion) {
-    tl.to({}, { duration: 0.15 })
-      .call(() => emit('reveal'))
-      .to('.splash-overlay', {
-        opacity: 0,
-        duration: 0.18,
-        onComplete: () => {
-          internalVisible.value = false;
-          emit('complete');
-        },
-      });
+    phaseTimer = window.setTimeout(() => {
+      emit('reveal');
+      exitTimer = window.setTimeout(() => {
+        internalVisible.value = false;
+        emit('complete');
+      }, 180);
+    }, 150);
     return;
   }
 
-  tl.from(['.splash-logo-wrapper', '.splash-title', '.splash-subtitle', '.splash-skip-btn'], {
-    opacity: 0,
-    y: 14,
-    scale: 0.96,
-    stagger: 0.04,
-    duration: 0.34,
-    ease: 'power2.out',
-  })
-    .to({}, { duration: 0.45 })
-    .call(() => emit('reveal'))
-    .to(['.splash-logo-wrapper', '.splash-title', '.splash-subtitle', '.splash-skip-btn'], {
-      opacity: 0,
-      y: -10,
-      stagger: 0.02,
-      duration: 0.24,
-      ease: 'power2.in',
-    })
-    .to('.splash-glow', {
-      scale: 1.22,
-      opacity: 0,
-      duration: 0.28,
-      ease: 'power2.in',
-    }, '<')
-    .to('.splash-overlay', {
-      opacity: 0,
-      duration: 0.24,
-      ease: 'power2.inOut',
-      onComplete: () => {
-        internalVisible.value = false;
-        emit('complete');
-      },
-    }, '-=0.12');
+  // 入场动画（CSS animation 控制，延迟后触发 reveal + 退出）
+  phaseTimer = window.setTimeout(() => {
+    emit('reveal');
+    // 开始退出动画
+    isLeaving.value = true;
+    exitTimer = window.setTimeout(() => {
+      internalVisible.value = false;
+      isLeaving.value = false;
+      emit('complete');
+    }, 500);
+  }, 800);
 }
 
 function handleSkip() {
-  if (!timeline.value) {
-    return;
-  }
-  
-  // 直接跳到最后并立即完成
-  const tl = timeline.value;
-  tl.progress(1); // 直接跳到100%完成
+  if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
+  if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
+  isLeaving.value = true;
+  setTimeout(() => {
+    internalVisible.value = false;
+    isLeaving.value = false;
+    emit('complete');
+  }, 200);
 }
 
 watch(
   () => props.visible,
   async (value) => {
     internalVisible.value = value;
+    isLeaving.value = false;
     if (value) {
       canSkip.value = false;
-      // 清理旧的时间线
-      if (timeline.value) {
-        timeline.value.kill();
-        timeline.value = null;
-      }
-      // 等待 DOM 更新后再创建时间线
+      if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
+      if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
       await nextTick();
       playIntroTimeline();
     }
@@ -103,14 +73,14 @@ watch(
 );
 
 onUnmounted(() => {
-  timeline.value?.kill();
-  timeline.value = null;
+  if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
+  if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
 });
 </script>
 
 <template>
   <transition name="smooth-fade">
-    <div v-if="internalVisible" class="splash-overlay" @click="handleSkip">
+    <div v-if="internalVisible" class="splash-overlay" :class="{ 'splash-leave': isLeaving }" @click="handleSkip">
       <div class="splash-background">
         <div class="splash-glow splash-glow--1"></div>
         <div class="splash-glow splash-glow--2"></div>
@@ -613,6 +583,86 @@ onUnmounted(() => {
   }
   
   .splash-skip-btn:hover::before {
+    transform: none;
+  }
+}
+
+/* ===== 入场/退出动画（替代 gsap timeline）===== */
+
+.splash-logo-wrapper,
+.splash-title,
+.splash-subtitle,
+.splash-skip-btn {
+  animation: splash-in 0.4s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+
+.splash-logo-wrapper { animation-delay: 0s; }
+.splash-title { animation-delay: 0.04s; }
+.splash-subtitle { animation-delay: 0.08s; }
+.splash-skip-btn { animation-delay: 0.12s; }
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 退出动画通过 .splash-leave 类触发 */
+.splash-overlay.splash-leave .splash-logo-wrapper,
+.splash-overlay.splash-leave .splash-title,
+.splash-overlay.splash-leave .splash-subtitle,
+.splash-overlay.splash-leave .splash-skip-btn {
+  animation: splash-out 0.25s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.splash-overlay.splash-leave .splash-logo-wrapper { animation-delay: 0s; }
+.splash-overlay.splash-leave .splash-title { animation-delay: 0.02s; }
+.splash-overlay.splash-leave .splash-subtitle { animation-delay: 0.04s; }
+.splash-overlay.splash-leave .splash-skip-btn { animation-delay: 0.06s; }
+
+@keyframes splash-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.05);
+  }
+}
+
+.splash-overlay.splash-leave .splash-glow {
+  animation: splash-glow-out 0.3s ease-in both;
+}
+
+@keyframes splash-glow-out {
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.splash-overlay.splash-leave {
+  animation: splash-overlay-out 0.25s ease-in-out 0.15s both;
+}
+
+@keyframes splash-overlay-out {
+  to { opacity: 0; }
+}
+
+/* reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-wrapper,
+  .splash-title,
+  .splash-subtitle,
+  .splash-skip-btn {
+    animation: none;
+    opacity: 1;
     transform: none;
   }
 }

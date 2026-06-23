@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { gsap } from 'gsap';
-
 interface Props {
   size?: number;
   animated?: boolean;
@@ -10,35 +7,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   size: 120,
   animated: true,
-});
-
-const featherRef = ref<SVGElement | null>(null);
-
-onMounted(() => {
-  if (!props.animated || !featherRef.value) return;
-
-  // 悬浮动画
-  const tl = gsap.timeline({ repeat: -1, yoyo: true });
-  
-  // 初始状态
-  gsap.set(featherRef.value, { 
-    rotation: -15, 
-    y: 0,
-    transformOrigin: "50% 50%"
-  });
-
-  // 呼吸感悬浮
-  tl.to(featherRef.value, {
-    y: -8,
-    rotation: -10,
-    duration: 4,
-    ease: 'sine.inOut',
-  }).to(featherRef.value, {
-    y: 0,
-    rotation: -15,
-    duration: 3.5,
-    ease: 'sine.inOut',
-  });
 });
 </script>
 
@@ -200,6 +168,21 @@ onMounted(() => {
 .feather-logo:hover {
   transform: scale(1.05) translateY(-2px);
   filter: drop-shadow(0 8px 20px rgba(0,0,0,0.2));
+}
+
+/* 悬浮动画（替代 gsap timeline）*/
+.feather-logo svg {
+  transform-origin: 50% 50%;
+  animation: feather-float 7.5s ease-in-out infinite;
+}
+
+@keyframes feather-float {
+  0%, 100% {
+    transform: rotate(-15deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-10deg) translateY(-8px);
+  }
 }
 
 /* 深色模式适配 */
