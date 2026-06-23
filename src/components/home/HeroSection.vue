@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
-import { gsap } from 'gsap';
-import { TextPlugin } from 'gsap/TextPlugin';
 import AppIcon from '../common/AppIcon.vue';
-
-// 注册 GSAP 插件
-gsap.registerPlugin(TextPlugin);
 
 interface Props {
   title: string;
   subtitle: string;
   buttonLabel: string;
   signature?: string;
-  signatures?: string[]; // 多条签名
+  signatures?: string[];
 }
 
 const props = defineProps<Props>();
@@ -22,11 +17,8 @@ const emit = defineEmits<{ (event: 'explore'): void }>();
 const heroRef = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
 
-// 使用多条签名或回退到单条签名
 const signatureList = computed(() => {
-  if (props.signatures && props.signatures.length > 0) {
-    return props.signatures;
-  }
+  if (props.signatures && props.signatures.length > 0) return props.signatures;
   return props.signature ? [props.signature] : [];
 });
 
@@ -47,219 +39,122 @@ function isMobileViewport() {
   return window.matchMedia('(max-width: 768px)').matches;
 }
 
+// 纯 JS 打字动画（替代 GSAP TextPlugin）
+function typeText(element: HTMLElement, text: string, speed = 25): Promise<void> {
+  return new Promise((resolve) => {
+    if (prefersReducedMotion() || isMobileViewport()) {
+      element.textContent = text;
+      resolve();
+      return;
+    }
+    element.textContent = '';
+    let i = 0;
+    function typeNext() {
+      if (i < text.length) {
+        element.textContent += text[i];
+        i++;
+        setTimeout(typeNext, speed);
+      } else {
+        resolve();
+      }
+    }
+    typeNext();
+  });
+}
+
 function setupTitleAnimation() {
   if (!heroRef.value) return;
-
   const welcomeText = heroRef.value.querySelector('.hero__welcome-text') as HTMLElement | null;
   if (!welcomeText) return;
-
   const text = props.title || welcomeText.textContent || '';
   if (!text.trim()) return;
   if (animatedTitle === text) return;
-
   animatedTitle = text;
-  gsap.killTweensOf(welcomeText);
-  gsap.killTweensOf(welcomeText.children);
   welcomeText.textContent = text;
 }
 
 function stopSignatureRotation() {
-  if (signatureTicker) {
-    window.clearInterval(signatureTicker);
-    signatureTicker = undefined;
-  }
-  if (signatureStartTimer) {
-    window.clearTimeout(signatureStartTimer);
-    signatureStartTimer = undefined;
-  }
+  if (signatureTicker) { window.clearInterval(signatureTicker); signatureTicker = undefined; }
+  if (signatureStartTimer) { window.clearTimeout(signatureStartTimer); signatureStartTimer = undefined; }
 }
 
 onMounted(() => {
-  if (!heroRef.value) {
-    return;
-  }
-
+  if (!heroRef.value) return;
   const reducedMotion = prefersReducedMotion();
   const isMobile = isMobileViewport();
   setupTitleAnimation();
 
-  // 触发 CSS 阶梯入场动画（.hero--revealed class 由父组件 HomeView 添加）
-  // HeroSection 只负责打字动画，入场由 CSS keyframes 接管
-
-  // 签名区域打字机效果（在 CSS 入场完成后触发）
+  // 签名区域打字机效果
   const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement;
   const signatureTextElement = heroRef.value.querySelector('.hero__signature-text') as HTMLElement;
-  
   if (signatureElement && signatureTextElement) {
     const originalText = signatureTextElement.textContent || '';
-
     if (reducedMotion || isMobile) {
       signatureElement.style.opacity = '1';
       signatureElement.style.transform = '';
       signatureTextElement.textContent = originalText;
       signatureTextElement.classList.add('typing-complete');
     } else {
-      // 清空文字准备打字机效果
       signatureTextElement.textContent = '';
-    
-      // CSS 入场完成后开始打字（signature 入场: 0.30s delay + 0.50s duration = 0.80s）
-      gsap.delayedCall(0.85, () => {
-        gsap.to(signatureTextElement, {
-          duration: Math.min(originalText.length * 0.025, 0.75),
-          text: originalText,
-          ease: 'none',
-          onComplete: () => {
-            signatureTextElement.classList.add('typing-complete');
-          },
-        });
+      setTimeout(async () => {
+        await typeText(signatureTextElement, originalText, 25);
+        signatureTextElement.classList.add('typing-complete');
+      }, 850);
+    }
+  }
+
+  // 鼠标跟随效果（桌面端）
+  if (!isMobile && !reducedMotion) {
+    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
+    if (welcomeElement) {
+      const handleWelcomeMove = (e: Event) => {
+        const mouseEvent = e as MouseEvent;
+        const rect = welcomeElement.getBoundingClientRect();
+        const x = mouseEvent.clientX - rect.left - rect.width / 2;
+        const y = mouseEvent.clientY - rect.top - rect.height / 2;
+        welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
+      };
+      const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
+      welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
+      welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
+      cleanupListeners.push(() => {
+        welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
+        welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
       });
     }
   }
 
-  // CTA 按钮和副标题的入场已由 CSS keyframes 接管，不再需要 GSAP 动画
-
-  // 标题文字悬浮效果（桌面端启用完整效果）
-  const isDesktop = !isMobile;
-
-  // 鼠标跟随效果（仅桌面端）
-  if (isDesktop && !reducedMotion) {
-    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
-  if (welcomeElement) {
-    const handleWelcomeMove = (e: Event) => {
-      const mouseEvent = e as MouseEvent;
-      const rect = welcomeElement.getBoundingClientRect();
-      const x = mouseEvent.clientX - rect.left - rect.width / 2;
-      const y = mouseEvent.clientY - rect.top - rect.height / 2;
-      
-      gsap.to(welcomeElement, {
-        rotateY: x / 160,
-        rotateX: -y / 160,
-        duration: 0.45,
-        ease: 'power2.out',
-      });
-    };
-    
-    const handleWelcomeLeave = () => {
-      gsap.to(welcomeElement, {
-        rotateY: 0,
-        rotateX: 0,
-        duration: 0.5,
-        ease: 'power2.out',
-      });
-    };
-
-    welcomeElement.addEventListener('mousemove', handleWelcomeMove);
-    welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
-    cleanupListeners.push(() => {
-      welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
-      welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
-    });
-  }
-  } // end isDesktop (mouse follow)
-
-  // 签名图标交互动画
+  // 签名图标交互（桌面端）
   const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
-  if (signatureIcon && isDesktop && !reducedMotion) {
-    // 点击涟漪效果
-    const handleSignatureClick = (e: Event) => {
-      const mouseEvent = e as MouseEvent;
-      const ripple = document.createElement('span');
-      ripple.className = 'icon-ripple';
-      
-      const rect = signatureIcon.getBoundingClientRect();
-      const x = mouseEvent.clientX - rect.left;
-      const y = mouseEvent.clientY - rect.top;
-      
-      ripple.style.left = `${x}px`;
-      ripple.style.top = `${y}px`;
-      
-      signatureIcon.appendChild(ripple);
-      
-      // 点击缩放动画
-      gsap.to(signatureIcon, {
-        scale: 0.94,
-        duration: 0.12,
-        ease: 'power2.out',
-        onComplete: () => {
-          gsap.to(signatureIcon, {
-            scale: 1,
-            duration: 0.22,
-            ease: 'power2.out',
-          });
-        },
-      });
-      
-      setTimeout(() => ripple.remove(), 600);
-    };
-    
-    // 鼠标悬停时的倾斜效果
+  if (signatureIcon && !isMobile && !reducedMotion) {
     const handleSignatureMove = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       const rect = signatureIcon.getBoundingClientRect();
       const x = mouseEvent.clientX - rect.left - rect.width / 2;
       const y = mouseEvent.clientY - rect.top - rect.height / 2;
-      
-      gsap.to(signatureIcon, {
-        rotateY: x / 22,
-        rotateX: -y / 22,
-        duration: 0.36,
-        ease: 'power2.out',
-      });
+      signatureIcon.style.transform = `rotateY(${x / 22}deg) rotateX(${-y / 22}deg)`;
     };
-    
-    const handleSignatureLeave = () => {
-      gsap.to(signatureIcon, {
-        rotateY: 0,
-        rotateX: 0,
-        duration: 0.5,
-        ease: 'power2.out',
-      });
-    };
-
-    signatureIcon.addEventListener('click', handleSignatureClick);
-    signatureIcon.addEventListener('mousemove', handleSignatureMove);
+    const handleSignatureLeave = () => { signatureIcon.style.transform = 'rotateY(0) rotateX(0)'; };
+    signatureIcon.addEventListener('mousemove', handleSignatureMove, { passive: true });
     signatureIcon.addEventListener('mouseleave', handleSignatureLeave);
     cleanupListeners.push(() => {
-      signatureIcon.removeEventListener('click', handleSignatureClick);
       signatureIcon.removeEventListener('mousemove', handleSignatureMove);
       signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
     });
   }
-
-  // 不再在这里启动签名轮播,改为在打字机动画完成后启动
-  // startSignatureRotation();
 });
 
 onUnmounted(() => {
   stopSignatureRotation();
   cleanupListeners.splice(0).forEach((cleanup) => cleanup());
-  if (heroRef.value) {
-    gsap.killTweensOf(heroRef.value.querySelectorAll('*'));
-  }
 });
 
-watch(
-  () => props.title,
-  async () => {
-    await nextTick();
-    setupTitleAnimation();
-  },
-);
+watch(() => props.title, async () => {
+  await nextTick();
+  setupTitleAnimation();
+});
 
-function handleExplore() {
-  emit('explore');
-  
-  // 点击动画
-  if (heroRef.value) {
-    const btn = heroRef.value.querySelector('.hero__cta');
-    gsap.to(btn, {
-      scale: 0.95,
-      duration: 0.1,
-      yoyo: true,
-      repeat: 1,
-    });
-  }
-}
+function handleExplore() { emit('explore'); }
 </script>
 
 <template>
@@ -286,7 +181,7 @@ function handleExplore() {
         <span>欢迎来到</span>
       </a>
 
-      <h1 class="hero__welcome">
+      <h1 class="hero__welcome" data-flip-target>
         <span class="hero__welcome-text">{{ props.title }}</span>
         <span class="hero__welcome-cursor"></span>
       </h1>
