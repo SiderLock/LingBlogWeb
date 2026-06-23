@@ -187,12 +187,17 @@ watch(heroBackgrounds, (images) => {
     <VinylDisc :current-track="currentTrack" :vinyl-rotation="vinylRotation" />
 
     <!-- 顶栏（轨道 0 隐藏） -->
-    <SiteTopBar v-show="currentTrack > 0" />
+    <Transition name="topbar-fade">
+      <SiteTopBar v-show="currentTrack > 0" />
+    </Transition>
 
     <!-- 轨道内容 -->
     <div class="vinyl-home__tracks">
       <!-- 轨道 0: Hero -->
-      <section v-show="currentTrack === 0" class="vinyl-track vinyl-track--hero">
+      <section
+        class="vinyl-track vinyl-track--hero"
+        :class="{ 'vinyl-track--active': currentTrack === 0, 'vinyl-track--inactive': currentTrack !== 0 }"
+      >
         <HeroSection
           :title="heroTitle"
           :subtitle="heroSubtitle"
@@ -204,7 +209,10 @@ watch(heroBackgrounds, (images) => {
       </section>
 
       <!-- 轨道 1: 个人信息 -->
-      <section v-show="currentTrack === 1" class="vinyl-track">
+      <section
+        class="vinyl-track"
+        :class="{ 'vinyl-track--active': currentTrack === 1, 'vinyl-track--inactive': currentTrack !== 1 }"
+      >
         <div class="vinyl-track__content">
           <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
           <ProfileBanner v-else :profile="store.profile" />
@@ -212,7 +220,10 @@ watch(heroBackgrounds, (images) => {
       </section>
 
       <!-- 轨道 2: 博客预览 -->
-      <section v-show="currentTrack === 2" class="vinyl-track">
+      <section
+        class="vinyl-track"
+        :class="{ 'vinyl-track--active': currentTrack === 2, 'vinyl-track--inactive': currentTrack !== 2 }"
+      >
         <div class="vinyl-track__content">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <BlogPreviewPanel
@@ -225,7 +236,10 @@ watch(heroBackgrounds, (images) => {
       </section>
 
       <!-- 轨道 3: 友链 -->
-      <section v-show="currentTrack === 3" class="vinyl-track">
+      <section
+        class="vinyl-track"
+        :class="{ 'vinyl-track--active': currentTrack === 3, 'vinyl-track--inactive': currentTrack !== 3 }"
+      >
         <div class="vinyl-track__content">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <HomeHighlights
@@ -240,7 +254,10 @@ watch(heroBackgrounds, (images) => {
       </section>
 
       <!-- 轨道 4: 时间线入口 -->
-      <section v-show="currentTrack === 4" class="vinyl-track">
+      <section
+        class="vinyl-track"
+        :class="{ 'vinyl-track--active': currentTrack === 4, 'vinyl-track--inactive': currentTrack !== 4 }"
+      >
         <div class="vinyl-track__content vinyl-track__content--centered">
           <ModernCard variant="gradient" hoverable class="timeline-entry-card">
             <div class="timeline-entry-card__wrapper">
@@ -348,11 +365,31 @@ watch(heroBackgrounds, (images) => {
   padding: 80px 24px 120px;
   padding-right: 40%;
   overflow: hidden;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.vinyl-track--active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.vinyl-track--inactive {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .vinyl-track--hero {
   padding: 0;
   padding-right: 0;
+  justify-content: center;
 }
 
 .vinyl-track__content {
@@ -366,6 +403,18 @@ watch(heroBackgrounds, (images) => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* 顶栏淡入淡出 */
+.topbar-fade-enter-active,
+.topbar-fade-leave-active {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.topbar-fade-enter-from,
+.topbar-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
 }
 
 /* 时间线入口卡片 */
