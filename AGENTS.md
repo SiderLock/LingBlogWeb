@@ -32,18 +32,19 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 
 ### Homepage Structure (Vinyl Record)
 
-首页采用黑胶唱片轨道切换交互，不再使用传统纵向滚动：
+首页采用左右分栏布局，左侧唱片固定，右侧内容滚动吸附：
 
-- **5 个轨道**：Hero → 个人信息 → 博客预览 → 友链 → 时间线
-- **滚轮劫持**：`useVinylScroll` composable 拦截 wheel 事件 + 触摸手势
-- **唱片旋转**：每切一轨旋转 72°，CSS transition 驱动
-- **颜文字**：`KaomojiPop` 组件在轨道切换时弹出动画
-- **顶栏**：`SiteTopBar` 在轨道 0 隐藏，切到轨道 1 时淡入
+- **左栏（35%）**：黑胶唱片 `position: fixed; left: 0`，尺寸 140vh 通天彻地，只露出右半圆
+- **右栏（65%）**：5 个轨道自然排列，`scroll-snap-type: y mandatory` 吸附
+- **滚动驱动**：`useVinylScroll` 使用 `@vueuse/core` 的 `useScroll` 监听右栏，映射进度到旋转角度
+- **无限循环**：底部追加克隆 Hero 轨道，触底时 `scrollTo({ top: 0 })` 平滑回弹
+- **颜文字**：`KaomojiPop` 组件在轨道切换时弹出动画，中心标签反向旋转保持正向
+- **顶栏 + 标题飞行**：离开轨道 0 时，Hero 标题 FLIP 飞行到顶栏位置，顶栏淡入
 
 关键文件：
-- `src/composables/useVinylScroll.ts` — 滚轮/触摸 + 轨道状态
+- `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度）
 - `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
-- `src/components/home/VinylDisc.vue` — 唱片背景
+- `src/components/home/VinylDisc.vue` — 唱片背景（fixed 定位，左侧边缘）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
 - `src/components/home/KaomojiPop.vue` — 颜文字弹出
 
