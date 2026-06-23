@@ -57,14 +57,11 @@ const recentPosts = computed(() => store.recentPosts);
 const heroBackgrounds = computed(() => store.heroBackgrounds);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
-// 右栏滚动容器 ref
-const scrollContainerRef = ref<HTMLElement | null>(null);
-
 // 滚动驱动的唱片交互
-const { currentTrack, vinylRotation, onScroll, checkLoop, scrollToTrack } = useVinylScroll(scrollContainerRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, vinylRotation } = useVinylScroll();
 
-// 顶栏显示状态（轨道 0 隐藏）
-const showTopBar = computed(() => currentTrack.value > 0);
+// 顶栏显示状态（滚过 Hero 一半时显示）
+const showTopBar = computed(() => scrollTop.value > windowHeight.value * 0.5);
 
 // 背景图逻辑
 const activeBackground = computed(() => {
@@ -142,137 +139,108 @@ watch(heroBackgrounds, (images) => {
   if (images.length > 1) startBackgroundCycle();
   else stopBackgroundCycle();
 }, { immediate: true });
-
-// 无限循环：滚动到克隆轨道后瞬间跳回
-function handleScroll() {
-  onScroll();
-  checkLoop();
-}
 </script>
 
 <template>
-  <div class="vinyl-home" :class="{ 'vinyl-home--leaving': leaving }">
+  <div class="home-layout">
     <!-- 背景层 -->
-    <div v-if="!leaving" class="vinyl-home__background" :style="currentBackgroundStyle"></div>
-    <div v-if="!leaving" class="vinyl-home__background vinyl-home__background--next" :style="nextBackgroundStyle"></div>
-    <div v-if="!leaving" class="vinyl-home__overlay"></div>
+    <div v-if="!leaving" class="home-layout__background" :style="currentBackgroundStyle"></div>
+    <div v-if="!leaving" class="home-layout__background home-layout__background--next" :style="nextBackgroundStyle"></div>
+    <div v-if="!leaving" class="home-layout__overlay"></div>
 
-    <!-- 唱片（fixed 定位在左侧） -->
-    <VinylDisc :current-track="currentTrack" :vinyl-rotation="vinylRotation" />
+    <!-- 左侧固定：通天彻地半露出的黑胶唱片 -->
+    <VinylDisc :rotation="vinylRotation" :current-track="currentTrackIndex" />
 
-    <!-- 顶栏 -->
-    <Transition name="topbar-fade">
-      <SiteTopBar v-show="showTopBar" />
+    <!-- 全局顶栏：当页面滚过第一屏(Hero)的一半时自然淡入 -->
+    <Transition name="fade-topbar">
+      <SiteTopBar v-show="showTopBar" class="global-topbar" />
     </Transition>
 
-    <!-- 浮动标题（FLIP 飞行效果） -->
-    <Transition name="title-fly">
-      <div
-        v-if="heroTitle"
-        class="floating-title"
-        :class="{ 'floating-title--topbar': showTopBar }"
-      >
-        <span class="floating-title__text">{{ heroTitle }}</span>
-      </div>
-    </Transition>
+    <!-- 飞行标题（FLIP 动画） -->
+    <div
+      class="flying-hero-title"
+      :class="{ 'is-flying': showTopBar }"
+    >
+      <h1 class="hero-text">{{ heroTitle || '翎巡の避风港' }}</h1>
+    </div>
 
-    <!-- 主容器：左右分栏 -->
-    <div class="vinyl-home__layout">
-      <!-- 左栏：视觉锚点区（留空，唱片在背景层） -->
-      <div class="vinyl-home__left" aria-hidden="true"></div>
+    <!-- 右侧内容滚动流（目录式体验核心） -->
+    <div class="scroll-container" ref="scrollContainer">
+      <!-- 0轨: Hero -->
+      <section class="snap-section hero-section">
+        <HeroSection
+          :title="heroTitle"
+          :subtitle="heroSubtitle"
+          :button-label="heroButton"
+          :signature="heroSignature"
+          :signatures="heroSignatures"
+        />
+      </section>
 
-      <!-- 右栏：滚动内容区 -->
-      <div
-        ref="scrollContainerRef"
-        class="vinyl-home__right"
-        @scroll="handleScroll"
-      >
-        <!-- 轨道 0: Hero -->
-        <section class="vinyl-section vinyl-section--hero" data-track="0">
-          <HeroSection
-            :title="heroTitle"
-            :subtitle="heroSubtitle"
-            :button-label="heroButton"
-            :signature="heroSignature"
-            :signatures="heroSignatures"
-            @explore="scrollToTrack(1)"
+      <!-- 1轨: 个人资料 -->
+      <section class="snap-section profile-section">
+        <div class="content-wrapper">
+          <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
+          <ProfileBanner v-else :profile="store.profile" />
+        </div>
+      </section>
+
+      <!-- 2轨: 博客 -->
+      <section class="snap-section blog-section">
+        <div class="content-wrapper">
+          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+          <BlogPreviewPanel
+            v-else
+            :posts="store.publishedPosts"
+            @open="handleOpenPost"
           />
-        </section>
+        </div>
+      </section>
 
-        <!-- 轨道 1: 个人信息 -->
-        <section class="vinyl-section" data-track="1">
-          <div class="vinyl-section__content">
-            <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
-            <ProfileBanner v-else :profile="store.profile" />
-          </div>
-        </section>
+      <!-- 3轨: 友链 -->
+      <section class="snap-section links-section">
+        <div class="content-wrapper">
+          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+          <HomeHighlights
+            v-else
+            variant="sidebar"
+            :posts="recentPosts"
+            :profile="store.profile"
+            :config="store.config"
+            @navigate="handleNavigate"
+          />
+        </div>
+      </section>
 
-        <!-- 轨道 2: 博客预览 -->
-        <section class="vinyl-section" data-track="2">
-          <div class="vinyl-section__content">
-            <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
-            <BlogPreviewPanel
-              v-else
-              :posts="store.publishedPosts"
-              @open="handleOpenPost"
-              @view-all="scrollToTrack(2)"
-            />
-          </div>
-        </section>
-
-        <!-- 轨道 3: 友链 -->
-        <section class="vinyl-section" data-track="3">
-          <div class="vinyl-section__content">
-            <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
-            <HomeHighlights
-              v-else
-              variant="sidebar"
-              :posts="recentPosts"
-              :profile="store.profile"
-              :config="store.config"
-              @navigate="handleNavigate"
-            />
-          </div>
-        </section>
-
-        <!-- 轨道 4: 时间线入口 -->
-        <section class="vinyl-section" data-track="4">
-          <div class="vinyl-section__content vinyl-section__content--centered">
-            <ModernCard variant="gradient" hoverable class="timeline-entry-card">
-              <div class="timeline-entry-card__wrapper">
-                <div class="timeline-entry-card__icon">
-                  <AppIcon name="history" :size="32" />
-                </div>
-                <div class="timeline-entry-card__content">
-                  <h3>网站编年史</h3>
-                  <p>记录每一个重要时刻与成长轨迹</p>
-                </div>
-                <ModernButton variant="primary" icon-right="arrow-right" @click="router.push({ name: 'Timeline' })">
-                  查看时间线
-                </ModernButton>
+      <!-- 4轨: 时间线入口 -->
+      <section class="snap-section timeline-section">
+        <div class="content-wrapper content-wrapper--centered">
+          <ModernCard variant="gradient" hoverable class="timeline-entry-card">
+            <div class="timeline-entry-card__wrapper">
+              <div class="timeline-entry-card__icon">
+                <AppIcon name="history" :size="32" />
               </div>
-            </ModernCard>
-          </div>
-        </section>
+              <div class="timeline-entry-card__content">
+                <h3>网站编年史</h3>
+                <p>记录每一个重要时刻与成长轨迹</p>
+              </div>
+              <ModernButton variant="primary" icon-right="arrow-right" @click="router.push({ name: 'Timeline' })">
+                查看时间线
+              </ModernButton>
+            </div>
+          </ModernCard>
+        </div>
+      </section>
 
-        <!-- 克隆轨道 0（用于无限循环触发） -->
-        <section class="vinyl-section vinyl-section--clone" data-track="clone" aria-hidden="true">
-          <HeroSection
-            :title="heroTitle"
-            :subtitle="heroSubtitle"
-            :button-label="heroButton"
-            :signature="heroSignature"
-            :signatures="heroSignatures"
-          />
-        </section>
-      </div>
+      <!-- 5轨: 触底弹回触发占位区 -->
+      <section class="snap-section dummy-loop-section"></section>
     </div>
 
     <!-- 轨道指示器 -->
-    <TrackIndicator :current-track="currentTrack" />
+    <TrackIndicator :current-track="currentTrackIndex" />
 
     <!-- 颜文字弹出 -->
-    <KaomojiPop :kaomoji="TRACKS[currentTrack]?.kaomoji ?? ''" :trigger="currentTrack" />
+    <KaomojiPop :kaomoji="TRACKS[currentTrackIndex]?.kaomoji ?? ''" :trigger="currentTrackIndex" />
 
     <!-- SplashScreen -->
     <SplashScreen
@@ -285,16 +253,17 @@ function handleScroll() {
 </template>
 
 <style scoped>
-.vinyl-home {
-  position: relative;
-  width: 100%;
+.home-layout {
+  display: flex;
+  width: 100vw;
   height: 100vh;
-  height: 100dvh;
   overflow: hidden;
+  background-color: var(--color-bg-primary, #0a0a0a);
+  position: relative;
 }
 
 /* 背景层 */
-.vinyl-home__background {
+.home-layout__background {
   position: fixed;
   inset: 0;
   z-index: -1000;
@@ -306,12 +275,12 @@ function handleScroll() {
   transform-origin: center;
 }
 
-.vinyl-home__background--next {
+.home-layout__background--next {
   z-index: -999;
   opacity: 0;
 }
 
-.vinyl-home__background::before {
+.home-layout__background::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -325,7 +294,7 @@ function handleScroll() {
   z-index: 1;
 }
 
-.vinyl-home__overlay {
+.home-layout__overlay {
   position: fixed;
   inset: 0;
   z-index: -998;
@@ -335,147 +304,116 @@ function handleScroll() {
   pointer-events: none;
 }
 
-/* ===== 左右分栏布局 ===== */
-.vinyl-home__layout {
-  display: flex;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  position: relative;
-  z-index: 10;
-}
-
-/* 左栏：视觉锚点区（唱片在此区域露出） */
-.vinyl-home__left {
-  width: 35%;
-  height: 100%;
-  flex-shrink: 0;
-  pointer-events: none;
-}
-
-/* 右栏：滚动内容区 */
-.vinyl-home__right {
-  width: 65%;
-  height: 100%;
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* 隐藏滚动条但保留功能 */
-.vinyl-home__right::-webkit-scrollbar {
-  width: 0;
-  display: none;
-}
-.vinyl-home__right {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* ===== 轨道 section ===== */
-.vinyl-section {
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 48px 120px;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-
-.vinyl-section--hero {
-  padding: 0;
-}
-
-.vinyl-section--clone {
-  /* 克隆轨道：不可见，仅用于触发循环 */
-  opacity: 0;
-  pointer-events: none;
-  height: 1px;
-  min-height: 1px;
-  scroll-snap-align: none;
-}
-
-.vinyl-section__content {
-  width: 100%;
-  max-width: 600px;
-}
-
-.vinyl-section__content--centered {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 顶栏淡入淡出 */
-.topbar-fade-enter-active,
-.topbar-fade-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.topbar-fade-enter-from,
-.topbar-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
-}
-
-/* ===== 浮动标题 FLIP 飞行 ===== */
-.floating-title {
+/* 顶栏 */
+.global-topbar {
   position: fixed;
-  z-index: 1001;
-  pointer-events: none;
-  transition:
-    top 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
-    left 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
-    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 0.3s ease;
-
-  /* 默认位置：屏幕中心（Hero 标题位置） */
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(1);
-  opacity: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 100;
 }
 
-.floating-title__text {
+/* 飞行标题 FLIP 动画 */
+.flying-hero-title {
+  position: fixed;
+  top: 50%;
+  left: 70%;
+  transform: translate(-50%, -50%);
+  z-index: 110;
+  pointer-events: none;
+  transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.hero-text {
   font-family: var(--font-family-title);
   font-size: clamp(2rem, 5vw, 4.5rem);
-  font-weight: 800;
+  font-weight: 900;
+  color: var(--color-text-primary, #fff);
+  margin: 0;
+  letter-spacing: 0.05em;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+  transition: font-size 0.8s cubic-bezier(0.25, 1, 0.5, 1);
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  white-space: nowrap;
 }
 
 /* 飞到顶栏位置 */
-.floating-title--topbar {
-  top: 12px;
-  left: 160px;
-  transform: translate(0, 0) scale(0.35);
-  opacity: 0.9;
+.flying-hero-title.is-flying {
+  top: 24px;
+  left: 50px;
+  transform: translate(0, 0);
+  opacity: 0;
 }
 
-.floating-title--topbar .floating-title__text {
-  font-size: var(--font-size-lg);
+.flying-hero-title.is-flying .hero-text {
+  font-size: 1.5rem;
 }
 
-/* 进入/离开动画 */
-.title-fly-enter-active {
-  transition: opacity 0.3s ease;
+/* 右侧目录式滚动容器 */
+.scroll-container {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 60vw;
+  height: 100vh;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  z-index: 10;
+  scrollbar-width: none;
 }
 
-.title-fly-leave-active {
-  transition: opacity 0.2s ease;
+.scroll-container::-webkit-scrollbar {
+  display: none;
 }
 
-.title-fly-enter-from,
-.title-fly-leave-to {
+/* 每一屏独立吸附 */
+.snap-section {
+  width: 100%;
+  height: 100vh;
+  scroll-snap-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.hero-section {
+  padding: 0;
+}
+
+.content-wrapper {
+  width: 80%;
+  max-width: 800px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 2rem 0;
+}
+
+.content-wrapper--centered {
+  align-items: center;
+  justify-content: center;
+}
+
+/* 占位触发区 */
+.dummy-loop-section {
+  height: 20vh;
+  background: transparent;
+  scroll-snap-align: none;
+}
+
+/* 顶栏渐隐渐现 */
+.fade-topbar-enter-active,
+.fade-topbar-leave-active {
+  transition: opacity 0.5s ease;
+}
+
+.fade-topbar-enter-from,
+.fade-topbar-leave-to {
   opacity: 0;
 }
 
@@ -524,7 +462,7 @@ function handleScroll() {
 }
 
 /* 深色模式 */
-:global([data-theme="dark"]) .vinyl-home__background::before {
+:global([data-theme="dark"]) .home-layout__background::before {
   background:
     linear-gradient(180deg,
       rgba(20, 17, 14, 0.42) 0%,
@@ -533,7 +471,7 @@ function handleScroll() {
       rgba(24, 20, 17, 0.38) 100%);
 }
 
-:global([data-theme="dark"]) .vinyl-home__overlay {
+:global([data-theme="dark"]) .home-layout__overlay {
   background: rgba(0, 0, 0, 0.04);
   backdrop-filter: blur(20px) saturate(148%) brightness(1.02);
 }
@@ -545,18 +483,23 @@ function handleScroll() {
   background-clip: text;
 }
 
-/* 移动端：单栏布局，唱片移到底部 */
+/* 移动端：单栏布局 */
 @media (max-width: 768px) {
-  .vinyl-home__left {
-    display: none;
-  }
-
-  .vinyl-home__right {
+  .scroll-container {
     width: 100%;
   }
 
-  .vinyl-section {
-    padding: 60px 16px calc(80px + env(safe-area-inset-bottom));
+  .flying-hero-title {
+    left: 50%;
+  }
+
+  .flying-hero-title.is-flying {
+    left: 16px;
+  }
+
+  .content-wrapper {
+    width: 90%;
+    padding: 1rem 0;
   }
 
   .timeline-entry-card__wrapper {

@@ -1,76 +1,45 @@
-import { ref, type Ref } from 'vue';
-import { useScroll } from '@vueuse/core';
-import { TOTAL_TRACKS, DEGREES_PER_TRACK } from '../data/tracks';
+import { ref, computed, watch } from 'vue';
+import { useScroll, useWindowSize } from '@vueuse/core';
 
-const currentTrack = ref(0);
-const vinylRotation = ref(0);
-const scrollProgress = ref(0);
+export function useVinylScroll() {
+  const scrollContainer = ref<HTMLElement | null>(null);
+  const currentTrackIndex = ref(0);
 
-/**
- * 滚动驱动的唱片交互
- * 监听右栏滚动容器，映射滚动进度到唱片旋转角度
- */
-export function useVinylScroll(containerRef: Ref<HTMLElement | null>) {
-  const { arrivedState, y } = useScroll(containerRef, {
-    throttle: 16, // ~60fps
+  // 追踪右侧容器的原生滚动位置
+  const { y } = useScroll(scrollContainer);
+
+  // 使用全局视口高度作为基准
+  const { height: windowHeight } = useWindowSize();
+
+  // 1:1 物理映射：每往下滚动一屏高度(100vh)，唱片旋转 72 度
+  const vinylRotation = computed(() => {
+    if (!windowHeight.value) return 0;
+    return (y.value / windowHeight.value) * 72;
   });
 
-  // 计算滚动进度 0~1
-  function updateProgress() {
-    const el = containerRef.value;
-    if (!el) return;
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll <= 0) return;
-    scrollProgress.value = el.scrollTop / maxScroll;
-  }
+  // 监听滚动高度，处理轨道高亮与触底大循环机制
+  watch(y, (newY) => {
+    if (!windowHeight.value) return;
 
-  // 计算当前轨道（基于 IntersectionObserver 或 scrollTop 区间判断）
-  function updateCurrentTrack() {
-    const el = containerRef.value;
-    if (!el) return;
-    const sectionHeight = el.clientHeight;
-    const trackIndex = Math.round(el.scrollTop / sectionHeight);
-    currentTrack.value = Math.max(0, Math.min(trackIndex, TOTAL_TRACKS - 1));
-  }
+    // 更新当前所处的轨道区间
+    currentTrackIndex.value = Math.round(newY / windowHeight.value);
 
-  // 监听滚动事件
-function onScroll() {
-    updateProgress();
-    updateCurrentTrack();
-    // 进度映射到旋转角度：0~1 → 0~288°（4个间隔 × 72°）
-    vinylRotation.value = scrollProgress.value * (TOTAL_TRACKS - 1) * DEGREES_PER_TRACK;
-  }
-
-  // 无限循环：滚动到克隆轨道后瞬间跳回开头
-  function checkLoop() {
-    const el = containerRef.value;
-    if (!el) return;
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    // 接近底部（克隆轨道区域）时跳回
-    if (el.scrollTop >= maxScroll - 10) {
-      el.scrollTop = 0;
+    // 检测触底循环：当滚动深度超过第四轨（> 4.1 倍屏高），立刻触发平滑回滚
+    if (newY > windowHeight.value * 4.1) {
+      if (scrollContainer.value) {
+        scrollContainer.value.scrollTo({
+          top: 0,
+          behavior: 'smooth',
+        });
+      }
     }
-  }
-
-  // 滚动到指定轨道
-  function scrollToTrack(index: number) {
-    const el = containerRef.value;
-    if (!el) return;
-    const sectionHeight = el.clientHeight;
-    el.scrollTo({
-      top: index * sectionHeight,
-      behavior: 'smooth',
-    });
-  }
+  });
 
   return {
-    currentTrack,
-    vinylRotation,
-    scrollProgress,
-    arrivedState,
+    scrollContainer,
+    currentTrackIndex,
     scrollTop: y,
-    onScroll,
-    checkLoop,
-    scrollToTrack,
+    windowHeight,
+    vinylRotation,
   };
 }
