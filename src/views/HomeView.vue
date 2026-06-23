@@ -486,7 +486,8 @@ watch(heroBackgrounds, (images) => {
 /* 移动端 */
 @media (max-width: 768px) {
   .vinyl-track {
-    padding: 60px 16px 100px;
+    padding: 60px 16px calc(80px + env(safe-area-inset-bottom));
+    padding-right: 16px;
   }
 
   .timeline-entry-card__wrapper {
