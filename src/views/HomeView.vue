@@ -40,7 +40,6 @@ const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
 const heroButton = computed(() => store.config?.heroButtonLabel ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
-const recentPosts = computed(() => store.recentPosts);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
 const { scrollContainer, currentTrackIndex, scrollTop, windowHeight } = useVinylScroll();
@@ -80,10 +79,6 @@ watch(scrollTop, (val) => {
 });
 
 function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
-function handleNavigate(payload: { slug?: string; route?: string }) {
-  if (payload.slug) { handleOpenPost(payload.slug); return; }
-  if (payload.route) { router.push(payload.route); }
-}
 function handleComplete() { showSplash.value = false; markSplashSeen(); }
 
 onMounted(() => {
@@ -161,11 +156,7 @@ onBeforeUnmount(() => {});
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <HomeHighlights
             v-else
-            variant="sidebar"
-            :posts="recentPosts"
             :profile="store.profile"
-            :config="store.config"
-            @navigate="handleNavigate"
           />
         </div>
       </section>
