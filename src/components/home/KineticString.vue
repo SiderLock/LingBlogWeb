@@ -19,8 +19,9 @@ const glowY = computed(() => {
 
 // 流光位置：基于滚动进度映射，限制范围防止溢出
 const glowStyle = computed(() => {
-  // 限制 top 在 5%~95% 之间，防止 120px 流光超出屏幕
-  const clampedY = Math.max(5, Math.min(glowY.value, 95));
+  // 限制进度最高为 100% 减去流光本身的高度占比，防止流光跑出屏幕外
+  const maxTop = 100 - (120 / window.innerHeight * 100);
+  const clampedY = Math.max(0, Math.min(glowY.value, maxTop));
   return {
     top: `${clampedY}%`,
   };
@@ -53,7 +54,7 @@ const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(�
 .kinetic-string {
   position: fixed;
   top: 0;
-  left: 15%;
+  left: 8%;
   width: 1px;
   height: 100vh;
   z-index: 50;
