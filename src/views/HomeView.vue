@@ -106,11 +106,14 @@ const flyingBgStyle = computed(() => {
   // 垂直偏移：跟标题一起向上飞
   const translateY = -ease * 45;
 
+  // 横转：飞行过程中轻微旋转，模拟物理惯性
+  const rotate = -ease * 8; // 0 → -8deg
+
   return {
     width: `${width}px`,
     height: `${height}px`,
     borderRadius: `${radius}px`,
-    transform: `translate(-50%, -50%) translate(0, ${translateY}vh)`,
+    transform: `translate(-50%, -50%) translate(0, ${translateY}vh) rotate(${rotate}deg)`,
     opacity: String(bgOpacity),
   };
 });
