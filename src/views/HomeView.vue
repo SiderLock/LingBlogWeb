@@ -50,24 +50,26 @@ const heroScrollProgress = computed(() => {
 // 飞行标题：从屏幕中心飞向顶栏品牌名位置（顶部居中）
 const flyingTitleStyle = computed(() => {
   const p = heroScrollProgress.value;
-  // 使用 easeInOutQuart：前段慢加速，后段急减速，比二次曲线更自然
+  // easeInOutQuart：前段慢加速，后段急减速
   const ease = p < 0.5
     ? 8 * p * p * p * p
     : 1 - Math.pow(-2 * p + 2, 4) / 2;
 
-  // 缩放：从 1 缓慢缩到 0.18，匹配顶栏品牌名字号（~1.1rem vs ~5rem）
   const scale = 1 - ease * 0.82;
-
-  // 垂直位移：从中心飞到顶栏（约 -45vh）
   const translateY = -ease * 45;
 
-  // 透明度：从 60% 开始渐隐，到 90% 完全消失——与顶栏交叉淡入
+  // 透明度：双向渐隐
+  // 飞出去（p 增大）：60% 开始渐隐，90% 完全消失
+  // 飞回来（p 减小）：从 0 恢复到 60% 期间渐显
   let opacity = 1;
   if (p > 0.6) {
     opacity = Math.max(0, 1 - (p - 0.6) / 0.3);
+  } else if (p > 0.05) {
+    // 飞回来时从 0 恢复，但有一个渐显过程（不是突然弹出）
+    opacity = Math.min(1, (0.6 - p) / 0.55 + (p / 0.6) * 0.4 + 0.2);
   }
 
-  // 字间距随飞行收紧（从宽松到紧凑）
+  // 字间距随飞行收紧
   const letterSpacing = 0.1 - ease * 0.06;
 
   return {
@@ -77,7 +79,7 @@ const flyingTitleStyle = computed(() => {
   };
 });
 
-// 顶栏在标题透明度降到 50% 时就开始淡入（交叉过渡）
+// 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
 const showTopBar = computed(() => heroScrollProgress.value > 0.5);
 
 // 滚动方向追踪
