@@ -47,13 +47,14 @@ const heroScrollProgress = computed(() => {
   return Math.min(scrollTop.value / windowHeight.value, 1);
 });
 
-// 修正标题飞行公式，使用 vw/vh 确保全屏幕兼容
+// 飞行标题：从屏幕中心飞向顶栏品牌名位置（顶部居中）
 const flyingTitleStyle = computed(() => {
   const p = heroScrollProgress.value;
-  const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p; // 平滑曲线
-  const scale = 1 - ease * 0.6;
-  const translateX = -ease * 32; // vw
-  const translateY = -ease * 42; // vh
+  const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
+  // 从中心(50%,50%) 飞到顶栏位置(50%, 24px+18px≈顶部居中)
+  const scale = 1 - ease * 0.75; // 缩小更多，匹配顶栏品牌名字号
+  const translateY = -ease * 45; // 向上飞到顶栏位置
+  const translateX = 0; // 水平不动，顶栏就是居中的
   const opacity = p > 0.85 ? Math.max(0, 1 - (p - 0.85) / 0.15) : 1;
   return {
     transform: `translate(-50%, -50%) translate(${translateX}vw, ${translateY}vh) scale(${scale})`,
@@ -282,6 +283,7 @@ onBeforeUnmount(() => {});
   margin: 0;
   letter-spacing: 0.1em;
   text-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(255, 180, 50, 0.3);
+  transition: font-size 0.5s var(--ease-jelly), letter-spacing 0.5s var(--ease-jelly);
 }
 
 /* ===== 核心滚动流 ===== */
