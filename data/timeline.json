@@ -1,121 +1,201 @@
 [
   {
-    "id": "1",
-    "date": "2025-10-28",
-    "title": "v0.0.1 - 网站Demo试运行",
-    "description": "完成网站初版开发，集成 Vue 3 + TypeScript + PrimeVue + GSAP，实现交互式设计体验。采用文件存储架构，支持 Markdown 内容创作。",
-    "type": "launch",
-    "icon": "rocket"
-  },
-  {
-    "id": "2",
-    "date": "2025-10-28",
-    "title": "v0.1.0 - 富文本编辑器",
-    "description": "集成 Quill 富文本编辑器，升级文章编辑系统，支持图片插入、格式设置、字体样式、颜色选择、链接和视频嵌入等高级功能，提升内容创作体验。",
+    "id": "41",
+    "date": "2026-12-07 16:20",
+    "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
+    "description": "SiteTopBar 改为悬浮毛玻璃胶囊（居中 + blur(24px) + 果冻回弹），TimelineView 改为 Git-Branch 风格时间线（琥珀金节点 + 轴线 + 毛玻璃卡片 + 阶梯入场）。",
     "type": "feature",
-    "icon": "file-text"
+    "icon": "git-branch"
   },
   {
-    "id": "3",
-    "date": "2025-10-28",
-    "title": "v0.2.0 - 网站编年史",
-    "description": "创建时间线页面，记录网站发展历程。采用 GSAP ScrollTrigger 实现滚动动画，支持里程碑、功能、更新和发布四种事件类型，响应式布局适配移动端。",
-    "type": "feature",
-    "icon": "history"
-  },
-  {
-    "id": "4",
-    "date": "2025-10-28",
-    "title": "v0.3.0 - 背景切换优化",
-    "description": "实现双层背景交叉淡入淡出系统，解决多图片切换闪烁问题。采用 GSAP Timeline 控制过渡动画，1.5秒平滑切换，支持自动轮播（10秒间隔）。",
-    "type": "update",
-    "icon": "images"
-  },
-  {
-    "id": "5",
-    "date": "2025-10-28",
-    "title": "v0.3.5 - 个性签名轮播",
-    "description": "实现多条签名自动切换功能，支持在管理界面录入多条签名。采用定时器（5秒间隔）配合 GSAP 淡入淡出动画，增加页面动态效果和个性化展示。",
-    "type": "feature",
-    "icon": "refresh-cw"
-  },
-  {
-    "id": "6",
-    "date": "2025-10-28",
-    "title": "v0.4.0 - 社交链接扩展",
-    "description": "扩展社交平台支持，新增 B站、微博、QQ、Email 等多个平台链接。优化管理界面，提供 8 个常用平台预设和智能添加对话框，支持快速配置。",
-    "type": "feature",
-    "icon": "share"
-  },
-  {
-    "id": "7",
-    "date": "2025-10-28",
-    "title": "v0.5.1 - 界面优化",
-    "description": "重构首页布局，移除侧边栏友链，统一底部展示。添加编年史入口卡片，优化导航体验。完善响应式设计，提升移动端显示效果。",
-    "type": "update",
-    "icon": "palette"
-  },
-  {
-    "id": "8",
-    "date": "2025-10-28",
-    "title": "v0.6.0 - 联系页面",
-    "description": "新增联系我页面，提供多种联系方式展示和消息表单。集成 EmailJS 支持在线留言发送，采用卡片式布局，支持深色模式。",
-    "type": "feature",
-    "icon": "mail"
-  },
-  {
-    "id": "9",
-    "date": "2025-10-28",
-    "title": "v0.6.3 - 友情链接系统",
-    "description": "完善友链管理系统，支持动态布局和自适应卡片大小。提供管理界面 CRUD 操作，支持名称、链接、头像和描述字段编辑，优化展示效果。",
-    "type": "update",
-    "icon": "link"
-  },
-  {
-    "id": "10",
-    "date": "2025-10-28",
-    "title": "v0.7.0 - 博客管理增强",
-    "description": "新增文章发布/下架、删除功能，显示修改时间记录。优化操作按钮组布局，增强文章状态管理能力。",
-    "type": "feature",
-    "icon": "settings"
-  },
-  {
-    "id": "11",
-    "date": "2025-10-28",
-    "title": "v0.8.1 - UI/UX 全面优化",
-    "description": "统一增大全站卡片内边距（提升 50-100%），优化文字与边框间距。统一圆角设计，提升视觉呼吸感。修复图标显示问题，完善深色模式适配。",
-    "type": "update",
-    "icon": "sparkles"
-  },
-  {
-    "id": "12",
-    "date": "2025-10-28",
-    "title": "v0.8.3 - 富文本编辑器集成",
-    "description": "管理界面新建文章功能集成 Quill 富文本编辑器，支持图片、链接、格式化等高级编辑功能。移除博客详情页阅读工具栏，优化阅读体验。",
-    "type": "feature",
-    "icon": "edit"
-  },
-  {
-    "id": "13",
-    "date": "2025-10-28",
-    "title": "v0.9.0 - 智能导航系统",
-    "description": "快捷导航支持标签搜索跳转，点击导航卡片自动跳转到博客列表并搜索对应标签。空状态优化，未找到内容时显示随机推荐。",
+    "id": "40",
+    "date": "2026-11-15 16:20",
+    "title": "v4.3.0 - 灵动快捷舱 + 琴弦中枢",
+    "description": "右下角毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应），琴弦中枢磁吸锚点（字符蜕变 + 流光碰撞点亮），ProfileBanner 改为终端风格个人资料卡。",
     "type": "feature",
     "icon": "compass"
   },
   {
-    "id": "14",
-    "date": "2025-10-29 1:30",
-    "title": "v1.0 - 性能与稳定性提升,网站正式上线",
-    "description": "网站正式挂载到云服务器",
-    "type": "launch",
-    "icon": "rocket"
+    "id": "39",
+    "date": "2026-06-24",
+    "title": "v4.2.0 - 首页现代化重构",
+    "description": "动态琴弦（1px 基准线 + 120px 流光 + 颜文字伴随），极光背景（4 层 vw 光晕 + 20s 呼吸动画 + 噪点叠加），微缩日志卡片（终极毛玻璃 + Mac 终端控制台 + 阶梯式错落入场），View Transitions API 沉浸式转场。",
+    "type": "milestone",
+    "icon": "zap"
   },
   {
-    "id": "15",
+    "id": "38",
+    "date": "2026-06-23",
+    "title": "v4.1.0 - 友链微光胶囊",
+    "description": "终端式引导标识（> cd ~/friends_network），毛玻璃胶囊（blur(12px) + 1px 高光描边），双环引力头像，果冻悬浮 + 日照金山光影 + 箭头突进 + 聚光灯效应。",
+    "type": "feature",
+    "icon": "link"
+  },
+  {
+    "id": "37",
+    "date": "2026-06-23",
+    "title": "v4.0.0 - 黑胶唱片轨道切换",
+    "description": "15:85 左右分栏布局 + CSS Scroll Snap 原生吸附 + 5 轨道（Hero/个人信息/博客/友链/时间线），滚轮驱动物理级联旋转，Hero 标题 FLIP 飞行到顶栏，颜文字弹出效果。",
+    "type": "milestone",
+    "icon": "disc"
+  },
+  {
+    "id": "36",
+    "date": "2026-06-18",
+    "title": "v3.4.0 - Pyisland 动效借鉴",
+    "description": "分析 Pyisland 网页动效设计，提取 5 项借鉴技巧：三曲线缓动哲学，Hero 阶梯入场（4 级延迟），卡片光泽扫过，错时 transition，clamp() 流体字号。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "35",
+    "date": "2026-06-17",
+    "title": "v3.3.0 - Tab 导航重构",
+    "description": "底部 Tab 栏切换（Liquid Glass 效果），iOS 26 风格动态玻璃，卡片轮播器（CardCarousel），博客/友链改为轮播展示。",
+    "type": "feature",
+    "icon": "layout"
+  },
+  {
+    "id": "34",
+    "date": "2026-06-15",
+    "title": "v3.2.0 - 智能主题系统",
+    "description": "深色/浅色/自动三种模式，自动模式根据北京时间智能切换（18:00-次日 6:00 为深色），深色模式下所有卡片、组件自动适配。",
+    "type": "feature",
+    "icon": "sun-moon"
+  },
+  {
+    "id": "33",
+    "date": "2026-06-12",
+    "title": "v3.1.0 - 博客系统完善",
+    "description": "列表页支持搜索与标签筛选，详情页渲染 Markdown 正文，代码块增强（行号、复制按钮），阅读模式、字体大小与行间距调节。",
+    "type": "feature",
+    "icon": "file-text"
+  },
+  {
+    "id": "32",
+    "date": "2026-06-10",
+    "title": "v3.0.0 - 设计系统建立",
+    "description": "「日照金山」配色方案定稿，CSS 自定义属性系统（design-tokens.css），PrimeVue 4 Aura 主题集成，设计系统文档（DESIGN_SYSTEM.md）。",
+    "type": "milestone",
+    "icon": "palette"
+  },
+  {
+    "id": "31",
+    "date": "2026-06-07",
+    "title": "v2.11.0 - 视觉系统与时间线再优化",
+    "description": "根据复查意见继续打磨：重做主页背景切换为预加载双层过渡，改进暗色模式顶栏文字，建立 Claude 风格标题、鸿蒙副标题与 MiSans 正文字体栈，优化毛玻璃与背景联动、主标题流动渐变、图标线宽、时间线排序和标签圆角。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "30",
+    "date": "2026-06-06 16:20",
+    "title": "v2.10.0 - 全站 UI/UX 诊断优化",
+    "description": "完成首轮全站视觉与体验诊断：精简主页、博客、阅读页和时间线动效，修复移动端导航抽屉定位，移除外部时间接口与友链头像网络失败，压缩博客移动端统计区高度，并通过浏览器截图和构建验证。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "29",
+    "date": "2026-06-01",
+    "title": "v2.9.0 - UI/UX 诊断修复",
+    "description": "根据前端全维度诊断完成体验修复：修正移动端导航按钮定位，TimeLine 接入全站顶栏并消除横向溢出，补齐设计令牌别名，优化暗色模式可读性、时钟回退、触控目标与博客统计日期展示。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "28",
+    "date": "2025-11-07",
+    "title": "v2.8.0 - 主标题扫描线动画",
+    "description": "主页标题应用科技感扫描线特效，灵感源自 uiverse.io。红色渐变扫描线上下循环移动，配合模糊光晕和文字裁剪动画。Hover 时扫描速度加快，文字发光增强。流畅的 cubic-bezier 缓动和多层动画叠加，营造赛博朋克视觉风格。",
+    "type": "optimization",
+    "icon": "zap"
+  },
+  {
+    "id": "27",
+    "date": "2025-11-07",
+    "title": "v2.7.0 - 主题切换控件重构",
+    "description": "全新设计的主题切换开关，灵感来自 uiverse.io。白天模式展示蓝天白云与太阳，夜晚模式呈现星空与月亮。流畅的过渡动画、闪烁的星星、漂浮的云朵，配合弹性缓动函数。开关采用渐变背景和阴影效果，提供愉悦的切换体验。",
+    "type": "optimization",
+    "icon": "sun-moon"
+  },
+  {
+    "id": "26",
+    "date": "2025-11-07",
+    "title": "v2.6.0 - Modern UI 组件库上线",
+    "description": "参考 uiverse.io 设计理念，创建现代化 UI 组件库。包含 ModernButton、ModernCard、ModernInput、ModernBadge、ModernLoader、ModernAvatar、ModernTooltip 等 7 个核心组件。采用渐变、毛玻璃、圆角、阴影等现代设计元素，支持流畅动画和深色模式。完整的设计系统文档，提升用户界面的美观度和交互体验。",
+    "type": "feature",
+    "icon": "layout"
+  },
+  {
+    "id": "25",
+    "date": "2025-10-31",
+    "title": "v2.5.0 - 写实羽毛Logo上线",
+    "description": "网站Logo全面升级为写实羽毛飘落效果。采用SVG贝塞尔曲线绘制超密集羽支，金色顶端与蓝色光晕渐变，羽干立体高光，整体35°倾斜。GSAP驱动羽毛缓慢漂浮与旋转动画，增强真实感。已集成于顶部栏与欢迎界面，视觉更具品牌辨识度与艺术美感。",
+    "type": "optimization",
+    "icon": "feather"
+  },
+  {
+    "id": "24",
+    "date": "2025-10-31",
+    "title": "v2.4.0 - 图标系统全面升级",
+    "description": "完成从 PrimeIcons 到 Lucide Vue Next 的完整迁移。替换全站 160+ 图标，包括时间线 23 个事件图标、管理后台所有操作按钮、博客详情页代码复制功能。创建 AppIcon 统一图标组件，支持 160+ 现代化 SVG 图标。新增 heading、tv、gamepad-2 等图标支持。提升图标清晰度和视觉一致性，优化深色模式显示效果。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "23",
+    "date": "2025-10-31",
+    "title": "v2.3.0 - 「日照金山」主题色上线",
+    "description": "全站主题色升级，代替原本莫奈花园的取色改为莫奈取色风格的「日照金山」配色方案。从冷色调转向暖色调。主色调改为温暖的金山橙（#f59e42），辅以晨曦粉、霞光紫和晨雾蓝。更新设计令牌系统，统一所有配色变量。升级欢迎界面、主页、按钮和交互元素的配色。打造温暖而富有层次感的视觉体验。",
+    "type": "milestone",
+    "icon": "palette"
+  },
+  {
+    "id": "22",
+    "date": "2025-10-31",
+    "title": "v2.2.0 - 图片上传系统完整实现",
+    "description": "服务端集成 Multer 中间件，创建 /api/upload 接口，支持 10MB 以内图片上传。图片按年月自动分类存储，优化目录结构。富文本编辑器集成自定义图片上传处理器，支持拖拽和点击上传。实现内容创作工作流完整闭环，提升编辑效率。",
+    "type": "feature",
+    "icon": "image"
+  },
+  {
+    "id": "21",
+    "date": "2025-10-31",
+    "title": "v2.1.0 - 后台控制面板全面升级",
+    "description": "重构管理后台界面布局，采用更宽松的间距设计和现代化卡片排列。统一操作按钮样式，所有按钮采用渐变配色和悬停效果。完善响应式布局，优化移动端显示效果。提升整体管理体验和视觉一致性。",
+    "type": "optimization",
+    "icon": "monitor"
+  },
+  {
+    "id": "20",
     "date": "2025-10-29",
-    "title": "v1.0.1 - 修复已知问题",
-    "description": "修复主界面按钮显示错位的问题。",
+    "title": "v2.0 - 移动端适配",
+    "description": "为移动端适配，优化性能与稳定性，解决动画鬼畜的问题。",
+    "type": "milestone",
+    "icon": "flag"
+  },
+  {
+    "id": "19",
+    "date": "2025-10-29",
+    "title": "v1.3.1 - 博客上传系统升级",
+    "description": "对文件存储路径及方式进行全面重构，优化了对图片上传的支持",
+    "type": "feature",
+    "icon": "upload"
+  },
+  {
+    "id": "18",
+    "date": "2025-10-29",
+    "title": "v1.2.0 - 访客统计系统上线",
+    "description": "新增访客统计功能，记录网站访问数据。集成分析图表，展示访问量、独立访客等关键指标。优化数据存储与处理，提升统计准确性。",
+    "type": "feature",
+    "icon": "bar-chart"
+  },
+  {
+    "id": "17",
+    "date": "2025-10-29",
+    "title": "v1.1.1 - 问题修复",
+    "description": "修复了鼠标移动到卡片上方可能导致Icon乱跑错位的问题",
     "type": "fix",
     "icon": "wrench"
   },
@@ -128,203 +208,123 @@
     "icon": "globe"
   },
   {
-    "id": "17",
+    "id": "15",
     "date": "2025-10-29",
-    "title": "v1.1.1 - 问题修复",
-    "description": "修复了鼠标移动到卡片上方可能导致Icon乱跑错位的问题",
+    "title": "v1.0.1 - 修复已知问题",
+    "description": "修复主界面按钮显示错位的问题。",
     "type": "fix",
     "icon": "wrench"
   },
   {
-    "id": "18",
-    "date": "2025-10-29",
-    "title": "v1.2.0 - 访客统计系统上线",
-    "description": "新增访客统计功能，记录网站访问数据。集成分析图表，展示访问量、独立访客等关键指标。优化数据存储与处理，提升统计准确性。",
-    "type": "feature",
-    "icon": "bar-chart"
+    "id": "14",
+    "date": "2025-10-29 1:30",
+    "title": "v1.0 - 性能与稳定性提升,网站正式上线",
+    "description": "网站正式挂载到云服务器",
+    "type": "launch",
+    "icon": "rocket"
   },
   {
-    "id": "19",
-    "date": "2025-10-29",
-    "title": "v1.3.1 - 博客上传系统升级",
-    "description": "对文件存储路径及方式进行全面重构，优化了对图片上传的支持",
-    "type": "feature",
-    "icon": "upload"
-  },
-  {
-    "id": "20",
-    "date": "2025-10-29",
-    "title": "v2.0 - 移动端适配",
-    "description": "为移动端适配，优化性能与稳定性，解决动画鬼畜的问题。",
-    "type": "milestone",
-    "icon": "flag"
-  },
-  {
-    "id": "21",
-    "date": "2025-10-31",
-    "title": "v2.1.0 - 后台控制面板全面升级",
-    "description": "重构管理后台界面布局，采用更宽松的间距设计和现代化卡片排列。统一操作按钮样式，所有按钮采用渐变配色和悬停效果。完善响应式布局，优化移动端显示效果。提升整体管理体验和视觉一致性。",
-    "type": "optimization",
-    "icon": "monitor"
-  },
-  {
-    "id": "22",
-    "date": "2025-10-31",
-    "title": "v2.2.0 - 图片上传系统完整实现",
-    "description": "服务端集成 Multer 中间件，创建 /api/upload 接口，支持 10MB 以内图片上传。图片按年月自动分类存储，优化目录结构。富文本编辑器集成自定义图片上传处理器，支持拖拽和点击上传。实现内容创作工作流完整闭环，提升编辑效率。",
-    "type": "feature",
-    "icon": "image"
-  },
-  {
-    "id": "23",
-    "date": "2025-10-31",
-    "title": "v2.3.0 - 「日照金山」主题色上线",
-    "description": "全站主题色升级，代替原本莫奈花园的取色改为莫奈取色风格的「日照金山」配色方案。从冷色调转向暖色调。主色调改为温暖的金山橙（#f59e42），辅以晨曦粉、霞光紫和晨雾蓝。更新设计令牌系统，统一所有配色变量。升级欢迎界面、主页、按钮和交互元素的配色。打造温暖而富有层次感的视觉体验。",
-    "type": "milestone",
-    "icon": "palette"
-  },
-  {
-    "id": "24",
-    "date": "2025-10-31",
-    "title": "v2.4.0 - 图标系统全面升级",
-    "description": "完成从 PrimeIcons 到 Lucide Vue Next 的完整迁移。替换全站 160+ 图标，包括时间线 23 个事件图标、管理后台所有操作按钮、博客详情页代码复制功能。创建 AppIcon 统一图标组件，支持 160+ 现代化 SVG 图标。新增 heading、tv、gamepad-2 等图标支持。提升图标清晰度和视觉一致性，优化深色模式显示效果。",
-    "type": "optimization",
-    "icon": "sparkles"
-  },
-  {
-    "id": "25",
-    "date": "2025-10-31",
-    "title": "v2.5.0 - 写实羽毛Logo上线",
-    "description": "网站Logo全面升级为写实羽毛飘落效果。采用SVG贝塞尔曲线绘制超密集羽支，金色顶端与蓝色光晕渐变，羽干立体高光，整体35°倾斜。GSAP驱动羽毛缓慢漂浮与旋转动画，增强真实感。已集成于顶部栏与欢迎界面，视觉更具品牌辨识度与艺术美感。",
-    "type": "optimization",
-    "icon": "feather"
-  },
-  {
-    "id": "26",
-    "date": "2025-11-07",
-    "title": "v2.6.0 - Modern UI 组件库上线",
-    "description": "参考 uiverse.io 设计理念，创建现代化 UI 组件库。包含 ModernButton、ModernCard、ModernInput、ModernBadge、ModernLoader、ModernAvatar、ModernTooltip 等 7 个核心组件。采用渐变、毛玻璃、圆角、阴影等现代设计元素，支持流畅动画和深色模式。完整的设计系统文档，提升用户界面的美观度和交互体验。",
-    "type": "feature",
-    "icon": "layout"
-  },
-  {
-    "id": "27",
-    "date": "2025-11-07",
-    "title": "v2.7.0 - 主题切换控件重构",
-    "description": "全新设计的主题切换开关，灵感来自 uiverse.io。白天模式展示蓝天白云与太阳，夜晚模式呈现星空与月亮。流畅的过渡动画、闪烁的星星、漂浮的云朵，配合弹性缓动函数。开关采用渐变背景和阴影效果，提供愉悦的切换体验。",
-    "type": "optimization",
-    "icon": "sun-moon"
-  },
-  {
-    "id": "28",
-    "date": "2025-11-07",
-    "title": "v2.8.0 - 主标题扫描线动画",
-    "description": "主页标题应用科技感扫描线特效，灵感源自 uiverse.io。红色渐变扫描线上下循环移动，配合模糊光晕和文字裁剪动画。Hover 时扫描速度加快，文字发光增强。流畅的 cubic-bezier 缓动和多层动画叠加，营造赛博朋克视觉风格。",
-    "type": "optimization",
-    "icon": "zap"
-  },
-  {
-    "id": "29",
-    "date": "2025-11-10",
-    "title": "v2.9.0 - UI/UX 诊断修复",
-    "description": "根据前端全维度诊断完成体验修复：修正移动端导航按钮定位，TimeLine 接入全站顶栏并消除横向溢出，补齐设计令牌别名，优化暗色模式可读性、时钟回退、触控目标与博客统计日期展示。",
-    "type": "optimization",
-    "icon": "sparkles"
-  },
-  {
-    "id": "30",
-    "date": "2026-11-15 16:20",
-    "title": "v2.10.0 - 全站 UI/UX 诊断优化",
-    "description": "完成首轮全站视觉与体验诊断：精简主页、博客、阅读页和时间线动效，修复移动端导航抽屉定位，移除外部时间接口与友链头像网络失败，压缩博客移动端统计区高度，并通过浏览器截图和构建验证。",
-    "type": "optimization",
-    "icon": "sparkles"
-  },
-  {
-    "id": "31",
-    "date": "2026-12-07 16:20",
-    "title": "v2.11.0 - 视觉系统与时间线再优化",
-    "description": "根据复查意见继续打磨：重做主页背景切换为预加载双层过渡，改进暗色模式顶栏文字，建立 Claude 风格标题、鸿蒙副标题与 MiSans 正文字体栈，优化毛玻璃与背景联动、主标题流动渐变、图标线宽、时间线排序和标签圆角。",
-    "type": "optimization",
-    "icon": "sparkles"
-  },
-  {
-    "id": "32",
-    "date": "2026-06-10",
-    "title": "v3.0.0 - 设计系统建立",
-    "description": "「日照金山」配色方案定稿，CSS 自定义属性系统（design-tokens.css），PrimeVue 4 Aura 主题集成，设计系统文档（DESIGN_SYSTEM.md）。",
-    "type": "milestone",
-    "icon": "palette"
-  },
-  {
-    "id": "33",
-    "date": "2026-06-12",
-    "title": "v3.1.0 - 博客系统完善",
-    "description": "列表页支持搜索与标签筛选，详情页渲染 Markdown 正文，代码块增强（行号、复制按钮），阅读模式、字体大小与行间距调节。",
-    "type": "feature",
-    "icon": "file-text"
-  },
-  {
-    "id": "34",
-    "date": "2026-06-15",
-    "title": "v3.2.0 - 智能主题系统",
-    "description": "深色/浅色/自动三种模式，自动模式根据北京时间智能切换（18:00-次日 6:00 为深色），深色模式下所有卡片、组件自动适配。",
-    "type": "feature",
-    "icon": "sun-moon"
-  },
-  {
-    "id": "35",
-    "date": "2026-06-17",
-    "title": "v3.3.0 - Tab 导航重构",
-    "description": "底部 Tab 栏切换（Liquid Glass 效果），iOS 26 风格动态玻璃，卡片轮播器（CardCarousel），博客/友链改为轮播展示。",
-    "type": "feature",
-    "icon": "layout"
-  },
-  {
-    "id": "36",
-    "date": "2026-06-18",
-    "title": "v3.4.0 - Pyisland 动效借鉴",
-    "description": "分析 Pyisland 网页动效设计，提取 5 项借鉴技巧：三曲线缓动哲学，Hero 阶梯入场（4 级延迟），卡片光泽扫过，错时 transition，clamp() 流体字号。",
-    "type": "optimization",
-    "icon": "sparkles"
-  },
-  {
-    "id": "37",
-    "date": "2026-06-23",
-    "title": "v4.0.0 - 黑胶唱片轨道切换",
-    "description": "15:85 左右分栏布局 + CSS Scroll Snap 原生吸附 + 5 轨道（Hero/个人信息/博客/友链/时间线），滚轮驱动物理级联旋转，Hero 标题 FLIP 飞行到顶栏，颜文字弹出效果。",
-    "type": "milestone",
-    "icon": "disc"
-  },
-  {
-    "id": "38",
-    "date": "2026-06-23",
-    "title": "v4.1.0 - 友链微光胶囊",
-    "description": "终端式引导标识（> cd ~/friends_network），毛玻璃胶囊（blur(12px) + 1px 高光描边），双环引力头像，果冻悬浮 + 日照金山光影 + 箭头突进 + 聚光灯效应。",
-    "type": "feature",
-    "icon": "link"
-  },
-  {
-    "id": "39",
-    "date": "2026-06-24",
-    "title": "v4.2.0 - 首页现代化重构",
-    "description": "动态琴弦（1px 基准线 + 120px 流光 + 颜文字伴随），极光背景（4 层 vw 光晕 + 20s 呼吸动画 + 噪点叠加），微缩日志卡片（终极毛玻璃 + Mac 终端控制台 + 阶梯式错落入场），View Transitions API 沉浸式转场。",
-    "type": "milestone",
-    "icon": "zap"
-  },
-  {
-    "id": "40",
-    "date": "2026-06-24",
-    "title": "v4.3.0 - 灵动快捷舱 + 琴弦中枢",
-    "description": "右下角毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应），琴弦中枢磁吸锚点（字符蜕变 + 流光碰撞点亮），ProfileBanner 改为终端风格个人资料卡。",
+    "id": "13",
+    "date": "2025-10-28",
+    "title": "v0.9.0 - 智能导航系统",
+    "description": "快捷导航支持标签搜索跳转，点击导航卡片自动跳转到博客列表并搜索对应标签。空状态优化，未找到内容时显示随机推荐。",
     "type": "feature",
     "icon": "compass"
   },
   {
-    "id": "41",
-    "date": "2026-06-24",
-    "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
-    "description": "SiteTopBar 改为悬浮毛玻璃胶囊（居中 + blur(24px) + 果冻回弹），TimelineView 改为 Git-Branch 风格时间线（琥珀金节点 + 轴线 + 毛玻璃卡片 + 阶梯入场）。",
+    "id": "12",
+    "date": "2025-10-28",
+    "title": "v0.8.3 - 富文本编辑器集成",
+    "description": "管理界面新建文章功能集成 Quill 富文本编辑器，支持图片、链接、格式化等高级编辑功能。移除博客详情页阅读工具栏，优化阅读体验。",
     "type": "feature",
-    "icon": "git-branch"
+    "icon": "edit"
+  },
+  {
+    "id": "11",
+    "date": "2025-10-28",
+    "title": "v0.8.1 - UI/UX 全面优化",
+    "description": "统一增大全站卡片内边距（提升 50-100%），优化文字与边框间距。统一圆角设计，提升视觉呼吸感。修复图标显示问题，完善深色模式适配。",
+    "type": "update",
+    "icon": "sparkles"
+  },
+  {
+    "id": "10",
+    "date": "2025-10-28",
+    "title": "v0.7.0 - 博客管理增强",
+    "description": "新增文章发布/下架、删除功能，显示修改时间记录。优化操作按钮组布局，增强文章状态管理能力。",
+    "type": "feature",
+    "icon": "settings"
+  },
+  {
+    "id": "9",
+    "date": "2025-10-28",
+    "title": "v0.6.3 - 友情链接系统",
+    "description": "完善友链管理系统，支持动态布局和自适应卡片大小。提供管理界面 CRUD 操作，支持名称、链接、头像和描述字段编辑，优化展示效果。",
+    "type": "update",
+    "icon": "link"
+  },
+  {
+    "id": "8",
+    "date": "2025-10-28",
+    "title": "v0.6.0 - 联系页面",
+    "description": "新增联系我页面，提供多种联系方式展示和消息表单。集成 EmailJS 支持在线留言发送，采用卡片式布局，支持深色模式。",
+    "type": "feature",
+    "icon": "mail"
+  },
+  {
+    "id": "7",
+    "date": "2025-10-28",
+    "title": "v0.5.1 - 界面优化",
+    "description": "重构首页布局，移除侧边栏友链，统一底部展示。添加编年史入口卡片，优化导航体验。完善响应式设计，提升移动端显示效果。",
+    "type": "update",
+    "icon": "palette"
+  },
+  {
+    "id": "6",
+    "date": "2025-10-28",
+    "title": "v0.4.0 - 社交链接扩展",
+    "description": "扩展社交平台支持，新增 B站、微博、QQ、Email 等多个平台链接。优化管理界面，提供 8 个常用平台预设和智能添加对话框，支持快速配置。",
+    "type": "feature",
+    "icon": "share"
+  },
+  {
+    "id": "5",
+    "date": "2025-10-28",
+    "title": "v0.3.5 - 个性签名轮播",
+    "description": "实现多条签名自动切换功能，支持在管理界面录入多条签名。采用定时器（5秒间隔）配合 GSAP 淡入淡出动画，增加页面动态效果和个性化展示。",
+    "type": "feature",
+    "icon": "refresh-cw"
+  },
+  {
+    "id": "4",
+    "date": "2025-10-28",
+    "title": "v0.3.0 - 背景切换优化",
+    "description": "实现双层背景交叉淡入淡出系统，解决多图片切换闪烁问题。采用 GSAP Timeline 控制过渡动画，1.5秒平滑切换，支持自动轮播（10秒间隔）。",
+    "type": "update",
+    "icon": "images"
+  },
+  {
+    "id": "3",
+    "date": "2025-10-28",
+    "title": "v0.2.0 - 网站编年史",
+    "description": "创建时间线页面，记录网站发展历程。采用 GSAP ScrollTrigger 实现滚动动画，支持里程碑、功能、更新和发布四种事件类型，响应式布局适配移动端。",
+    "type": "feature",
+    "icon": "history"
+  },
+  {
+    "id": "2",
+    "date": "2025-10-28",
+    "title": "v0.1.0 - 富文本编辑器",
+    "description": "集成 Quill 富文本编辑器，升级文章编辑系统，支持图片插入、格式设置、字体样式、颜色选择、链接和视频嵌入等高级功能，提升内容创作体验。",
+    "type": "feature",
+    "icon": "file-text"
+  },
+  {
+    "id": "1",
+    "date": "2025-10-28",
+    "title": "v0.0.1 - 网站Demo试运行",
+    "description": "完成网站初版开发，集成 Vue 3 + TypeScript + PrimeVue + GSAP，实现交互式设计体验。采用文件存储架构，支持 Markdown 内容创作。",
+    "type": "launch",
+    "icon": "rocket"
   }
 ]
