@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
 
 interface Props {
@@ -8,21 +8,6 @@ interface Props {
   currentTrack: number;
 }
 const props = defineProps<Props>();
-
-// 流光位置
-const glowY = computed(() => {
-  if (!props.scrollHeight || props.scrollHeight <= 0) return 0;
-  const progress = props.scrollTop / props.scrollHeight;
-  const maxTop = 100 - (120 / window.innerHeight * 100);
-  return Math.max(0, Math.min(progress * 100, maxTop));
-});
-
-const glowStyle = computed(() => ({ top: `${glowY.value}%` }));
-
-// 流光是否经过中枢（50% 位置 ± 5% 容差）
-const isGlowNearCenter = computed(() => {
-  return Math.abs(glowY.value - 50) < 5;
-});
 
 // 字符蜕变状态
 const displayText = ref(TRACKS[0]?.title ?? 'Hero');
@@ -83,12 +68,6 @@ onUnmounted(() => {
     <!-- 基准线 -->
     <div class="kinetic-string__baseline"></div>
 
-    <!-- 流光 -->
-    <div class="kinetic-string__glow" :style="glowStyle">
-      <div class="kinetic-string__glow-core"></div>
-      <div class="kinetic-string__glow-aura"></div>
-    </div>
-
     <!-- 琴弦振动光效（固定在中心，向两端递减） -->
     <div class="kinetic-string__vibration">
       <div class="kinetic-string__vibration-core"></div>
@@ -96,20 +75,14 @@ onUnmounted(() => {
     </div>
 
     <!-- 中枢磁吸锚点（固定在屏幕正中央） -->
-    <div
-      class="kinetic-string__hub"
-      :class="{ 'kinetic-string__hub--lit': isGlowNearCenter }"
-    >
+    <div class="kinetic-string__hub">
       <!-- 指示点 -->
       <div class="hub__dot"></div>
 
       <!-- 蜕变文字 -->
       <span
         class="hub__text"
-        :class="{
-          'hub__text--lit': isGlowNearCenter,
-          'hub__text--glitch': isGlitching,
-        }"
+        :class="{ 'hub__text--glitch': isGlitching }"
       >
         {{ displayText }}
       </span>
@@ -137,30 +110,6 @@ onUnmounted(() => {
   inset: 0;
   width: 1px;
   background: rgba(180, 140, 60, 0.1);
-}
-
-/* 流光 */
-.kinetic-string__glow {
-  position: absolute;
-  left: -0.5px;
-  width: 2px;
-  height: 120px;
-  transform: translateY(-60px);
-  will-change: top;
-}
-
-.kinetic-string__glow-core {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent, #fff 50%, transparent);
-  border-radius: 2px;
-}
-
-.kinetic-string__glow-aura {
-  position: absolute;
-  inset: -4px -8px;
-  background: radial-gradient(ellipse 16px 60px at center, rgba(255, 200, 80, 0.4), transparent 70%);
-  filter: blur(4px);
 }
 
 /* 琴弦振动光效（固定在中心，向两端递减） */
@@ -232,11 +181,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   transition: all 0.4s var(--ease-jelly);
-  opacity: 0.3;
-}
-
-/* 流光经过时点亮 */
-.kinetic-string__hub--lit {
   opacity: 1;
 }
 
