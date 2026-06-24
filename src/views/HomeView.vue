@@ -35,7 +35,6 @@ function markSplashSeen() {
   try { localStorage.setItem(SPLASH_STORAGE_KEY, Date.now().toString()); } catch { /* ignore */ }
 }
 const showSplash = ref(shouldShowSplash());
-const leaving = ref(false);
 
 // 数据
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
@@ -103,8 +102,8 @@ onMounted(() => {
   store.bootstrap();
 });
 
-onBeforeRouteLeave(() => { leaving.value = true; });
-onBeforeUnmount(() => { leaving.value = true; });
+onBeforeRouteLeave(() => {});
+onBeforeUnmount(() => {});
 </script>
 
 <template>
@@ -131,13 +130,14 @@ onBeforeUnmount(() => { leaving.value = true; });
       <SiteTopBar v-show="showTopBar" class="global-topbar" />
     </Transition>
 
-    <!-- 飞行标题 -->
+    <!-- 飞行标题（替代 HeroSection 内置标题，避免重叠） -->
     <div
       v-if="heroTitle"
       class="flying-hero-title"
       :style="flyingTitleStyle"
     >
       <h1 class="hero-text">{{ heroTitle }}</h1>
+      <p v-if="heroSubtitle" class="hero-subtitle-fly">{{ heroSubtitle }}</p>
     </div>
 
     <!-- 右侧 85%：滚动内容区 -->
@@ -145,11 +145,11 @@ onBeforeUnmount(() => { leaving.value = true; });
       ref="scrollContainer"
       class="scroll-container"
     >
-      <!-- 轨道 0: Hero -->
-      <section class="snap-section">
+      <!-- 轨道 0: Hero（标题由飞行标题接管，HeroSection 只负责背景+签名+CTA） -->
+      <section class="snap-section snap-section--hero">
         <HeroSection
-          :title="heroTitle"
-          :subtitle="heroSubtitle"
+          :title="''"
+          :subtitle="''"
           :button-label="heroButton"
           :signature="heroSignature"
           :signatures="heroSignatures"
@@ -199,7 +199,7 @@ onBeforeUnmount(() => { leaving.value = true; });
       </section>
 
       <!-- 触底循环触发占位区 -->
-      <section class="snap-section snap-section--loop-trigger"></section>
+      <section class="snap-section--loop-trigger"></section>
     </div>
 
     <!-- 轨道指示器 -->
@@ -304,8 +304,8 @@ onBeforeUnmount(() => { leaving.value = true; });
 .global-topbar {
   position: fixed;
   top: 0;
-  left: 0;
-  width: 100%;
+  left: 15%;
+  width: 85%;
   z-index: 100;
 }
 
@@ -343,6 +343,19 @@ onBeforeUnmount(() => { leaving.value = true; });
   text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
 }
 
+.hero-subtitle-fly {
+  font-family: var(--font-family-subtitle);
+  font-size: clamp(0.9rem, 1.5vw, 1.2rem);
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+
+/* Hero 轨道特殊处理 */
+.snap-section--hero {
+  padding: 0;
+}
+
 /* ===== 右侧滚动容器 ===== */
 .scroll-container {
   position: absolute;
@@ -376,11 +389,35 @@ onBeforeUnmount(() => { leaving.value = true; });
 .section-content {
   width: 80%;
   max-width: 800px;
-  max-height: 80vh;
+  max-height: 85vh;
+  overflow-y: auto;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   gap: 2rem;
   padding: 2rem 0;
+}
+
+.section-content::-webkit-scrollbar {
+  display: none;
+}
+
+/* 暗色背景适配：确保内容可读 */
+.section-content :deep(.card) {
+  background: rgba(20, 20, 30, 0.6) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.section-content :deep(h2),
+.section-content :deep(h3) {
+  color: rgba(255, 255, 255, 0.95) !important;
+}
+
+.section-content :deep(p) {
+  color: rgba(255, 255, 255, 0.7) !important;
 }
 
 .section-content--centered {

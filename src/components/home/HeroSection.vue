@@ -211,25 +211,25 @@ function handleExplore() { emit('explore'); }
 <style scoped>
 .hero {
   position: relative;
-  margin: clamp(2.5rem, 6vh, 5rem) auto clamp(2rem, 5vh, 4rem);
+  margin: clamp(1rem, 3vh, 2rem) auto;
   max-width: min(1180px, calc(100vw - 48px));
-  min-height: min(72vh, 680px);
-  padding: clamp(3rem, 7vw, 5.5rem) clamp(1.5rem, 6vw, 5rem);
+  max-height: 90vh;
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
   text-align: center;
   overflow: hidden;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: clamp(28px, 4vw, 46px);
+  border-radius: clamp(20px, 3vw, 36px);
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.18) 58%, rgba(255, 244, 230, 0.20)),
-    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.24) 0%, rgba(var(--color-mint-rgb), 0.12) 34%, transparent 56%);
-  backdrop-filter: blur(var(--home-bg-glass-blur, 20px)) saturate(150%);
-  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 20px)) saturate(150%);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04) 58%, rgba(255, 244, 230, 0.06)),
+    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.08) 0%, rgba(var(--color-mint-rgb), 0.04) 34%, transparent 56%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
   box-shadow:
-    0 28px 70px rgba(61, 47, 40, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+    0 20px 60px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .hero::before {
