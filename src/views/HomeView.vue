@@ -50,19 +50,35 @@ const heroScrollProgress = computed(() => {
 // 飞行标题：从屏幕中心飞向顶栏品牌名位置（顶部居中）
 const flyingTitleStyle = computed(() => {
   const p = heroScrollProgress.value;
-  const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
-  // 从中心(50%,50%) 飞到顶栏位置(50%, 24px+18px≈顶部居中)
-  const scale = 1 - ease * 0.75; // 缩小更多，匹配顶栏品牌名字号
-  const translateY = -ease * 45; // 向上飞到顶栏位置
-  const translateX = 0; // 水平不动，顶栏就是居中的
-  const opacity = p > 0.85 ? Math.max(0, 1 - (p - 0.85) / 0.15) : 1;
+  // 使用 easeInOutQuart：前段慢加速，后段急减速，比二次曲线更自然
+  const ease = p < 0.5
+    ? 8 * p * p * p * p
+    : 1 - Math.pow(-2 * p + 2, 4) / 2;
+
+  // 缩放：从 1 缓慢缩到 0.18，匹配顶栏品牌名字号（~1.1rem vs ~5rem）
+  const scale = 1 - ease * 0.82;
+
+  // 垂直位移：从中心飞到顶栏（约 -45vh）
+  const translateY = -ease * 45;
+
+  // 透明度：从 60% 开始渐隐，到 90% 完全消失——与顶栏交叉淡入
+  let opacity = 1;
+  if (p > 0.6) {
+    opacity = Math.max(0, 1 - (p - 0.6) / 0.3);
+  }
+
+  // 字间距随飞行收紧（从宽松到紧凑）
+  const letterSpacing = 0.1 - ease * 0.06;
+
   return {
-    transform: `translate(-50%, -50%) translate(${translateX}vw, ${translateY}vh) scale(${scale})`,
+    transform: `translate(-50%, -50%) translate(0, ${translateY}vh) scale(${scale})`,
     opacity: String(opacity),
+    letterSpacing: `${letterSpacing}em`,
   };
 });
 
-const showTopBar = computed(() => heroScrollProgress.value > 0.85);
+// 顶栏在标题透明度降到 50% 时就开始淡入（交叉过渡）
+const showTopBar = computed(() => heroScrollProgress.value > 0.5);
 
 // 滚动方向追踪
 const isScrolling = ref(false);
@@ -274,7 +290,7 @@ onBeforeUnmount(() => {});
   transform: translate(-50%, -50%);
   z-index: 110;
   pointer-events: none;
-  will-change: transform, opacity;
+  will-change: transform, opacity, letter-spacing;
 }
 .hero-text {
   font-size: clamp(3rem, 6vw, 5rem);
@@ -283,7 +299,8 @@ onBeforeUnmount(() => {});
   margin: 0;
   letter-spacing: 0.1em;
   text-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(255, 180, 50, 0.3);
-  transition: font-size 0.5s var(--ease-jelly), letter-spacing 0.5s var(--ease-jelly);
+  /* 随飞行进度同步过渡字间距 */
+  transition: letter-spacing 0.1s linear;
 }
 
 /* ===== 核心滚动流 ===== */
