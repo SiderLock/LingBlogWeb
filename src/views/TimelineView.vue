@@ -11,9 +11,78 @@ onMounted(() => {
 });
 
 const timelineEvents = [
-  { id: 1, date: '2026-06-24', title: '首页现代化重构', description: '动态琴弦 + 极光背景 + 微缩日志 + View Transitions' },
-  { id: 2, date: '2026-06-23', title: '黑胶唱片轨道切换', description: '左右分栏 + scroll-snap + 颜文字效果' },
-  { id: 3, date: '2026-06-18', title: 'Pyisland 动效借鉴', description: '三曲线缓动 + Hero 阶梯入场 + 卡片光泽扫过' },
+  {
+    id: 1,
+    date: '2026-06-24',
+    title: '灵动快捷舱 + 琴弦中枢重构',
+    description: '右下角毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应），琴弦中枢磁吸锚点（字符蜕变 + 流光碰撞点亮），ProfileBanner 改为终端风格个人资料卡'
+  },
+  {
+    id: 2,
+    date: '2026-06-24',
+    title: '首页现代化重构',
+    description: '动态琴弦（1px 基准线 + 120px 流光 + 颜文字伴随），极光背景（4 层 vw 光晕 + 20s 呼吸动画 + 噪点叠加），微缩日志卡片（终极毛玻璃 + Mac 终端控制台 + 阶梯式错落入场），View Transitions API 沉浸式转场'
+  },
+  {
+    id: 3,
+    date: '2026-06-24',
+    title: '黑胶唱片轨道切换',
+    description: '15:85 左右分栏布局 + CSS Scroll Snap 原生吸附 + 5 轨道（Hero/个人信息/博客/友链/时间线），滚轮驱动物理级联旋转，Hero 标题 FLIP 飞行到顶栏，颜文字弹出效果'
+  },
+  {
+    id: 4,
+    date: '2026-06-23',
+    title: '友链微光胶囊',
+    description: '终端式引导标识（> cd ~/friends_network），毛玻璃胶囊（blur(12px) + 1px 高光描边），双环引力头像，果冻悬浮 + 日照金山光影 + 箭头突进 + 聚光灯效应'
+  },
+  {
+    id: 5,
+    date: '2026-06-18',
+    title: 'Pyisland 动效借鉴',
+    description: '分析 Pyisland 网页动效设计，提取 5 项借鉴技巧：三曲线缓动哲学（easeOutExpo/回弹/Material），Hero 阶梯入场（4 级延迟），卡片光泽扫过，错时 transition，clamp() 流体字号'
+  },
+  {
+    id: 6,
+    date: '2026-06-17',
+    title: 'Tab 导航重构',
+    description: '底部 Tab 栏切换（Liquid Glass 效果），iOS 26 风格动态玻璃，卡片轮播器（CardCarousel），博客/友链改为轮播展示'
+  },
+  {
+    id: 7,
+    date: '2026-06-15',
+    title: '智能主题系统',
+    description: '深色/浅色/自动三种模式，自动模式根据北京时间智能切换（18:00-次日 6:00 为深色），深色模式下所有卡片、组件自动适配'
+  },
+  {
+    id: 8,
+    date: '2026-06-12',
+    title: '博客系统完善',
+    description: '列表页支持搜索与标签筛选，详情页渲染 Markdown 正文，代码块增强（行号、复制按钮），阅读模式、字体大小与行间距调节'
+  },
+  {
+    id: 9,
+    date: '2026-06-10',
+    title: '设计系统建立',
+    description: '「日照金山」配色方案，CSS 自定义属性系统，设计令牌（design-tokens.css），PrimeVue 4 Aura 主题集成'
+  },
+  {
+    id: 10,
+    date: '2026-06-08',
+    title: '管理后台',
+    description: '文件式 CRUD 操作，主页配置、个人资料、友链与博客管理，scrypt 哈希密码存储，登录限流（8 次/15 分钟）'
+  },
+  {
+    id: 11,
+    date: '2026-06-05',
+    title: 'SEO 与 RSS',
+    description: '动态页面标题、描述、Open Graph 分享信息，RSS 订阅源，Sitemap 生成，canonical URL'
+  },
+  {
+    id: 12,
+    date: '2026-06-01',
+    title: '项目初始化',
+    description: 'Vue 3 + TypeScript + PrimeVue 4 + Vite 技术栈搭建，Express 文件存储 API，Pinia 状态管理，Vue Router 路由系统'
+  }
 ];
 
 function formatDate(dateStr: string): string {
