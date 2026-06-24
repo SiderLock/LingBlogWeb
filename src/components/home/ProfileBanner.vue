@@ -1,266 +1,345 @@
 <script setup lang="ts">
-import Avatar from 'primevue/avatar';
-import Button from 'primevue/button';
 import type { ProfileInfo } from '../../types/models';
+import { ref } from 'vue';
 
 interface Props {
   profile: ProfileInfo | null;
 }
 
 const props = defineProps<Props>();
-
-function openLink(url: string) {
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
+const currentTagIndex = ref(-1);
 </script>
 
 <template>
-  <div class="profile-banner card" v-if="props.profile">
-    <div class="profile-banner__left">
-      <Avatar :image="props.profile.avatar" shape="circle" size="xlarge" class="profile-banner__avatar" />
-      <div class="profile-banner__info">
-        <h3 class="profile-banner__name">{{ props.profile.displayName }}</h3>
-        <p class="profile-banner__title">{{ props.profile.title }}</p>
-        <p class="profile-banner__bio">{{ props.profile.bio }}</p>
+  <div class="profile-card" v-if="props.profile">
+    <!-- Mac 终端头部 -->
+    <div class="profile-card__header">
+      <div class="terminal-dots">
+        <span class="dot dot--red"></span>
+        <span class="dot dot--yellow"></span>
+        <span class="dot dot--green"></span>
       </div>
+      <span class="terminal-title">About — {{ props.profile.username?.toUpperCase() || 'PROFILE' }}</span>
     </div>
-    <div class="profile-banner__right">
-      <div class="profile-banner__contacts">
-        <Button
-          v-for="contact in props.profile.contacts"
-          :key="contact.label"
-          :icon="contact.icon"
-          :label="contact.label"
-          text
-          rounded
-          size="small"
-          class="profile-banner__contact-btn"
-          @click="openLink(contact.url)"
-        />
+
+    <!-- 个人信息区 -->
+    <div class="profile-card__body">
+      <!-- 头像 -->
+      <div class="profile-card__avatar">
+        <div class="profile-card__avatar-ring">
+          <div class="profile-card__avatar-inner">
+            <img v-if="props.profile.avatar" :src="props.profile.avatar" :alt="props.profile.displayName" />
+            <span v-else class="profile-card__avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 名称信息 -->
+      <div class="profile-card__name-section">
+        <h2 class="profile-card__username">{{ props.profile.displayName }}</h2>
+        <p class="profile-card__displayname">{{ props.profile.title }}</p>
+        <p v-if="props.profile.email" class="profile-card__email">{{ props.profile.email }}</p>
+      </div>
+
+      <!-- 标签卡片网格 -->
+      <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-card__tags">
+        <div
+          v-for="(tag, index) in props.profile.tags"
+          :key="index"
+          class="tag-card"
+          :class="{ 'tag-card--active': currentTagIndex === index }"
+          @mouseenter="currentTagIndex = index"
+          @mouseleave="currentTagIndex = -1"
+        >
+          <span class="tag-card__number">{{ index + 1 }}</span>
+          <div class="tag-card__info">
+            <span class="tag-card__title">{{ tag.title }}</span>
+            <span class="tag-card__subtitle">{{ tag.subtitle }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 生物/简介 -->
+      <div class="profile-card__bio">
+        <p>{{ props.profile.bio }}</p>
+      </div>
+
+      <!-- 技术栈标签 -->
+      <div v-if="props.profile.techStack && props.profile.techStack.length > 0" class="profile-card__tech">
+        <span class="profile-card__tech-label">技术栈</span>
+        <div class="profile-card__tech-tags">
+          <span v-for="tech in props.profile.techStack" :key="tech" class="tech-tag">
+            {{ tech }}
+          </span>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.profile-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2xl);
-  padding: var(--spacing-2xl) var(--spacing-3xl);
-  transition: all var(--transition-smooth);
-  position: relative;
+.profile-card {
+  /* 毛玻璃底座 */
+  background: rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 24px;
   overflow: hidden;
-  margin-bottom: var(--spacing-2xl);
-  border-radius: var(--radius-xl);
+  transition: all 0.3s var(--ease-jelly);
 }
 
-.profile-banner::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
+.profile-card:hover {
+  border-color: rgba(255, 180, 50, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+/* Mac 终端头部 */
+.profile-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.terminal-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.dot--red { background: #ff5f57; }
+.dot--yellow { background: #febc2e; }
+.dot--green { background: #28c840; }
+
+.terminal-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* 身体区 */
+.profile-card__body {
+  padding: 24px;
+}
+
+/* 头像 */
+.profile-card__avatar {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 16px;
+}
+
+.profile-card__avatar-ring {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-card__avatar-inner {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.profile-card__avatar-inner img {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(245, 158, 66, 0.08), transparent);
-  transition: left 0.8s ease;
+  object-fit: cover;
 }
 
-.profile-banner:hover::before {
-  left: 100%;
+.profile-card__avatar-fallback {
+  font-size: 28px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.profile-banner:hover {
-  box-shadow: var(--shadow-xl), 0 0 0 1px rgba(245, 158, 66, 0.15);
-  transform: translateY(-2px);
-  border-color: rgba(245, 158, 66, 0.2);
+/* 名称信息 */
+.profile-card__name-section {
+  margin-bottom: 24px;
 }
 
-.profile-banner__left {
+.profile-card__username {
+  font-size: 20px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 4px;
+}
+
+.profile-card__displayname {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0 0 8px;
+}
+
+.profile-card__email {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+/* 标签卡片网格 */
+.profile-card__tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.tag-card {
   display: flex;
   align-items: center;
-  gap: var(--spacing-xl);
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  z-index: 1;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s var(--ease-jelly);
 }
 
-.profile-banner__avatar {
+.tag-card:hover {
+  background: rgba(255, 180, 50, 0.08);
+  border-color: rgba(255, 180, 50, 0.2);
+  transform: translateY(-2px);
+}
+
+.tag-card--active {
+  background: rgba(255, 180, 50, 0.08);
+  border-color: rgba(255, 180, 50, 0.2);
+}
+
+.tag-card__number {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
   flex-shrink: 0;
-  transition: all var(--transition-smooth);
-  border: 3px solid transparent;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.profile-banner:hover .profile-banner__avatar {
-  border-color: #f59e42;
-  box-shadow: 0 0 20px rgba(245, 158, 66, 0.4);
-  transform: rotate(-5deg) scale(1.05);
+.tag-card--active .tag-card__number {
+  background: rgba(255, 180, 50, 0.15);
+  color: rgba(255, 180, 50, 0.9);
 }
 
-.profile-banner__info {
-  flex: 1;
+.tag-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.profile-banner__name {
-  margin: 0 0 var(--spacing-xs);
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  background: linear-gradient(135deg, #f59e42, #ff8a80);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  transition: all var(--transition-smooth);
-}
-
-.profile-banner:hover .profile-banner__name {
-  transform: translateX(4px);
-}
-
-.profile-banner__title {
-  margin: 0 0 var(--spacing-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-}
-
-.profile-banner__bio {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-relaxed);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
+.tag-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.profile-banner__right {
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
+.tag-card__subtitle {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.profile-banner__contacts {
+/* 生物/简介 */
+.profile-card__bio {
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  border-left: 3px solid rgba(255, 180, 50, 0.3);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 0 8px 8px 0;
+}
+
+.profile-card__bio p {
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.7);
+  margin: 0;
+}
+
+/* 技术栈标签 */
+.profile-card__tech {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-card__tech-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.profile-card__tech-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-md);
-  justify-content: flex-end;
+  gap: 8px;
 }
 
-.profile-banner__contact-btn {
-  transition: all var(--transition-smooth);
-  min-height: 40px;
-  padding-inline: var(--spacing-md) !important;
+.tech-tag {
+  display: inline-block;
+  padding: 4px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+  transition: all 0.2s var(--ease-jelly);
 }
 
-.profile-banner__contact-btn:hover {
-  transform: translateY(-2px) scale(1.05);
-  background: rgba(245, 158, 66, 0.12) !important;
-  color: #f59e42 !important;
-  box-shadow: var(--shadow-sm);
+.tech-tag:hover {
+  background: rgba(255, 180, 50, 0.1);
+  border-color: rgba(255, 180, 50, 0.2);
+  color: rgba(255, 180, 50, 0.9);
 }
 
-/* 深色主题适配 */
-:global([data-theme="dark"] .profile-banner) {
-  background: linear-gradient(135deg, 
-    rgba(36, 31, 26, 0.9), 
-    rgba(46, 40, 34, 0.9));
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-  border: 1px solid rgba(255, 179, 105, 0.2);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+/* 深色模式 */
+:global([data-theme="dark"]) .profile-card {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-:global([data-theme="dark"] .profile-banner:hover) {
-  background: linear-gradient(135deg, 
-    rgba(46, 40, 34, 0.95), 
-    rgba(56, 50, 44, 0.95));
-  box-shadow: 
-    0 12px 32px rgba(255, 179, 105, 0.15),
-    0 0 0 1px rgba(255, 179, 105, 0.25);
-  border-color: rgba(255, 179, 105, 0.4);
+:global([data-theme="dark"]) .tag-card {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-:global([data-theme="dark"] .profile-banner__name) {
-  background: linear-gradient(135deg, #ffb369, #ffb3a7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-}
-
-:global([data-theme="dark"] .profile-banner__title) {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-:global([data-theme="dark"] .profile-banner__bio) {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-:global([data-theme="dark"] .profile-banner__contact-btn) {
-  color: var(--color-text-secondary) !important;
-}
-
-:global([data-theme="dark"] .profile-banner__contact-btn:hover) {
-  background: rgba(255, 179, 105, 0.15) !important;
-  color: var(--color-primary) !important;
-  box-shadow: 0 4px 12px rgba(255, 179, 105, 0.2);
-}
-
-/* 响应式 */
-@media (max-width: 960px) {
-  .profile-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-lg);
-    padding: var(--spacing-lg) var(--spacing-xl);
-  }
-
-  .profile-banner__left {
-    width: 100%;
-  }
-
-  .profile-banner__right {
-    width: 100%;
-  }
-
-  .profile-banner__contacts {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 768px) {
-  .profile-banner {
-    padding: var(--spacing-lg);
-  }
-
-  .profile-banner__left {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
-  .profile-banner__info {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .profile-banner__contacts {
-    justify-content: center;
-  }
-
-  .profile-banner__contact-btn {
-    min-height: 44px;
-  }
-
-  .profile-banner__bio {
-    text-align: center;
-  }
+:global([data-theme="dark"]) .tech-tag {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 </style>

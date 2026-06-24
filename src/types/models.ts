@@ -36,6 +36,14 @@ export interface ProfileInfo {
   location?: string;
   contacts: ContactLink[];
   friendLinks: FriendLink[];
+  // 新增字段
+  username?: string;
+  email?: string;
+  tags?: Array<{
+    title: string;
+    subtitle: string;
+  }>;
+  techStack?: string[];
 }
 
 export interface BlogPostMeta {
