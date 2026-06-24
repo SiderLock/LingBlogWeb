@@ -1,7 +1,7 @@
 [
   {
     "id": "41",
-    "date": "2026-12-07 16:20",
+    "date": "2026-06-24",
     "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
     "description": "SiteTopBar 改为悬浮毛玻璃胶囊（居中 + blur(24px) + 果冻回弹），TimelineView 改为 Git-Branch 风格时间线（琥珀金节点 + 轴线 + 毛玻璃卡片 + 阶梯入场）。",
     "type": "feature",
@@ -9,7 +9,7 @@
   },
   {
     "id": "40",
-    "date": "2026-11-15 16:20",
+    "date": "2026-06-24 ",
     "title": "v4.3.0 - 灵动快捷舱 + 琴弦中枢",
     "description": "右下角毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应），琴弦中枢磁吸锚点（字符蜕变 + 流光碰撞点亮），ProfileBanner 改为终端风格个人资料卡。",
     "type": "feature",

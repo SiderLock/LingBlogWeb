@@ -1,13 +1,36 @@
 <script setup lang="ts">
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
 
-const changelogs = [
-  { date: '2026.06.24', text: '首页现代化重构：动态琴弦 + 极光背景 + 微缩日志' },
-  { date: '2026.06.23', text: '黑胶唱片轨道切换交互上线' },
-  { date: '2026.06.18', text: 'Pyisland 动效借鉴体系落地' },
-];
+interface TimelineEntry {
+  id: string;
+  date: string;
+  title: string;
+  description: string;
+  type?: string;
+}
+
+// 从 timeline.json 读取最新 3 条（通过 fetch 动态加载）
+const changelogs = ref<{ date: string; text: string }[]>([
+  { date: '加载中...', text: '' },
+]);
+
+onMounted(async () => {
+  try {
+    const res = await fetch('/data/timeline.json');
+    const data: TimelineEntry[] = await res.json();
+    changelogs.value = data.slice(0, 3).map(entry => {
+      const d = new Date(entry.date);
+      const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+      const text = entry.title.replace(/^v[\d.]+\s*-\s*/, '');
+      return { date: dateStr, text };
+    });
+  } catch {
+    changelogs.value = [{ date: '——', text: '加载失败' }];
+  }
+});
 
 function launchTimeline() {
   if (!document.startViewTransition) {

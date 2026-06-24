@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import { useAppStore } from '../../stores/app';
 
 const router = useRouter();
+const route = useRoute();
 const store = useAppStore();
 const isScrolled = ref(false);
+const hoveredItem = ref<string | null>(null);
 
-// 监听滚动，给胶囊增加滚动后的"收缩/暗化"质感
+// 当前路由高亮
+const activeRoute = computed(() => {
+  if (route.path === '/') return 'home';
+  if (route.path === '/timeline') return 'timeline';
+  return '';
+});
+
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 50;
 };
@@ -22,12 +30,24 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
     <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }">
 
       <div class="nav-brand" @click="router.push('/')">
-        <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}_</span>
+        <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}</span>
       </div>
 
       <div class="nav-links">
-        <a @click.prevent="router.push('/')" class="nav-item">首页</a>
-        <a @click.prevent="router.push('/timeline')" class="nav-item">编年史</a>
+        <a
+          @click.prevent="router.push('/')"
+          class="nav-item"
+          :class="{ 'nav-item--active': activeRoute === 'home' }"
+          @mouseenter="hoveredItem = 'home'"
+          @mouseleave="hoveredItem = null"
+        >首页</a>
+        <a
+          @click.prevent="router.push('/timeline')"
+          class="nav-item"
+          :class="{ 'nav-item--active': activeRoute === 'timeline' }"
+          @mouseenter="hoveredItem = 'timeline'"
+          @mouseleave="hoveredItem = null"
+        >编年史</a>
       </div>
 
       <div class="nav-actions">
@@ -88,11 +108,20 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 }
 
 .brand-text {
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 800;
+  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+  font-weight: 700;
   font-size: 1.1rem;
   color: #fff;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.3px;
+  transition: color 0.3s ease;
+}
+
+.nav-brand:hover .brand-text {
+  color: #ffc44d;
+}
+
+.nav-brand:hover .brand-text {
+  color: #ffc44d;
 }
 
 /* 导航链接 */
@@ -103,15 +132,42 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
 .nav-item {
   cursor: pointer;
-  font-size: 0.9rem;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.85rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.6);
-  transition: color 0.3s ease;
+  transition: all 0.3s var(--ease-jelly);
   text-decoration: none;
+  position: relative;
+  padding: 4px 0;
+}
+
+.nav-item::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: #ffc44d;
+  transition: width 0.3s var(--ease-jelly);
 }
 
 .nav-item:hover {
   color: #ffc44d;
+}
+
+.nav-item:hover::after {
+  width: 100%;
+}
+
+/* 当前路由高亮 */
+.nav-item--active {
+  color: #ffc44d;
+}
+
+.nav-item--active::after {
+  width: 100%;
 }
 
 /* 操作按钮 */
