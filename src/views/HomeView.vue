@@ -9,6 +9,7 @@ import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
 import MiniChangelog from '../components/home/MiniChangelog.vue';
+import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import TrackIndicator from '../components/home/TrackIndicator.vue';
 import KaomojiPop from '../components/home/KaomojiPop.vue';
 import SplashScreen from '../components/home/SplashScreen.vue';
@@ -64,6 +65,33 @@ const flyingTitleStyle = computed(() => {
 });
 
 const showTopBar = computed(() => heroScrollProgress.value > 0.85);
+
+// 滚动方向追踪
+const isScrolling = ref(false);
+const scrollDirection = ref<'up' | 'down' | 'idle'>('idle');
+let scrollTimer: number | undefined;
+let lastScrollTop = 0;
+
+watch(scrollTop, (val) => {
+  isScrolling.value = true;
+  scrollDirection.value = val > lastScrollTop ? 'down' : 'up';
+  lastScrollTop = val;
+
+  if (scrollTimer) clearTimeout(scrollTimer);
+  scrollTimer = window.setTimeout(() => {
+    isScrolling.value = false;
+    scrollDirection.value = 'idle';
+  }, 150);
+});
+
+// 快捷舱导航
+function scrollToTrack(index: number) {
+  if (!scrollContainer.value || !windowHeight.value) return;
+  scrollContainer.value.scrollTo({
+    top: index * windowHeight.value,
+    behavior: 'smooth',
+  });
+}
 
 const kineticScrollHeight = computed(() => {
   if (!scrollContainer.value) return 0;
@@ -173,6 +201,12 @@ onBeforeUnmount(() => {});
     </div>
 
     <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" />
+    <FloatingNavPod
+      :current-track="Math.min(currentTrackIndex, 4)"
+      :is-scrolling="isScrolling"
+      :scroll-direction="scrollDirection"
+      @navigate="scrollToTrack"
+    />
     <KaomojiPop :kaomoji="TRACKS[Math.min(currentTrackIndex, 4)]?.kaomoji ?? ''" :trigger="currentTrackIndex" />
 
     <SplashScreen v-if="splashEnabled" :visible="showSplash" :title="store.config?.siteTitle ?? ''" @complete="handleComplete" />

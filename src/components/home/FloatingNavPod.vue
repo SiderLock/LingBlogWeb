@@ -1,0 +1,368 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { TRACKS } from '../../data/tracks';
+
+interface Props {
+  currentTrack: number;
+  isScrolling: boolean;
+  scrollDirection: 'up' | 'down' | 'idle';
+}
+
+const props = defineProps<Props>();
+const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
+
+const isHovering = ref(false);
+const arrivalMessage = ref('');
+const arrivalVisible = ref(false);
+
+// 颜文字状态机
+const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling'>('sleeping');
+
+// 默认折叠态颜文字（待机/睡觉）
+const sleepingKaomojis = ['( -_ -)', '(￣o￣) . z Z', '( - ω -)', '(∪｡∪)｡｡｡'];
+const sleepingKaomoji = computed(() => sleepingKaomojis[props.currentTrack % sleepingKaomojis.length]);
+
+// 激活态颜文字（当前轨道专属）
+const trackKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(｡･ω･｡)');
+
+// 悬浮态颜文字
+const awakeKaomoji = '( ⊙_⊙ )';
+
+// 穿梭感颜文字
+const fallingKaomoji = '( >д<)';
+const rocketKaomoji = '( 🚀ω🚀)';
+
+// 当前显示的颜文字
+const displayKaomoji = computed(() => {
+  switch (kaomojiState.value) {
+    case 'sleeping': return sleepingKaomoji.value;
+    case 'awake': return awakeKaomoji;
+    case 'thrilled': return trackKaomoji.value;
+    case 'rocket': return rocketKaomoji;
+    case 'falling': return fallingKaomoji;
+    default: return sleepingKaomoji.value;
+  }
+});
+
+// 轨道序号显示
+const trackLabel = computed(() => {
+  const num = String(props.currentTrack + 1).padStart(2, '0');
+  return `${num}/05`;
+});
+
+// 悬浮展开
+function onMouseEnter() {
+  isHovering.value = true;
+  kaomojiState.value = 'awake';
+}
+
+function onMouseLeave() {
+  isHovering.value = false;
+  if (!props.isScrolling) {
+    kaomojiState.value = 'sleeping';
+  }
+}
+
+// 点击跳转
+function navigateToTrack(index: number) {
+  emit('navigate', index);
+
+  // 颜文字推背感
+  if (index > props.currentTrack) {
+    kaomojiState.value = 'falling';
+  } else if (index < props.currentTrack) {
+    kaomojiState.value = 'rocket';
+  }
+
+  // 到达终点后恢复
+  setTimeout(() => {
+    kaomojiState.value = 'thrilled';
+    showArrivalMessage(index);
+  }, 600);
+}
+
+// 到达气泡
+function showArrivalMessage(trackIndex: number) {
+  const title = TRACKS[trackIndex]?.title ?? '未知';
+  arrivalMessage.value = `已抵达${title}区域`;
+  arrivalVisible.value = true;
+  setTimeout(() => { arrivalVisible.value = false; }, 2000);
+}
+
+// 监听滚动方向变化
+watch(() => props.scrollDirection, (dir) => {
+  if (props.isScrolling) {
+    kaomojiState.value = dir === 'down' ? 'falling' : 'rocket';
+  }
+});
+
+watch(() => props.isScrolling, (scrolling) => {
+  if (!scrolling && !isHovering.value) {
+    kaomojiState.value = 'sleeping';
+  }
+});
+</script>
+
+<template>
+  <div
+    class="nav-pod"
+    :class="{ 'nav-pod--expanded': isHovering }"
+    @mouseenter="onMouseEnter"
+    @mouseleave="onMouseLeave"
+  >
+    <!-- 到达气泡 -->
+    <Transition name="bubble">
+      <div v-if="arrivalVisible" class="nav-pod__bubble">
+        {{ arrivalMessage }}_
+      </div>
+    </Transition>
+
+    <!-- 折叠态：轨道序号 + 颜文字 -->
+    <div class="nav-pod__collapsed">
+      <span class="nav-pod__track-num">{{ trackLabel }}</span>
+      <span class="nav-pod__kaomoji" :class="`nav-pod__kaomoji--${kaomojiState}`">
+        {{ displayKaomoji }}
+      </span>
+    </div>
+
+    <!-- 展开态：轨道菜单 -->
+    <Transition name="menu-expand">
+      <div v-if="isHovering" class="nav-pod__menu">
+        <button
+          v-for="(track, index) in TRACKS"
+          :key="track.id"
+          class="nav-pod__item"
+          :class="{ 'nav-pod__item--active': currentTrack === index }"
+          :style="{ animationDelay: `${index * 50}ms` }"
+          @click="navigateToTrack(index)"
+        >
+          <span class="nav-pod__item-icon">{{ ['⌂', '👤', '✍', '🔗', '📅'][index] }}</span>
+          <span class="nav-pod__item-title">{{ track.title }}</span>
+        </button>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<style scoped>
+.nav-pod {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* ===== 折叠态胶囊 ===== */
+.nav-pod__collapsed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  min-width: 100px;
+  height: 44px;
+  background: rgba(10, 10, 15, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 215, 150, 0.2);
+  border-radius: 22px;
+  cursor: pointer;
+  transition: all 0.3s var(--ease-jelly);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.nav-pod--expanded .nav-pod__collapsed {
+  border-radius: 16px 16px 0 0;
+  border-bottom-color: transparent;
+  box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.3);
+}
+
+.nav-pod__track-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 215, 150, 0.7);
+  letter-spacing: 0.05em;
+}
+
+/* ===== 颜文字生命体 ===== */
+.nav-pod__kaomoji {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  transition: all 0.3s var(--ease-jelly);
+  white-space: nowrap;
+}
+
+/* 待机呼吸动画 */
+.nav-pod__kaomoji--sleeping {
+  animation: kaomoji-breathe 3s ease-in-out infinite;
+}
+
+@keyframes kaomoji-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* 苏醒态 */
+.nav-pod__kaomoji--awake {
+  color: rgba(255, 220, 150, 0.95);
+  animation: none;
+}
+
+/* 兴奋态 */
+.nav-pod__kaomoji--thrilled {
+  color: rgba(255, 180, 50, 0.95);
+  animation: kaomoji-thrill 0.5s var(--ease-jelly);
+}
+
+@keyframes kaomoji-thrill {
+  0% { transform: scale(0.8); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* 下坠态 */
+.nav-pod__kaomoji--falling {
+  color: rgba(255, 100, 100, 0.9);
+  animation: kaomoji-fall 0.4s ease-in;
+}
+
+@keyframes kaomoji-fall {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(4px); }
+}
+
+/* 火箭态 */
+.nav-pod__kaomoji--rocket {
+  color: rgba(100, 200, 255, 0.9);
+  animation: kaomoji-rocket 0.4s ease-out;
+}
+
+@keyframes kaomoji-rocket {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-4px); }
+}
+
+/* ===== 展开态菜单 ===== */
+.nav-pod__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  background: rgba(10, 10, 15, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 215, 150, 0.15);
+  border-radius: 16px 16px 16px 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  min-width: 140px;
+  animation: menu-slide-up 0.3s var(--ease-jelly);
+}
+
+@keyframes menu-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nav-pod__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-jelly);
+  opacity: 0;
+  animation: item-slide-in 0.3s var(--ease-jelly) forwards;
+}
+
+@keyframes item-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.nav-pod__item:hover {
+  background: rgba(255, 180, 50, 0.1);
+}
+
+.nav-pod__item--active {
+  background: rgba(255, 180, 50, 0.15);
+}
+
+.nav-pod__item-icon {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+}
+
+.nav-pod__item-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  letter-spacing: 0.05em;
+}
+
+.nav-pod__item--active .nav-pod__item-title {
+  color: rgba(255, 180, 50, 0.9);
+}
+
+/* ===== 到达气泡 ===== */
+.nav-pod__bubble {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 8px;
+  padding: 6px 12px;
+  background: rgba(10, 10, 15, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 215, 150, 0.15);
+  border-radius: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(255, 180, 50, 0.8);
+  white-space: nowrap;
+}
+
+.bubble-enter-active {
+  animation: bubble-in 0.3s var(--ease-jelly);
+}
+
+.bubble-leave-active {
+  animation: bubble-out 0.2s ease-in forwards;
+}
+
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bubble-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+/* 移动端隐藏 */
+@media (max-width: 768px) {
+  .nav-pod {
+    display: none;
+  }
+}
+</style>
