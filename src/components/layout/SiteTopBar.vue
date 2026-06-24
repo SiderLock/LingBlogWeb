@@ -1,217 +1,134 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
-import { fetchBeijingTime } from '../../services/time';
-import { useAppStore } from '../../stores/app';
-import { useThemeStore } from '../../stores/theme';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
 import ThemeToggle from '../common/ThemeToggle.vue';
-import AppIcon from '../common/AppIcon.vue';
-import FeatherLogo from '../common/FeatherLogo.vue';
-import dayjs from 'dayjs';
+import { useAppStore } from '../../stores/app';
 
-const appStore = useAppStore();
-const themeStore = useThemeStore();
+const router = useRouter();
+const store = useAppStore();
+const isScrolled = ref(false);
 
-const beijingTime = ref('加载中…');
-const lastSyncTime = ref<string>('');
-const clockTicker = ref<number>();
-const remoteSyncTicker = ref<number>();
-let lastMinute = -1; // 追踪上次提交的分钟数
+// 监听滚动，给胶囊增加滚动后的"收缩/暗化"质感
+const handleScroll = () => {
+  isScrolled.value = window.scrollY > 50;
+};
 
-async function syncRemoteTime() {
-  const clock = await fetchBeijingTime();
-  lastSyncTime.value = clock.iso;
-  beijingTime.value = clock.time;
-  // 仅在远程同步时提交一次
-  themeStore.setBeijingTime(clock.iso);
-  lastMinute = dayjs(clock.iso).minute();
-}
-
-function seedLocalClock() {
-  const fallback = dayjs().utcOffset(8);
-  const iso = fallback.format('YYYY-MM-DDTHH:mm:ss.SSSZ');
-  lastSyncTime.value = iso;
-  beijingTime.value = fallback.format('HH:mm:ss');
-  themeStore.setBeijingTime(iso);
-  lastMinute = fallback.minute();
-}
-
-function updateLocalClock() {
-  if (!lastSyncTime.value) return;
-  const elapsed = Date.now() - new Date(lastSyncTime.value).getTime();
-  const currentTime = dayjs(lastSyncTime.value).add(elapsed, 'millisecond');
-  beijingTime.value = currentTime.format('HH:mm:ss');
-
-  // 仅在跨分钟时向 themeStore 提交（避免每秒级联更新）
-  const currentMinute = currentTime.minute();
-  if (currentMinute !== lastMinute) {
-    lastMinute = currentMinute;
-    themeStore.setBeijingTime(currentTime.toISOString());
-  }
-}
-
-function startTickers() {
-  seedLocalClock();
-  void syncRemoteTime();
-  clockTicker.value = window.setInterval(updateLocalClock, 1000);
-  remoteSyncTicker.value = window.setInterval(() => { void syncRemoteTime(); }, 5 * 60 * 1000);
-}
-
-function stopTickers() {
-  if (clockTicker.value) clearInterval(clockTicker.value);
-  if (remoteSyncTicker.value) clearInterval(remoteSyncTicker.value);
-}
-
-onMounted(() => {
-  if (!appStore.config) void appStore.bootstrap();
-  startTickers();
-});
-
-onUnmounted(() => { stopTickers(); });
+onMounted(() => window.addEventListener('scroll', handleScroll));
+onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 </script>
 
 <template>
-  <header class="site-top-bar card">
-    <div class="site-top-bar__left">
-      <FeatherLogo :size="32" :animated="false" class="site-logo" />
-      <span class="site-title">{{ appStore.config?.siteTitle ?? '' }}</span>
-    </div>
+  <div class="site-topbar-wrapper">
+    <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }">
 
-    <div class="site-top-bar__right">
-      <span class="site-clock">
-        <AppIcon name="clock" :size="14" />
-        <span class="clock-time">{{ beijingTime }}</span>
-      </span>
-      <ThemeToggle />
-    </div>
-  </header>
+      <div class="nav-brand" @click="router.push('/')">
+        <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}_</span>
+      </div>
+
+      <div class="nav-links">
+        <a @click.prevent="router.push('/')" class="nav-item">首页</a>
+        <a @click.prevent="router.push('/timeline')" class="nav-item">编年史</a>
+      </div>
+
+      <div class="nav-actions">
+        <ThemeToggle />
+      </div>
+
+    </nav>
+  </div>
 </template>
 
 <style scoped>
-.site-top-bar {
-  --site-nav-color: var(--color-text-secondary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-lg);
-  padding: var(--spacing-md) var(--spacing-2xl);
-  margin: var(--spacing-lg) auto 0;
-  max-width: 900px;
-  transition: box-shadow var(--transition-base), border-color var(--transition-base), background-color var(--transition-base);
-  position: relative;
-  z-index: 1000;
-  backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
-  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
-}
-
-.site-top-bar::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
+.site-topbar-wrapper {
+  position: fixed;
+  top: 24px;
   left: 0;
-  width: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
-  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.site-top-bar:hover::before {
   width: 100%;
+  display: flex;
+  justify-content: center;
+  z-index: 999;
+  pointer-events: none;
 }
 
-.site-top-bar__left {
+/* 核心：毛玻璃灵动胶囊 */
+.glass-pill-nav {
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
-  min-width: 0;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 10px 24px;
+
+  /* 极致毛玻璃质感 */
+  background: rgba(15, 12, 20, 0.4);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  /* 1px 物理反光边框与圆角 */
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 100px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+
+  /* 果冻过渡曲线 */
+  transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.site-top-bar__right {
+/* 滚动后的形态变化 */
+.glass-pill-nav.is-scrolled {
+  padding: 6px 20px;
+  background: rgba(10, 8, 15, 0.6);
+  border-color: rgba(255, 180, 50, 0.15);
+}
+
+/* 品牌 */
+.nav-brand {
+  cursor: pointer;
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
-  flex-shrink: 0;
 }
 
-.site-logo {
-  flex-shrink: 0;
+.brand-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #fff;
+  letter-spacing: -0.5px;
 }
 
-.site-title {
-  font-family: var(--font-family-subtitle);
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  letter-spacing: var(--letter-spacing-tight);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.site-clock {
+/* 导航链接 */
+.nav-links {
   display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  color: var(--color-text-secondary);
-  padding: var(--spacing-xs) var(--spacing-md);
-  border-radius: var(--radius-lg);
-  background: rgba(var(--color-primary-rgb), 0.06);
-  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
-  font-size: var(--font-size-sm);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  white-space: nowrap;
+  gap: 24px;
 }
 
-.clock-time {
-  font-weight: 600;
-  letter-spacing: 0.05em;
+.nav-item {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color 0.3s ease;
+  text-decoration: none;
 }
 
-/* 深色模式 */
-:global([data-theme="dark"]) .site-top-bar {
-  background: rgba(26, 22, 18, 0.82);
-  backdrop-filter: blur(24px) saturate(135%) brightness(0.92);
-  -webkit-backdrop-filter: blur(24px) saturate(135%) brightness(0.92);
-  border-color: rgba(var(--color-primary-rgb), 0.15);
+.nav-item:hover {
+  color: #ffc44d;
 }
 
-:global([data-theme="dark"]) .site-title {
-  background: linear-gradient(135deg, var(--color-primary-light), var(--color-secondary-light));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+/* 操作按钮 */
+.nav-actions {
+  display: flex;
+  gap: 12px;
 }
 
-:global([data-theme="dark"]) .site-clock {
-  background: rgba(var(--color-primary-rgb), 0.12);
-  border-color: rgba(var(--color-primary-rgb), 0.2);
-  color: var(--color-text-primary);
-}
-
-/* 移动端 */
+/* 移动端适配 */
 @media (max-width: 768px) {
-  .site-top-bar {
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-lg);
-    margin-top: var(--spacing-md);
+  .nav-links {
+    display: none;
   }
 
-  .site-top-bar__left {
-    gap: var(--spacing-xs);
-    flex: 1;
-    min-width: 0;
-  }
-
-  .site-title {
-    font-size: var(--font-size-base);
-    max-width: 45%;
-  }
-
-  .site-clock {
-    padding: var(--spacing-2xs) var(--spacing-sm);
-    font-size: var(--font-size-xs);
+  .glass-pill-nav {
+    gap: 16px;
+    width: 90%;
   }
 }
 </style>
