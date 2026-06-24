@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import Skeleton from 'primevue/skeleton';
 import { useAppStore } from '../stores/app';
-import AppIcon from '../components/common/AppIcon.vue';
-import ModernButton from '../components/ui/ModernButton.vue';
-import ModernCard from '../components/ui/ModernCard.vue';
-import SplashScreen from '../components/home/SplashScreen.vue';
-import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import HeroSection from '../components/home/HeroSection.vue';
 import BlogPreviewPanel from '../components/home/BlogPreviewPanel.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeHighlights from '../components/home/HomeHighlights.vue';
-import VinylDisc from '../components/home/VinylDisc.vue';
+import KineticString from '../components/home/KineticString.vue';
+import MiniChangelog from '../components/home/MiniChangelog.vue';
 import TrackIndicator from '../components/home/TrackIndicator.vue';
 import KaomojiPop from '../components/home/KaomojiPop.vue';
+import SplashScreen from '../components/home/SplashScreen.vue';
+import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
 import { TRACKS } from '../data/tracks';
@@ -39,14 +37,6 @@ function markSplashSeen() {
 const showSplash = ref(shouldShowSplash());
 const leaving = ref(false);
 
-// 背景图
-const backgroundIndex = ref(0);
-const displayedBackground = ref('');
-const incomingBackground = ref('');
-const isTransitioning = ref(false);
-const fallbackBackground = 'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80';
-let backgroundTicker: number | undefined;
-
 // 数据
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
@@ -54,63 +44,36 @@ const heroButton = computed(() => store.config?.heroButtonLabel ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const recentPosts = computed(() => store.recentPosts);
-const heroBackgrounds = computed(() => store.heroBackgrounds);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
-// 滚动驱动的唱片交互
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, vinylRotation } = useVinylScroll();
+// 滚动驱动
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight } = useVinylScroll();
 
-// 顶栏显示状态（滚过 Hero 一半时显示）
-const showTopBar = computed(() => scrollTop.value > windowHeight.value * 0.5);
-
-// 背景图逻辑
-const activeBackground = computed(() => {
-  const images = heroBackgrounds.value;
-  if (!images.length) return fallbackBackground;
-  return images[backgroundIndex.value % images.length];
-});
-const currentBackgroundStyle = computed(() => ({
-  backgroundImage: `url(${displayedBackground.value || activeBackground.value})`,
-}));
-const nextBackgroundStyle = computed(() => ({
-  backgroundImage: incomingBackground.value ? `url(${incomingBackground.value})` : 'none',
-}));
-
-function startBackgroundCycle() {
-  stopBackgroundCycle();
-  if (heroBackgrounds.value.length <= 1) return;
-  backgroundTicker = window.setInterval(() => {
-    backgroundIndex.value = (backgroundIndex.value + 1) % heroBackgrounds.value.length;
-  }, 10000);
-}
-function stopBackgroundCycle() {
-  if (backgroundTicker) { window.clearInterval(backgroundTicker); backgroundTicker = undefined; }
-}
-function preloadBackground(url: string): Promise<void> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const timer = window.setTimeout(() => resolve(), 2500);
-    img.onload = () => { window.clearTimeout(timer); resolve(); };
-    img.onerror = () => { window.clearTimeout(timer); resolve(); };
-    img.src = url;
-  });
-}
-
-watch(activeBackground, async (newBg) => {
-  if (!newBg || leaving.value) return;
-  if (newBg === displayedBackground.value || isTransitioning.value) return;
-  isTransitioning.value = true;
-  await preloadBackground(newBg);
-  if (leaving.value || activeBackground.value !== newBg) { isTransitioning.value = false; return; }
-  displayedBackground.value = newBg;
-  isTransitioning.value = false;
+// 飞行标题状态
+const heroScrollProgress = computed(() => {
+  if (!windowHeight.value) return 0;
+  return Math.min(scrollTop.value / windowHeight.value, 1);
 });
 
-async function init() {
-  await store.bootstrap();
-  if (store.config?.splashEnabled === false) showSplash.value = false;
-  if (heroBackgrounds.value.length > 1) startBackgroundCycle();
-}
+const flyingTitleStyle = computed(() => {
+  const p = heroScrollProgress.value;
+  const scale = 1 - p * 0.6;
+  const translateX = -p * 200;
+  const translateY = -p * 150;
+  const opacity = p > 0.85 ? Math.max(0, 1 - (p - 0.85) / 0.15) : 1;
+  return {
+    transform: `translate(${translateX}px, ${translateY}px) scale(${scale})`,
+    opacity: String(opacity),
+  };
+});
+
+const showTopBar = computed(() => heroScrollProgress.value > 0.85);
+
+// 琴弦流光位置
+const kineticScrollHeight = computed(() => {
+  if (!scrollContainer.value) return 0;
+  return scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
+});
 
 function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
 function handleNavigate(payload: { slug?: string; route?: string }) {
@@ -118,7 +81,6 @@ function handleNavigate(payload: { slug?: string; route?: string }) {
   if (payload.route) { router.push(payload.route); }
 }
 function handleComplete() { showSplash.value = false; markSplashSeen(); }
-function teardownHomeBackdrop() { leaving.value = true; stopBackgroundCycle(); isTransitioning.value = false; }
 
 onMounted(() => {
   setPageMeta({
@@ -126,48 +88,53 @@ onMounted(() => {
     description: store.config?.heroSubtitle || '翎巡的个人主页、博客、项目记录与网站编年史。',
     type: 'website',
   });
-  init();
+  store.bootstrap();
 });
-onBeforeRouteLeave(() => { teardownHomeBackdrop(); });
-onBeforeUnmount(() => { teardownHomeBackdrop(); });
-onUnmounted(() => { stopBackgroundCycle(); });
 
-watch(heroBackgrounds, (images) => {
-  backgroundIndex.value = 0;
-  displayedBackground.value = images[0] ?? fallbackBackground;
-  incomingBackground.value = '';
-  if (images.length > 1) startBackgroundCycle();
-  else stopBackgroundCycle();
-}, { immediate: true });
+onBeforeRouteLeave(() => { leaving.value = true; });
+onBeforeUnmount(() => { leaving.value = true; });
 </script>
 
 <template>
   <div class="home-layout">
-    <!-- 背景层 -->
-    <div v-if="!leaving" class="home-layout__background" :style="currentBackgroundStyle"></div>
-    <div v-if="!leaving" class="home-layout__background home-layout__background--next" :style="nextBackgroundStyle"></div>
-    <div v-if="!leaving" class="home-layout__overlay"></div>
+    <!-- 流体极光背景层 -->
+    <div class="aurora-bg">
+      <div class="aurora-orb aurora-orb--1"></div>
+      <div class="aurora-orb aurora-orb--2"></div>
+      <div class="aurora-orb aurora-orb--3"></div>
+      <div class="aurora-orb aurora-orb--4"></div>
+    </div>
+    <!-- 噪点质感叠加 -->
+    <div class="noise-overlay"></div>
 
-    <!-- 左侧固定：通天彻地半露出的黑胶唱片 -->
-    <VinylDisc :rotation="vinylRotation" :current-track="currentTrackIndex" />
+    <!-- 左侧 15%：动态琴弦 -->
+    <KineticString
+      :scroll-top="scrollTop"
+      :scroll-height="kineticScrollHeight"
+      :current-track="currentTrackIndex"
+    />
 
-    <!-- 全局顶栏：当页面滚过第一屏(Hero)的一半时自然淡入 -->
-    <Transition name="fade-topbar">
+    <!-- 顶栏（飞行标题接力后淡入） -->
+    <Transition name="topbar-fade">
       <SiteTopBar v-show="showTopBar" class="global-topbar" />
     </Transition>
 
-    <!-- 飞行标题（FLIP 动画） -->
+    <!-- 飞行标题 -->
     <div
+      v-if="heroTitle"
       class="flying-hero-title"
-      :class="{ 'is-flying': showTopBar }"
+      :style="flyingTitleStyle"
     >
-      <h1 class="hero-text">{{ heroTitle || '翎巡の避风港' }}</h1>
+      <h1 class="hero-text">{{ heroTitle }}</h1>
     </div>
 
-    <!-- 右侧内容滚动流（目录式体验核心） -->
-    <div class="scroll-container" ref="scrollContainer">
-      <!-- 0轨: Hero -->
-      <section class="snap-section hero-section">
+    <!-- 右侧 85%：滚动内容区 -->
+    <div
+      ref="scrollContainer"
+      class="scroll-container"
+    >
+      <!-- 轨道 0: Hero -->
+      <section class="snap-section">
         <HeroSection
           :title="heroTitle"
           :subtitle="heroSubtitle"
@@ -177,17 +144,17 @@ watch(heroBackgrounds, (images) => {
         />
       </section>
 
-      <!-- 1轨: 个人资料 -->
-      <section class="snap-section profile-section">
-        <div class="content-wrapper">
+      <!-- 轨道 1: 个人信息 -->
+      <section class="snap-section">
+        <div class="section-content">
           <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
           <ProfileBanner v-else :profile="store.profile" />
         </div>
       </section>
 
-      <!-- 2轨: 博客 -->
-      <section class="snap-section blog-section">
-        <div class="content-wrapper">
+      <!-- 轨道 2: 博客预览 -->
+      <section class="snap-section">
+        <div class="section-content">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <BlogPreviewPanel
             v-else
@@ -197,9 +164,9 @@ watch(heroBackgrounds, (images) => {
         </div>
       </section>
 
-      <!-- 3轨: 友链 -->
-      <section class="snap-section links-section">
-        <div class="content-wrapper">
+      <!-- 轨道 3: 友链 -->
+      <section class="snap-section">
+        <div class="section-content">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <HomeHighlights
             v-else
@@ -212,28 +179,12 @@ watch(heroBackgrounds, (images) => {
         </div>
       </section>
 
-      <!-- 4轨: 时间线入口 -->
-      <section class="snap-section timeline-section">
-        <div class="content-wrapper content-wrapper--centered">
-          <ModernCard variant="gradient" hoverable class="timeline-entry-card">
-            <div class="timeline-entry-card__wrapper">
-              <div class="timeline-entry-card__icon">
-                <AppIcon name="history" :size="32" />
-              </div>
-              <div class="timeline-entry-card__content">
-                <h3>网站编年史</h3>
-                <p>记录每一个重要时刻与成长轨迹</p>
-              </div>
-              <ModernButton variant="primary" icon-right="arrow-right" @click="router.push({ name: 'Timeline' })">
-                查看时间线
-              </ModernButton>
-            </div>
-          </ModernCard>
+      <!-- 轨道 4: 编年史（微缩日志卡片） -->
+      <section class="snap-section">
+        <div class="section-content section-content--centered">
+          <MiniChangelog />
         </div>
       </section>
-
-      <!-- 5轨: 触底弹回触发占位区 -->
-      <section class="snap-section dummy-loop-section"></section>
     </div>
 
     <!-- 轨道指示器 -->
@@ -254,57 +205,87 @@ watch(heroBackgrounds, (images) => {
 
 <style scoped>
 .home-layout {
-  display: flex;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: var(--color-bg-primary, #0a0a0a);
+  background: #0a0a0f;
   position: relative;
 }
 
-/* 背景层 */
-.home-layout__background {
+/* ===== 流体极光背景 ===== */
+.aurora-bg {
   position: fixed;
   inset: 0;
-  z-index: -1000;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: blur(20px) saturate(1.07);
-  transform: scale(1.045);
-  transform-origin: center;
+  z-index: 0;
+  overflow: hidden;
 }
 
-.home-layout__background--next {
-  z-index: -999;
-  opacity: 0;
-}
-
-.home-layout__background::before {
-  content: '';
+.aurora-orb {
   position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg,
-      rgba(61, 47, 40, 0.35) 0%,
-      rgba(107, 84, 71, 0.28) 30%,
-      rgba(153, 121, 100, 0.22) 70%,
-      rgba(61, 47, 40, 0.32) 100%);
-  pointer-events: none;
-  z-index: 1;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.4;
+  will-change: transform;
 }
 
-.home-layout__overlay {
+.aurora-orb--1 {
+  top: -10%;
+  left: 10%;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(245, 158, 66, 0.6), transparent 70%);
+  animation: aurora-breath 20s ease-in-out infinite alternate;
+}
+
+.aurora-orb--2 {
+  top: 40%;
+  right: 5%;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(120, 60, 180, 0.5), transparent 70%);
+  animation: aurora-breath 25s ease-in-out infinite alternate-reverse;
+}
+
+.aurora-orb--3 {
+  bottom: -10%;
+  left: 30%;
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle, rgba(255, 138, 128, 0.4), transparent 70%);
+  animation: aurora-breath 22s ease-in-out infinite alternate;
+  animation-delay: -5s;
+}
+
+.aurora-orb--4 {
+  top: 20%;
+  left: -5%;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(100, 80, 200, 0.3), transparent 70%);
+  animation: aurora-breath 28s ease-in-out infinite alternate-reverse;
+  animation-delay: -10s;
+}
+
+@keyframes aurora-breath {
+  0% {
+    transform: scale(1) translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.3) translate(40px, -30px) rotate(30deg);
+  }
+}
+
+/* 噪点质感叠加 */
+.noise-overlay {
   position: fixed;
   inset: 0;
-  z-index: -998;
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
-  -webkit-backdrop-filter: blur(20px) saturate(154%) brightness(1.035);
+  z-index: 1;
   pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* 顶栏 */
+/* ===== 顶栏 ===== */
 .global-topbar {
   position: fixed;
   top: 0;
@@ -313,50 +294,46 @@ watch(heroBackgrounds, (images) => {
   z-index: 100;
 }
 
-/* 飞行标题 FLIP 动画 */
+.topbar-fade-enter-active,
+.topbar-fade-leave-active {
+  transition: opacity 0.5s ease;
+}
+
+.topbar-fade-enter-from,
+.topbar-fade-leave-to {
+  opacity: 0;
+}
+
+/* ===== 飞行标题 ===== */
 .flying-hero-title {
   position: fixed;
   top: 50%;
-  left: 70%;
+  left: 57.5%;
   transform: translate(-50%, -50%);
   z-index: 110;
   pointer-events: none;
-  transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform, opacity;
 }
 
 .hero-text {
   font-family: var(--font-family-title);
   font-size: clamp(2rem, 5vw, 4.5rem);
   font-weight: 900;
-  color: var(--color-text-primary, #fff);
   margin: 0;
   letter-spacing: 0.05em;
-  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-  transition: font-size 0.8s cubic-bezier(0.25, 1, 0.5, 1);
   background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
 }
 
-/* 飞到顶栏位置 */
-.flying-hero-title.is-flying {
-  top: 24px;
-  left: 50px;
-  transform: translate(0, 0);
-  opacity: 0;
-}
-
-.flying-hero-title.is-flying .hero-text {
-  font-size: 1.5rem;
-}
-
-/* 右侧目录式滚动容器 */
+/* ===== 右侧滚动容器 ===== */
 .scroll-container {
   position: absolute;
   right: 0;
   top: 0;
-  width: 60vw;
+  width: 85%;
   height: 100vh;
   overflow-y: scroll;
   overflow-x: hidden;
@@ -369,22 +346,19 @@ watch(heroBackgrounds, (images) => {
   display: none;
 }
 
-/* 每一屏独立吸附 */
+/* 每一屏吸附 */
 .snap-section {
   width: 100%;
   height: 100vh;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
+  flex-shrink: 0;
 }
 
-.hero-section {
-  padding: 0;
-}
-
-.content-wrapper {
+.section-content {
   width: 80%;
   max-width: 800px;
   max-height: 80vh;
@@ -394,96 +368,12 @@ watch(heroBackgrounds, (images) => {
   padding: 2rem 0;
 }
 
-.content-wrapper--centered {
+.section-content--centered {
   align-items: center;
   justify-content: center;
 }
 
-/* 占位触发区 */
-.dummy-loop-section {
-  height: 20vh;
-  background: transparent;
-  scroll-snap-align: none;
-}
-
-/* 顶栏渐隐渐现 */
-.fade-topbar-enter-active,
-.fade-topbar-leave-active {
-  transition: opacity 0.5s ease;
-}
-
-.fade-topbar-enter-from,
-.fade-topbar-leave-to {
-  opacity: 0;
-}
-
-/* 时间线入口卡片 */
-.timeline-entry-card {
-  padding: 0 !important;
-  max-width: 500px;
-  width: 100%;
-}
-
-.timeline-entry-card__wrapper {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xl);
-  padding: var(--spacing-2xl);
-}
-
-.timeline-entry-card__icon {
-  width: 56px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-shadow: 0 4px 16px rgba(245, 158, 66, 0.3);
-  color: white;
-}
-
-.timeline-entry-card__content h3 {
-  margin: 0 0 var(--spacing-xs);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.timeline-entry-card__content p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: 1.6;
-}
-
-/* 深色模式 */
-:global([data-theme="dark"]) .home-layout__background::before {
-  background:
-    linear-gradient(180deg,
-      rgba(20, 17, 14, 0.42) 0%,
-      rgba(30, 25, 21, 0.34) 30%,
-      rgba(46, 40, 34, 0.24) 70%,
-      rgba(24, 20, 17, 0.38) 100%);
-}
-
-:global([data-theme="dark"]) .home-layout__overlay {
-  background: rgba(0, 0, 0, 0.04);
-  backdrop-filter: blur(20px) saturate(148%) brightness(1.02);
-}
-
-:global([data-theme="dark"]) .timeline-entry-card__content h3 {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* 移动端：单栏布局 */
+/* 移动端 */
 @media (max-width: 768px) {
   .scroll-container {
     width: 100%;
@@ -493,20 +383,9 @@ watch(heroBackgrounds, (images) => {
     left: 50%;
   }
 
-  .flying-hero-title.is-flying {
-    left: 16px;
-  }
-
-  .content-wrapper {
+  .section-content {
     width: 90%;
     padding: 1rem 0;
-  }
-
-  .timeline-entry-card__wrapper {
-    flex-direction: column;
-    text-align: center;
-    padding: var(--spacing-xl);
-    gap: var(--spacing-lg);
   }
 }
 </style>

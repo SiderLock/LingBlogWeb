@@ -16,6 +16,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/timeline',
+      name: 'Timeline',
+      component: () => import('../views/TimelineView.vue'),
+    },
+    {
       path: '/admin/login',
       name: 'AdminLogin',
       component: () => import('../views/admin/AdminLoginView.vue'),

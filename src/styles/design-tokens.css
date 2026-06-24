@@ -94,9 +94,10 @@
   --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
   
   /* ============ 标准缓动曲线 ============ */
-  /* 全站只允许这 3 条，新代码强制使用 */
+  /* 全站只允许这 4 条，新代码强制使用 */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);       /* 入场动画：快进慢停 */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);     /* 交互反馈：弹性回弹 */
+  --ease-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);      /* 果冻Q弹：与 spring 相同，语义别名 */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);        /* 滚动触发/通用过渡 */
 
   /* ============ 字体系统 ============ */
