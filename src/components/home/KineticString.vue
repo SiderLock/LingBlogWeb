@@ -55,13 +55,23 @@ const isGlitching = ref(false);
 // 字符蜕变动画
 const glitchChars = '!@#$%^&*()_+-=[]{}|;:,.<>?/~`01';
 let glitchTimer: number | null = null;
+let pendingTitle = ''; // 快速跳转时缓存最终目标
 
 function glitchMorph(targetText: string) {
-  if (isGlitching.value) return;
-  isGlitching.value = true;
+  // 如果正在蜕变，缓存新的目标，等当前完成后执行
+  if (isGlitching.value) {
+    pendingTitle = targetText;
+    return;
+  }
 
-  const duration = 400;
-  const steps = 8;
+  // 如果文本没变，直接返回
+  if (targetText === displayText.value) return;
+
+  isGlitching.value = true;
+  pendingTitle = '';
+
+  const duration = 350;
+  const steps = 7;
   const stepDuration = duration / steps;
   let step = 0;
 
@@ -77,6 +87,13 @@ function glitchMorph(targetText: string) {
     } else {
       displayText.value = targetText;
       isGlitching.value = false;
+
+      // 如果有缓存的目标，继续执行
+      if (pendingTitle && pendingTitle !== targetText) {
+        const next = pendingTitle;
+        pendingTitle = '';
+        glitchMorph(next);
+      }
     }
   }
 
@@ -85,11 +102,12 @@ function glitchMorph(targetText: string) {
 
 // 监听轨道变化触发蜕变
 watch(() => props.currentTrack, (newTrack) => {
-  const newTitle = TRACKS[newTrack]?.title ?? 'Hero';
-  if (newTitle !== displayText.value) {
-    glitchMorph(newTitle);
-  }
+  const newTitle = TRACKS[newTrack]?.title ?? '欢迎';
+  glitchMorph(newTitle);
 });
+
+// 初始化
+displayText.value = TRACKS[0]?.title ?? '欢迎';
 
 onUnmounted(() => {
   if (glitchTimer) { clearTimeout(glitchTimer); glitchTimer = null; }
@@ -149,9 +167,9 @@ onUnmounted(() => {
 /* 琴弦振动光效（固定在中心，向两端递减） */
 .kinetic-string__vibration {
   position: absolute;
-  left: -20px;
+  left: -24px;
   top: 0;
-  width: 40px;
+  width: 48px;
   height: 100%;
   pointer-events: none;
   overflow: hidden;
@@ -163,19 +181,19 @@ onUnmounted(() => {
   left: 50%;
   transform: translate(-50%, -50%);
   width: 2px;
-  height: var(--vibe-height, 60%);
+  height: var(--vibe-height, 55%);
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(255, 200, 80, 0.1) 15%,
-    rgba(255, 255, 255, var(--core-opacity, 0.6)) 45%,
-    rgba(255, 255, 255, calc(var(--core-opacity, 0.6) + 0.3)) 50%,
-    rgba(255, 255, 255, var(--core-opacity, 0.6)) 55%,
-    rgba(255, 200, 80, 0.1) 85%,
+    rgba(255, 200, 80, 0.06) 20%,
+    rgba(255, 255, 255, var(--core-opacity, 0.5)) 45%,
+    rgba(255, 255, 255, calc(var(--core-opacity, 0.5) + 0.35)) 50%,
+    rgba(255, 255, 255, var(--core-opacity, 0.5)) 55%,
+    rgba(255, 200, 80, 0.06) 80%,
     transparent 100%
   );
   border-radius: 2px;
-  animation: string-vibrate 0.15s ease-in-out infinite alternate;
+  animation: string-vibrate 0.12s ease-in-out infinite alternate;
 }
 
 .kinetic-string__vibration-aura {
@@ -183,27 +201,27 @@ onUnmounted(() => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%) scale(var(--aura-scale, 1));
-  width: 40px;
-  height: var(--vibe-height, 70%);
+  width: 48px;
+  height: var(--vibe-height, 60%);
   background: radial-gradient(
-    ellipse 20px 50% at center,
-    rgba(255, 180, 50, var(--aura-opacity, 0.15)) 0%,
-    rgba(255, 180, 50, calc(var(--aura-opacity, 0.15) * 0.33)) 40%,
+    ellipse 24px 50% at center,
+    rgba(255, 180, 50, var(--aura-opacity, 0.12)) 0%,
+    rgba(255, 180, 50, calc(var(--aura-opacity, 0.12) * 0.3)) 45%,
     transparent 70%
   );
-  filter: blur(8px);
-  transition: height 0.15s ease-out, opacity 0.15s ease-out;
-  animation: string-vibrate-aura 0.2s ease-in-out infinite alternate;
+  filter: blur(10px);
+  transition: height 0.12s ease-out, opacity 0.12s ease-out;
+  animation: string-vibrate-aura 0.18s ease-in-out infinite alternate;
 }
 
 @keyframes string-vibrate {
-  0% { transform: translate(-50%, -50%) translateX(-0.5px); }
-  100% { transform: translate(-50%, -50%) translateX(0.5px); }
+  0% { transform: translate(-50%, -50%) translateX(-0.3px); }
+  100% { transform: translate(-50%, -50%) translateX(0.3px); }
 }
 
 @keyframes string-vibrate-aura {
-  0% { transform: translate(-50%, -50%) translateX(-1px) scaleY(0.98); }
-  100% { transform: translate(-50%, -50%) translateX(1px) scaleY(1.02); }
+  0% { transform: translate(-50%, -50%) translateX(-0.8px) scaleY(0.99); }
+  100% { transform: translate(-50%, -50%) translateX(0.8px) scaleY(1.01); }
 }
 
 /* ===== 中枢磁吸锚点 ===== */
@@ -236,34 +254,29 @@ onUnmounted(() => {
 
 /* 蜕变文字 */
 .hub__text {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 18px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.3);
+  font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.35);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   white-space: nowrap;
-  transition: all 0.3s var(--ease-jelly);
-}
-
-.hub__text--lit {
-  color: #fff;
-  transform: scale(1.2);
-  text-shadow: 0 0 20px rgba(255, 180, 50, 0.5);
+  transition: color 0.3s ease, transform 0.3s var(--ease-jelly), text-shadow 0.3s ease;
 }
 
 .hub__text--glitch {
   color: rgba(255, 180, 50, 0.8);
-  font-style: italic;
+  letter-spacing: 0.08em;
 }
 
 /* 轨道序号 */
 .hub__index {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'SF Mono', 'JetBrains Mono', monospace;
   font-size: 11px;
-  color: rgba(180, 140, 60, 0.4);
+  font-weight: 500;
+  color: rgba(180, 140, 60, 0.35);
   white-space: nowrap;
-  transition: color 0.3s ease;
+  letter-spacing: 0.05em;
 }
 
 .kinetic-string__hub--lit .hub__index {
