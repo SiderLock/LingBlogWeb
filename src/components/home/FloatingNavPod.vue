@@ -19,25 +19,47 @@ const arrivalVisible = ref(false);
 const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling' | 'wobble'>('sleeping');
 
 // 默认折叠态颜文字（待机/睡觉）
-const sleepingKaomojis = ['( -_ -)', '(￣o￣) . z Z', '( - ω -)', '(∪｡∪)｡｡｡', '(｡-ω) zzZ'];
+const sleepingKaomojis = [
+  '( -_ -)', '(￣o￣) . z Z', '( - ω -)', '(∪｡∪)｡｡｡', '(｡-ω) zzZ',
+  '( - . -)', '(～﹃～)~zZ', '(∪￣-￣)∪～～', '( -_-)旦~', '(＝ω＝;)',
+  '( ˘ω˘ )💤', '( -ω-) zzZ', '(∪｡∪)～♪', '( -_-)>💤', '( -ω-)↝'
+];
+
+// 悬浮态颜文字（苏醒/注视）
+const awakeKaomojis = [
+  '( ⊙_⊙ )', '( ✧ω✧ )', '( ◕‿◕ )', '( °▽° )', '( ◕ᴗ◕ )',
+  '( ✧‿✧ )', '( ◕‿◕✿ )', '( °◡° )', '( ◕‿◕ )♡', '( ✧◡✧ )',
+  '( ◕‿◕☆ )', '( °∀° )', '( ◕‿◕✿ )', '( ◕‿◕✿ )', '( ✧ω✧ )'
+];
+
+// 下坠态颜文字（向下穿梭）
+const fallingKaomojis = [
+  '( >д<)', '( > _ < )', '( ≧Д≦ )', '( ;;ω;; )', '( >ω< )',
+  '( > _ ; )', '( ≧ω≦ )', '( >_< )', '( ≧Д≦ )ノ', '( > _ < )ﾉ',
+  '( >ω< )ﾉ', '( ≧Д≦ )ﾉ', '( > _ < )ﾉ', '( ≧Д≦ )ﾉ', '( >д< )ﾉ'
+];
+
+// 火箭态颜文字（向上穿梭）
+const rocketKaomojis = [
+  '( ＾ω＾ )ノ', '( ★ω★ )', '( ≧∇≦ )ﾉ', '( ＾ω＾ )ﾉ', '( ★ω★ )ﾉ',
+  '( ≧∇≦ )ﾉ', '( ＾ω＾ )ﾉ', '( ★ω★ )ﾉ', '( ≧∇≦ )ﾉ', '( ＾ω＾ )ﾉ',
+  '( ★ω★ )ﾉ', '( ≧∇≦ )ﾉ', '( ＾ω＾ )ﾉ', '( ★ω★ )ﾉ', '( ≧∇≦ )ﾉ'
+];
+
+// 点击反应颜文字
+const clickKaomojis = [
+  '( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )', '( °□° )', '( ◉ω◉ )',
+  '( ✧Д✧ )', '( ⊙□⊙ )', '( °□° )', '( ◉ω◉ )', '( ✧Д✧ )',
+  '( ⊙□⊙ )', '( °□° )', '( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )'
+];
+
+// 计算属性
 const sleepingKaomoji = computed(() => sleepingKaomojis[props.currentTrack % sleepingKaomojis.length]);
-
-// 激活态颜文字（当前轨道专属）
 const trackKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(｡･ω･｡)');
-
-// 悬浮态颜文字
-const awakeKaomojis = ['( ⊙_⊙ )', '( ✧ω✧ )', '( ◕‿◕ )', '( °▽° )'];
 const awakeKaomoji = computed(() => awakeKaomojis[Math.floor(Math.random() * awakeKaomojis.length)]);
-
-// 穿梭感颜文字
-const fallingKaomojis = ['( >д<)', '( > _ < )', '( ≧Д≦ )', '( ;;ω;; )'];
-const rocketKaomojis = ['( 🚀ω🚀 )', '( ≧∇≦ )ノ', '( ＾ω＾ )ノ', '( ★ω★ )'];
 
 // 当前显示的颜文字
 const displayKaomoji = ref(sleepingKaomojis[0]);
-
-// 点击反应颜文字
-const clickKaomojis = ['( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )', '( °□° )'];
 
 // 轨道序号显示
 const trackLabel = computed(() => {
