@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
 
 interface Props {
@@ -8,6 +8,45 @@ interface Props {
   currentTrack: number;
 }
 const props = defineProps<Props>();
+
+// 滚动强度检测
+const scrollIntensity = ref(0);
+let lastScrollTop = 0;
+let intensityTimer: number | undefined;
+
+watch(() => props.scrollTop, (val) => {
+  const velocity = Math.abs(val - lastScrollTop);
+  lastScrollTop = val;
+
+  // 滚动越快，强度越高（最大 1.0）
+  const raw = Math.min(velocity / 100, 1);
+  scrollIntensity.value = Math.max(scrollIntensity.value, raw);
+
+  // 渐弱回弹
+  if (intensityTimer) clearTimeout(intensityTimer);
+  intensityTimer = window.setTimeout(() => {
+    scrollIntensity.value = 0;
+  }, 150);
+});
+
+// 振动光效样式（强度驱动高度和亮度）
+const vibrationStyle = computed(() => {
+  const i = scrollIntensity.value;
+  // 静息：60% 高度，低亮度；满强度：95% 高度，高亮度
+  const height = 60 + i * 35;
+  const coreOpacity = 0.6 + i * 0.4;
+  const auraOpacity = 0.15 + i * 0.25;
+  const auraScale = 1 + i * 0.5;
+  const vibrateAmp = 0.5 + i * 3; // 振幅：静息 0.5px，满强度 3.5px
+
+  return {
+    '--vibe-height': `${height}%`,
+    '--core-opacity': String(coreOpacity),
+    '--aura-opacity': String(auraOpacity),
+    '--aura-scale': String(auraScale),
+    '--vibe-amp': `${vibrateAmp}px`,
+  };
+});
 
 // 字符蜕变状态
 const displayText = ref(TRACKS[0]?.title ?? 'Hero');
@@ -21,15 +60,14 @@ function glitchMorph(targetText: string) {
   if (isGlitching.value) return;
   isGlitching.value = true;
 
-  const duration = 400; // 总时长 ms
-  const steps = 8; // 乱码步数
+  const duration = 400;
+  const steps = 8;
   const stepDuration = duration / steps;
   let step = 0;
 
   function tick() {
     step++;
     if (step < steps) {
-      // 乱码阶段：随机 ASCII 字符
       let glitched = '';
       for (let i = 0; i < targetText.length; i++) {
         glitched += glitchChars[Math.floor(Math.random() * glitchChars.length)];
@@ -37,7 +75,6 @@ function glitchMorph(targetText: string) {
       displayText.value = glitched;
       glitchTimer = window.setTimeout(tick, stepDuration);
     } else {
-      // 锁定：显示目标文字
       displayText.value = targetText;
       isGlitching.value = false;
     }
@@ -54,12 +91,9 @@ watch(() => props.currentTrack, (newTrack) => {
   }
 });
 
-// 清理定时器
 onUnmounted(() => {
-  if (glitchTimer) {
-    clearTimeout(glitchTimer);
-    glitchTimer = null;
-  }
+  if (glitchTimer) { clearTimeout(glitchTimer); glitchTimer = null; }
+  if (intensityTimer) { clearTimeout(intensityTimer); intensityTimer = undefined; }
 });
 </script>
 
@@ -68,8 +102,8 @@ onUnmounted(() => {
     <!-- 基准线 -->
     <div class="kinetic-string__baseline"></div>
 
-    <!-- 琴弦振动光效（固定在中心，向两端递减） -->
-    <div class="kinetic-string__vibration">
+    <!-- 琴弦振动光效（滚动时增强并向两端扩散） -->
+    <div class="kinetic-string__vibration" :style="vibrationStyle">
       <div class="kinetic-string__vibration-core"></div>
       <div class="kinetic-string__vibration-aura"></div>
     </div>
@@ -129,14 +163,14 @@ onUnmounted(() => {
   left: 50%;
   transform: translate(-50%, -50%);
   width: 2px;
-  height: 60%;
+  height: var(--vibe-height, 60%);
   background: linear-gradient(
     180deg,
     transparent 0%,
     rgba(255, 200, 80, 0.1) 15%,
-    rgba(255, 255, 255, 0.6) 45%,
-    rgba(255, 255, 255, 0.9) 50%,
-    rgba(255, 255, 255, 0.6) 55%,
+    rgba(255, 255, 255, var(--core-opacity, 0.6)) 45%,
+    rgba(255, 255, 255, calc(var(--core-opacity, 0.6) + 0.3)) 50%,
+    rgba(255, 255, 255, var(--core-opacity, 0.6)) 55%,
     rgba(255, 200, 80, 0.1) 85%,
     transparent 100%
   );
@@ -148,16 +182,17 @@ onUnmounted(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--aura-scale, 1));
   width: 40px;
-  height: 70%;
+  height: var(--vibe-height, 70%);
   background: radial-gradient(
     ellipse 20px 50% at center,
-    rgba(255, 180, 50, 0.15) 0%,
-    rgba(255, 180, 50, 0.05) 40%,
+    rgba(255, 180, 50, var(--aura-opacity, 0.15)) 0%,
+    rgba(255, 180, 50, calc(var(--aura-opacity, 0.15) * 0.33)) 40%,
     transparent 70%
   );
   filter: blur(8px);
+  transition: height 0.15s ease-out, opacity 0.15s ease-out;
   animation: string-vibrate-aura 0.2s ease-in-out infinite alternate;
 }
 
