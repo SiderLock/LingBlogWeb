@@ -71,12 +71,10 @@ const kineticScrollHeight = computed(() => {
   return scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
 });
 
-// 触底大循环机制
+// 触底大循环机制：4.3 阈值，必须用力滑出 30% 才触发回滚
 watch(scrollTop, (val) => {
-  if (!scrollContainer.value || !windowHeight.value) return;
-  const maxScroll = scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
-  if (maxScroll <= 0) return;
-  if (val >= maxScroll * 0.95) {
+  if (!windowHeight.value || !scrollContainer.value) return;
+  if (val > windowHeight.value * 4.3) {
     scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
   }
 });
@@ -322,7 +320,7 @@ onBeforeUnmount(() => {});
 }
 
 .dummy-loop-section {
-  height: 15vh;
+  height: 40vh;
   scroll-snap-align: none;
 }
 
