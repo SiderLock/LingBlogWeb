@@ -284,3 +284,14 @@ h3,
     display: none !important;
   }
 }
+
+/* ============ View Transitions API 全局控制 ============ */
+::view-transition-old(timeline-space-expansion),
+::view-transition-new(timeline-space-expansion) {
+  animation-duration: 0.8s;
+  animation-timing-function: var(--ease-jelly);
+}
+
+::view-transition-group(timeline-space-expansion) {
+  z-index: 100;
+}

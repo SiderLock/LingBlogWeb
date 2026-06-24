@@ -159,6 +159,14 @@ function launchTimeline() {
   opacity: 0;
   transform: translateY(20px);
   animation: log-slide-in 0.5s var(--ease-jelly) forwards;
+  transition: all 0.3s var(--ease-jelly);
+}
+
+/* 聚光灯效果：悬浮时其他条目变暗 */
+.mini-changelog__entries:hover .log-entry:not(:hover) {
+  opacity: 0.3 !important;
+  transform: scale(0.98);
+  filter: blur(1px);
 }
 
 @keyframes log-slide-in {

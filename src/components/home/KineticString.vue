@@ -17,9 +17,14 @@ const glowY = computed(() => {
   return Math.max(0, Math.min(progress * 100, 100));
 });
 
-const glowStyle = computed(() => ({
-  top: `${glowY.value}%`,
-}));
+// 流光位置：基于滚动进度映射，限制范围防止溢出
+const glowStyle = computed(() => {
+  // 限制 top 在 5%~95% 之间，防止 120px 流光超出屏幕
+  const clampedY = Math.max(5, Math.min(glowY.value, 95));
+  return {
+    top: `${clampedY}%`,
+  };
+});
 
 const currentKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(｡･ω･｡)');
 </script>

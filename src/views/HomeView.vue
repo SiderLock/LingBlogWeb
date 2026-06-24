@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import Skeleton from 'primevue/skeleton';
 import { useAppStore } from '../stores/app';
@@ -58,16 +58,28 @@ const heroScrollProgress = computed(() => {
 const flyingTitleStyle = computed(() => {
   const p = heroScrollProgress.value;
   const scale = 1 - p * 0.6;
-  const translateX = -p * 200;
-  const translateY = -p * 150;
+  // 改用视口单位，确保任何屏幕都能飞到左上角
+  const translateX = -p * 30; // vw
+  const translateY = -p * 40; // vh
   const opacity = p > 0.85 ? Math.max(0, 1 - (p - 0.85) / 0.15) : 1;
   return {
-    transform: `translate(${translateX}px, ${translateY}px) scale(${scale})`,
+    transform: `translate(${translateX}vw, ${translateY}vh) scale(${scale})`,
     opacity: String(opacity),
   };
 });
 
 const showTopBar = computed(() => heroScrollProgress.value > 0.85);
+
+// 触底大循环：滚过最后一轨时平滑回弹到顶部
+watch(scrollTop, (val) => {
+  if (!scrollContainer.value || !windowHeight.value) return;
+  const maxScroll = scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
+  if (maxScroll <= 0) return;
+  // 滚到 95% 以上时触发回弹
+  if (val >= maxScroll * 0.95) {
+    scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
 
 // 琴弦流光位置
 const kineticScrollHeight = computed(() => {
@@ -185,6 +197,9 @@ onBeforeUnmount(() => { leaving.value = true; });
           <MiniChangelog />
         </div>
       </section>
+
+      <!-- 触底循环触发占位区 -->
+      <section class="snap-section snap-section--loop-trigger"></section>
     </div>
 
     <!-- 轨道指示器 -->
