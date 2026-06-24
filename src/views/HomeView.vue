@@ -10,13 +10,10 @@ import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
 import MiniChangelog from '../components/home/MiniChangelog.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
-import TrackIndicator from '../components/home/TrackIndicator.vue';
-import KaomojiPop from '../components/home/KaomojiPop.vue';
 import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
-import { TRACKS } from '../data/tracks';
 
 const router = useRouter();
 const store = useAppStore();
@@ -207,7 +204,6 @@ onBeforeUnmount(() => {});
       :scroll-direction="scrollDirection"
       @navigate="scrollToTrack"
     />
-    <KaomojiPop :kaomoji="TRACKS[Math.min(currentTrackIndex, 4)]?.kaomoji ?? ''" :trigger="currentTrackIndex" />
 
     <SplashScreen v-if="splashEnabled" :visible="showSplash" :title="store.config?.siteTitle ?? ''" @complete="handleComplete" />
   </div>
