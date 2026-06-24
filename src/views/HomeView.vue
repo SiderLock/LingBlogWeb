@@ -79,6 +79,42 @@ const flyingTitleStyle = computed(() => {
   };
 });
 
+// 飞行毛玻璃底座：跟随标题缩放+位移，最终变成顶栏的胶囊底
+const flyingBgStyle = computed(() => {
+  const p = heroScrollProgress.value;
+  const ease = p < 0.5
+    ? 8 * p * p * p * p
+    : 1 - Math.pow(-2 * p + 2, 4) / 2;
+
+  // 透明度：一开始不可见，从 15% 开始渐显，到 50% 完全显示，然后跟标题一起渐隐
+  let bgOpacity = 0;
+  if (p > 0.15 && p <= 0.5) {
+    bgOpacity = (p - 0.15) / 0.35;
+  } else if (p > 0.5) {
+    bgOpacity = Math.max(0, 1 - (p - 0.5) / 0.35);
+  }
+
+  // 宽度：从宽大渐缩到顶栏胶囊宽度
+  const width = 600 - ease * 400; // 600px → ~200px
+
+  // 圆角：从大方角渐缩到胶囊圆角
+  const radius = 36 - ease * 16; // 36px → ~20px
+
+  // 高度：从高渐缩到顶栏高度
+  const height = 80 - ease * 36; // 80px → ~44px
+
+  // 垂直偏移：跟标题一起向上飞
+  const translateY = -ease * 45;
+
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    borderRadius: `${radius}px`,
+    transform: `translate(-50%, -50%) translate(0, ${translateY}vh)`,
+    opacity: String(bgOpacity),
+  };
+});
+
 // 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
 const showTopBar = computed(() => heroScrollProgress.value > 0.5);
 
@@ -158,7 +194,9 @@ onBeforeUnmount(() => {});
       <SiteTopBar v-show="showTopBar" class="global-topbar" />
     </Transition>
 
+    <!-- 飞行标题 + 毛玻璃底座 -->
     <div v-if="heroTitle" class="flying-hero-title" :style="flyingTitleStyle">
+      <div class="flying-hero-bg" :style="flyingBgStyle"></div>
       <h1 class="hero-text">{{ heroTitle }}</h1>
     </div>
 
@@ -293,7 +331,26 @@ onBeforeUnmount(() => {});
   z-index: 110;
   pointer-events: none;
   will-change: transform, opacity, letter-spacing;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
+/* 飞行毛玻璃底座：跟随标题飞到顶栏位置变成胶囊底 */
+.flying-hero-bg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 12, 20, 0.4);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+  pointer-events: none;
+  will-change: transform, opacity, width, height, border-radius;
+}
+
 .hero-text {
   font-size: clamp(3rem, 6vw, 5rem);
   font-weight: 900;
@@ -301,8 +358,9 @@ onBeforeUnmount(() => {});
   margin: 0;
   letter-spacing: 0.1em;
   text-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(255, 180, 50, 0.3);
-  /* 随飞行进度同步过渡字间距 */
   transition: letter-spacing 0.1s linear;
+  position: relative;
+  z-index: 1;
 }
 
 /* ===== 核心滚动流 ===== */
