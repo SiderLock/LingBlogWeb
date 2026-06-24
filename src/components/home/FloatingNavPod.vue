@@ -16,33 +16,28 @@ const arrivalMessage = ref('');
 const arrivalVisible = ref(false);
 
 // 颜文字状态机
-const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling'>('sleeping');
+const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling' | 'wobble'>('sleeping');
 
 // 默认折叠态颜文字（待机/睡觉）
-const sleepingKaomojis = ['( -_ -)', '(￣o￣) . z Z', '( - ω -)', '(∪｡∪)｡｡｡'];
+const sleepingKaomojis = ['( -_ -)', '(￣o￣) . z Z', '( - ω -)', '(∪｡∪)｡｡｡', '(｡-ω) zzZ'];
 const sleepingKaomoji = computed(() => sleepingKaomojis[props.currentTrack % sleepingKaomojis.length]);
 
 // 激活态颜文字（当前轨道专属）
 const trackKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(｡･ω･｡)');
 
 // 悬浮态颜文字
-const awakeKaomoji = '( ⊙_⊙ )';
+const awakeKaomojis = ['( ⊙_⊙ )', '( ✧ω✧ )', '( ◕‿◕ )', '( °▽° )'];
+const awakeKaomoji = computed(() => awakeKaomojis[Math.floor(Math.random() * awakeKaomojis.length)]);
 
 // 穿梭感颜文字
-const fallingKaomoji = '( >д<)';
-const rocketKaomoji = '( 🚀ω🚀)';
+const fallingKaomojis = ['( >д<)', '( > _ < )', '( ≧Д≦ )', '( ;;ω;; )'];
+const rocketKaomojis = ['( 🚀ω🚀 )', '( ≧∇≦ )ノ', '( ＾ω＾ )ノ', '( ★ω★ )'];
 
 // 当前显示的颜文字
-const displayKaomoji = computed(() => {
-  switch (kaomojiState.value) {
-    case 'sleeping': return sleepingKaomoji.value;
-    case 'awake': return awakeKaomoji;
-    case 'thrilled': return trackKaomoji.value;
-    case 'rocket': return rocketKaomoji;
-    case 'falling': return fallingKaomoji;
-    default: return sleepingKaomoji.value;
-  }
-});
+const displayKaomoji = ref(sleepingKaomojis[0]);
+
+// 点击反应颜文字
+const clickKaomojis = ['( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )', '( °□° )'];
 
 // 轨道序号显示
 const trackLabel = computed(() => {
@@ -54,13 +49,27 @@ const trackLabel = computed(() => {
 function onMouseEnter() {
   isHovering.value = true;
   kaomojiState.value = 'awake';
+  displayKaomoji.value = awakeKaomoji.value;
 }
 
 function onMouseLeave() {
   isHovering.value = false;
   if (!props.isScrolling) {
     kaomojiState.value = 'sleeping';
+    displayKaomoji.value = sleepingKaomoji.value;
   }
+}
+
+// 点击胶囊反应
+function onCapsuleClick() {
+  kaomojiState.value = 'wobble';
+  displayKaomoji.value = clickKaomojis[Math.floor(Math.random() * clickKaomojis.length)];
+  setTimeout(() => {
+    if (!isHovering.value && !props.isScrolling) {
+      kaomojiState.value = 'sleeping';
+      displayKaomoji.value = sleepingKaomoji.value;
+    }
+  }, 600);
 }
 
 // 点击跳转
@@ -70,13 +79,19 @@ function navigateToTrack(index: number) {
   // 颜文字推背感
   if (index > props.currentTrack) {
     kaomojiState.value = 'falling';
+    displayKaomoji.value = fallingKaomojis[Math.floor(Math.random() * fallingKaomojis.length)];
   } else if (index < props.currentTrack) {
     kaomojiState.value = 'rocket';
+    displayKaomoji.value = rocketKaomojis[Math.floor(Math.random() * rocketKaomojis.length)];
+  } else {
+    kaomojiState.value = 'thrilled';
+    displayKaomoji.value = trackKaomoji.value;
   }
 
   // 到达终点后恢复
   setTimeout(() => {
     kaomojiState.value = 'thrilled';
+    displayKaomoji.value = trackKaomoji.value;
     showArrivalMessage(index);
   }, 600);
 }
@@ -84,7 +99,7 @@ function navigateToTrack(index: number) {
 // 到达气泡
 function showArrivalMessage(trackIndex: number) {
   const title = TRACKS[trackIndex]?.title ?? '未知';
-  arrivalMessage.value = `已抵达${title}区域`;
+  arrivalMessage.value = `已抵达 ${title}`;
   arrivalVisible.value = true;
   setTimeout(() => { arrivalVisible.value = false; }, 2000);
 }
@@ -92,13 +107,20 @@ function showArrivalMessage(trackIndex: number) {
 // 监听滚动方向变化
 watch(() => props.scrollDirection, (dir) => {
   if (props.isScrolling) {
-    kaomojiState.value = dir === 'down' ? 'falling' : 'rocket';
+    if (dir === 'down') {
+      kaomojiState.value = 'falling';
+      displayKaomoji.value = fallingKaomojis[Math.floor(Math.random() * fallingKaomojis.length)];
+    } else {
+      kaomojiState.value = 'rocket';
+      displayKaomoji.value = rocketKaomojis[Math.floor(Math.random() * rocketKaomojis.length)];
+    }
   }
 });
 
 watch(() => props.isScrolling, (scrolling) => {
   if (!scrolling && !isHovering.value) {
     kaomojiState.value = 'sleeping';
+    displayKaomoji.value = sleepingKaomoji.value;
   }
 });
 </script>
@@ -118,7 +140,7 @@ watch(() => props.isScrolling, (scrolling) => {
     </Transition>
 
     <!-- 折叠态：轨道序号 + 颜文字 -->
-    <div class="nav-pod__collapsed">
+    <div class="nav-pod__collapsed" @click="onCapsuleClick">
       <span class="nav-pod__track-num">{{ trackLabel }}</span>
       <span class="nav-pod__kaomoji" :class="`nav-pod__kaomoji--${kaomojiState}`">
         {{ displayKaomoji }}
@@ -136,7 +158,7 @@ watch(() => props.isScrolling, (scrolling) => {
           :style="{ animationDelay: `${index * 50}ms` }"
           @click="navigateToTrack(index)"
         >
-          <span class="nav-pod__item-icon">{{ ['⌂', '👤', '✍', '🔗', '📅'][index] }}</span>
+          <span class="nav-pod__item-num">{{ String(index + 1).padStart(2, '0') }}</span>
           <span class="nav-pod__item-title">{{ track.title }}</span>
         </button>
       </div>
@@ -181,7 +203,7 @@ watch(() => props.isScrolling, (scrolling) => {
 }
 
 .nav-pod__track-num {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
   font-size: 13px;
   font-weight: 600;
   color: rgba(255, 215, 150, 0.7);
@@ -246,6 +268,20 @@ watch(() => props.isScrolling, (scrolling) => {
   100% { transform: translateY(-4px); }
 }
 
+/* 点击晃动态 */
+.nav-pod__kaomoji--wobble {
+  color: rgba(255, 180, 50, 0.95);
+  animation: kaomoji-wobble 0.5s var(--ease-jelly);
+}
+
+@keyframes kaomoji-wobble {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-10deg) scale(1.1); }
+  50% { transform: rotate(10deg) scale(1.15); }
+  75% { transform: rotate(-5deg) scale(1.05); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
 /* ===== 展开态菜单 ===== */
 .nav-pod__menu {
   display: flex;
@@ -306,10 +342,14 @@ watch(() => props.isScrolling, (scrolling) => {
   background: rgba(255, 180, 50, 0.15);
 }
 
-.nav-pod__item-icon {
-  font-size: 16px;
-  width: 20px;
+.nav-pod__item-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  width: 24px;
   text-align: center;
+  color: rgba(255, 215, 150, 0.5);
+  flex-shrink: 0;
 }
 
 .nav-pod__item-title {
