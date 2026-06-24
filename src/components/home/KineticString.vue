@@ -89,6 +89,12 @@ onUnmounted(() => {
       <div class="kinetic-string__glow-aura"></div>
     </div>
 
+    <!-- 琴弦振动光效（固定在中心，向两端递减） -->
+    <div class="kinetic-string__vibration">
+      <div class="kinetic-string__vibration-core"></div>
+      <div class="kinetic-string__vibration-aura"></div>
+    </div>
+
     <!-- 中枢磁吸锚点（固定在屏幕正中央） -->
     <div
       class="kinetic-string__hub"
@@ -157,6 +163,65 @@ onUnmounted(() => {
   filter: blur(4px);
 }
 
+/* 琴弦振动光效（固定在中心，向两端递减） */
+.kinetic-string__vibration {
+  position: absolute;
+  left: -20px;
+  top: 0;
+  width: 40px;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.kinetic-string__vibration-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 60%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 200, 80, 0.1) 15%,
+    rgba(255, 255, 255, 0.6) 45%,
+    rgba(255, 255, 255, 0.9) 50%,
+    rgba(255, 255, 255, 0.6) 55%,
+    rgba(255, 200, 80, 0.1) 85%,
+    transparent 100%
+  );
+  border-radius: 2px;
+  animation: string-vibrate 0.15s ease-in-out infinite alternate;
+}
+
+.kinetic-string__vibration-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 70%;
+  background: radial-gradient(
+    ellipse 20px 50% at center,
+    rgba(255, 180, 50, 0.15) 0%,
+    rgba(255, 180, 50, 0.05) 40%,
+    transparent 70%
+  );
+  filter: blur(8px);
+  animation: string-vibrate-aura 0.2s ease-in-out infinite alternate;
+}
+
+@keyframes string-vibrate {
+  0% { transform: translate(-50%, -50%) translateX(-0.5px); }
+  100% { transform: translate(-50%, -50%) translateX(0.5px); }
+}
+
+@keyframes string-vibrate-aura {
+  0% { transform: translate(-50%, -50%) translateX(-1px) scaleY(0.98); }
+  100% { transform: translate(-50%, -50%) translateX(1px) scaleY(1.02); }
+}
+
 /* ===== 中枢磁吸锚点 ===== */
 .kinetic-string__hub {
   position: absolute;
@@ -193,7 +258,7 @@ onUnmounted(() => {
 /* 蜕变文字 */
 .hub__text {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.3);
   text-transform: uppercase;
