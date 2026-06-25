@@ -723,6 +723,15 @@ app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) =>
 }));
 
 // ===== Steam 实时状态代理 =====
+import { ProxyAgent, setGlobalDispatcher } from 'undici';
+
+// 本地开发环境可能需要代理访问 Steam API
+const STEAM_PROXY = process.env.STEAM_PROXY ?? process.env.HTTPS_PROXY ?? process.env.https_proxy ?? '';
+if (STEAM_PROXY) {
+  setGlobalDispatcher(new ProxyAgent(STEAM_PROXY));
+  console.log(`[Steam] 使用代理: ${STEAM_PROXY}`);
+}
+
 let steamCache = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
 
@@ -757,7 +766,10 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
 
     // personastate: 0=Offline, 1=Online, 2=Busy, 3=Away, 4=Snooze, 5/6=Trade/Play
     const isOnline = player.personastate > 0;
-    const isPlaying = !!player.gameextrainfo;
+    const gameName = player.gameextrainfo || '';
+    // FlowTrak 系列（含 Demo）不展示为游玩中，降级为在线
+    const isHiddenGame = gameName.toLowerCase().includes('flowtrak');
+    const isPlaying = !!gameName && !isHiddenGame;
 
     let data;
     if (isPlaying) {
