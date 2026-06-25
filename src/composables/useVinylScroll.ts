@@ -5,6 +5,7 @@ import { TRACKS } from '../data/tracks';
 export function useVinylScroll() {
   const scrollContainer = ref<HTMLElement | null>(null);
   const currentTrackIndex = ref(0);
+  let isRestoring = false;
 
   const { y } = useScroll(scrollContainer);
   const { height: windowHeight } = useWindowSize();
@@ -23,13 +24,19 @@ export function useVinylScroll() {
     currentTrackIndex.value = Math.round(newY / windowHeight.value);
   });
 
-  // 轨道变化时同步 URL hash
+  // 轨道变化时同步 URL hash（debounce 避免频繁写入）
+  let hashTimer: number | undefined;
   watch(currentTrackIndex, (idx) => {
+    if (isRestoring) return;
     const clamped = Math.min(Math.max(idx, 0), TRACKS.length - 1);
     const slug = TRACKS[clamped]?.slug;
-    if (slug && window.location.hash !== `#${slug}`) {
-      history.replaceState(null, '', `#${slug}`);
-    }
+    if (!slug) return;
+    if (hashTimer) clearTimeout(hashTimer);
+    hashTimer = window.setTimeout(() => {
+      if (window.location.hash !== `#${slug}`) {
+        window.location.replace(`#${slug}`);
+      }
+    }, 150);
   });
 
   // 初始化：从 URL hash 恢复轨道
@@ -37,8 +44,10 @@ export function useVinylScroll() {
     const hash = window.location.hash.replace('#', '');
     const idx = TRACKS.findIndex(t => t.slug === hash);
     if (idx >= 0 && scrollContainer.value && windowHeight.value) {
+      isRestoring = true;
       scrollContainer.value.scrollTo({ top: idx * windowHeight.value, behavior: 'instant' as ScrollBehavior });
       currentTrackIndex.value = idx;
+      requestAnimationFrame(() => { isRestoring = false; });
     }
   }
 
