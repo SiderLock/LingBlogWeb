@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
-
-const router = useRouter();
 
 interface TimelineEntry {
   id: string;
@@ -31,17 +28,6 @@ onMounted(async () => {
     changelogs.value = [{ date: '——', text: '加载失败' }];
   }
 });
-
-function launchTimeline() {
-  if (!document.startViewTransition) {
-    router.push('/timeline');
-    return;
-  }
-  document.startViewTransition(async () => {
-    router.push('/timeline');
-    await router.isReady();
-  });
-}
 </script>
 
 <template>
@@ -75,11 +61,6 @@ function launchTimeline() {
         <span class="log-entry__text">{{ log.text }}</span>
       </div>
     </div>
-
-    <!-- 启动时光机按钮 -->
-    <button class="mini-changelog__btn" @click="launchTimeline">
-      启动时光机
-    </button>
   </div>
 </template>
 
@@ -211,30 +192,6 @@ function launchTimeline() {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.7);
   line-height: 1.5;
-}
-
-/* 启动时光机按钮 */
-.mini-changelog__btn {
-  margin-top: 20px;
-  padding: 10px 24px;
-  background: rgba(245, 158, 66, 0.15);
-  border: 1px solid rgba(245, 158, 66, 0.3);
-  border-radius: 8px;
-  color: rgba(255, 180, 50, 0.9);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s var(--ease-jelly);
-}
-
-.mini-changelog__btn:hover {
-  background: rgba(245, 158, 66, 0.25);
-  border-color: rgba(245, 158, 66, 0.5);
-  transform: scale(1.02);
-}
-
-.mini-changelog__btn:active {
-  transform: scale(0.98);
 }
 
 /* View Transitions API 全局样式 */

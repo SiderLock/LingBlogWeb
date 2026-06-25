@@ -9,6 +9,7 @@ import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
 import MiniChangelog from '../components/home/MiniChangelog.vue';
+import GithubHeatmap from '../components/home/GithubHeatmap.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
@@ -164,6 +165,18 @@ watch(scrollTop, (val) => {
 function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
 function handleComplete() { showSplash.value = false; markSplashSeen(); }
 
+// View Transitions API 导航
+function navigateWithTransition(path: string) {
+  if (!document.startViewTransition) {
+    router.push(path);
+    return;
+  }
+  document.startViewTransition(async () => {
+    router.push(path);
+    await router.isReady();
+  });
+}
+
 onMounted(() => {
   setPageMeta({
     title: store.config?.siteTitle || '翎巡の避风港',
@@ -246,10 +259,29 @@ onBeforeUnmount(() => {});
         </div>
       </section>
 
-      <!-- 轨道 4: 编年史 -->
-      <section class="snap-section">
-        <div class="changelog-wrapper" :class="{ 'is-active': currentTrackIndex === 4 }">
-          <MiniChangelog />
+      <!-- 轨道 4: 编年史中控台 (Bento Matrix) -->
+      <section class="snap-section history-section">
+        <div class="giant-bg-watermark" aria-hidden="true">CHRONICLE_</div>
+
+        <div class="bento-matrix" :class="{ 'is-active': currentTrackIndex === 4 }">
+          <!-- 左侧大卡：微缩日志终端 -->
+          <div class="bento-card bento-terminal">
+            <MiniChangelog />
+          </div>
+
+          <!-- 右上方：活跃度雷达 -->
+          <div class="bento-card bento-radar">
+            <GithubHeatmap />
+          </div>
+
+          <!-- 右下方：时光机跃迁引擎 -->
+          <div class="bento-card bento-portal" @click="navigateWithTransition('/timeline')">
+            <div class="portal-content">
+              <h3>启动时光机</h3>
+              <p>进入完整编年史</p>
+            </div>
+            <div class="portal-arrow">➔</div>
+          </div>
         </div>
       </section>
 
@@ -420,6 +452,185 @@ onBeforeUnmount(() => {});
 .changelog-wrapper.is-active {
   opacity: 1;
   transform: translateY(0) scale(1);
+}
+
+/* ===== 编年史 Bento Matrix ===== */
+.history-section {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 巨型视差水印 */
+.giant-bg-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 15vw;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.025);
+  pointer-events: none;
+  white-space: nowrap;
+  user-select: none;
+  z-index: 0;
+}
+
+/* 便当盒排版 */
+.bento-matrix {
+  position: relative;
+  z-index: 10;
+  width: 90%;
+  max-width: 1000px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 20px;
+  opacity: 0;
+  transform: translateY(60px) scale(0.95);
+  transition: all 0.8s var(--ease-jelly);
+}
+
+.bento-matrix.is-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* 基础卡片样式 */
+.bento-card {
+  background: rgba(20, 15, 25, 0.4);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  transition: all 0.4s var(--ease-jelly);
+}
+
+.bento-card:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* 左侧大卡：纵跨两行 */
+.bento-terminal {
+  grid-row: 1 / 3;
+  grid-column: 1 / 2;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 右上方：活跃度雷达 */
+.bento-radar {
+  grid-row: 1 / 2;
+  grid-column: 2 / 3;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow: hidden;
+}
+
+/* 右下方：时光机跃迁引擎 */
+.bento-portal {
+  grid-row: 2 / 3;
+  grid-column: 2 / 3;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  background: linear-gradient(135deg, rgba(20, 15, 25, 0.4), rgba(245, 158, 66, 0.08));
+  position: relative;
+  overflow: hidden;
+}
+
+.bento-portal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 80% 80%, rgba(245, 158, 66, 0.15), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.bento-portal:hover {
+  border-color: rgba(245, 158, 66, 0.4);
+  transform: scale(1.02);
+  box-shadow: 0 15px 40px rgba(245, 158, 66, 0.15);
+}
+
+.bento-portal:hover::before {
+  opacity: 1;
+}
+
+.bento-portal:active {
+  transform: scale(0.98);
+}
+
+.portal-content {
+  position: relative;
+  z-index: 1;
+}
+
+.portal-content h3 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0 0 8px;
+}
+
+.portal-content p {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+.portal-arrow {
+  font-size: 2.5rem;
+  color: rgba(245, 158, 66, 0.6);
+  transition: all 0.4s var(--ease-jelly);
+  position: relative;
+  z-index: 1;
+}
+
+.bento-portal:hover .portal-arrow {
+  color: rgba(245, 158, 66, 1);
+  transform: translateX(8px);
+  text-shadow: 0 0 20px rgba(245, 158, 66, 0.5);
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+  .bento-matrix {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    width: 95%;
+    gap: 16px;
+  }
+
+  .bento-terminal {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .bento-radar {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .bento-portal {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .giant-bg-watermark {
+    font-size: 20vw;
+  }
+
+  .portal-content h3 {
+    font-size: 1.1rem;
+  }
 }
 
 .dummy-loop-section {

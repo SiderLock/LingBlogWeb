@@ -14,7 +14,7 @@
 - **卡片光泽扫过**：悬停卡片时光泽从左扫到右，与鼠标跟随光晕叠加。
 - **流体字号**：使用 `clamp()` 实现 375px-1920px 范围内字号平滑缩放。
 - **博客系统**：详情页渲染 Markdown 正文，代码块增强（行号、复制按钮）。
-- **网站编年史**：Timeline 数据独立存储在 `data/timeline.json`，内容直接嵌入首页轨道。
+- **Git-Branch 编年史**：时间线采用 Git 风格可视化，自动生成 commit hash、智能分支标签（hotfix/refactor/design/main），按年份分组展示，配合 GitHub 贡献热力图。
 - **管理后台**：提供主页配置、个人资料、友链与博客的文件式 CRUD 操作。
 - **实时时钟**：顶栏显示联网获取的北京时间。
 
@@ -56,11 +56,13 @@ npm run preview      # 查看生产构建预览
     - `home/VinylDisc.vue`：黑胶唱片背景组件
     - `home/TrackIndicator.vue`：轨道指示器（进度点 + 颜文字）
     - `home/KaomojiPop.vue`：颜文字弹出动画组件
+    - `home/GithubHeatmap.vue`：GitHub 贡献热力图（实时同步）
   - `composables/`：Vue 组合式函数。
     - `useVinylScroll.ts`：滚轮劫持 + 触摸手势 + 轨道切换
   - `data/`：静态配置数据。
     - `tracks.ts`：5 轨道配置（标题、颜文字、颜色）
   - `views/`：Home / Blog 详情 / Admin 登录与控制台页面。
+    - `TimelineView.vue`：Git-Branch 风格编年史（commit hash + 分支标签 + 年份分组）
   - `stores/`：Pinia 状态（全局数据、认证 Token）。
   - `services/`：REST API 封装与时间工具。
   - `styles/`：全局主题与动效样式（design-tokens.css、scroll-reveal.css）。
@@ -101,6 +103,38 @@ npm run preview      # 查看生产构建预览
 **无限循环**：底部追加克隆 Hero 轨道，触底时 `scrollTo({ top: 0 })` 平滑回弹，唱片反向高速旋转。
 
 **顶栏 + 标题飞行**：离开轨道 0 时，Hero 标题从屏幕中心 FLIP 飞行到顶栏位置并缩小，顶栏淡入；回滚时反向飞回。
+
+## 🌳 Git-Branch 编年史
+
+时间线页面采用 Git 风格可视化设计，将网站发展历程呈现为代码提交历史：
+
+**核心特性**：
+- **Commit Hash**：基于标题和日期生成伪随机 6 位哈希（同数据永远同 hash）
+- **智能分支标签**：根据标题和描述自动分类
+  - `hotfix`（红色）：包含"修复"、"bug"、"解决"
+  - `refactor`（黄色）：包含"重构"、"优化"、"重做"
+  - `design`（紫色）：包含"设计"、"ui"、"视觉"
+  - `main`（绿色）：默认分支（新功能）
+- **年份分组**：按年份倒序排列，每年独立展示
+- **GitHub 热力图**：实时同步 GitHub 贡献数据（ghchart.rshah.org）
+
+**视觉设计**：
+- 左侧轴线 + 彩色节点（悬停缩放 + 发光）
+- 右侧毛玻璃卡片（悬停右移 + 日照金山光影）
+- JetBrains Mono 等宽字体（终端/极客风格）
+- 移动端自适应（隐藏轴线，优化间距）
+
+**数据结构**（`data/timeline.json`）：
+```json
+{
+  "id": "41",
+  "date": "2026-06-24",
+  "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
+  "description": "...",
+  "type": "feature",
+  "icon": "git-branch"
+}
+```
 
 ## 🧭 后续可拓展建议
 
