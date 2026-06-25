@@ -232,12 +232,9 @@ onBeforeUnmount(() => {});
       </section>
 
       <!-- 轨道 1: 个人信息 -->
-      <section class="snap-section">
-        <div class="track-watermark" aria-hidden="true">PRO__FILE</div>
-        <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 1 }">
-          <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
-          <ProfileBanner v-else :profile="store.profile" />
-        </div>
+      <section class="snap-section snap-section--profile">
+        <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
+        <ProfileBanner v-else :profile="store.profile" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
@@ -428,6 +425,12 @@ onBeforeUnmount(() => {});
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+/* 轨道 1 个人信息：全宽内容，去掉水印 */
+.snap-section--profile {
+  padding: 0 8%;
+  overflow: hidden;
 }
 
 /* ===== 高级玻璃卡片容器 ===== */

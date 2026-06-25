@@ -1,8 +1,16 @@
 {
   "displayName": "翎巡（FlyWill）",
-  "title": "一只大三老油条！Ciallo～(∠・ω< )⌒★",
-  "bio": "这个入很懒，还没想好自己的Brief",
+  "title": "FlyWill",
+  "email": "ruiaofly233@gmail.com",
+  "bio": "在代码与创意之间寻找平衡，用交互讲述故事。大三老油条，Ciallo～(∠・ω< )⌒★",
   "avatar": "https://avatars.githubusercontent.com/u/156282495?v=4&size=64",
+  "tags": [
+    { "title": "全栈开发", "subtitle": "Vue / Node / Python" },
+    { "title": "AI 探索者", "subtitle": "Graph-RAG / VLLM / Neo4j" },
+    { "title": "创意交互", "subtitle": "CSS Art / Motion / WebGL" },
+    { "title": "开源爱好者", "subtitle": "GitHub SiderLock" }
+  ],
+  "techStack": ["Vue", "TypeScript", "Node.js", "Python", "Docker", "Neo4j", "Graph-RAG", "FastAPI"],
   "contacts": [
     {
       "label": "GitHub",
