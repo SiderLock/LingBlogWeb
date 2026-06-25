@@ -43,11 +43,18 @@ export function useVinylScroll() {
   function restoreFromHash() {
     const hash = window.location.hash.replace('#', '');
     const idx = TRACKS.findIndex(t => t.slug === hash);
-    if (idx >= 0 && scrollContainer.value && windowHeight.value) {
+    if (idx >= 0 && scrollContainer.value) {
       isRestoring = true;
-      scrollContainer.value.scrollTo({ top: idx * windowHeight.value, behavior: 'instant' as ScrollBehavior });
-      currentTrackIndex.value = idx;
-      requestAnimationFrame(() => { isRestoring = false; });
+      const doScroll = () => {
+        if (!scrollContainer.value || !windowHeight.value) {
+          requestAnimationFrame(doScroll);
+          return;
+        }
+        scrollContainer.value.scrollTo({ top: idx * windowHeight.value, behavior: 'instant' as ScrollBehavior });
+        currentTrackIndex.value = idx;
+        requestAnimationFrame(() => { isRestoring = false; });
+      };
+      doScroll();
     }
   }
 
