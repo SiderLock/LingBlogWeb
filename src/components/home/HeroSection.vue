@@ -27,6 +27,14 @@ const currentSignature = computed(() => {
   return signatureList.value[currentSignatureIndex.value % signatureList.value.length];
 });
 
+// 跑马灯文本：用签名列表拼成一条磁带
+const marqueeText = computed(() => {
+  const list = signatureList.value.length > 0
+    ? signatureList.value
+    : ['保持热爱，奔赴山海'];
+  return list.join('  •  ') + '  •  ';
+});
+
 let signatureTicker: number | undefined;
 let signatureStartTimer: number | undefined;
 let animatedTitle = '';
@@ -212,11 +220,11 @@ function handleExplore() { emit('explore'); }
     <!-- Steam 实时状态监测舱 — 左下角绝对定位 -->
     <SteamBento class="hero__steam-bento" />
 
-    <!-- 底部无限滚动技术栈磁带（移出 hero 卡片，避免 overflow 裁切） -->
+    <!-- 底部无限滚动个性签名磁带 -->
     <div class="hero-marquee" aria-hidden="true">
       <div class="marquee-track">
-        <span>PYTHON • VUE3 • GRAPH-RAG • VLLM • DOCKER • NEO4J • FASTAPI • </span>
-        <span>PYTHON • VUE3 • GRAPH-RAG • VLLM • DOCKER • NEO4J • FASTAPI • </span>
+        <span>{{ marqueeText }}</span>
+        <span>{{ marqueeText }}</span>
       </div>
     </div>
   </div>
