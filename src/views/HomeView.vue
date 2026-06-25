@@ -418,6 +418,7 @@ onBeforeUnmount(() => {});
 .scroll-container::-webkit-scrollbar { display: none; }
 
 .snap-section {
+  position: relative;
   width: 100%;
   height: 100vh;
   scroll-snap-align: start;
