@@ -101,9 +101,9 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);        /* 滚动触发/通用过渡 */
 
   /* ============ 字体系统 ============ */
-  --font-family-title: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
-  --font-family-subtitle: 'Inter', 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
-  --font-family-body: 'Inter', 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-family-title: 'Inter', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-family-subtitle: 'Inter', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-family-body: 'Inter', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
   --font-family-ui: var(--font-family-subtitle);
   --font-family-base: var(--font-family-body);
   --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', 'Cascadia Code', monospace;

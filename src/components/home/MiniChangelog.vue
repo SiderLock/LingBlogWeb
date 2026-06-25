@@ -151,7 +151,7 @@ onMounted(async () => {
 .dot--green { background: #28c840; box-shadow: 0 0 6px rgba(40, 200, 64, 0.3); }
 
 .mini-changelog__path {
-  font-family: var(--font-family-mono), 'Noto Sans SC', sans-serif;
+  font-family: var(--font-family-mono), 'HarmonyOS Sans SC', sans-serif;
   font-size: 14px;
   color: rgba(255, 255, 255, 0.5);
   flex: 1;
@@ -249,7 +249,7 @@ onMounted(async () => {
   font-size: 15px;
   color: rgba(255, 255, 255, 0.72);
   line-height: 1.5;
-  font-family: var(--font-family-mono), 'Noto Sans SC', sans-serif;
+  font-family: var(--font-family-mono), 'HarmonyOS Sans SC', sans-serif;
 }
 
 /* 底部光标闪烁行 */
