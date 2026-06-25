@@ -75,6 +75,7 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/posts.json` | Blog post metadata array | No |
 | `data/timeline.json` | Timeline events | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
+| `data/steam.json` | Steam API key & Steam ID config | **Yes** |
 | `data/analytics/*.json` | Visitor analytics runtime data | **Yes** |
 | `content/*.md` | Blog post bodies | No |
 
@@ -87,8 +88,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - `ADMIN_TOKEN_TTL_MS` — login token TTL (default 8h)
 - `TRUST_PROXY` — set `true` behind reverse proxy
 - `ENABLE_GEO_LOOKUP` — set `true` for IP geolocation (off by default)
-- `STEAM_API_KEY` — Steam Web API key (optional, enables `/api/steam-status`)
-- `STEAM_ID` — Steam 64-bit ID to query (optional, paired with `STEAM_API_KEY`)
+- `STEAM_API_KEY` — Steam Web API key (fallback if `data/steam.json` absent)
+- `STEAM_ID` — Steam 64-bit ID to query (fallback if `data/steam.json` absent)
 
 ## Style conventions
 

@@ -15,6 +15,7 @@ dist-ssr
 
 # Local credentials
 data/admin.json
+data/steam.json
 
 # Runtime data
 data/analytics/*.json

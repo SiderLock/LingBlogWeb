@@ -30,6 +30,7 @@ const PROFILE_PATH = join(DATA_DIR, 'profile.json');
 const POSTS_PATH = join(DATA_DIR, 'posts.json');
 const ADMIN_PATH = join(DATA_DIR, 'admin.json');
 const TIMELINE_PATH = join(DATA_DIR, 'timeline.json');
+const STEAM_PATH = join(DATA_DIR, 'steam.json');
 const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:5173').replace(/\/$/, '');
 
 const TOKEN_TTL_MS = Number(process.env.ADMIN_TOKEN_TTL_MS ?? 1000 * 60 * 60 * 8);
@@ -269,6 +270,17 @@ async function readTimeline() {
     await writeJSONAtomic(TIMELINE_PATH, []);
   }
   return readJSON(TIMELINE_PATH);
+}
+
+async function readSteam() {
+  if (await pathExists(STEAM_PATH)) {
+    return readJSON(STEAM_PATH);
+  }
+  // 环境变量兜底
+  return {
+    apiKey: process.env.STEAM_API_KEY ?? '',
+    steamId: process.env.STEAM_ID ?? '',
+  };
 }
 
 async function readAdmin() {
@@ -711,14 +723,16 @@ app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) =>
 }));
 
 // ===== Steam 实时状态代理 =====
-const STEAM_API_KEY = process.env.STEAM_API_KEY ?? '';
-const STEAM_ID = process.env.STEAM_ID ?? '';
 let steamCache = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
 
 app.get('/api/steam-status', asyncHandler(async (_req, res) => {
+  const steamConfig = await readSteam();
+  const apiKey = steamConfig.apiKey;
+  const steamId = steamConfig.steamId;
+
   // 未配置 Steam 密钥时返回离线兜底
-  if (!STEAM_API_KEY || !STEAM_ID) {
+  if (!apiKey || !steamId) {
     return res.json({ status: 'offline', gameInfo: null, lastSeen: null });
   }
 
@@ -729,7 +743,7 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
   }
 
   try {
-    const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${STEAM_API_KEY}&steamids=${STEAM_ID}`;
+    const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`;
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`Steam API ${resp.status}`);
     const json = await resp.json();
