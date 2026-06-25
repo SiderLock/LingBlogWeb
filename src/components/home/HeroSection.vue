@@ -916,7 +916,7 @@ function handleExplore() { emit('explore'); }
 /* === 底部无限滚动技术栈磁带 === */
 .hero-marquee {
   position: absolute;
-  bottom: 0;
+  bottom: 1vh;
   left: 0;
   width: 100vw;
   overflow: hidden;
