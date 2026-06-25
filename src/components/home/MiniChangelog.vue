@@ -18,7 +18,7 @@ onMounted(async () => {
   try {
     const res = await fetch('/data/timeline.json');
     const data: TimelineEntry[] = await res.json();
-    changelogs.value = data.slice(0, 3).map(entry => {
+    changelogs.value = data.slice(0, 6).map(entry => {
       const d = new Date(entry.date);
       const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
       const text = entry.title.replace(/^v[\d.]+\s*-\s*/, '');
@@ -66,7 +66,6 @@ onMounted(async () => {
 
 <style scoped>
 .mini-changelog {
-  /* 终极毛玻璃参数 */
   background: rgba(10, 10, 10, 0.4);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
@@ -74,10 +73,12 @@ onMounted(async () => {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   border-radius: 16px;
   padding: 24px;
-  max-width: 520px;
   width: 100%;
+  height: 100%;
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 高光呼吸线 */
@@ -154,6 +155,8 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  flex: 1;
+  justify-content: center;
 }
 
 .log-entry {
