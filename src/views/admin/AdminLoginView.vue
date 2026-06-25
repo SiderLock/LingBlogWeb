@@ -20,7 +20,7 @@ const form = reactive({
 async function handleSubmit() {
   try {
     await authStore.login(form.username, form.password);
-    const redirect = (route.query.redirect as string) ?? '/admin';
+    const redirect = (route.query.redirect as string) ?? '/admin-guanli';
     router.replace(redirect);
   } catch (error) {
     // handled in store

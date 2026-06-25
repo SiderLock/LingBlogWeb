@@ -186,7 +186,7 @@ function handleExplore() { emit('explore'); }
       </div>
 
       <div class="hero__content">
-        <a href="/admin" class="hero__badge" title="进入管理后台">
+        <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
           <AppIcon name="sparkles" :size="16" />
           <span>欢迎来到</span>
         </a>

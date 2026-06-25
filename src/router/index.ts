@@ -21,19 +21,19 @@ const router = createRouter({
       component: () => import('../views/TimelineView.vue'),
     },
     {
-      path: '/admin/login',
+      path: '/admin-guanli/login',
       name: 'AdminLogin',
       component: () => import('../views/admin/AdminLoginView.vue'),
       meta: { layout: 'blank' },
     },
     {
-      path: '/admin',
+      path: '/admin-guanli',
       name: 'AdminDashboard',
       component: () => import('../views/admin/AdminDashboardView.vue'),
       meta: { requiresAuth: true },
     },
     {
-      path: '/admin/analytics',
+      path: '/admin-guanli/analytics',
       name: 'AdminAnalytics',
       component: () => import('../views/admin/AdminAnalyticsView.vue'),
       meta: { requiresAuth: true },
