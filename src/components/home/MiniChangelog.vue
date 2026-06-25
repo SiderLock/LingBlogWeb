@@ -9,7 +9,6 @@ interface TimelineEntry {
   type?: string;
 }
 
-// 从 timeline.json 读取最新 3 条（通过 fetch 动态加载）
 const changelogs = ref<{ date: string; text: string }[]>([
   { date: '加载中...', text: '' },
 ]);
@@ -35,6 +34,9 @@ onMounted(async () => {
     <!-- 高光呼吸线 -->
     <div class="mini-changelog__accent-line"></div>
 
+    <!-- 扫描线背景 -->
+    <div class="mini-changelog__scanline-bg"></div>
+
     <!-- Mac 终端控制台头部 -->
     <div class="mini-changelog__header">
       <div class="mini-changelog__dots">
@@ -55,11 +57,18 @@ onMounted(async () => {
         v-for="(log, i) in changelogs"
         :key="i"
         class="log-entry"
-        :style="{ animationDelay: `${(i + 1) * 80}ms` }"
+        :style="{ animationDelay: `${(i + 1) * 100}ms` }"
       >
+        <span class="log-entry__icon">$</span>
         <span class="log-entry__date">{{ log.date }}</span>
         <span class="log-entry__text">{{ log.text }}</span>
       </div>
+    </div>
+
+    <!-- 底部光标闪烁行 -->
+    <div class="mini-changelog__footer">
+      <span class="footer-prompt">>_</span>
+      <span class="footer-cursor"></span>
     </div>
   </div>
 </template>
@@ -72,7 +81,7 @@ onMounted(async () => {
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   border-radius: 16px;
-  padding: 24px;
+  padding: 28px;
   width: 100%;
   height: 100%;
   position: relative;
@@ -87,39 +96,63 @@ onMounted(async () => {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 80px;
+  width: 120px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 180, 50, 0.6), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 180, 50, 0.8), transparent);
+  animation: accent-breathe 3s ease-in-out infinite;
+}
+@keyframes accent-breathe {
+  0%, 100% { width: 80px; opacity: 0.6; }
+  50% { width: 160px; opacity: 1; }
+}
+
+/* 扫描线背景 */
+.mini-changelog__scanline-bg {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 3px,
+    rgba(255, 255, 255, 0.015) 3px,
+    rgba(255, 255, 255, 0.015) 4px
+  );
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* Mac 终端控制台头部 */
 .mini-changelog__header {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-bottom: 16px;
-  margin-bottom: 16px;
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .mini-changelog__dots {
   display: flex;
-  gap: 6px;
+  gap: 7px;
 }
 
 .dot {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
+  transition: transform 0.3s ease;
 }
+.dot:hover { transform: scale(1.2); }
 
-.dot--red { background: #ff5f57; }
-.dot--yellow { background: #febc2e; }
-.dot--green { background: #28c840; }
+.dot--red { background: #ff5f57; box-shadow: 0 0 6px rgba(255, 95, 87, 0.3); }
+.dot--yellow { background: #febc2e; box-shadow: 0 0 6px rgba(254, 188, 46, 0.3); }
+.dot--green { background: #28c840; box-shadow: 0 0 6px rgba(40, 200, 64, 0.3); }
 
 .mini-changelog__path {
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 13px;
+  font-size: 14px;
   color: rgba(255, 255, 255, 0.5);
   flex: 1;
 }
@@ -127,7 +160,7 @@ onMounted(async () => {
 .mini-changelog__live {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .live-dot {
@@ -144,34 +177,45 @@ onMounted(async () => {
 }
 
 .live-text {
-  font-size: 11px;
+  font-size: 12px;
   color: rgba(245, 158, 66, 0.8);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 /* 日志条目 */
 .mini-changelog__entries {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   flex: 1;
   justify-content: center;
+  padding: 8px 0;
 }
 
 .log-entry {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateX(-12px);
   animation: log-slide-in 0.5s var(--ease-jelly) forwards;
   transition: all 0.3s var(--ease-jelly);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.log-entry:hover {
+  background: rgba(255, 180, 50, 0.06);
+  transform: translateX(4px) !important;
 }
 
 /* 聚光灯效果：悬浮时其他条目变暗 */
 .mini-changelog__entries:hover .log-entry:not(:hover) {
-  opacity: 0.3 !important;
+  opacity: 0.25 !important;
   transform: scale(0.98);
   filter: blur(1px);
 }
@@ -179,22 +223,65 @@ onMounted(async () => {
 @keyframes log-slide-in {
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
   }
+}
+
+.log-entry__icon {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  color: rgba(92, 255, 92, 0.6);
+  font-weight: 700;
+  flex-shrink: 0;
+  padding-top: 1px;
 }
 
 .log-entry__date {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  color: rgba(255, 180, 50, 0.7);
+  font-size: 14px;
+  color: rgba(255, 180, 50, 0.75);
   white-space: nowrap;
-  padding-top: 1px;
+  font-weight: 500;
+  flex-shrink: 0;
 }
 
 .log-entry__text {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.72);
   line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* 底部光标闪烁行 */
+.mini-changelog__footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.footer-prompt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  color: rgba(92, 255, 92, 0.6);
+  font-weight: 700;
+}
+
+.footer-cursor {
+  width: 8px;
+  height: 16px;
+  background: rgba(92, 255, 92, 0.7);
+  animation: cursor-blink 1s step-end infinite;
+  border-radius: 1px;
+}
+
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
 /* View Transitions API 全局样式 */
