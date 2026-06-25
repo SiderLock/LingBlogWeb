@@ -47,13 +47,16 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - `src/components/home/VinylDisc.vue` — 唱片背景（fixed 定位，左侧边缘）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
 - `src/components/home/KaomojiPop.vue` — 颜文字弹出
+- `src/components/home/GithubHeatmap.vue` — GitHub 贡献热力图（实时同步）
+- `src/views/TimelineView.vue` — Git-Branch 编年史（commit hash + 分支标签 + 年份分组）
 
 ### Routing
 
 - `/` — 首页（5 轨道唱片）
 - `/blog/:slug` — 博客详情页（独立路由）
 - `/admin/*` — 管理后台（独立路由）
-- 博客列表和时间线不再有独立路由，内容直接嵌入首页轨道
+- `/timeline` — Git-Branch 编年史（独立路由）
+- 博客列表不再有独立路由，内容直接嵌入首页轨道
 
 ## Dark mode
 
@@ -84,6 +87,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - `ADMIN_TOKEN_TTL_MS` — login token TTL (default 8h)
 - `TRUST_PROXY` — set `true` behind reverse proxy
 - `ENABLE_GEO_LOOKUP` — set `true` for IP geolocation (off by default)
+- `STEAM_API_KEY` — Steam Web API key (optional, enables `/api/steam-status`)
+- `STEAM_ID` — Steam 64-bit ID to query (optional, paired with `STEAM_API_KEY`)
 
 ## Style conventions
 

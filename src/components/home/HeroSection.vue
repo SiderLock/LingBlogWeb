@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
+import SteamBento from './SteamBento.vue';
 
 interface Props {
   title: string;
@@ -158,62 +159,85 @@ function handleExplore() { emit('explore'); }
 </script>
 
 <template>
-  <section ref="heroRef" class="hero">
-    <!-- 背景装饰元素 -->
-    <div class="hero__background">
-      <div class="hero__glow hero__glow--1"></div>
-      <div class="hero__glow hero__glow--2"></div>
-      <div class="hero__glow hero__glow--3"></div>
-      <div class="hero__grid"></div>
-    </div>
-
-    <!-- 浮动装饰形状 -->
-    <div class="floating-elements">
-      <div class="floating-shape floating-shape--1"></div>
-      <div class="floating-shape floating-shape--2"></div>
-      <div class="floating-shape floating-shape--3"></div>
-      <div class="floating-shape floating-shape--4"></div>
-    </div>
-
-    <div class="hero__content">
-      <a href="/admin" class="hero__badge" title="进入管理后台">
-        <AppIcon name="sparkles" :size="16" />
-        <span>欢迎来到</span>
-      </a>
-
-      <h1 class="hero__welcome" data-flip-target>
-        <span class="hero__welcome-text">{{ props.title }}</span>
-        <span class="hero__welcome-cursor"></span>
-      </h1>
-      
-      <p class="hero__subtitle">{{ props.subtitle }}</p>
-      
-      <div v-if="signatureList.length > 0" class="hero__signature">
-        <span class="hero__signature-mark" aria-hidden="true">
-          <AppIcon name="feather" :size="22" :stroke-width="1.5" />
-        </span>
-        <span class="hero__signature-text">{{ currentSignature }}</span>
+  <div class="hero-wrapper">
+    <section ref="heroRef" class="hero">
+      <!-- 背景装饰元素 -->
+      <div class="hero__background">
+        <div class="hero__glow hero__glow--1"></div>
+        <div class="hero__glow hero__glow--2"></div>
+        <div class="hero__glow hero__glow--3"></div>
+        <div class="hero__grid"></div>
       </div>
-      
-      <Button
-        :label="buttonLabel"
-        class="hero__cta"
-        @click="handleExplore"
-      >
-        <template #icon>
-          <AppIcon name="chevron-down" :size="20" class="hero__cta-icon" />
-        </template>
-      </Button>
+
+      <!-- 浮动装饰形状 -->
+      <div class="floating-elements">
+        <div class="floating-shape floating-shape--1"></div>
+        <div class="floating-shape floating-shape--2"></div>
+        <div class="floating-shape floating-shape--3"></div>
+        <div class="floating-shape floating-shape--4"></div>
+      </div>
+
+      <div class="hero__content">
+        <a href="/admin" class="hero__badge" title="进入管理后台">
+          <AppIcon name="sparkles" :size="16" />
+          <span>欢迎来到</span>
+        </a>
+
+        <h1 class="hero__welcome" data-flip-target>
+          <span class="hero__welcome-text">{{ props.title }}</span>
+          <span class="hero__welcome-cursor"></span>
+        </h1>
+        
+        <p class="hero__subtitle">{{ props.subtitle }}</p>
+        
+        <div v-if="signatureList.length > 0" class="hero__signature">
+          <span class="hero__signature-mark" aria-hidden="true">
+            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
+          </span>
+          <span class="hero__signature-text">{{ currentSignature }}</span>
+        </div>
+        
+        <Button
+          :label="buttonLabel"
+          class="hero__cta"
+          @click="handleExplore"
+        >
+          <template #icon>
+            <AppIcon name="chevron-down" :size="20" class="hero__cta-icon" />
+          </template>
+        </Button>
+      </div>
+    </section>
+
+    <!-- Steam 实时状态监测舱 — 左下角绝对定位 -->
+    <SteamBento class="hero__steam-bento" />
+
+    <!-- 底部无限滚动技术栈磁带（移出 hero 卡片，避免 overflow 裁切） -->
+    <div class="hero-marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>PYTHON • VUE3 • GRAPH-RAG • VLLM • DOCKER • NEO4J • FASTAPI • </span>
+        <span>PYTHON • VUE3 • GRAPH-RAG • VLLM • DOCKER • NEO4J • FASTAPI • </span>
+      </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped>
+/* === Hero Wrapper：撑满 snap-section，跑马灯挂底部 === */
+.hero-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .hero {
   position: relative;
   margin: clamp(1rem, 3vh, 2rem) auto;
   max-width: min(1180px, calc(100vw - 48px));
-  max-height: 90vh;
+  max-height: 85vh;
   padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
   text-align: center;
   overflow: hidden;
@@ -400,7 +424,7 @@ function handleExplore() { emit('explore'); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1.15rem;
   width: 100%;
   max-width: 860px;
   padding-top: 0.5rem;
@@ -853,6 +877,86 @@ function handleExplore() { emit('explore'); }
   transform: translateY(3px);
 }
 
+/* Steam 状态监测舱 — 左下角绝对定位，脱离内容流 */
+.hero__steam-bento {
+  position: absolute;
+  bottom: 12vh;
+  left: 5vw;
+  z-index: 5;
+  opacity: 0;
+  animation: steam-bento-in 0.6s var(--ease-out-expo) 0.25s both;
+}
+
+@keyframes steam-bento-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 移动端：隐藏左下角 SteamBento，避免遮挡 */
+@media (max-width: 768px) {
+  .hero__steam-bento {
+    display: none;
+  }
+}
+
+/* === 底部无限滚动技术栈磁带 === */
+.hero-marquee {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  overflow: hidden;
+  transform: rotate(-2deg);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: scroll-left 30s linear infinite;
+}
+
+.marquee-track span {
+  font-size: 3rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 900;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+  padding-right: 2rem;
+  line-height: 1.2;
+}
+
+@keyframes scroll-left {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* 移动端跑马灯缩小 */
+@media (max-width: 768px) {
+  .hero-marquee {
+    bottom: 2vh;
+    transform: rotate(-2deg) scale(0.6);
+    transform-origin: left center;
+  }
+
+  .marquee-track span {
+    font-size: 2.5rem;
+  }
+}
+
+/* 深色模式描边增亮 */
+:global([data-theme="dark"] .marquee-track span) {
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.18);
+}
+
 @keyframes bounce-arrow {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(4px); }
@@ -890,6 +994,14 @@ function handleExplore() { emit('explore'); }
   .hero__content {
     gap: 1rem;
     padding-top: 0;
+  }
+
+  /* 移动端 SteamBento 回到内容流底部 */
+  .hero__steam-bento {
+    position: static;
+    bottom: auto;
+    left: auto;
+    margin: 0 auto;
   }
   
   .hero__welcome {

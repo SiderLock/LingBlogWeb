@@ -710,6 +710,85 @@ app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) =>
   res.json(result);
 }));
 
+// ===== Steam 实时状态代理 =====
+const STEAM_API_KEY = process.env.STEAM_API_KEY ?? '';
+const STEAM_ID = process.env.STEAM_ID ?? '';
+let steamCache = null; // { data, ts }
+const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
+
+app.get('/api/steam-status', asyncHandler(async (_req, res) => {
+  // 未配置 Steam 密钥时返回离线兜底
+  if (!STEAM_API_KEY || !STEAM_ID) {
+    return res.json({ status: 'offline', gameInfo: null, lastSeen: null });
+  }
+
+  // 命中缓存直接返回
+  const now = Date.now();
+  if (steamCache && now - steamCache.ts < STEAM_CACHE_TTL) {
+    return res.json(steamCache.data);
+  }
+
+  try {
+    const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${STEAM_API_KEY}&steamids=${STEAM_ID}`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Steam API ${resp.status}`);
+    const json = await resp.json();
+    const player = json?.response?.players?.[0];
+
+    if (!player) {
+      const data = { status: 'offline', gameInfo: null, lastSeen: null };
+      steamCache = { data, ts: now };
+      return res.json(data);
+    }
+
+    // personastate: 0=Offline, 1=Online, 2=Busy, 3=Away, 4=Snooze, 5/6=Trade/Play
+    const isOnline = player.personastate > 0;
+    const isPlaying = !!player.gameextrainfo;
+
+    let data;
+    if (isPlaying) {
+      // 正在玩游戏 — 尝试获取游戏封面
+      const gameId = player.gameid;
+      let capsuleUrl = '';
+      if (gameId) {
+        capsuleUrl = `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/capsule_616x353.jpg`;
+      }
+      data = {
+        status: 'playing',
+        gameInfo: {
+          name: player.gameextrainfo,
+          playtime: 0, // GetPlayerSummaries 不返回总时长，需额外接口
+          capsuleUrl,
+        },
+        lastSeen: null,
+      };
+    } else if (isOnline) {
+      data = {
+        status: 'online',
+        gameInfo: null,
+        lastSeen: null,
+      };
+    } else {
+      // 离线 — 计算 lastSeen
+      let lastSeen = null;
+      if (player.lastlogoff) {
+        const diff = Math.floor((now / 1000 - player.lastlogoff) / 60); // 分钟
+        if (diff < 60) lastSeen = `${diff} min ago`;
+        else if (diff < 1440) lastSeen = `${Math.floor(diff / 60)} hr ago`;
+        else lastSeen = `${Math.floor(diff / 1440)} days ago`;
+      }
+      data = { status: 'offline', gameInfo: null, lastSeen };
+    }
+
+    steamCache = { data, ts: now };
+    res.json(data);
+  } catch (error) {
+    console.error('[Steam] 状态获取失败:', error.message);
+    // 降级返回离线
+    res.json({ status: 'offline', gameInfo: null, lastSeen: null });
+  }
+}));
+
 app.use((error, _req, res, next) => {
   if (res.headersSent) {
     next(error);
