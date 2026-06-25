@@ -85,7 +85,7 @@ const statusLabel = computed(() => {
       <!-- 头部状态栏 -->
       <div class="bento-header">
         <div class="header-left">
-          <AppIcon name="gamepad-2" :size="16" class="steam-icon" />
+          <AppIcon :name="status === 'playing' ? 'gamepad-2' : status === 'online' ? 'wifi' : 'moon'" :size="16" class="steam-icon" />
           <span class="status-text">{{ statusLabel }}</span>
         </div>
         <div class="live-indicator"></div>
@@ -116,7 +116,7 @@ const statusLabel = computed(() => {
             <span class="game-meta-sub">随时可以来找我玩</span>
           </div>
           <div class="online-pulse">
-            <AppIcon name="wifi" :size="16" class="online-icon" />
+            <AppIcon name="activity" :size="16" class="online-icon" />
           </div>
         </template>
 
