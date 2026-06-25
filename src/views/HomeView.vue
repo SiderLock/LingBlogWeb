@@ -219,6 +219,7 @@ onBeforeUnmount(() => {});
     <div ref="scrollContainer" class="scroll-container">
       <!-- 轨道 0: Hero -->
       <section class="snap-section">
+        <div class="track-watermark" aria-hidden="true">WELCOME_</div>
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -230,6 +231,7 @@ onBeforeUnmount(() => {});
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section">
+        <div class="track-watermark" aria-hidden="true">PROFILE_</div>
         <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 1 }">
           <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
           <ProfileBanner v-else :profile="store.profile" />
@@ -238,6 +240,7 @@ onBeforeUnmount(() => {});
 
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
+        <div class="track-watermark" aria-hidden="true">BLOG_</div>
         <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 2 }">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <BlogPreviewPanel
@@ -250,6 +253,7 @@ onBeforeUnmount(() => {});
 
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
+        <div class="track-watermark" aria-hidden="true">FRIENDS_</div>
         <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 3 }">
           <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
           <HomeHighlights
@@ -261,7 +265,7 @@ onBeforeUnmount(() => {});
 
       <!-- 轨道 4: 编年史中控台 (Bento Matrix) -->
       <section class="snap-section history-section">
-        <div class="giant-bg-watermark" aria-hidden="true">CHRONICLE_</div>
+        <div class="track-watermark" aria-hidden="true">CHRONICLE_</div>
 
         <div class="bento-matrix" :class="{ 'is-active': currentTrackIndex === 4 }">
           <!-- 左侧大卡：微缩日志终端 -->
@@ -461,7 +465,7 @@ onBeforeUnmount(() => {});
 }
 
 /* 巨型视差水印 */
-.giant-bg-watermark {
+.track-watermark {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -624,7 +628,7 @@ onBeforeUnmount(() => {});
     grid-column: auto;
   }
 
-  .giant-bg-watermark {
+  .track-watermark {
     font-size: 20vw;
   }
 
