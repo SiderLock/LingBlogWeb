@@ -1,5 +1,13 @@
 [
   {
+    "id": "42",
+    "date": "2026-06-25",
+    "title": "v4.5.0 - 编年史 Bento Matrix + Steam 状态舱 + 全轨水印",
+    "description": "首页第5轨升级为便当盒三卡布局（终端日志 + GitHub热力图 + 时光机入口），新增 SteamBento 实时状态监测舱（三状态切换 + 扫描线 + 涟漪光环），后端新增 /api/steam-status 代理接口（data/steam.json 配置 + undici 代理），Hero 底部个性签名无限跑马灯，全轨道巨型水印背景填充，MiniChangelog 撑满父容器。",
+    "type": "feature",
+    "icon": "layout"
+  },
+  {
     "id": "41",
     "date": "2026-06-24",
     "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
