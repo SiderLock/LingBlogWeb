@@ -8,10 +8,17 @@ const themeColor = 'f59e42';
 const heatmapUrl = `https://ghchart.rshah.org/${themeColor}/${githubUsername}`;
 
 const isLoaded = ref(false);
+const githubUrl = `https://github.com/${githubUsername}`;
 </script>
 
 <template>
-  <div class="heatmap-glass-card">
+  <a 
+    :href="githubUrl" 
+    target="_blank" 
+    rel="noopener noreferrer"
+    class="heatmap-glass-card"
+    :title="`查看 ${githubUsername} 的 GitHub 主页`"
+  >
     <div class="heatmap-header">
       <div class="header-title">
         <AppIcon name="github" :size="20" />
@@ -31,9 +38,15 @@ const isLoaded = ref(false);
         class="heatmap-svg"
         @load="isLoaded = true"
         :style="{ opacity: isLoaded ? 1 : 0 }"
+        draggable="false"
       />
     </div>
-  </div>
+
+    <div class="heatmap-footer">
+      <span class="footer-text">点击查看完整主页</span>
+      <AppIcon name="external-link" :size="14" class="footer-icon" />
+    </div>
+  </a>
 </template>
 
 <style scoped>
@@ -116,5 +129,41 @@ const isLoaded = ref(false);
   transition: opacity 0.5s ease;
   /* 使用滤镜让 SVG 完美融入深色模式 */
   filter: drop-shadow(0 0 4px rgba(245, 158, 66, 0.2));
+}
+
+/* 底部跳转提示 */
+.heatmap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.footer-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.4);
+  transition: color 0.3s ease;
+}
+
+.footer-icon {
+  color: rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.heatmap-glass-card:hover .footer-text {
+  color: rgba(245, 158, 66, 0.8);
+}
+
+.heatmap-glass-card:hover .footer-icon {
+  color: rgba(245, 158, 66, 0.8);
+  transform: translate(2px, -2px);
+}
+
+.heatmap-glass-card:hover {
+  cursor: pointer;
 }
 </style>
