@@ -1,5 +1,6 @@
 import { ref, computed, watch } from 'vue';
 import { useScroll, useWindowSize } from '@vueuse/core';
+import { TRACKS } from '../data/tracks';
 
 export function useVinylScroll() {
   const scrollContainer = ref<HTMLElement | null>(null);
@@ -22,11 +23,31 @@ export function useVinylScroll() {
     currentTrackIndex.value = Math.round(newY / windowHeight.value);
   });
 
+  // 轨道变化时同步 URL hash
+  watch(currentTrackIndex, (idx) => {
+    const clamped = Math.min(Math.max(idx, 0), TRACKS.length - 1);
+    const slug = TRACKS[clamped]?.slug;
+    if (slug && window.location.hash !== `#${slug}`) {
+      history.replaceState(null, '', `#${slug}`);
+    }
+  });
+
+  // 初始化：从 URL hash 恢复轨道
+  function restoreFromHash() {
+    const hash = window.location.hash.replace('#', '');
+    const idx = TRACKS.findIndex(t => t.slug === hash);
+    if (idx >= 0 && scrollContainer.value && windowHeight.value) {
+      scrollContainer.value.scrollTo({ top: idx * windowHeight.value, behavior: 'instant' as ScrollBehavior });
+      currentTrackIndex.value = idx;
+    }
+  }
+
   return {
     scrollContainer,
     currentTrackIndex,
     scrollTop: y,
     windowHeight,
     scrollProgress,
+    restoreFromHash,
   };
 }

@@ -41,7 +41,7 @@ const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight } = useVinylScroll();
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash } = useVinylScroll();
 
 const heroScrollProgress = computed(() => {
   if (!windowHeight.value) return 0;
@@ -184,6 +184,8 @@ onMounted(() => {
     type: 'website',
   });
   store.bootstrap();
+  // 从 URL hash 恢复轨道
+  requestAnimationFrame(() => restoreFromHash());
 });
 
 onBeforeRouteLeave(() => {});
