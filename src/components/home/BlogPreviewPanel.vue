@@ -91,8 +91,10 @@ const stack = computed(() => props.posts.slice(1, 4));
   transition: transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
-.blog-featured:hover {
-  transform: scale(1.01);
+@media (hover: hover) and (pointer: fine) {
+  .blog-featured:hover {
+    transform: scale(1.01);
+  }
 }
 
 .blog-featured__overlay {
@@ -185,8 +187,10 @@ const stack = computed(() => props.posts.slice(1, 4));
   position: relative;
 }
 
-.blog-stack-item:hover {
-  transform: translateX(-8px);
+@media (hover: hover) and (pointer: fine) {
+  .blog-stack-item:hover {
+    transform: translateX(-8px);
+  }
 }
 
 .blog-stack-item__title {
@@ -264,21 +268,31 @@ const stack = computed(() => props.posts.slice(1, 4));
   transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
-.blog-view-all:hover {
-  border-color: rgba(245, 158, 66, 0.4);
-  color: var(--text-main);
-  transform: translateX(-4px);
+@media (hover: hover) and (pointer: fine) {
+  .blog-view-all:hover {
+    border-color: rgba(245, 158, 66, 0.4);
+    color: var(--text-main);
+    transform: translateX(-4px);
+  }
+
+  .blog-view-all:hover .blog-view-all__arrow {
+    color: rgba(245, 158, 66, 1);
+    transform: translateX(4px);
+  }
+}
+
+/* 移动端 active 态 */
+@media (hover: none) {
+  .blog-view-all:active {
+    transform: scale(0.97);
+    background: rgba(245, 158, 66, 0.1);
+  }
 }
 
 .blog-view-all__arrow {
   font-size: 1.1rem;
   color: rgba(245, 158, 66, 0.5);
   transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
-}
-
-.blog-view-all:hover .blog-view-all__arrow {
-  color: rgba(245, 158, 66, 1);
-  transform: translateX(4px);
 }
 
 /* ===== 移动端 ===== */

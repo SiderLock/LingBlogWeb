@@ -53,6 +53,8 @@ useAnimationObserver(scrollContainer);
 const { preloadSounds, play } = useSound();
 
 function handleBentoSpotlight(e: MouseEvent) {
+  // 移动端（无 hover 能力）直接跳过光标追踪，避免状态粘滞和性能损耗
+  if (!window.matchMedia('(hover: hover)').matches) return;
   const el = e.currentTarget as HTMLElement;
   onMouseMove(e, el);
   el.style.setProperty('--mouse-x', mouseX.value);
@@ -345,7 +347,8 @@ onBeforeUnmount(() => {});
 <style scoped>
 .home-layout {
   width: 100vw;
-  height: var(--vh-unit);
+  height: 100vh; /* 旧设备兜底 */
+  height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow: hidden;
   position: relative;
 }
@@ -468,7 +471,8 @@ onBeforeUnmount(() => {});
   right: 0;
   top: 0;
   width: 86%;
-  height: var(--vh-unit);
+  height: 100vh; /* 旧设备兜底 */
+  height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow-y: scroll;
   overflow-x: hidden;
   scroll-snap-type: y mandatory;
@@ -480,7 +484,8 @@ onBeforeUnmount(() => {});
 .snap-section {
   position: relative;
   width: 100%;
-  height: var(--vh-unit);
+  height: 100vh; /* 旧设备兜底 */
+  height: 100dvh; /* 现代移动端完美适配地址栏 */
   scroll-snap-align: start;
   display: flex;
   align-items: center;
@@ -580,9 +585,11 @@ onBeforeUnmount(() => {});
   transition: all 0.4s var(--ease-jelly);
 }
 
-.bento-card:hover {
-  border-color: var(--border-glass-hover);
-  box-shadow: var(--shadow-glass);
+@media (hover: hover) and (pointer: fine) {
+  .bento-card:hover {
+    border-color: var(--border-glass-hover);
+    box-shadow: var(--shadow-glass);
+  }
 }
 
 /* 左侧大卡：纵跨两行 */
@@ -625,14 +632,24 @@ onBeforeUnmount(() => {});
   transition: opacity 0.5s ease;
 }
 
-.bento-portal:hover {
-  border-color: rgba(245, 158, 66, 0.4);
-  transform: scale(1.02);
-  box-shadow: 0 15px 40px rgba(245, 158, 66, 0.15);
+@media (hover: hover) and (pointer: fine) {
+  .bento-portal:hover {
+    border-color: rgba(245, 158, 66, 0.4);
+    transform: scale(1.02);
+    box-shadow: 0 15px 40px rgba(245, 158, 66, 0.15);
+  }
+
+  .bento-portal:hover::before {
+    opacity: 1;
+  }
 }
 
-.bento-portal:hover::before {
-  opacity: 1;
+/* 移动端用 :active 替代 hover，给按压反馈 */
+@media (hover: none) {
+  .bento-portal:active {
+    transform: scale(0.98);
+    background: rgba(245, 158, 66, 0.15);
+  }
 }
 
 .bento-portal:active {
@@ -666,14 +683,20 @@ onBeforeUnmount(() => {});
   z-index: 1;
 }
 
-.bento-portal:hover .portal-arrow {
-  color: rgba(245, 158, 66, 1);
-  transform: translateX(8px);
-  text-shadow: 0 0 20px rgba(245, 158, 66, 0.5);
+@media (hover: hover) and (pointer: fine) {
+  .bento-portal:hover .portal-arrow {
+    color: rgba(245, 158, 66, 1);
+    transform: translateX(8px);
+    text-shadow: 0 0 20px rgba(245, 158, 66, 0.5);
+  }
 }
 
 /* 移动端响应式 */
 @media (max-width: 768px) {
+  /* 极光背景降级：减少模糊半径、隐藏 3/4 号球、关闭毛玻璃 */
+  .aurora-orb { filter: blur(40px); }
+  .aurora-orb--3, .aurora-orb--4 { display: none; }
+  .modern-wrapper { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(var(--bg-glass-rgb, 255,255,255), 0.85); }
   .bento-matrix {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto;
