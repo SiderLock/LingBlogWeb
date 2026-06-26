@@ -16,6 +16,8 @@ import java from 'highlight.js/lib/languages/java';
 import css from 'highlight.js/lib/languages/css';
 import xml from 'highlight.js/lib/languages/xml';
 import 'highlight.js/styles/atom-one-dark.css';
+import 'katex/dist/katex.min.css';
+import katexPlugin from '@traptitech/markdown-it-katex';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
@@ -24,6 +26,7 @@ import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
 import { useAppStore } from '../../stores/app';
+import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 
@@ -39,6 +42,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const appStore = useAppStore();
+const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
@@ -72,6 +76,10 @@ const markdown: MarkdownIt = new MarkdownIt({
   linkify: true,
   typographer: true,
   highlight: function (str: string, lang: string): string {
+    // Mermaid: output container for post-render processing (not hljs)
+    if (lang === 'mermaid') {
+      return `<div class="mermaid">${markdown.utils.escapeHtml(str)}</div>`;
+    }
     if (lang && hljs.getLanguage(lang)) {
       try {
         const highlighted = hljs.highlight(str, { language: lang }).value;
@@ -91,6 +99,13 @@ const markdown: MarkdownIt = new MarkdownIt({
   },
 });
 
+// KaTeX 数学公式支持（$...$ 行内, $$...$$ 块级, \begin{matrix} 矩阵等）
+markdown.use(katexPlugin, {
+  blockClass: 'math-block',
+  throwOnError: false,
+  errorColor: '#cc0000',
+});
+
 const defaultLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
@@ -99,13 +114,19 @@ markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
 };
 
+// 主题版本号 — 变更时触发 renderedContent 重新计算（重渲染 mermaid divs）
+const themeVersion = ref(0);
+
 const renderedContent = computed(() => {
   if (!post.value) {
     return '';
   }
 
+  // 依赖 themeVersion：主题切换时强制重新生成 HTML（mermaid divs 恢复原始文本）
+  themeVersion.value;
+
   return DOMPurify.sanitize(markdown.render(post.value.content), {
-    ADD_ATTR: ['target', 'rel', 'data-code'],
+    ADD_ATTR: ['target', 'rel', 'data-code', 'style'],
   });
 });
 
@@ -157,6 +178,34 @@ async function loadPost() {
     error.value = '未找到对应文章，可能已被删除。';
   } finally {
     loading.value = false;
+  }
+}
+
+/**
+ * 动态加载 mermaid 并渲染所有未处理的 .mermaid divs
+ * Mermaid 包体积大（~1MB），仅在需要时按需加载
+ */
+async function renderMermaidDiagrams() {
+  const elements = document.querySelectorAll<HTMLElement>('.mermaid:not([data-processed])');
+  if (elements.length === 0) return;
+
+  const { default: mermaid } = await import('mermaid');
+  const isDarkTheme = document.documentElement.classList.contains('dark-theme');
+
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: isDarkTheme ? 'dark' : 'default',
+    securityLevel: 'strict',
+  });
+
+  try {
+    await mermaid.run({
+      querySelector: '.mermaid:not([data-processed])',
+      suppressErrors: true,
+    });
+    elements.forEach((el) => el.setAttribute('data-processed', 'true'));
+  } catch (err) {
+    console.error('[blog] mermaid render failed', err);
   }
 }
 
@@ -213,6 +262,9 @@ function prepareArticleContent() {
 
   article.addEventListener('click', handleCopyClick);
   copyButtonCleanup = () => article.removeEventListener('click', handleCopyClick);
+
+  // 内容进入 DOM 后渲染 mermaid 图表
+  renderMermaidDiagrams();
 }
 
 function openPost(slug: string) {
@@ -240,6 +292,14 @@ onUnmounted(() => {
 
 watch(slug, () => {
   loadPost();
+});
+
+// 主题切换时重渲染 mermaid 图表（themeVersion 触发 renderedContent 重新计算 → v-html 更新 → 新 mermaid divs）
+watch(() => themeStore.isDark, () => {
+  themeVersion.value++;
+  nextTick(() => {
+    renderMermaidDiagrams();
+  });
 });
 </script>
 
@@ -831,6 +891,46 @@ watch(slug, () => {
   border-color: rgba(var(--color-primary-rgb), 0.35);
   box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
+}
+
+/* Mermaid 图表容器 */
+.blog-detail__body :deep(.mermaid) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  min-height: 80px;
+}
+
+.blog-detail__body :deep(.mermaid svg) {
+  max-width: 100%;
+  height: auto;
+}
+
+/* KaTeX 数学公式 */
+.blog-detail__body :deep(.katex-display) {
+  margin: var(--spacing-xl) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--spacing-md) 0;
+}
+
+.blog-detail__body :deep(.katex) {
+  font-size: 1.1em;
+}
+
+.blog-detail__body :deep(.math-block) {
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-lg) var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
 }
 
 /* 深色主题代码块适配 */

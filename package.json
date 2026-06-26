@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@primevue/themes": "^4.4.1",
+    "@traptitech/markdown-it-katex": "^3.6.0",
     "@vueup/vue-quill": "^1.2.0",
     "@vueuse/core": "^14.3.0",
     "@vueuse/motion": "^3.0.3",
@@ -25,8 +26,10 @@
     "fuse.js": "^7.0.0",
     "highlight.js": "^11.11.1",
     "howler": "^2.2.4",
+    "katex": "^0.17.0",
     "lucide-vue-next": "^1.0.0",
     "markdown-it": "^14.1.0",
+    "mermaid": "^11.16.0",
     "multer": "^2.0.2",
     "nanoid": "^5.0.7",
     "pinia": "^3.0.4",

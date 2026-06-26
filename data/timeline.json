@@ -1,5 +1,29 @@
 [
   {
+    "id": "52",
+    "date": "2026-06-26",
+    "title": "v4.10.0 - 博客渲染增强 — Mermaid 图表 + KaTeX 数学公式",
+    "description": "博客详情页 Markdown 渲染管线新增 Mermaid 图表支持（流程图/时序图/甘特图等，mermaid 代码块自动渲染为 SVG）和 KaTeX 数学公式支持（$...$ 行内公式、$$...$$ 块级公式、matrix 矩阵语法等）。Mermaid 采用动态 import 按需加载，主题切换时自动重渲染适配深色/浅色。DOMPurify 白名单同步更新。",
+    "type": "feature",
+    "icon": "file-text"
+  },
+  {
+    "id": "51",
+    "date": "2026-06-25",
+    "title": "v4.5.2 - 字体系统重建 + URL Hash 同步 + 安全加固",
+    "description": "全站字体优化为数字英文 Inter + 中文鸿蒙字体 + 等宽 JetBrains Mono 三栈体系。轨道 URL hash 同步（滚动时地址栏显示 #welcome #profile #blog #friends #chronicle）， debounce + isRestoring 防循环干扰。Profile 轨道重排版（头像+名称+标签卡片+简介+技术栈，去掉终端外壳）。GitHub 热力图卡片可点击跳转主页。管理后台路由改为 /admin-guanli 防止被扫描攻击。跑马灯布局与起始高度优化。",
+    "type": "feature",
+    "icon": "type"
+  },
+  {
+    "id": "50",
+    "date": "2026-06-24",
+    "title": "v4.4.1 - 飞行标题动画精修 + 琴弦动效打磨",
+    "description": "Hero 标题 FLIP 飞行动画全面打磨：缓动曲线改为 easeInOutQuart + 交叉淡入淡出自然过渡 + 透明度对称回弹 + 字距收紧。飞行底座从竖向框渐变为横向胶囊毛玻璃，联动顶栏。琴弦字体加大两号 + 动效精修 + 快速跳转 title bug 修复。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
     "id": "49",
     "date": "2026-06-26",
     "title": "v4.9.3 - Timeline 页面顶栏修复",
