@@ -228,11 +228,11 @@ function handleExplore() { emit('explore'); }
           </span>
           <span class="hero__signature-text">{{ currentSignature }}</span>
         </div>
+
+        <!-- Steam 实时状态监测舱 — 桌面端绝对定位左下角，移动端流式在签名下方 -->
+        <SteamBento class="hero__steam-bento" />
       </div>
     </section>
-
-    <!-- Steam 实时状态监测舱 — 左下角绝对定位 -->
-    <SteamBento class="hero__steam-bento" />
 
     <!-- 底部无限滚动个性签名磁带 -->
     <div class="hero-marquee" aria-hidden="true">
