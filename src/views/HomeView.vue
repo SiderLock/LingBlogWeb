@@ -270,6 +270,7 @@ onBeforeUnmount(() => {});
             v-else
             :posts="store.publishedPosts"
             @open="handleOpenPost"
+            @view-all="navigateWithTransition('/blog')"
           />
         </div>
       </section>

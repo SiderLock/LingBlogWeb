@@ -9,6 +9,7 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
   (event: 'open', slug: string): void;
+  (event: 'view-all'): void;
 }>();
 
 const featured = computed(() => props.posts[0] ?? null);
@@ -54,6 +55,11 @@ const stack = computed(() => props.posts.slice(1, 4));
           <span v-for="tag in post.tags.slice(0, 2)" :key="tag" class="blog-tag">{{ tag }}</span>
         </div>
       </article>
+      <!-- 查看全部博客 -->
+      <button class="blog-view-all" @click="emit('view-all')">
+        <span>查看全部博客</span>
+        <span class="blog-view-all__arrow">➔</span>
+      </button>
     </div>
   </div>
 
@@ -240,6 +246,39 @@ const stack = computed(() => props.posts.slice(1, 4));
   border: 2px dashed var(--border-glass);
   border-radius: 20px;
   font-size: 0.9rem;
+}
+
+/* ===== 查看全部按钮 ===== */
+.blog-view-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border-glass);
+  background: var(--bg-glass);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.blog-view-all:hover {
+  border-color: rgba(245, 158, 66, 0.4);
+  color: var(--text-main);
+  transform: translateX(-4px);
+}
+
+.blog-view-all__arrow {
+  font-size: 1.1rem;
+  color: rgba(245, 158, 66, 0.5);
+  transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.blog-view-all:hover .blog-view-all__arrow {
+  color: rgba(245, 158, 66, 1);
+  transform: translateX(4px);
 }
 
 /* ===== 移动端 ===== */
