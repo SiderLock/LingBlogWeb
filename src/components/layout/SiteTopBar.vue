@@ -2,11 +2,14 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import ThemeToggle from '../common/ThemeToggle.vue';
+import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
+import { useSound } from '../../composables/useSound';
 
 const router = useRouter();
 const route = useRoute();
 const store = useAppStore();
+const { isMuted, toggleMute } = useSound();
 const isScrolled = ref(false);
 const hoveredItem = ref<string | null>(null);
 
@@ -51,6 +54,9 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
       </div>
 
       <div class="nav-actions">
+        <button @click="toggleMute" class="sound-toggle" :title="isMuted ? '开启音效' : '静音'">
+          <AppIcon :name="isMuted ? 'volume-x' : 'volume-2'" :size="18" />
+        </button>
         <ThemeToggle />
       </div>
 
@@ -174,6 +180,25 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 .nav-actions {
   display: flex;
   gap: 12px;
+  align-items: center;
+}
+
+/* 音效开关 */
+.sound-toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.7;
+  transition: opacity 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sound-toggle:hover {
+  opacity: 1;
 }
 
 /* 移动端适配 */

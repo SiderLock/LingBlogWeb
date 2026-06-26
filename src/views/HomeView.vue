@@ -17,6 +17,7 @@ import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
 import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
+import { useSound } from '../composables/useSound';
 
 const router = useRouter();
 const store = useAppStore();
@@ -48,6 +49,8 @@ const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFrom
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
 useAnimationObserver(scrollContainer);
+
+const { preloadSounds, play } = useSound();
 
 function handleBentoSpotlight(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement;
@@ -198,8 +201,15 @@ onMounted(() => {
     type: 'website',
   });
   store.bootstrap();
+  preloadSounds();
+  play('startup');
   // 从 URL hash 恢复轨道
   requestAnimationFrame(() => restoreFromHash());
+});
+
+// 轨道切换时播放音效
+watch(currentTrackIndex, () => {
+  play('trackSwitch');
 });
 
 onBeforeRouteLeave(() => {});
