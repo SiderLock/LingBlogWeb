@@ -941,15 +941,6 @@ app.use((error, _req, res, next) => {
   res.status(statusCode).json({ message });
 });
 
-// ========== 前端静态文件托管 + Vue History 路由兜底 ==========
-const DIST_DIR = join(ROOT_DIR, 'dist');
-app.use(express.static(DIST_DIR));
-
-app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api')) return next();
-  res.sendFile(join(DIST_DIR, 'index.html'));
-});
-
 // 初始化并启动服务器
 Promise.all([bootstrapStorage(), initAnalytics()]).then(() => {
   app.listen(PORT, () => {
