@@ -229,10 +229,11 @@ function handleExplore() { emit('explore'); }
           <span class="hero__signature-text">{{ currentSignature }}</span>
         </div>
 
-        <!-- Steam 实时状态监测舱 — 桌面端绝对定位左下角，移动端流式在签名下方 -->
-        <SteamBento class="hero__steam-bento" />
       </div>
     </section>
+
+    <!-- Steam 实时状态监测舱 — 桌面端绝对定位左下角，移动端流式在 hero 下方 -->
+    <SteamBento class="hero__steam-bento" />
 
     <!-- 底部无限滚动个性签名磁带 -->
     <div class="hero-marquee" aria-hidden="true">
@@ -899,11 +900,11 @@ function handleExplore() { emit('explore'); }
   transform: translateY(3px);
 }
 
-  /* Steam 状态监测舱 — 桌面端：相对于 hero 卡片绝对定位 */
+/* Steam 状态监测舱 — 绝对定位在 hero-wrapper 左下角 */
 .hero__steam-bento {
   position: absolute;
-  bottom: -8vh;
-  left: -4vw;
+  bottom: 12vh;
+  left: 5vw;
   z-index: 5;
   opacity: 0;
   animation: steam-bento-in 0.6s var(--ease-out-expo) 0.25s both;
@@ -917,13 +918,6 @@ function handleExplore() { emit('explore'); }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-/* 移动端：隐藏左下角 SteamBento，避免遮挡 */
-@media (max-width: 768px) {
-  .hero__steam-bento {
-    display: none;
   }
 }
 
