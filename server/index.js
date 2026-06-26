@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
+import { fileTypeFromBuffer } from 'file-type';
 import { dirname, join, extname } from 'path';
 import { fileURLToPath } from 'url';
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
@@ -398,40 +399,14 @@ if (process.env.TRUST_PROXY === 'true') {
   app.set('trust proxy', 1);
 }
 
-// 配置 Multer 图片上传
-// 按日期分类存储：uploads/YYYY/MM/timestamp_randomid.ext
-const storage = multer.diskStorage({
-  destination: async (_req, _file, cb) => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const datePath = join(UPLOAD_DIR, String(year), month);
-    await ensureDir(datePath);
-    cb(null, datePath);
-  },
-  filename: (_req, file, cb) => {
-    const timestamp = Date.now();
-    const randomId = nanoid(8);
-    const ext = extname(file.originalname);
-    cb(null, `${timestamp}_${randomId}${ext}`);
-  }
+// 配置 Multer 图片上传（memoryStorage + Magic Number 检测）
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB限制
 });
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB限制
-  fileFilter: (_req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|webp/;
-    const mimeType = allowedTypes.test(file.mimetype);
-    const extName = allowedTypes.test(extname(file.originalname).toLowerCase());
-    if (mimeType && extName) {
-      return cb(null, true);
-    }
-    const error = new Error('只允许上传图片文件 (jpeg, jpg, png, gif, webp)');
-    error.statusCode = 400;
-    cb(error);
-  }
-});
+// 允许的图片 MIME 类型
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 app.use(cors({
   origin(origin, callback) {
@@ -667,26 +642,41 @@ app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   res.json(updated);
 }));
 
-// ========== 图片上传 API ==========
-app.post('/api/upload', requireAuth, upload.single('image'), (req, res) => {
+// ========== 图片上传 API（Magic Number 检测） ==========
+app.post('/api/upload', requireAuth, upload.single('image'), asyncHandler(async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: '未选择文件' });
   }
-  
-  // 返回相对路径，前端可以拼接完整URL
-  const relativePath = req.file.path
-    .replace(/\\/g, '/') // Windows路径转换
-    .split('/public/')[1]; // 提取public后的路径
-  
-  const fileUrl = `/uploads/${relativePath.replace('uploads/', '')}`;
-  
+
+  // Magic Number 检测：读取文件头判断真实类型
+  const type = await fileTypeFromBuffer(req.file.buffer);
+  if (!type || !ALLOWED_IMAGE_TYPES.includes(type.mime)) {
+    return res.status(400).json({ message: '文件类型不允许（仅支持 jpeg, png, gif, webp）' });
+  }
+
+  // 按日期分类存储
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const datePath = join(UPLOAD_DIR, String(year), month);
+  await ensureDir(datePath);
+
+  const timestamp = Date.now();
+  const randomId = nanoid(8);
+  const filename = `${timestamp}_${randomId}.${type.ext}`;
+  const filePath = join(datePath, filename);
+  await writeFile(filePath, req.file.buffer);
+
+  const relativePath = `${year}/${month}/${filename}`;
+  const fileUrl = `/uploads/${relativePath}`;
+
   res.json({
     url: fileUrl,
-    filename: req.file.filename,
+    filename,
     size: req.file.size,
-    mimetype: req.file.mimetype
+    mimetype: type.mime,
   });
-});
+}));
 
 app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   const { slug } = req.params;
@@ -695,12 +685,75 @@ app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   if (filtered.length === posts.length) {
     return res.status(404).json({ message: '文章不存在' });
   }
-  await writePosts(filtered);
+
+  // 级联清理：提取文章中引用的图片并删除
   const filePath = join(CONTENT_DIR, `${slug}.md`);
+  try {
+    if (await pathExists(filePath)) {
+      const content = await readFile(filePath, 'utf-8');
+      const imageUrls = content.match(/\/uploads\/[\w/.-]+\.\w+/g) || [];
+      for (const url of imageUrls) {
+        const imgPath = join(ROOT_DIR, 'public', url);
+        if (await pathExists(imgPath)) {
+          await remove(imgPath).catch(() => {});
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[server] 级联清理图片失败:', e.message);
+  }
+
+  await writePosts(filtered);
   if (await pathExists(filePath)) {
     await remove(filePath);
   }
   res.json({ ok: true });
+}));
+
+// ========== 孤儿图片检测 API ==========
+app.get('/api/media/orphans', requireAuth, asyncHandler(async (_req, res) => {
+  // 1. 扫描 public/uploads/ 下所有图片文件
+  const allFiles = [];
+  if (await pathExists(UPLOAD_DIR)) {
+    const walk = async (dir) => {
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(fullPath);
+        } else if (/\.(jpg|jpeg|png|gif|webp)$/i.test(entry.name)) {
+          const stat = await fs.stat(fullPath);
+          allFiles.push({
+            path: fullPath.replace(join(ROOT_DIR, 'public'), '').replace(/\\/g, '/'),
+            size: stat.size,
+          });
+        }
+      }
+    };
+    await walk(UPLOAD_DIR);
+  }
+
+  // 2. 遍历所有文章 content，收集引用的图片路径
+  const posts = await readPosts();
+  const referenced = new Set();
+  for (const post of posts) {
+    const contentPath = join(CONTENT_DIR, `${post.slug}.md`);
+    if (await pathExists(contentPath)) {
+      const content = await readFile(contentPath, 'utf-8');
+      const urls = content.match(/\/uploads\/[\w/.-]+\.\w+/g) || [];
+      urls.forEach((url) => referenced.add(url));
+    }
+  }
+
+  // 3. 返回差集
+  const orphans = allFiles.filter((f) => !referenced.has(f.path));
+  const totalSize = orphans.reduce((s, f) => s + f.size, 0);
+
+  res.json({
+    orphans: orphans.map((f) => f.path),
+    count: orphans.length,
+    totalSize,
+  });
 }));
 
 // ========== 访客统计 API ==========

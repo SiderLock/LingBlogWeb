@@ -1,5 +1,13 @@
 [
   {
+    "id": "53",
+    "date": "2026-06-26",
+    "title": "v4.11.0 - 博客编辑器改造 + 安全加固",
+    "description": "QuillEditor 替换为 Vditor Markdown 编辑器（所见即所得+即时渲染+分屏预览三模式，内置 Mermaid/KaTeX 工具栏），新增 localStorage 自动保存草稿（15 秒 debounce + 恢复检查 + 清理），文件上传改为 memoryStorage + file-type Magic Number 检测（防伪造 MIME），删除文章时级联清理关联图片，新增 /api/media/orphans 孤儿图片检测接口。",
+    "type": "feature",
+    "icon": "edit"
+  },
+  {
     "id": "52",
     "date": "2026-06-26",
     "title": "v4.10.0 - 博客渲染增强 — Mermaid 图表 + KaTeX 数学公式",
