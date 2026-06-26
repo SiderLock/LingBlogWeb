@@ -156,17 +156,17 @@ const statusLabel = computed(() => {
   width: 280px;
   height: 110px;
   border-radius: 20px;
-  background: rgba(20, 20, 25, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-glass);
   transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: default;
 }
 .steam-bento-card:hover {
   transform: translateY(-4px) scale(1.02);
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  border-color: var(--border-glass-hover);
+  box-shadow: var(--shadow-glass);
 }
 
 /* === 动态背景遮罩 === */
@@ -183,7 +183,7 @@ const statusLabel = computed(() => {
 .bento-glass-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(10, 10, 15, 0.65), rgba(10, 10, 15, 0.92));
+  background: linear-gradient(135deg, var(--bg-glass), var(--bg-glass-strong));
   z-index: 1;
 }
 
@@ -258,8 +258,8 @@ const statusLabel = computed(() => {
 }
 
 /* === 状态边框发光 === */
-.is-playing { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), 0 0 20px rgba(92, 255, 92, 0.08); }
-.is-online { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), 0 0 20px rgba(0, 174, 255, 0.06); }
+.is-playing { box-shadow: var(--shadow-glass), 0 0 20px rgba(92, 255, 92, 0.08); }
+.is-online { box-shadow: var(--shadow-glass), 0 0 20px rgba(0, 174, 255, 0.06); }
 
 /* === 内容区 === */
 .bento-content {
@@ -284,7 +284,7 @@ const statusLabel = computed(() => {
   gap: 8px;
 }
 .steam-icon {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-muted);
   transition: color 0.4s ease;
 }
 .is-playing .steam-icon { color: #5cff5c; }
@@ -311,7 +311,7 @@ const statusLabel = computed(() => {
 .is-online .status-text { color: #00aeff; }
 
 .is-offline .live-indicator { background: rgba(255,255,255,0.2); }
-.is-offline .status-text { color: rgba(255,255,255,0.4); }
+.is-offline .status-text { color: var(--text-dim); }
 
 @keyframes pulse-green {
   0%, 100% { transform: scale(0.9); opacity: 0.8; }
@@ -337,7 +337,7 @@ const statusLabel = computed(() => {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 800;
-  color: #fff;
+  color: var(--text-main);
   letter-spacing: -0.2px;
   white-space: nowrap;
   overflow: hidden;
@@ -346,7 +346,7 @@ const statusLabel = computed(() => {
 }
 .game-meta {
   font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 5px;
@@ -364,13 +364,13 @@ const statusLabel = computed(() => {
 }
 .game-meta-label {
   font-size: 0.6rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 .game-meta-sub {
   font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-dim);
 }
 
 /* === 游戏中：音频频谱 === */
@@ -406,8 +406,8 @@ const statusLabel = computed(() => {
 
 /* === 离线状态 === */
 .offline-info { display: flex; flex-direction: column; gap: 4px; }
-.sleep-kaomoji { font-family: monospace; color: rgba(255,255,255,0.55); font-size: 0.85rem; }
-.last-seen { font-size: 0.7rem; color: rgba(255,255,255,0.3); font-family: 'JetBrains Mono', monospace; }
+.sleep-kaomoji { font-family: monospace; color: var(--text-muted); font-size: 0.85rem; }
+.last-seen { font-size: 0.7rem; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
 
 /* === 移动端 === */
 @media (max-width: 768px) {

@@ -87,7 +87,7 @@ function handleTagSpotlight(e: MouseEvent) {
   border-radius: 50%;
   overflow: hidden;
   flex-shrink: 0;
-  border: 3px solid rgba(255, 255, 255, 0.1);
+  border: 3px solid var(--border-glass);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
 }
 
@@ -120,7 +120,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__username {
   font-size: 28px;
   font-weight: 800;
-  color: #fff;
+  color: var(--text-main);
   margin: 0;
   line-height: 1.2;
 }
@@ -128,7 +128,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__title {
   font-size: 14px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin: 0;
@@ -137,7 +137,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__email {
   font-family: 'JetBrains Mono', monospace;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--text-muted);
   margin: 2px 0 0;
 }
 
@@ -153,8 +153,8 @@ function handleTagSpotlight(e: MouseEvent) {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
   border-radius: 12px;
   transition: all 0.3s var(--ease-jelly);
   cursor: default;
@@ -196,7 +196,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .tag-card__title {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -204,7 +204,7 @@ function handleTagSpotlight(e: MouseEvent) {
 
 .tag-card__subtitle {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -214,7 +214,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__bio {
   padding: 16px 20px;
   border-left: 3px solid rgba(255, 180, 50, 0.35);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-glass);
   border-radius: 0 8px 8px 0;
 }
 
@@ -222,7 +222,7 @@ function handleTagSpotlight(e: MouseEvent) {
   font-style: italic;
   font-size: 15px;
   line-height: 1.7;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -248,12 +248,12 @@ function handleTagSpotlight(e: MouseEvent) {
 .tech-tag {
   display: inline-block;
   padding: 5px 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
   border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   transition: all 0.2s var(--ease-jelly);
 }
 

@@ -91,14 +91,14 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   padding: 10px 24px;
 
   /* 极致毛玻璃质感 */
-  background: rgba(15, 12, 20, 0.4);
+  background: var(--bg-glass);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
 
   /* 1px 物理反光边框与圆角 */
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glass);
   border-radius: 100px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+  box-shadow: var(--shadow-glass), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
 
   /* 果冻过渡曲线 */
   transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -107,7 +107,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 /* 滚动后的形态变化 */
 .glass-pill-nav.is-scrolled {
   padding: 6px 20px;
-  background: rgba(10, 8, 15, 0.6);
+  background: var(--bg-glass);
   border-color: rgba(255, 180, 50, 0.15);
 }
 
@@ -122,7 +122,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
   font-weight: 700;
   font-size: 1.1rem;
-  color: #fff;
+  color: var(--text-main);
   letter-spacing: -0.3px;
   transition: color 0.3s ease;
 }
@@ -146,7 +146,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 0.85rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   transition: all 0.3s var(--ease-jelly);
   text-decoration: none;
   position: relative;
@@ -205,7 +205,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
 .sound-toggle:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-glass);
 }
 
 .sound-toggle--muted {

@@ -67,19 +67,19 @@ function handleMouseMove(e: MouseEvent) {
 <style scoped>
 .heatmap-glass-card {
   width: 100%;
-  background: rgba(20, 15, 25, 0.4);
+  background: var(--bg-glass);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glass);
   border-radius: 20px;
   padding: 24px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(245, 158, 66, 0.05);
+  box-shadow: var(--shadow-glass);
   transition: transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .heatmap-glass-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(245, 158, 66, 0.2);
+  border-color: var(--border-glass-hover);
 }
 
 .heatmap-header {
@@ -95,7 +95,7 @@ function handleMouseMove(e: MouseEvent) {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  color: var(--text-main);
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
 }
@@ -105,7 +105,7 @@ function handleMouseMove(e: MouseEvent) {
   align-items: center;
   gap: 8px;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-dim);
 }
 
 .live-pulse {
@@ -132,7 +132,7 @@ function handleMouseMove(e: MouseEvent) {
 .loading-skeleton {
   position: absolute;
   font-family: monospace;
-  color: rgba(255, 255, 255, 0.3);
+  color: var(--text-dim);
   animation: blink 1.5s infinite;
 }
 
@@ -160,12 +160,12 @@ function handleMouseMove(e: MouseEvent) {
 .footer-text {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-dim);
   transition: color 0.3s ease;
 }
 
 .footer-icon {
-  color: rgba(255, 255, 255, 0.3);
+  color: var(--text-dim);
   transition: all 0.3s ease;
 }
 

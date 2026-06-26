@@ -155,7 +155,7 @@ const groupedTimeline = computed(() => {
 <style scoped>
 .timeline-view {
   min-height: 100vh;
-  background: #0d0914; /* 强制对齐主页日照金山底色，防转场穿帮 */
+  background: var(--bg-base); /* 强制对齐主页日照金山底色，防转场穿帮 */
   padding: 100px 24px 80px;
 }
 
@@ -173,13 +173,13 @@ const groupedTimeline = computed(() => {
   font-family: 'JetBrains Mono', monospace;
   font-size: clamp(2.5rem, 5vw, 3.5rem);
   font-weight: 900;
-  color: #fff;
+  color: var(--text-main);
   margin: 0 0 12px;
   letter-spacing: -1px;
 }
 
 .subtitle {
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
   font-size: 1.1rem;
   margin: 0;
 }
@@ -201,7 +201,7 @@ const groupedTimeline = computed(() => {
 .year-label {
   font-size: 2.8rem;
   font-weight: 900;
-  color: rgba(255, 255, 255, 0.08); /* 极低透明度的巨大年份字 */
+  color: var(--text-dim); /* 极低透明度的巨大年份字 */
   margin: 0 0 24px;
   font-family: 'JetBrains Mono', monospace;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -272,8 +272,8 @@ const groupedTimeline = computed(() => {
   flex: 1;
   padding: 24px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
   transition: all 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
@@ -300,8 +300,8 @@ const groupedTimeline = computed(() => {
 }
 .commit-date { color: rgba(255, 255, 255, 0.4); margin-left: auto; } /* 靠右对齐 */
 
-.commit-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 8px; color: #fff; }
-.commit-desc { margin: 0; color: rgba(255, 255, 255, 0.6); line-height: 1.6; font-size: 0.95rem; }
+.commit-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 8px; color: var(--text-main); }
+.commit-desc { margin: 0; color: var(--text-muted); line-height: 1.6; font-size: 0.95rem; }
 
 /* 移动端响应式 */
 @media (max-width: 768px) {

@@ -108,6 +108,30 @@
   --mouse-y: 50%;
   --spotlight-opacity: 0;
 
+  /* ============ 晨曦云海 - 语义化 Token ============ */
+  /* 背景 */
+  --bg-base: #f6f8fa;
+  --bg-glass: rgba(255, 255, 255, 0.6);
+  --bg-glass-strong: rgba(255, 255, 255, 0.75);
+  --border-glass: rgba(0, 0, 0, 0.05);
+  --shadow-glass: 0 10px 40px rgba(0, 0, 0, 0.04);
+  --border-glass-hover: rgba(245, 158, 66, 0.3);
+
+  /* 文字 */
+  --text-main: #1d1d1f;
+  --text-muted: rgba(0, 0, 0, 0.5);
+  --text-dim: rgba(0, 0, 0, 0.3);
+
+  /* 极光/光晕 */
+  --aurora-1: rgba(255, 150, 100, 0.35);
+  --aurora-2: rgba(100, 180, 255, 0.25);
+  --aurora-3: rgba(255, 210, 100, 0.35);
+  --aurora-4: rgba(150, 100, 255, 0.18);
+
+  /* 强调色 */
+  --accent: #f59e42;
+  --accent-glow: rgba(245, 158, 66, 0.3);
+
   /* ============ 字体系统 ============ */
   --font-family-title: 'Inter', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
   --font-family-subtitle: 'Inter', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
@@ -736,6 +760,26 @@
   --shadow-hover-sm: 0 4px 12px var(--color-shadow-medium);
   --shadow-hover-md: 0 8px 20px var(--color-shadow-medium);
   --shadow-hover-lg: 0 12px 28px var(--color-shadow-strong);
+
+  /* 晨曦云海 - 暗色模式覆盖 */
+  --bg-base: #0d0914;
+  --bg-glass: rgba(15, 12, 20, 0.45);
+  --bg-glass-strong: rgba(34, 29, 24, 0.72);
+  --border-glass: rgba(255, 255, 255, 0.08);
+  --shadow-glass: 0 10px 30px rgba(0, 0, 0, 0.4);
+  --border-glass-hover: rgba(255, 255, 255, 0.15);
+
+  --text-main: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.5);
+  --text-dim: rgba(255, 255, 255, 0.25);
+
+  --aurora-1: rgba(210, 80, 20, 0.4);
+  --aurora-2: rgba(40, 15, 60, 0.5);
+  --aurora-3: rgba(255, 180, 50, 0.3);
+  --aurora-4: rgba(20, 30, 80, 0.3);
+
+  --accent: #ffb369;
+  --accent-glow: rgba(255, 179, 105, 0.4);
 }
 
 /* 深色主题平滑过渡 */

@@ -364,22 +364,22 @@ onBeforeUnmount(() => {});
 }
 .aurora-orb--1 {
   top: 10%; left: 15%; width: 50vw; height: 50vw;
-  background: radial-gradient(circle, rgba(210, 80, 20, 0.4), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-1), transparent 60%);
   animation: aurora-breath 22s ease-in-out infinite alternate;
 }
 .aurora-orb--2 {
   top: 40%; right: 5%; width: 60vw; height: 60vw;
-  background: radial-gradient(circle, rgba(40, 15, 60, 0.5), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-2), transparent 60%);
   animation: aurora-breath 28s ease-in-out infinite alternate-reverse;
 }
 .aurora-orb--3 {
   bottom: -5%; left: 35%; width: 40vw; height: 40vw;
-  background: radial-gradient(circle, rgba(255, 180, 50, 0.3), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-3), transparent 60%);
   animation: aurora-breath 18s ease-in-out infinite alternate;
 }
 .aurora-orb--4 {
   top: 15%; right: 40%; width: 45vw; height: 45vw;
-  background: radial-gradient(circle, rgba(20, 30, 80, 0.3), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-4), transparent 60%);
   animation: aurora-breath 25s ease-in-out infinite alternate-reverse;
 }
 
@@ -417,11 +417,11 @@ onBeforeUnmount(() => {});
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: rgba(15, 12, 20, 0.4);
+  background: var(--bg-glass);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-glass);
   pointer-events: none;
   will-change: transform, opacity, width, height, border-radius;
 }
@@ -429,10 +429,10 @@ onBeforeUnmount(() => {});
 .hero-text {
   font-size: clamp(3rem, 6vw, 5rem);
   font-weight: 900;
-  color: #fffaf0;
+  color: var(--text-main);
   margin: 0;
   letter-spacing: 0.1em;
-  text-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(255, 180, 50, 0.3);
+  text-shadow: 0 10px 30px var(--border-glass);
   transition: letter-spacing 0.1s linear;
   position: relative;
   z-index: 1;
@@ -474,8 +474,8 @@ onBeforeUnmount(() => {});
 .modern-wrapper {
   width: 80%;
   max-width: 900px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 215, 150, 0.08);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
   border-radius: 24px;
   padding: 2.5rem;
   backdrop-filter: blur(20px);
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {});
 .modern-wrapper.is-active {
   opacity: 1;
   transform: translateY(0) scale(1);
-  box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  box-shadow: var(--shadow-glass);
 }
 
 .changelog-wrapper {
@@ -516,7 +516,8 @@ onBeforeUnmount(() => {});
   font-size: 15vw;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
-  color: rgba(255, 255, 255, 0.025);
+  color: var(--text-main);
+  opacity: 0.03;
   pointer-events: none;
   white-space: nowrap;
   user-select: none;
@@ -545,19 +546,19 @@ onBeforeUnmount(() => {});
 
 /* 基础卡片样式 */
 .bento-card {
-  background: rgba(20, 15, 25, 0.4);
+  background: var(--bg-glass);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glass);
   border-radius: 24px;
   padding: 24px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-glass);
   transition: all 0.4s var(--ease-jelly);
 }
 
 .bento-card:hover {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+  border-color: var(--border-glass-hover);
+  box-shadow: var(--shadow-glass);
 }
 
 /* 左侧大卡：纵跨两行 */
@@ -586,7 +587,7 @@ onBeforeUnmount(() => {});
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  background: linear-gradient(135deg, rgba(20, 15, 25, 0.4), rgba(245, 158, 66, 0.08));
+  background: linear-gradient(135deg, var(--bg-glass), rgba(245, 158, 66, 0.08));
   position: relative;
   overflow: hidden;
 }
@@ -623,13 +624,13 @@ onBeforeUnmount(() => {});
   font-family: 'JetBrains Mono', monospace;
   font-size: 1.3rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-main);
   margin: 0 0 8px;
 }
 
 .portal-content p {
   font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
   margin: 0;
 }
 

@@ -75,11 +75,11 @@ onMounted(async () => {
 
 <style scoped>
 .mini-changelog {
-  background: rgba(10, 10, 10, 0.4);
+  background: var(--bg-glass);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-glass);
   border-radius: 16px;
   padding: 28px;
   width: 100%;
@@ -153,7 +153,7 @@ onMounted(async () => {
 .mini-changelog__path {
   font-family: var(--font-family-mono), 'HarmonyOS Sans SC', sans-serif;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
   flex: 1;
 }
 
@@ -247,7 +247,7 @@ onMounted(async () => {
 
 .log-entry__text {
   font-size: 15px;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--text-muted);
   line-height: 1.5;
   font-family: var(--font-family-mono), 'HarmonyOS Sans SC', sans-serif;
 }

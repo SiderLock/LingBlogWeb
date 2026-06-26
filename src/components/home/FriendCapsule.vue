@@ -62,10 +62,10 @@ function handleMouseMove(e: MouseEvent) {
   overflow: hidden;
 
   /* 光学玻璃底座 */
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-glass);
   border-radius: 999px;
 
   /* 果冻悬浮 */
@@ -76,8 +76,8 @@ function handleMouseMove(e: MouseEvent) {
 /* 果冻级空间悬浮 */
 .capsule:hover {
   transform: translateY(-4px) scale(1.02);
-  border-color: rgba(255, 180, 50, 0.5);
-  box-shadow: 0 8px 24px rgba(255, 180, 50, 0.15);
+  border-color: var(--border-glass-hover);
+  box-shadow: var(--shadow-glass);
 }
 
 /* 双环引力头像 */
@@ -87,7 +87,7 @@ function handleMouseMove(e: MouseEvent) {
   height: 44px;
   border-radius: 50%;
   padding: 2px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05));
+  background: linear-gradient(135deg, var(--border-glass), var(--bg-glass));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +101,7 @@ function handleMouseMove(e: MouseEvent) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-glass);
 }
 
 .capsule__avatar img {
@@ -128,7 +128,7 @@ function handleMouseMove(e: MouseEvent) {
 .capsule__name {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -138,7 +138,7 @@ function handleMouseMove(e: MouseEvent) {
 .capsule__desc {
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

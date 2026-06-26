@@ -172,7 +172,7 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   width: 1px;
-  background: rgba(180, 140, 60, 0.1);
+  background: var(--border-glass);
 }
 
 /* 琴弦振动光效（固定在中心，向两端递减） */
@@ -252,7 +252,7 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(180, 140, 60, 0.3);
+  background: var(--text-muted);
   transition: all 0.3s var(--ease-jelly);
   flex-shrink: 0;
 }
@@ -268,7 +268,7 @@ onUnmounted(() => {
   font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
   font-size: 18px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   white-space: nowrap;
@@ -285,7 +285,7 @@ onUnmounted(() => {
   font-family: 'SF Mono', 'JetBrains Mono', monospace;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(180, 140, 60, 0.35);
+  color: var(--text-dim);
   white-space: nowrap;
   letter-spacing: 0.05em;
 }
