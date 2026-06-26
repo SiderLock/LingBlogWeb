@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import 'vditor/dist/index.css';
 import { getAdminToken } from '../../services/adminToken';
 
 interface Props {
@@ -114,32 +115,28 @@ async function initVditor() {
     cache: { enable: false },
     input: (md: string) => {
       isInternalChange = true;
-      emit('update:modelValue', vditor?.getHTML() ?? '');
+      // 统一使用 Markdown：v-model 和 @update:markdown 都 emit Markdown
+      // 存储用 Markdown，渲染由 BlogDetailView 的 markdown-it 管线负责
+      emit('update:modelValue', md);
       emit('update:markdown', md);
       isInternalChange = false;
     },
     after: () => {
-      // 初始化完成后，如果有初始值则设置
+      // Vditor 初始化完成后，如果 modelValue 已设置（父组件异步加载了内容），
+      // 将其加载到编辑器中
       if (props.modelValue) {
-        // Vditor 不直接支持 HTML 输入，用 setValue 设置 Markdown
-        // 但如果传入的是 HTML，先用 html2md 转换
-        // 实际上对于首次打开编辑已有文章，content 应该是空的
-        // 因为 AdminBlogView 会异步加载 content
+        vditor?.setValue(props.modelValue);
       }
     },
   });
 }
 
-// 监听外部变化（AdminBlogView 异步加载 content 后触发）
+// 监听外部变化（异步加载文章 content 后触发）
 watch(() => props.modelValue, (newVal) => {
   if (!vditor || isInternalChange) return;
-  // 如果外部设置了内容（比如编辑已有文章加载完成），更新编辑器
-  const currentHtml = vditor.getHTML();
-  if (newVal && newVal !== currentHtml) {
-    // Vditor 接受 Markdown，不接受 HTML
-    // 但对于编辑已有文章，content 就是 Markdown 存储的内容
-    // 我们需要把 Markdown 设置进去
-    // 此时 newVal 实际上是文章的 content 字段（Markdown）
+  // Markdown 对 Markdown 比较，避免 HTML/Markdown 类型不匹配
+  const currentMd = vditor.getValue();
+  if (newVal && newVal !== currentMd) {
     vditor.setValue(newVal);
   }
 });
