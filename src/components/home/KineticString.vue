@@ -14,6 +14,17 @@ const scrollIntensity = ref(0);
 let lastScrollTop = 0;
 let intensityTimer: number | undefined;
 
+// 轨道进度（0~1），用于移动端水平进度条
+const trackProgress = computed(() => {
+  if (!props.scrollHeight) return 0;
+  return Math.min(props.scrollTop / props.scrollHeight, 1);
+});
+
+// 移动端进度条内联样式
+const progressStyle = computed(() => ({
+  '--track-progress': String(trackProgress.value),
+}));
+
 watch(() => props.scrollTop, (val) => {
   const velocity = Math.abs(val - lastScrollTop);
   lastScrollTop = val;
@@ -116,7 +127,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="kinetic-string">
+  <div class="kinetic-string" :style="progressStyle">
     <!-- 基准线 -->
     <div class="kinetic-string__baseline"></div>
 
@@ -283,10 +294,32 @@ onUnmounted(() => {
   color: rgba(255, 180, 50, 0.6);
 }
 
-/* 移动端隐藏 */
+/* 移动端：转为顶部水平进度条 */
 @media (max-width: 768px) {
   .kinetic-string {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    z-index: 100;
+  }
+  
+  .kinetic-string__baseline,
+  .kinetic-string__vibration,
+  .kinetic-string__hub {
     display: none;
+  }
+  
+  /* 显示水平进度条 */
+  .kinetic-string::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: linear-gradient(90deg, rgba(245, 158, 66, 0.8), rgba(255, 138, 128, 0.6));
+    transition: width 0.3s ease;
+    width: calc(var(--track-progress, 0) * 100%);
   }
 }
 </style>

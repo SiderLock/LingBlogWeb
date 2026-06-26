@@ -331,7 +331,7 @@ onBeforeUnmount(() => {});
 <style scoped>
 .home-layout {
   width: 100vw;
-  height: 100vh;
+  height: var(--vh-unit);
   overflow: hidden;
   position: relative;
 }
@@ -431,7 +431,7 @@ onBeforeUnmount(() => {});
   right: 0;
   top: 0;
   width: 86%;
-  height: 100vh;
+  height: var(--vh-unit);
   overflow-y: scroll;
   overflow-x: hidden;
   scroll-snap-type: y mandatory;
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {});
 .snap-section {
   position: relative;
   width: 100%;
-  height: 100vh;
+  height: var(--vh-unit);
   scroll-snap-align: start;
   display: flex;
   align-items: center;

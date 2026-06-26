@@ -4,6 +4,9 @@
  */
 
 :root {
+  /* 视口高度单位 - 解决移动端 100vh 跳变问题 */
+  --vh-unit: 100vh; /* fallback */
+
   /* ============ 颜色系统 - 日照金山配色 ============ */
   
   /* 主色调 - 金山橙（日出时的暖金色） */
@@ -855,6 +858,13 @@ html.dark-theme {
 
   .spotlight-card:hover {
     --spotlight-opacity: 1;
+  }
+}
+
+/* 现代浏览器支持 dvh */
+@supports (height: 100dvh) {
+  :root {
+    --vh-unit: 100dvh;
   }
 }
 
