@@ -15,6 +15,7 @@ import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
+import { useSpotlight } from '../composables/useSpotlight';
 
 const router = useRouter();
 const store = useAppStore();
@@ -42,6 +43,16 @@ const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
 const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash } = useVinylScroll();
+
+const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+
+function handleBentoSpotlight(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement;
+  onMouseMove(e, el);
+  el.style.setProperty('--mouse-x', mouseX.value);
+  el.style.setProperty('--mouse-y', mouseY.value);
+  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
+}
 
 const heroScrollProgress = computed(() => {
   if (!windowHeight.value) return 0;
@@ -268,17 +279,30 @@ onBeforeUnmount(() => {});
 
         <div class="bento-matrix" :class="{ 'is-active': currentTrackIndex === 4 }">
           <!-- 左侧大卡：微缩日志终端 -->
-          <div class="bento-card bento-terminal">
+          <div class="bento-card bento-terminal spotlight-card"
+            @mousemove="handleBentoSpotlight"
+            @mouseenter="onMouseEnter"
+            @mouseleave="onMouseLeave"
+          >
             <MiniChangelog />
           </div>
 
           <!-- 右上方：活跃度雷达 -->
-          <div class="bento-card bento-radar">
+          <div class="bento-card bento-radar spotlight-card"
+            @mousemove="handleBentoSpotlight"
+            @mouseenter="onMouseEnter"
+            @mouseleave="onMouseLeave"
+          >
             <GithubHeatmap />
           </div>
 
           <!-- 右下方：时光机跃迁引擎 -->
-          <div class="bento-card bento-portal" @click="navigateWithTransition('/timeline')">
+          <div class="bento-card bento-portal spotlight-card"
+            @click="navigateWithTransition('/timeline')"
+            @mousemove="handleBentoSpotlight"
+            @mouseenter="onMouseEnter"
+            @mouseleave="onMouseLeave"
+          >
             <div class="portal-content">
               <h3>启动时光机</h3>
               <p>进入完整编年史</p>

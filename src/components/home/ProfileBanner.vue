@@ -1,11 +1,22 @@
 <script setup lang="ts">
 import type { ProfileInfo } from '../../types/models';
+import { useSpotlight } from '../../composables/useSpotlight';
 
 interface Props {
   profile: ProfileInfo | null;
 }
 
 const props = defineProps<Props>();
+
+const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+
+function handleTagSpotlight(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement;
+  onMouseMove(e, el);
+  el.style.setProperty('--mouse-x', mouseX.value);
+  el.style.setProperty('--mouse-y', mouseY.value);
+  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
+}
 </script>
 
 <template>
@@ -29,7 +40,10 @@ const props = defineProps<Props>();
       <div
         v-for="(tag, index) in props.profile.tags"
         :key="index"
-        class="tag-card"
+        class="tag-card spotlight-card"
+        @mousemove="handleTagSpotlight"
+        @mouseenter="onMouseEnter"
+        @mouseleave="onMouseLeave"
       >
         <span class="tag-card__number">{{ index + 1 }}</span>
         <div class="tag-card__info">

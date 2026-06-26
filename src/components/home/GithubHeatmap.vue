@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
+import { useSpotlight } from '../../composables/useSpotlight';
 
 const githubUsername = 'SiderLock'; 
 // 使用主题色
@@ -9,6 +10,16 @@ const heatmapUrl = `https://ghchart.rshah.org/${themeColor}/${githubUsername}`;
 
 const isLoaded = ref(false);
 const githubUrl = `https://github.com/${githubUsername}`;
+
+const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+
+function handleMouseMove(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement;
+  onMouseMove(e, el);
+  el.style.setProperty('--mouse-x', mouseX.value);
+  el.style.setProperty('--mouse-y', mouseY.value);
+  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
+}
 </script>
 
 <template>
@@ -16,8 +27,12 @@ const githubUrl = `https://github.com/${githubUsername}`;
     :href="githubUrl" 
     target="_blank" 
     rel="noopener noreferrer"
-    class="heatmap-glass-card"
+    class="heatmap-glass-card spotlight-card"
+    :class="{ 'is-loaded': isLoaded }"
     :title="`查看 ${githubUsername} 的 GitHub 主页`"
+    @mousemove="handleMouseMove"
+    @mouseenter="onMouseEnter"
+    @mouseleave="onMouseLeave"
   >
     <div class="heatmap-header">
       <div class="header-title">

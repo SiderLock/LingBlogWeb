@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
+import { useSpotlight } from '../../composables/useSpotlight';
+
+const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
 type SteamStatus = 'playing' | 'online' | 'offline';
 
@@ -44,6 +47,14 @@ onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
 });
 
+function handleMouseMove(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement;
+  onMouseMove(e, el);
+  el.style.setProperty('--mouse-x', mouseX.value);
+  el.style.setProperty('--mouse-y', mouseY.value);
+  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
+}
+
 const bentoBgStyle = computed(() => {
   if (status.value === 'playing' && gameInfo.value?.capsuleUrl) {
     return {
@@ -63,7 +74,13 @@ const statusLabel = computed(() => {
 </script>
 
 <template>
-  <div class="steam-bento-card" :class="`is-${status}`">
+  <div 
+    class="steam-bento-card spotlight-card" 
+    :class="`is-${status}`"
+    @mousemove="handleMouseMove"
+    @mouseenter="onMouseEnter"
+    @mouseleave="onMouseLeave"
+  >
 
     <!-- 游戏中：模糊封面背景 -->
     <div v-if="status === 'playing'" class="bento-dynamic-bg" :style="bentoBgStyle"></div>
