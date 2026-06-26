@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
 
@@ -8,8 +8,16 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const isMobile = ref(false);
 
-const friendSpotlight = computed(() => props.profile?.friendLinks?.slice(0, 6) ?? []);
+const friendSpotlight = computed(() => {
+  const limit = isMobile.value ? 3 : 6;
+  return props.profile?.friendLinks?.slice(0, limit) ?? [];
+});
+
+onMounted(() => {
+  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
+});
 </script>
 
 <template>

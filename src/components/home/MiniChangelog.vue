@@ -9,15 +9,19 @@ interface TimelineEntry {
   type?: string;
 }
 
+const isMobile = ref(false);
 const changelogs = ref<{ date: string; text: string }[]>([
   { date: '加载中...', text: '' },
 ]);
 
 onMounted(async () => {
+  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
+  const limit = isMobile.value ? 3 : 6;
+
   try {
     const res = await fetch('/data/timeline.json');
     const data: TimelineEntry[] = await res.json();
-    changelogs.value = data.slice(0, 6).map(entry => {
+    changelogs.value = data.slice(0, limit).map(entry => {
       const d = new Date(entry.date);
       const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
       const text = entry.title.replace(/^v[\d.]+\s*-\s*/, '');

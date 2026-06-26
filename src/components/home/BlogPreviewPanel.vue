@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 
 interface Props {
@@ -12,8 +12,13 @@ const emit = defineEmits<{
   (event: 'view-all'): void;
 }>();
 
+const isMobile = ref(false);
 const featured = computed(() => props.posts[0] ?? null);
-const stack = computed(() => props.posts.slice(1, 4));
+const stack = computed(() => props.posts.slice(1, isMobile.value ? 2 : 4));
+
+onMounted(() => {
+  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
+});
 </script>
 
 <template>
