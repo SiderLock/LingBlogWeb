@@ -826,16 +826,6 @@ watch(slug, () => {
   line-height: var(--reading-line-height, var(--line-height-relaxed));
 }
 
-:global(.reading-mode) .blog-detail__article {
-  max-width: 860px;
-  margin-inline: auto;
-}
-
-:global(.reading-mode) .blog-detail__cover,
-:global(.reading-mode) .blog-detail__toc {
-  display: none;
-}
-
 .post-nav__item:hover,
 .related-posts__item:hover {
   border-color: rgba(var(--color-primary-rgb), 0.35);
