@@ -211,6 +211,13 @@ function handleExplore() { emit('explore'); }
         </h1>
         
         <p class="hero__subtitle">{{ props.subtitle }}</p>
+
+        <div v-if="signatureList.length > 0" class="hero__signature">
+          <span class="hero__signature-mark" aria-hidden="true">
+            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
+          </span>
+          <span class="hero__signature-text">{{ currentSignature }}</span>
+        </div>
         
         <Button
           :label="buttonLabel"
@@ -221,13 +228,6 @@ function handleExplore() { emit('explore'); }
             <AppIcon name="chevron-down" :size="20" class="hero__cta-icon" />
           </template>
         </Button>
-
-        <div v-if="signatureList.length > 0" class="hero__signature">
-          <span class="hero__signature-mark" aria-hidden="true">
-            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
-          </span>
-          <span class="hero__signature-text">{{ currentSignature }}</span>
-        </div>
 
       </div>
     </section>
@@ -1017,14 +1017,19 @@ function handleExplore() { emit('explore'); }
     animation: none;
   }
 
-  /* 移动端 Hero：紧凑卡片，底部留空间给 Steam 舱 */
+  /* 移动端 Hero：去掉卡片边框/背景/阴影，内容直接流式排列 */
   .hero {
     width: 100%;
     min-height: auto;
     max-height: none;
     margin: 0 auto;
-    padding: 2rem 1.2rem 1.5rem;
-    border-radius: 24px;
+    padding: 0;
+    border-radius: 0;
+    border: none;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1034,10 +1039,9 @@ function handleExplore() { emit('explore'); }
     flex-shrink: 0;
   }
 
-  .hero::before {
-    width: 86%;
-    height: 40%;
-    opacity: 0.68;
+  .hero::before,
+  .hero::after {
+    display: none !important;
   }
 
   .hero__content {
