@@ -1,5 +1,37 @@
 [
   {
+    "id": "49",
+    "date": "2026-06-26",
+    "title": "v4.9.3 - Timeline 页面顶栏修复",
+    "description": "TimelineView 添加 SiteTopBar 顶栏，修复编年史页面缺少导航的 Bug。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "48",
+    "date": "2026-06-26",
+    "title": "v4.9.2 - ReadingToolbar 移除 + 阅读模式修复",
+    "description": "移除冗余的 ReadingToolbar 组件（字体大小/行间距控件），阅读模式按钮集成到 ReadingPod；修复阅读模式导致页面空白的 Bug。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "47",
+    "date": "2026-06-26",
+    "title": "v4.9.1 - 顶栏博客入口 + 按钮标签样式优化",
+    "description": "SiteTopBar 新增博客导航入口；博客详情页标签改为日照金色主题（PrimeVue severity=info 蓝色 → 半透明金色），复制按钮和代码块头部颜色统一使用 --accent / --bg-glass Token，导航按钮适配毛玻璃新 Token。",
+    "type": "optimization",
+    "icon": "sparkles"
+  },
+  {
+    "id": "46",
+    "date": "2026-06-26",
+    "title": "v4.9.0 - 博客模块四维度升维",
+    "description": "首页博客预览重写为 Bento Grid 布局（左侧巨幕 + 右侧磁吸堆叠）；新建 /blog 终端检索页（CMD Finder 搜索 + 全息标签 + 瀑布流）；BlogDetailView 增强（视差头图 + ReadingPod 浮动仪盘 + 终端级代码块 + 聚焦模式）。",
+    "type": "feature",
+    "icon": "file-text"
+  },
+  {
     "id": "45",
     "date": "2026-06-26",
     "title": "v4.8.0 - 晨曦云海 + 极光流动 + 自定义光标适配",
