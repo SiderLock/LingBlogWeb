@@ -16,6 +16,7 @@ const hoveredItem = ref<string | null>(null);
 // 当前路由高亮
 const activeRoute = computed(() => {
   if (route.path === '/') return 'home';
+  if (route.path === '/blog') return 'blog';
   if (route.path === '/timeline') return 'timeline';
   return '';
 });
@@ -44,6 +45,13 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
           @mouseenter="hoveredItem = 'home'"
           @mouseleave="hoveredItem = null"
         >首页</a>
+        <a
+          @click.prevent="router.push('/blog')"
+          class="nav-item"
+          :class="{ 'nav-item--active': activeRoute === 'blog' }"
+          @mouseenter="hoveredItem = 'blog'"
+          @mouseleave="hoveredItem = null"
+        >博客</a>
         <a
           @click.prevent="router.push('/timeline')"
           class="nav-item"
