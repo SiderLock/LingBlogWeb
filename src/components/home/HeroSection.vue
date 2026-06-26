@@ -1008,20 +1008,20 @@ function handleExplore() { emit('explore'); }
     animation: none;
   }
 
-  /* 移动端 Hero：全屏布局，充分利用空间 */
+  /* 移动端 Hero：缩小高度，底部留空间给 Steam 舱 */
   .hero {
     width: calc(100vw - 32px);
-    min-height: calc(100dvh - 80px);
-    max-height: none;
-    margin: 40px auto 0;
-    padding: 3rem 1.5rem 2rem;
+    min-height: auto;
+    max-height: 68vh;
+    margin: 24px auto 0;
+    padding: 2rem 1.2rem 1.5rem;
     border-radius: 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     overflow: visible;
-    gap: 1.5rem;
+    gap: 1rem;
   }
 
   .hero::before {
