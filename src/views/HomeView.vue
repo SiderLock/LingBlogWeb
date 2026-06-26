@@ -707,9 +707,10 @@ onBeforeUnmount(() => {});
     padding: 60px 16px 40px;
   }
 
-  /* 轨道 0 Hero：置顶 */
+  /* 轨道 0 Hero：居中 */
   .snap-section:first-child {
-    align-items: flex-start;
+    align-items: center;
+    justify-content: center;
   }
 
   /* 轨道 1 Profile：置顶 */
