@@ -40,13 +40,14 @@ let signatureStartTimer: number | undefined;
 let animatedTitle = '';
 const cleanupListeners: Array<() => void> = [];
 
-// 移动端标题：第一行"翎巡"，第二行"个人主页"
+// 标题处理：去掉"的"，移动端加换行
 const mobileTitleHtml = computed(() => {
   const text = props.title || '';
-  // 匹配 "翎巡" + 任意字符（去掉"的"）+ "个人主页"
-  const match = text.match(/^(翎巡)的?(个人主页.*)$/);
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const match = text.match(/^(翎巡)的?(.*)$/);
   if (match) {
-    return `${match[1]}<br>${match[2]}`;
+    if (isMobile) return `${match[1]}<br>${match[2]}`;
+    return `${match[1]}${match[2]}`;
   }
   return text;
 });
@@ -203,10 +204,7 @@ function handleExplore() { emit('explore'); }
         </a>
 
         <h1 class="hero__welcome" data-flip-target>
-          <!-- 移动端：v-html 渲染换行标题（"翎巡<br>个人主页"） -->
-          <span v-if="isMobileViewport()" class="hero__welcome-text" v-html="mobileTitleHtml"></span>
-          <!-- 桌面端：正常渲染 -->
-          <span v-else class="hero__welcome-text">{{ props.title }}</span>
+          <span class="hero__welcome-text" v-html="mobileTitleHtml"></span>
           <span class="hero__welcome-cursor"></span>
         </h1>
         
@@ -1019,29 +1017,42 @@ function handleExplore() { emit('explore'); }
 
   /* 移动端 Hero：去掉卡片边框/背景/阴影，内容直接流式排列 */
   .hero {
-    width: 100%;
-    min-height: auto;
-    max-height: none;
-    margin: 0 auto;
-    padding: 0;
-    border-radius: 0;
-    border: none;
-    background: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    overflow: visible;
-    gap: 0.8rem;
-    flex-shrink: 0;
+    width: 100% !important;
+    min-height: auto !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: visible !important;
+    gap: 0.8rem !important;
+    flex-shrink: 0 !important;
   }
 
   .hero::before,
   .hero::after {
     display: none !important;
+  }
+
+  /* 移动端强制签名可见（覆盖入场动画的 opacity: 0） */
+  .hero__signature {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    animation: none !important;
+  }
+
+  /* hero--revealed 动画也不需要 */
+  .hero--revealed .hero__signature {
+    animation: none !important;
   }
 
   .hero__content {
