@@ -996,12 +996,14 @@ function handleExplore() { emit('explore'); }
 
   .hero {
     max-width: calc(100vw - 24px);
-    min-height: max(65vh, 480px);
+    min-height: auto;
+    max-height: 80vh;
     margin: calc(var(--spacing-xl) + 2vh) auto var(--spacing-xl);
-    padding: 2.5rem 1.2rem 2rem;
+    padding: 2rem 1.2rem 1.5rem;
     border-radius: 28px;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
   }
 
   .hero::before {
@@ -1011,23 +1013,38 @@ function handleExplore() { emit('explore'); }
   }
 
   .hero__content {
-    gap: 1.25rem;
+    gap: 0.75rem;
     padding-top: 0;
+    max-height: 70vh;
+    overflow: hidden;
   }
 
-  /* 动态缩放大标题 */
+  /* 隐藏不可见的 badge（节省空间） */
+  .hero__badge {
+    display: none;
+  }
+
+  /* 动态缩放大标题 — 不溢出 */
   .hero__welcome {
-    font-size: clamp(2.2rem, 8vw, 3.1rem) !important;
+    font-size: clamp(1.6rem, 7.5vw, 2.4rem) !important;
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: initial !important;
     color: #f59e42 !important;
-    line-height: 1.08 !important;
+    line-height: 1.15 !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
     perspective: none !important;
     transform: none !important;
     filter: drop-shadow(0 10px 22px rgba(61, 47, 40, 0.12));
+    margin-top: 0;
+    max-width: 100%;
+  }
+
+  .hero__subtitle {
+    font-size: 1.05rem !important;
+    line-height: 1.45 !important;
+    margin-top: 0;
   }
 
   .hero__welcome-text {
@@ -1106,29 +1123,32 @@ function handleExplore() { emit('explore'); }
 
 @media (max-width: 480px) {
   .hero__welcome {
-    font-size: clamp(2rem, 9vw, 2.5rem) !important;
+    font-size: clamp(1.5rem, 8vw, 2rem) !important;
   }
 
   .hero__badge {
-    font-size: 0.85rem;
-    padding: 0.45rem 0.95rem;
-    min-height: 36px;
+    display: none;
   }
 
   .hero__signature {
-    padding: 0.85rem 0.9rem !important;
-    font-size: 0.88rem !important;
-    gap: 0.8rem;
+    padding: 0.75rem 0.85rem !important;
+    font-size: 0.85rem !important;
+    gap: 0.65rem;
   }
 
   .hero__signature-mark {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .hero__cta {
-    padding: 0.72rem 1.25rem !important;
-    font-size: 0.92rem !important;
+    padding: 0.65rem 1.1rem !important;
+    font-size: 0.88rem !important;
+    min-height: 38px;
+  }
+
+  .hero__subtitle {
+    font-size: 0.95rem !important;
   }
 }
 
