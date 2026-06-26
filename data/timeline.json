@@ -1,5 +1,29 @@
 [
   {
+    "id": "45",
+    "date": "2026-06-26",
+    "title": "v4.8.0 - 晨曦云海 + 极光流动 + 自定义光标适配",
+    "description": "CSS 变量化重构：建立晨曦云海色彩 Token 体系（--bg-glass / --text-main / --aurora-1/2/3/4），清洗全部 11 个组件的硬编码颜色，白天模式自动切换为通透浅色。极光背景 4 球体独立多关键帧流动动画。自定义光标重写为单层 + CSS 变量适配日夜模式。",
+    "type": "milestone",
+    "icon": "sunrise"
+  },
+  {
+    "id": "44",
+    "date": "2026-06-26",
+    "title": "v4.7.0 - 性能优化 + 音效系统 + 自定义光标",
+    "description": "useAnimationObserver 视口外动画自动暂停（极光、频谱、跑马灯），安装 howler.js 音效库，useSound 音效管理器（启动/轨道切换/卡片悬浮），顶栏静音按钮，自定义光标组件（桌面端专用，3 态切换）。",
+    "type": "feature",
+    "icon": "zap"
+  },
+  {
+    "id": "43",
+    "date": "2026-06-26",
+    "title": "v4.6.0 - Spotlight Hover + 100dvh + 移动端改造",
+    "description": "useSpotlight 鼠标追踪聚光灯（5 个组件集成 + 滚动保持），100dvh 动态视口单位解决移动端跳变，琴弦组件移动端转为顶部水平进度条。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "42",
     "date": "2026-06-25",
     "title": "v4.5.0 - 编年史 Bento Matrix + Steam 状态舱 + 全轨水印",
