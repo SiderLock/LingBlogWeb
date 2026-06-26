@@ -40,6 +40,17 @@ let signatureStartTimer: number | undefined;
 let animatedTitle = '';
 const cleanupListeners: Array<() => void> = [];
 
+// 移动端标题：第一行"翎巡"，第二行"个人主页"
+const mobileTitleHtml = computed(() => {
+  const text = props.title || '';
+  // 匹配 "翎巡" + 任意字符（去掉"的"）+ "个人主页"
+  const match = text.match(/^(翎巡)的?(个人主页.*)$/);
+  if (match) {
+    return `${match[1]}<br>${match[2]}`;
+  }
+  return text;
+});
+
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -192,7 +203,10 @@ function handleExplore() { emit('explore'); }
         </a>
 
         <h1 class="hero__welcome" data-flip-target>
-          <span class="hero__welcome-text">{{ props.title }}</span>
+          <!-- 移动端：v-html 渲染换行标题（"翎巡<br>个人主页"） -->
+          <span v-if="isMobileViewport()" class="hero__welcome-text" v-html="mobileTitleHtml"></span>
+          <!-- 桌面端：正常渲染 -->
+          <span v-else class="hero__welcome-text">{{ props.title }}</span>
           <span class="hero__welcome-cursor"></span>
         </h1>
         
@@ -1041,7 +1055,7 @@ function handleExplore() { emit('explore'); }
     background: none !important;
     -webkit-text-fill-color: initial !important;
     color: #f59e42 !important;
-    line-height: 1.2 !important;
+    line-height: 1.3 !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
     perspective: none !important;
@@ -1049,7 +1063,8 @@ function handleExplore() { emit('explore'); }
     filter: drop-shadow(0 10px 22px rgba(61, 47, 40, 0.12));
     margin: 0;
     max-width: 100%;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
   }
 
   .hero__subtitle {
