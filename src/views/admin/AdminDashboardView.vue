@@ -7,7 +7,7 @@ import TabPanel from 'primevue/tabpanel';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
-import Chips from 'primevue/chips';
+import AutoComplete from 'primevue/autocomplete';
 import Dialog from 'primevue/dialog';
 import InputSwitch from 'primevue/inputswitch';
 import DataTable from 'primevue/datatable';
@@ -58,6 +58,25 @@ const profileDraft = reactive<ProfileInfo>({
   contacts: [],
   friendLinks: [],
 });
+
+// 标签自动补全：从已有文章中提取所有标签
+const allTags = computed(() => {
+  const tagSet = new Set<string>();
+  for (const post of posts.value) {
+    for (const tag of post.tags) {
+      tagSet.add(tag);
+    }
+  }
+  return [...tagSet].sort();
+});
+const filteredTags = ref<string[]>([]);
+
+function searchTags(event: { query: string }) {
+  const query = event.query.toLowerCase();
+  filteredTags.value = query
+    ? allTags.value.filter((t) => t.toLowerCase().includes(query))
+    : [...allTags.value];
+}
 
 const editorVisible = ref(false);
 const editorDraft = reactive<BlogPostPayload>({
@@ -718,10 +737,18 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
           </label>
           <div class="form-field chips-field">
             <span class="field-label">
-              <AppIcon name="tags" :size="16" />
-              标签
-            </span>
-            <Chips v-model="editorDraft.tags" separator="," placeholder="输入标签后按回车" />
+          <AppIcon name="tags" :size="16" />
+            标签（回车添加新标签，下拉选择已有标签）
+          </span>
+          <AutoComplete
+            v-model="editorDraft.tags"
+            :suggestions="filteredTags"
+            multiple
+            dropdown
+            :force-selection="false"
+            placeholder="输入标签后按回车"
+            @complete="searchTags"
+          />
           </div>
           <label class="form-field switch-field">
             <span class="field-label">
