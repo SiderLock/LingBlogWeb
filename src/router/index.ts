@@ -38,6 +38,19 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/admin-guanli/blog/new',
+      name: 'AdminBlogNew',
+      component: () => import('../views/admin/AdminBlogEditorView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/admin-guanli/blog/:slug/edit',
+      name: 'AdminBlogEdit',
+      component: () => import('../views/admin/AdminBlogEditorView.vue'),
+      meta: { requiresAuth: true },
+      props: true,
+    },
+    {
       path: '/admin-guanli/analytics',
       name: 'AdminAnalytics',
       component: () => import('../views/admin/AdminAnalyticsView.vue'),

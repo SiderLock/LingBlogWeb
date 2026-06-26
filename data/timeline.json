@@ -1,5 +1,13 @@
 [
   {
+    "id": "54",
+    "date": "2026-06-26",
+    "title": "v4.11.1 - 博客编辑器独立页面 + 标签下拉选择",
+    "description": "博客编辑器从 Dialog 弹窗改为独立路由页面（/admin-guanli/blog/new 和 /admin-guanli/blog/:slug/edit），标签输入从 Chips 替换为 AutoComplete（支持下拉选择已有标签 + 自由输入新标签）。",
+    "type": "optimization",
+    "icon": "layout"
+  },
+  {
     "id": "53",
     "date": "2026-06-26",
     "title": "v4.11.0 - 博客编辑器改造 + 安全加固",

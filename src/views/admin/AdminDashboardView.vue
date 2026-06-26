@@ -7,7 +7,6 @@ import TabPanel from 'primevue/tabpanel';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
-import AutoComplete from 'primevue/autocomplete';
 import Dialog from 'primevue/dialog';
 import InputSwitch from 'primevue/inputswitch';
 import DataTable from 'primevue/datatable';
@@ -21,9 +20,7 @@ import { useAppStore } from '../../stores/app';
 import { useAuthStore } from '../../stores/auth';
 import { api } from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
-import RichEditor from '../../components/admin/RichEditor.vue';
-import { useDraft, type DraftData } from '../../composables/useDraft';
-import type { BlogPostMeta, BlogPostPayload, FriendLink, ProfileInfo, SiteConfig } from '../../types/models';
+import type { BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../../types/models';
 
 const router = useRouter();
 const toast = useToast();
@@ -58,47 +55,6 @@ const profileDraft = reactive<ProfileInfo>({
   contacts: [],
   friendLinks: [],
 });
-
-// 标签自动补全：从已有文章中提取所有标签
-const allTags = computed(() => {
-  const tagSet = new Set<string>();
-  for (const post of posts.value) {
-    for (const tag of post.tags) {
-      tagSet.add(tag);
-    }
-  }
-  return [...tagSet].sort();
-});
-const filteredTags = ref<string[]>([]);
-
-function searchTags(event: { query: string }) {
-  const query = event.query.toLowerCase();
-  filteredTags.value = query
-    ? allTags.value.filter((t) => t.toLowerCase().includes(query))
-    : [...allTags.value];
-}
-
-const editorVisible = ref(false);
-const editorDraft = reactive<BlogPostPayload>({
-  slug: '',
-  title: '',
-  summary: '',
-  tags: [],
-  cover: '',
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  published: true,
-  content: '',
-});
-
-// 自动保存草稿
-const { lastSaved, loadDraft, clearDraft, hasNewerDraft, debouncedSave, cancelPendingSave } = useDraft(
-  () => editorDraft.slug || '_new',
-);
-const draftConfirmVisible = ref(false);
-const pendingDraft = ref<DraftData | null>(null);
-
-const isEditing = computed(() => Boolean(editorDraft.slug));
 
 function hydrateDrafts() {
   if (config.value) {
@@ -140,103 +96,6 @@ async function saveProfile() {
     console.error('[admin] save profile failed', error);
     const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
     toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
-  }
-}
-
-function newPostDraft() {
-  Object.assign(editorDraft, {
-    slug: '',
-    title: '',
-    summary: '',
-    tags: [],
-    cover: '',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    published: true,
-    content: '# 新文章\n\n在此处书写内容。',
-  });
-  // 检查是否有未保存的草稿
-  const draft = loadDraft();
-  if (draft && draft.savedAt) {
-    pendingDraft.value = draft;
-    draftConfirmVisible.value = true;
-  }
-  editorVisible.value = true;
-}
-
-function editPost(post: BlogPostMeta) {
-  Object.assign(editorDraft, {
-    ...post,
-    content: '',
-  });
-  editorVisible.value = true;
-  // 拉取正文
-  api.fetchPost(post.slug).then((full) => {
-    Object.assign(editorDraft, full);
-    // 检查是否有比服务端更新的草稿
-    if (hasNewerDraft(full.updatedAt)) {
-      pendingDraft.value = loadDraft();
-      if (pendingDraft.value) {
-        draftConfirmVisible.value = true;
-      }
-    }
-  });
-}
-
-/** 恢复草稿 */
-function restoreDraft() {
-  if (pendingDraft.value) {
-    Object.assign(editorDraft, {
-      title: pendingDraft.value.title || editorDraft.title,
-      summary: pendingDraft.value.summary || editorDraft.summary,
-      content: pendingDraft.value.content || editorDraft.content,
-    });
-  }
-  pendingDraft.value = null;
-  draftConfirmVisible.value = false;
-}
-
-/** 丢弃草稿 */
-function discardDraft() {
-  clearDraft();
-  pendingDraft.value = null;
-  draftConfirmVisible.value = false;
-}
-
-/** 内容变化时触发自动保存 */
-function onContentChange(markdown: string) {
-  editorDraft.content = markdown;
-  debouncedSave({
-    content: markdown,
-    markdown,
-    title: editorDraft.title,
-    summary: editorDraft.summary,
-  });
-}
-
-async function savePost() {
-  try {
-    if (!editorDraft.title.trim()) {
-      toast.add({ severity: 'warn', summary: '提醒', detail: '请填写标题', life: 2800 });
-      return;
-    }
-    let saved: BlogPostMeta;
-    if (isEditing.value) {
-      editorDraft.updatedAt = new Date().toISOString();
-      saved = await api.updatePost(editorDraft.slug, {
-        ...editorDraft,
-      });
-    } else {
-  saved = await api.createPost(deepClone(editorDraft));
-    }
-    await appStore.refreshPosts();
-    editorVisible.value = false;
-    clearDraft(); // 保存成功后清除草稿
-    toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
-    router.push({ name: 'BlogDetail', params: { slug: saved.slug } });
-  } catch (error) {
-    console.error('[admin] save post failed', error);
-    toast.add({ severity: 'error', summary: '保存失败', detail: '请稍后重试', life: 3200 });
   }
 }
 
@@ -620,7 +479,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 <AppIcon name="book" :size="24" />
                 文章列表
               </h2>
-              <Button label="新建文章" severity="success" @click="newPostDraft">
+              <Button label="新建文章" severity="success" @click="router.push({ name: 'AdminBlogNew' })">
                 <template #icon>
                   <AppIcon name="edit" :size="16" />
                 </template>
@@ -670,7 +529,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                       label="编辑" 
                       size="small" 
                       outlined 
-                      @click="editPost(data)" 
+                      @click="router.push({ name: 'AdminBlogEdit', params: { slug: data.slug } })" 
                     >
                       <template #icon>
                         <AppIcon name="edit" :size="14" />
@@ -704,90 +563,6 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
         </section>
       </TabPanel>
     </TabView>
-
-    <Dialog 
-      v-model:visible="editorVisible" 
-      :header="isEditing ? '编辑文章' : '新建文章'" 
-      modal 
-      style="width: min(960px, 96vw)"
-      :draggable="false"
-    >
-      <div class="editor-grid">
-        <div class="form-grid">
-          <label class="form-field full-width">
-            <span class="field-label">
-              <AppIcon name="heading" :size="16" />
-              标题
-            </span>
-            <InputText v-model="editorDraft.title" placeholder="输入文章标题" />
-          </label>
-          <label class="form-field full-width">
-            <span class="field-label">
-              <AppIcon name="align-left" :size="16" />
-              摘要
-            </span>
-            <Textarea v-model="editorDraft.summary" auto-resize rows="2" placeholder="简短介绍文章内容" />
-          </label>
-          <label class="form-field">
-            <span class="field-label">
-              <AppIcon name="image" :size="16" />
-              封面图
-            </span>
-            <InputText v-model="editorDraft.cover" placeholder="图片 URL" />
-          </label>
-          <div class="form-field chips-field">
-            <span class="field-label">
-          <AppIcon name="tags" :size="16" />
-            标签（回车添加新标签，下拉选择已有标签）
-          </span>
-          <AutoComplete
-            v-model="editorDraft.tags"
-            :suggestions="filteredTags"
-            multiple
-            dropdown
-            :force-selection="false"
-            placeholder="输入标签后按回车"
-            @complete="searchTags"
-          />
-          </div>
-          <label class="form-field switch-field">
-            <span class="field-label">
-              <AppIcon name="eye" :size="16" />
-              发布状态
-            </span>
-            <InputSwitch v-model="editorDraft.published" />
-          </label>
-        </div>
-        <label class="editor-grid__content">
-          <span class="field-label">
-            <AppIcon name="file-text" :size="16" />
-            正文内容（支持富文本编辑）
-          </span>
-          <RichEditor v-model="editorDraft.content" placeholder="开始创作精彩内容..." @update:markdown="onContentChange" />
-          <div v-if="lastSaved" class="editor-autosave-status">
-            <AppIcon name="save" :size="12" />
-            <span>已自动保存 {{ lastSaved.toLocaleTimeString() }}</span>
-          </div>
-        </label>
-        <div class="editor-grid__actions">
-          <Button label="取消" outlined @click="editorVisible = false; cancelPendingSave(); clearDraft()" />
-          <Button label="保存文章" severity="success" @click="savePost">
-            <template #icon>
-              <AppIcon name="save" :size="16" />
-            </template>
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-
-    <!-- 草稿恢复确认对话框 -->
-    <Dialog v-model:visible="draftConfirmVisible" modal header="发现未保存的草稿" :style="{ width: '420px' }">
-      <p>发现上次未保存的草稿（保存于 {{ pendingDraft ? new Date(pendingDraft.savedAt).toLocaleString() : '' }}），是否恢复？</p>
-      <template #footer>
-        <Button label="丢弃" severity="danger" text @click="discardDraft" />
-        <Button label="恢复草稿" severity="success" @click="restoreDraft" />
-      </template>
-    </Dialog>
 
     <!-- 添加社交链接对话框 -->
     <Dialog v-model:visible="contactDialogVisible" modal header="添加社交链接" :style="{ width: '500px' }">
@@ -1204,40 +979,6 @@ label {
   align-items: center;
   margin-bottom: var(--spacing-lg);
   gap: var(--spacing-md);
-}
-
-.editor-grid {
-  display: grid;
-  gap: var(--spacing-lg);
-}
-
-.editor-grid__content {
-  display: grid;
-  gap: var(--spacing-xs);
-}
-
-.editor-grid__content :deep(.p-textarea) {
-  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Courier New', monospace;
-  font-size: 0.95rem;
-  line-height: 1.6;
-}
-
-.editor-grid__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--spacing-md);
-  padding-top: var(--spacing-lg);
-  border-top: 1px solid rgba(var(--color-border-rgb), 0.3);
-}
-
-.editor-autosave-status {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-  padding-top: var(--spacing-xs);
-  opacity: 0.7;
 }
 
 :deep(.p-inputtext),
