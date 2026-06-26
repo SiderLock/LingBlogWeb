@@ -54,7 +54,12 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
       </div>
 
       <div class="nav-actions">
-        <button @click="toggleMute" class="sound-toggle" :title="isMuted ? '开启音效' : '静音'">
+        <button 
+          @click="toggleMute" 
+          class="sound-toggle" 
+          :class="{ 'sound-toggle--muted': isMuted }"
+          :title="isMuted ? '开启音效' : '静音'"
+        >
           <AppIcon :name="isMuted ? 'volume-x' : 'volume-2'" :size="18" />
         </button>
         <ThemeToggle />
@@ -191,14 +196,26 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   cursor: pointer;
   padding: 4px;
   opacity: 0.7;
-  transition: opacity 0.2s ease;
+  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 6px;
 }
 
 .sound-toggle:hover {
   opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sound-toggle--muted {
+  opacity: 0.4;
+  color: rgba(255, 95, 87, 0.8);
+}
+
+.sound-toggle--muted:hover {
+  opacity: 0.7;
+  background: rgba(255, 95, 87, 0.1);
 }
 
 /* 移动端适配 */

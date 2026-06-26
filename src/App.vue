@@ -2,9 +2,11 @@
 import { RouterView } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
+import CustomCursor from './components/common/CustomCursor.vue';
 </script>
 
 <template>
+  <CustomCursor />
   <RouterView v-slot="{ Component, route: r }">
     <Transition
       :name="typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade'"

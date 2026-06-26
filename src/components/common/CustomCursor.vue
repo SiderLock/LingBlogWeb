@@ -62,39 +62,50 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.custom-cursor {
+  position: fixed;
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  transition: width 0.2s ease, height 0.2s ease, background 0.2s ease;
+  mix-blend-mode: difference;
+  display: none;
+}
+
+.custom-cursor.is-hovering-card {
+  width: 32px;
+  height: 32px;
+  background: rgba(245, 158, 66, 0.3);
+  border: 2px solid rgba(245, 158, 66, 0.5);
+  box-shadow: 0 0 20px rgba(245, 158, 66, 0.3);
+}
+
+.custom-cursor.is-clicking {
+  width: 4px;
+  height: 4px;
+}
+
+/* 桌面端显示自定义光标 */
 @media (hover: hover) {
-  :global(body) {
-    cursor: none;
-  }
-
-  :global(a, button, [role="button"]) {
-    cursor: none;
-  }
-
   .custom-cursor {
-    position: fixed;
-    width: 6px;
-    height: 6px;
-    background: white;
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 9999;
-    transform: translate(-50%, -50%);
-    transition: width 0.2s ease, height 0.2s ease, background 0.2s ease;
-    mix-blend-mode: difference;
+    display: block;
   }
+}
+</style>
 
-  .custom-cursor.is-hovering-card {
-    width: 32px;
-    height: 32px;
-    background: rgba(245, 158, 66, 0.3);
-    border: 2px solid rgba(245, 158, 66, 0.5);
-    box-shadow: 0 0 20px rgba(245, 158, 66, 0.3);
+<style>
+/* 全局样式：桌面端隐藏默认光标 */
+@media (hover: hover) {
+  body {
+    cursor: none !important;
   }
-
-  .custom-cursor.is-clicking {
-    width: 4px;
-    height: 4px;
+  
+  a, button, [role="button"] {
+    cursor: none !important;
   }
 }
 </style>
