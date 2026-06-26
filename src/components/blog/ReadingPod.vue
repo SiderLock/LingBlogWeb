@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { useReadingStore } from '../../stores/reading';
 
 interface TocItem {
   id: string;
@@ -12,6 +13,7 @@ const props = defineProps<{
   tocItems: TocItem[];
 }>();
 
+const readingStore = useReadingStore();
 const showToc = ref(false);
 
 const circumference = 2 * Math.PI * 20;
@@ -33,27 +35,20 @@ function scrollToHeading(id: string) {
   <div class="reading-pod">
     <!-- 环形进度 + 返回顶部 -->
     <button
-      class="reading-pod__progress"
+      class="reading-pod__btn"
       :title="`阅读进度 ${Math.round(progress * 100)}%`"
       @click="scrollToTop"
     >
       <svg viewBox="0 0 48 48" class="reading-pod__svg">
         <circle
           class="reading-pod__track"
-          cx="24"
-          cy="24"
-          r="20"
-          fill="none"
-          stroke-width="3"
+          cx="24" cy="24" r="20"
+          fill="none" stroke-width="3"
         />
         <circle
           class="reading-pod__bar"
-          cx="24"
-          cy="24"
-          r="20"
-          fill="none"
-          stroke-width="3"
-          stroke-linecap="round"
+          cx="24" cy="24" r="20"
+          fill="none" stroke-width="3" stroke-linecap="round"
           :stroke-dasharray="circumference"
           :stroke-dashoffset="dashOffset"
         />
@@ -61,15 +56,36 @@ function scrollToHeading(id: string) {
       <span class="reading-pod__percent">{{ Math.round(progress * 100) }}</span>
     </button>
 
+    <!-- 阅读模式切换 -->
+    <button
+      class="reading-pod__btn"
+      :class="{ 'reading-pod__btn--active': readingStore.isReadingMode }"
+      title="阅读模式"
+      @click="readingStore.toggleReadingMode"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path v-if="!readingStore.isReadingMode" d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+        <circle v-if="!readingStore.isReadingMode" cx="12" cy="12" r="3" />
+        <template v-else>
+          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+          <line x1="2" y1="2" x2="22" y2="22" />
+        </template>
+      </svg>
+    </button>
+
     <!-- TOC 弹出按钮 -->
     <button
       v-if="tocItems.length"
-      class="reading-pod__toc-btn"
-      :class="{ 'reading-pod__toc-btn--active': showToc }"
+      class="reading-pod__btn"
+      :class="{ 'reading-pod__btn--active': showToc }"
       title="目录"
       @click="showToc = !showToc"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="8" y1="6" x2="21" y2="6" />
         <line x1="8" y1="12" x2="21" y2="12" />
         <line x1="8" y1="18" x2="21" y2="18" />
@@ -108,8 +124,7 @@ function scrollToHeading(id: string) {
   align-items: flex-end;
 }
 
-.reading-pod__progress,
-.reading-pod__toc-btn {
+.reading-pod__btn {
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full, 9999px);
@@ -127,11 +142,15 @@ function scrollToHeading(id: string) {
   position: relative;
 }
 
-.reading-pod__progress:hover,
-.reading-pod__toc-btn:hover {
+.reading-pod__btn:hover {
   border-color: var(--accent);
   box-shadow: var(--shadow-glass), 0 0 16px var(--accent-glow);
   transform: translateY(-2px);
+}
+
+.reading-pod__btn--active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .reading-pod__svg {
@@ -157,11 +176,7 @@ function scrollToHeading(id: string) {
   font-family: var(--font-family-mono, monospace);
 }
 
-.reading-pod__toc-btn--active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
+/* TOC 面板 */
 .reading-pod__toc-panel {
   display: flex;
   flex-direction: column;
@@ -218,8 +233,7 @@ function scrollToHeading(id: string) {
     bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
-  .reading-pod__progress,
-  .reading-pod__toc-btn {
+  .reading-pod__btn {
     width: 42px;
     height: 42px;
   }
