@@ -705,13 +705,29 @@ onBeforeUnmount(() => {});
     height: auto;
     min-height: 100dvh;
     padding: 60px 16px 40px;
+  }
+
+  /* 轨道 0 Hero：置顶 */
+  .snap-section:first-child {
     align-items: flex-start;
   }
 
-  /* 轨道 1 个人信息：去掉固定 padding，让内容自然撑开 */
+  /* 轨道 1 Profile：置顶 */
   .snap-section--profile {
+    align-items: flex-start;
     padding: 60px 16px 40px;
     overflow: visible;
+  }
+
+  /* 轨道 2 Blog / 轨道 3 Friends：居中 */
+  .snap-section:nth-child(3),
+  .snap-section:nth-child(4) {
+    align-items: center;
+  }
+
+  /* 轨道 4 Chronicle：居中 */
+  .history-section {
+    align-items: center;
   }
 
   /* 玻璃卡片容器：全宽 + 紧凑内边距 */
