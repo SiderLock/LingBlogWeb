@@ -98,13 +98,9 @@ onUnmounted(() => {
 </style>
 
 <style>
-/* 全局样式：桌面端隐藏默认光标 */
+/* 全局样式：桌面端隐藏所有默认光标 */
 @media (hover: hover) {
-  body {
-    cursor: none !important;
-  }
-  
-  a, button, [role="button"] {
+  *, *::before, *::after {
     cursor: none !important;
   }
 }
