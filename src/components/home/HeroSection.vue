@@ -198,13 +198,6 @@ function handleExplore() { emit('explore'); }
         
         <p class="hero__subtitle">{{ props.subtitle }}</p>
         
-        <div v-if="signatureList.length > 0" class="hero__signature">
-          <span class="hero__signature-mark" aria-hidden="true">
-            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
-          </span>
-          <span class="hero__signature-text">{{ currentSignature }}</span>
-        </div>
-        
         <Button
           :label="buttonLabel"
           class="hero__cta"
@@ -214,6 +207,13 @@ function handleExplore() { emit('explore'); }
             <AppIcon name="chevron-down" :size="20" class="hero__cta-icon" />
           </template>
         </Button>
+
+        <div v-if="signatureList.length > 0" class="hero__signature">
+          <span class="hero__signature-mark" aria-hidden="true">
+            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
+          </span>
+          <span class="hero__signature-text">{{ currentSignature }}</span>
+        </div>
       </div>
     </section>
 
@@ -989,9 +989,13 @@ function handleExplore() { emit('explore'); }
     display: none !important;
   }
 
-  /* 隐藏 Steam 舱，让首屏清爽 */
+  /* Steam 舱：移动端改为内容流底部 */
   .hero__steam-bento {
-    display: none !important;
+    position: static;
+    bottom: auto;
+    left: auto;
+    margin: 0 auto;
+    width: calc(100vw - 32px);
   }
 
   /* 移动端 Hero：全屏布局，充分利用空间 */
