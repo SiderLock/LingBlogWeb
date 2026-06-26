@@ -29,12 +29,12 @@ async function initVditor() {
 
   vditor = new Vditor(editorRef.value!, {
     mode: 'sv',
-    theme: document.documentElement.classList.contains('dark-theme') ? 'dark' : 'classic',
+    // 浅色主题下 Vditor 渲染正常，此处始终用 classic（路由守卫已强制 admin 浅色）
+    theme: 'classic',
     placeholder: props.placeholder,
     minHeight: 400,
     width: '100%',
     toolbar: [
-      'emoji',
       'headings',
       'bold',
       'italic',

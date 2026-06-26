@@ -114,9 +114,10 @@ async function savePost() {
     cancelPendingSave();
     toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
     router.push({ name: 'AdminDashboard' });
-  } catch (error) {
+  } catch (error: any) {
     console.error('[editor] save post failed', error);
-    toast.add({ severity: 'error', summary: '保存失败', detail: '请稍后重试', life: 3200 });
+    const detail = error?.response?.data?.message || error?.message || '请检查后端服务是否启动（npm run dev:full）';
+    toast.add({ severity: 'error', summary: '保存失败', detail, life: 5000 });
   } finally {
     saving.value = false;
   }
