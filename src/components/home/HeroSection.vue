@@ -984,13 +984,24 @@ function handleExplore() { emit('explore'); }
 
 /* 响应式 */
 @media (max-width: 768px) {
+  /* 隐藏走马灯 */
+  .hero-marquee {
+    display: none !important;
+  }
+
+  /* 隐藏 Steam 舱，让首屏清爽 */
+  .hero__steam-bento {
+    display: none !important;
+  }
+
   .hero {
     max-width: calc(100vw - 24px);
-    min-height: 560px;
-    margin: var(--spacing-xl) auto var(--spacing-xl);
-    padding: 2.25rem 1.1rem 1.75rem;
+    min-height: max(65vh, 480px);
+    margin: calc(var(--spacing-xl) + 2vh) auto var(--spacing-xl);
+    padding: 2.5rem 1.2rem 2rem;
     border-radius: 28px;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: center;
   }
 
   .hero::before {
@@ -1000,20 +1011,13 @@ function handleExplore() { emit('explore'); }
   }
 
   .hero__content {
-    gap: 1rem;
+    gap: 1.25rem;
     padding-top: 0;
   }
 
-  /* 移动端 SteamBento 回到内容流底部 */
-  .hero__steam-bento {
-    position: static;
-    bottom: auto;
-    left: auto;
-    margin: 0 auto;
-  }
-  
+  /* 动态缩放大标题 */
   .hero__welcome {
-    font-size: 3.1rem !important;
+    font-size: clamp(2.2rem, 8vw, 3.1rem) !important;
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: initial !important;
@@ -1102,7 +1106,7 @@ function handleExplore() { emit('explore'); }
 
 @media (max-width: 480px) {
   .hero__welcome {
-    font-size: 2.25rem !important;
+    font-size: clamp(2rem, 9vw, 2.5rem) !important;
   }
 
   .hero__badge {

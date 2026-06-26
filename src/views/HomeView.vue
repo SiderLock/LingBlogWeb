@@ -693,10 +693,19 @@ onBeforeUnmount(() => {});
 
 /* 移动端响应式 */
 @media (max-width: 768px) {
-  /* 极光背景降级：减少模糊半径、隐藏 3/4 号球、关闭毛玻璃 */
+  /* 极光背景降级：减少模糊半径、隐藏 3/4 号球 */
   .aurora-orb { filter: blur(40px); }
   .aurora-orb--3, .aurora-orb--4 { display: none; }
-  .modern-wrapper { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(var(--bg-glass-rgb, 255,255,255), 0.85); }
+
+  /* 修复深色模式：使用设计系统变量 */
+  .modern-wrapper {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--bg-glass-strong);
+    border-color: var(--border-glass);
+    box-shadow: var(--shadow-glass);
+  }
+
   .bento-matrix {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto;

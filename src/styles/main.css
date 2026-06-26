@@ -249,6 +249,16 @@ h3,
   .p-chip {
     min-height: 40px;
   }
+
+  /* 移动端卡片：使用设计系统变量，避免硬编码白色破坏深色模式 */
+  .card {
+    padding: var(--spacing-lg);
+    background: var(--bg-glass-strong) !important;
+    backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
+    border: 1px solid var(--border-glass) !important;
+    box-shadow: var(--shadow-glass) !important;
+  }
 }
 
 @media (min-width: 769px) {
