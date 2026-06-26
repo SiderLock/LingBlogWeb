@@ -67,12 +67,46 @@ const router = createRouter({
   },
 });
 
+// Admin 路由强制浅色主题（Vditor 深色模式有渲染问题）
+let adminThemeOverridden = false;
+let savedDarkClass = false;
+let savedDataTheme = '';
+
+function forceLightTheme() {
+  if (adminThemeOverridden) return;
+  const html = document.documentElement;
+  savedDarkClass = html.classList.contains('dark-theme');
+  savedDataTheme = html.getAttribute('data-theme') || '';
+  html.classList.remove('dark-theme');
+  html.setAttribute('data-theme', 'light');
+  adminThemeOverridden = true;
+}
+
+function restoreTheme() {
+  if (!adminThemeOverridden) return;
+  const html = document.documentElement;
+  html.classList.toggle('dark-theme', savedDarkClass);
+  html.setAttribute('data-theme', savedDataTheme);
+  adminThemeOverridden = false;
+}
+
 router.beforeEach((to) => {
   if (to.meta.requiresAuth) {
     const token = getAdminToken();
     if (!token) {
       return { name: 'AdminLogin', query: { redirect: to.fullPath } };
     }
+  }
+});
+
+router.beforeEach((to, from) => {
+  const toAdmin = to.path.startsWith('/admin-guanli') && to.name !== 'AdminLogin';
+  const fromAdmin = from.path.startsWith('/admin-guanli') && from.name !== 'AdminLogin';
+
+  if (toAdmin && !fromAdmin) {
+    forceLightTheme();
+  } else if (!toAdmin && fromAdmin) {
+    restoreTheme();
   }
 });
 
