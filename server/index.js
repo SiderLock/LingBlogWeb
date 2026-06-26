@@ -193,10 +193,20 @@ async function readPostContent(slug) {
   return readFile(join(CONTENT_DIR, `${slug}.md`), 'utf-8').catch(() => '');
 }
 
+/**
+ * 为文章元数据补充 wordCount / readingMinutes。
+ * - 如果 posts.json 中已有预计算字段（列表接口），直接返回，不读文件
+ * - 如果缺失（详情接口 / 迁移），读取 .md 计算
+ */
 async function enrichPostMeta(post, options = {}) {
+  // 已有预计算字段 → 直接用，不读文件
+  if (post.wordCount != null && post.readingMinutes != null && !options.includeSearchText) {
+    return post;
+  }
+
   const content = await readPostContent(post.slug);
-  const wordCount = countWords(content);
-  const readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
+  const wordCount = post.wordCount ?? countWords(content);
+  const readingMinutes = post.readingMinutes ?? Math.max(1, Math.ceil(wordCount / 450));
   const enriched = {
     ...post,
     wordCount,
@@ -239,6 +249,26 @@ async function bootstrapStorage() {
     } else {
       console.warn('Admin credentials are not configured. Create data/admin.json or set ADMIN_USERNAME and ADMIN_PASSWORD.');
     }
+  }
+
+  // 迁移：为缺少 wordCount/readingMinutes 的文章补充预计算字段
+  try {
+    const posts = await readPosts();
+    let migrated = false;
+    for (const post of posts) {
+      if (post.wordCount == null || post.readingMinutes == null) {
+        const content = await readPostContent(post.slug);
+        post.wordCount = countWords(content);
+        post.readingMinutes = Math.max(1, Math.ceil(post.wordCount / 450));
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      await writePosts(posts);
+      console.log('[startup] 已为现有文章补充 wordCount/readingMinutes');
+    }
+  } catch (e) {
+    console.warn('[startup] 文章字数迁移失败:', e.message);
   }
 }
 
@@ -484,18 +514,31 @@ app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
 app.get('/api/posts', asyncHandler(async (req, res) => {
   const { search } = req.query;
   const sourcePosts = (await readPosts()).filter((post) => post.published || isAuthenticatedRequest(req));
-  let posts = await Promise.all(sourcePosts.map((post) => enrichPostMeta(post, { includeSearchText: true })));
-  posts = posts.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+  // 列表接口：只用预计算字段，不读 .md 文件
+  let posts = sourcePosts
+    .map((post) => ({
+      ...post,
+      wordCount: post.wordCount ?? 0,
+      readingMinutes: post.readingMinutes ?? 1,
+    }))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+  // 仅在搜索时读取正文生成 searchText
   if (search) {
     const term = String(search).toLowerCase();
-    posts = posts.filter(
+    const enriched = await Promise.all(
+      posts.map((post) => enrichPostMeta(post, { includeSearchText: true })),
+    );
+    posts = enriched.filter(
       (post) =>
         post.title.toLowerCase().includes(term) ||
         post.summary.toLowerCase().includes(term) ||
         post.tags.some((tag) => tag.toLowerCase().includes(term)) ||
-        post.searchText.toLowerCase().includes(term),
+        (post.searchText ?? '').toLowerCase().includes(term),
     );
   }
+
   res.json(posts);
 }));
 
@@ -587,6 +630,9 @@ app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
     return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
   }
   const now = new Date().toISOString();
+  const content = payload.content ?? '';
+  const wordCount = countWords(content);
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
   const meta = {
     slug,
     title: payload.title,
@@ -596,10 +642,12 @@ app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
     createdAt: now,
     updatedAt: now,
     published: payload.published ?? true,
+    wordCount,
+    readingMinutes,
   };
   posts.push(meta);
   await writePosts(posts);
-  await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), payload.content ?? '', 'utf-8');
+  await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), content, 'utf-8');
   res.status(201).json(meta);
 }));
 
@@ -625,6 +673,13 @@ app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
     slug: newSlug,
     updatedAt: new Date().toISOString(),
   };
+
+  // 如果内容有变化，重新计算字数
+  if (payload.content !== undefined) {
+    const wordCount = countWords(payload.content);
+    updated.wordCount = wordCount;
+    updated.readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
+  }
 
   posts[index] = updated;
   await writePosts(posts);
