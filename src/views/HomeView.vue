@@ -365,27 +365,50 @@ onBeforeUnmount(() => {});
 .aurora-orb--1 {
   top: 10%; left: 15%; width: 50vw; height: 50vw;
   background: radial-gradient(circle, var(--aurora-1), transparent 60%);
-  animation: aurora-breath 22s ease-in-out infinite alternate;
+  animation: aurora-flow-1 25s ease-in-out infinite alternate;
 }
 .aurora-orb--2 {
   top: 40%; right: 5%; width: 60vw; height: 60vw;
   background: radial-gradient(circle, var(--aurora-2), transparent 60%);
-  animation: aurora-breath 28s ease-in-out infinite alternate-reverse;
+  animation: aurora-flow-2 30s ease-in-out infinite alternate-reverse;
 }
 .aurora-orb--3 {
   bottom: -5%; left: 35%; width: 40vw; height: 40vw;
   background: radial-gradient(circle, var(--aurora-3), transparent 60%);
-  animation: aurora-breath 18s ease-in-out infinite alternate;
+  animation: aurora-flow-3 20s ease-in-out infinite alternate;
 }
 .aurora-orb--4 {
   top: 15%; right: 40%; width: 45vw; height: 45vw;
   background: radial-gradient(circle, var(--aurora-4), transparent 60%);
-  animation: aurora-breath 25s ease-in-out infinite alternate-reverse;
+  animation: aurora-flow-4 28s ease-in-out infinite alternate-reverse;
 }
 
-@keyframes aurora-breath {
-  0% { transform: scale(1) translate(0, 0) rotate(0deg); }
-  100% { transform: scale(1.15) translate(3vw, -3vh) rotate(15deg); }
+@keyframes aurora-flow-1 {
+  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
+  33%  { transform: scale(1.1) translate(4vw, 2vh) rotate(8deg); }
+  66%  { transform: scale(0.95) translate(-2vw, 4vh) rotate(-5deg); }
+  100% { transform: scale(1.15) translate(5vw, -4vh) rotate(15deg); }
+}
+
+@keyframes aurora-flow-2 {
+  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
+  33%  { transform: scale(1.08) translate(-3vw, -3vh) rotate(-10deg); }
+  66%  { transform: scale(1.12) translate(4vw, 2vh) rotate(6deg); }
+  100% { transform: scale(0.9) translate(-5vw, 3vh) rotate(-15deg); }
+}
+
+@keyframes aurora-flow-3 {
+  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
+  33%  { transform: scale(1.05) translate(3vw, -2vh) rotate(5deg); }
+  66%  { transform: scale(1.1) translate(-4vw, -3vh) rotate(-8deg); }
+  100% { transform: scale(0.95) translate(3vw, 4vh) rotate(10deg); }
+}
+
+@keyframes aurora-flow-4 {
+  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
+  33%  { transform: scale(0.92) translate(-3vw, 3vh) rotate(-7deg); }
+  66%  { transform: scale(1.08) translate(2vw, -4vh) rotate(10deg); }
+  100% { transform: scale(1.12) translate(4vw, 2vh) rotate(-12deg); }
 }
 
 .noise-overlay {
