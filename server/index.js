@@ -419,7 +419,13 @@ function asyncHandler(handler) {
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
-const defaultCorsOrigins = [SITE_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'];
+const defaultCorsOrigins = [
+  SITE_URL,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  // HTTPS 变体：Nginx 反代时前端与后端同源
+  SITE_URL.replace(/^http:/, 'https:'),
+].filter(Boolean);
 const allowedOrigins = (process.env.CORS_ORIGIN ?? defaultCorsOrigins.join(','))
   .split(',')
   .map((origin) => origin.trim())
@@ -939,6 +945,28 @@ app.use((error, _req, res, next) => {
   }
 
   res.status(statusCode).json({ message });
+});
+
+// ========== 前端静态文件托管 + Vue History 路由兜底 ==========
+const DIST_DIR = join(ROOT_DIR, 'dist');
+
+// 静态资源：带 hash 的文件长缓存，index.html 不缓存
+app.use(express.static(DIST_DIR, {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
+
+// History 路由兜底：非 /api 和非 /uploads 的请求返回 index.html
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+    return next();
+  }
+  res.sendFile(join(DIST_DIR, 'index.html'));
 });
 
 // 初始化并启动服务器
