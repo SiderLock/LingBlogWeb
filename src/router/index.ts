@@ -10,6 +10,11 @@ const router = createRouter({
       component: () => import('../views/HomeView.vue'),
     },
     {
+      path: '/blog',
+      name: 'BlogList',
+      component: () => import('../views/blog/BlogListView.vue'),
+    },
+    {
       path: '/blog/:slug',
       name: 'BlogDetail',
       component: () => import('../views/blog/BlogDetailView.vue'),

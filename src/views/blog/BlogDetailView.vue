@@ -19,6 +19,7 @@ import 'highlight.js/styles/atom-one-dark.css';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingToolbar from '../../components/blog/ReadingToolbar.vue';
+import ReadingPod from '../../components/blog/ReadingPod.vue';
 import PageDecorations from '../../components/common/PageDecorations.vue';
 import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
@@ -26,6 +27,7 @@ import type { BlogPostPayload } from '../../types/models';
 import { useReadingStore } from '../../stores/reading';
 import { useAppStore } from '../../stores/app';
 import { setPageMeta } from '../../services/seo';
+import { useFocusMode } from '../../composables/useFocusMode';
 
 // 注册highlight.js语言
 hljs.registerLanguage('javascript', javascript);
@@ -48,6 +50,26 @@ const error = ref<string | null>(null);
 const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 let copyButtonCleanup: (() => void) | undefined;
 
+// 视差头图
+const scrollY = ref(0);
+const heroParallaxStyle = computed(() => ({
+  transform: `translateY(${scrollY.value * 0.3}px)`,
+  opacity: String(Math.max(0, 1 - scrollY.value / 400)),
+}));
+
+// 阅读进度
+const readingProgress = computed(() => {
+  const el = document.documentElement;
+  const max = el.scrollHeight - el.clientHeight;
+  return max > 0 ? el.scrollTop / max : 0;
+});
+
+// 聚焦模式
+const { isFocused } = useFocusMode('.article-content');
+
+// 滚动监听回调
+let scrollHandler: (() => void) | undefined;
+
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
   linkify: true,
@@ -56,7 +78,14 @@ const markdown: MarkdownIt = new MarkdownIt({
     if (lang && hljs.getLanguage(lang)) {
       try {
         const highlighted = hljs.highlight(str, { language: lang }).value;
-        return `<pre class="hljs"><div class="code-header"><span class="language-label">${lang}</span><button class="copy-code-btn" data-code="${encodeURIComponent(str)}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> 复制</button></div><code class="hljs language-${lang}">${highlighted}</code></pre>`;
+        return `<div class="code-block-wrapper">
+  <div class="code-block-header">
+    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
+    <span class="code-lang">${lang}</span>
+    <button class="copy-code-btn" data-code="${encodeURIComponent(str)}">复制</button>
+  </div>
+  <pre class="hljs"><code class="hljs language-${lang}">${highlighted}</code></pre>
+</div>`;
       } catch (__) {
         // 忽略错误
       }
@@ -200,10 +229,17 @@ function goBack() {
 onMounted(() => {
   readingStore.loadSettings();
   loadPost();
+  scrollHandler = () => {
+    scrollY.value = window.scrollY;
+  };
+  window.addEventListener('scroll', scrollHandler, { passive: true });
 });
 
 onUnmounted(() => {
   copyButtonCleanup?.();
+  if (scrollHandler) {
+    window.removeEventListener('scroll', scrollHandler);
+  }
 });
 
 watch(slug, () => {
@@ -212,7 +248,7 @@ watch(slug, () => {
 </script>
 
 <template>
-  <div class="blog-detail">
+  <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
     <ScrollProgress />
     <SiteTopBar />
@@ -223,6 +259,17 @@ watch(slug, () => {
         </template>
       </Button>
       <ReadingToolbar />
+      <ReadingPod :progress="readingProgress" :toc-items="tocItems" />
+
+      <div class="blog-hero" :style="heroParallaxStyle" v-if="post">
+        <div class="blog-hero__overlay"></div>
+        <div class="blog-hero__content">
+          <h1 class="blog-hero__title">{{ post.title }}</h1>
+          <div class="blog-hero__meta">
+            <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
+          </div>
+        </div>
+      </div>
 
       <Skeleton v-if="loading" height="260px" :border-radius="'var(--radius-xl)'" />
       <section v-else-if="post" class="blog-detail__article card">
@@ -802,6 +849,129 @@ watch(slug, () => {
   gap: var(--spacing-lg);
   text-align: center;
   color: var(--color-text-secondary);
+}
+
+/* 视差头图 */
+.blog-hero {
+  position: relative;
+  height: 320px;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--gradient-sunrise);
+  box-shadow: var(--shadow-md);
+  will-change: transform, opacity;
+}
+
+.blog-hero__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.3) 100%);
+}
+
+.blog-hero__content {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: var(--spacing-2xl);
+  z-index: 1;
+}
+
+.blog-hero__title {
+  margin: 0 0 var(--spacing-sm);
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  line-height: var(--line-height-tight);
+}
+
+.blog-hero__meta {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: var(--font-size-sm);
+}
+
+/* 终端级代码块 */
+.blog-detail__body :deep(.code-block-wrapper) {
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 1.5em 0;
+  box-shadow: var(--shadow-md);
+}
+
+.blog-detail__body :deep(.code-block-header) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-glass);
+  border-bottom: 1px solid var(--border-glass);
+  backdrop-filter: blur(10px);
+}
+
+.blog-detail__body :deep(.code-dots) {
+  display: flex;
+  gap: 6px;
+}
+
+.blog-detail__body :deep(.code-dots .dot) {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.blog-detail__body :deep(.dot--red) {
+  background: #ff5f57;
+}
+
+.blog-detail__body :deep(.dot--yellow) {
+  background: #febc2e;
+}
+
+.blog-detail__body :deep(.dot--green) {
+  background: #28c840;
+}
+
+.blog-detail__body :deep(.code-lang) {
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.blog-detail__body :deep(.code-block-header .copy-code-btn) {
+  margin-left: auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 12px;
+  transition: color var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.blog-detail__body :deep(.code-block-header .copy-code-btn:hover) {
+  color: var(--accent);
+}
+
+.blog-detail__body :deep(.code-block-wrapper pre.hljs) {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+}
+
+.blog-detail__body :deep(.code-block-wrapper pre.hljs code) {
+  display: block;
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  font-family: var(--font-family-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #abb2bf;
+  background: #282c34;
 }
 
 @media (max-width: 768px) {

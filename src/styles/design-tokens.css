@@ -917,3 +917,10 @@ html.dark-theme {
   animation-play-state: paused !important;
 }
 
+/* ============ 聚焦模式 ============ */
+.focus-mode .site-topbar,
+.focus-mode .page-decorations {
+  opacity: 0.15;
+  transition: opacity 0.5s ease;
+}
+
