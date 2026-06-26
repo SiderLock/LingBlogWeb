@@ -419,21 +419,18 @@ function asyncHandler(handler) {
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
-const defaultCorsOrigins = [
-  SITE_URL,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  // HTTPS 变体：Nginx 反代时前端与后端同源
-  SITE_URL.replace(/^http:/, 'https:'),
-].filter(Boolean);
-const allowedOrigins = (process.env.CORS_ORIGIN ?? defaultCorsOrigins.join(','))
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
 
 if (process.env.TRUST_PROXY === 'true') {
   app.set('trust proxy', 1);
 }
+
+// 静态文件托管放在 CORS 前面，JS/CSS 直接返回不受跨域限制
+app.use(express.static(join(ROOT_DIR, 'dist')));
+app.use('/uploads', express.static(UPLOAD_DIR));
+
+// 简化跨域配置，允许所有来源访问公开 API（管理后台有 Token 保护）
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
 
 // 配置 Multer 图片上传（memoryStorage + Magic Number 检测）
 const upload = multer({
@@ -443,18 +440,6 @@ const upload = multer({
 
 // 允许的图片 MIME 类型
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-      callback(null, true);
-      return;
-    }
-    callback(new Error('Not allowed by CORS'));
-  },
-}));
-app.use(express.json({ limit: '2mb' }));
-app.use('/uploads', express.static(UPLOAD_DIR)); // 静态文件服务
 
 // 访客统计中间件（在所有路由之前）
 app.use(analyticsMiddleware);
