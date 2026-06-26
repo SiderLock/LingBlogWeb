@@ -85,8 +85,10 @@ const readingModeIcon = computed(() =>
   gap: var(--spacing-lg);
   padding: var(--spacing-lg);
   margin-bottom: var(--spacing-xl);
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(12px);
   animation: toolbar-slide-in 0.4s ease-out;
 }
 
@@ -113,29 +115,17 @@ const readingModeIcon = computed(() =>
   gap: var(--spacing-sm);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
+  color: var(--text-muted);
 }
 
 .section-label i {
   font-size: 1rem;
-  color: var(--color-primary);
+  color: var(--accent);
 }
 
 .button-group {
   display: flex;
   gap: var(--spacing-xs);
-}
-
-/* 深色主题适配 */
-:global([data-theme="dark"]) .reading-toolbar,
-:global(.dark-theme) .reading-toolbar {
-  background: linear-gradient(135deg, rgba(36, 31, 26, 0.72), rgba(46, 40, 34, 0.68)) !important;
-  border-color: rgba(var(--color-primary-rgb), 0.18) !important;
-}
-
-:global([data-theme="dark"]) .section-label,
-:global(.dark-theme) .section-label {
-  color: var(--color-text-secondary);
 }
 
 /* 移动端优化 */
