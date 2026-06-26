@@ -1,5 +1,45 @@
 [
   {
+    "id": "59",
+    "date": "2026-06-26",
+    "title": "v4.12.2 - 管理界面 Profile 字段补全",
+    "description": "个人信息管理补充用户名、邮箱、标签卡片（标题+副标题，可增删）、技术栈（Chips 组件）、社交媒体（名称+图标+链接，可增删），ProfileInfo 类型新增 socials 字段。",
+    "type": "feature",
+    "icon": "settings"
+  },
+  {
+    "id": "58",
+    "date": "2026-06-26",
+    "title": "v4.12.1 - 移动端 Hero 首屏布局重设计",
+    "description": "移动端 Hero 卡片边框/背景/阴影移除（内容直接流式排列），标题去掉「的」字并在移动端换行显示（翎巡 / 个人主页），签名移至标题与 SteamBento 之间，Steam 舱在 hero 下方流式显示，snap-section 允许内容超出时滚动，各轨道按内容量选择置顶或居中对齐。",
+    "type": "optimization",
+    "icon": "smartphone"
+  },
+  {
+    "id": "57",
+    "date": "2026-06-26",
+    "title": "v4.12.0 - 移动端全面优化",
+    "description": "hover 效果包裹在 @media (hover: hover) 中防止移动端粘滞，极光背景降级（blur 减半、隐藏 orb 3/4、关闭毛玻璃），视口高度从 var(--vh-unit) 改为 100dvh 修复 Safari 地址栏跳动，深色模式移动端失效修复（硬编码 rgba 白色改为 var(--bg-glass-strong)），走马灯移动端隐藏，各轨显示数量减少（终端3条/博客2篇/友链3个），博客轨道新增「查看全部博客」入口按钮。",
+    "type": "optimization",
+    "icon": "smartphone"
+  },
+  {
+    "id": "56",
+    "date": "2026-06-26",
+    "title": "v4.11.3 - Admin 界面浅色主题 + RichEditor 运行时修复",
+    "description": "Admin 路由进入时强制浅色主题（Vditor 深色模式渲染异常），离开时恢复用户原有主题偏好。RichEditor 修复三个运行时问题：缺少 Vditor CSS 导入、v-model emit HTML 与 Markdown 混用导致 watch 错配、after 回调空实现导致初始内容无法加载。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "55",
+    "date": "2026-06-26",
+    "title": "v4.11.2 - 文章列表接口零文件读取 + Mermaid/KaTeX 渲染",
+    "description": "GET /api/posts 列表接口完全不读 .md 文件，wordCount/readingMinutes 在创建/更新时预计算存入 posts.json，启动时自动迁移现有文章。博客详情页 Markdown 渲染管线新增 Mermaid 图表支持（mermaid 代码块自动渲染 SVG）和 KaTeX 数学公式支持（行内 $...$、块级 $$...$$、矩阵语法），Mermaid 动态 import 按需加载，主题切换自动重渲染。",
+    "type": "feature",
+    "icon": "zap"
+  },
+  {
     "id": "54",
     "date": "2026-06-26",
     "title": "v4.11.1 - 博客编辑器独立页面 + 标签下拉选择",
