@@ -8,6 +8,7 @@ import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Dialog from 'primevue/dialog';
+import Chips from 'primevue/chips';
 import InputSwitch from 'primevue/inputswitch';
 import DataTable from 'primevue/datatable';
 import type { DataTableRowEditSaveEvent } from 'primevue/datatable';
@@ -54,6 +55,10 @@ const profileDraft = reactive<ProfileInfo>({
   avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80',
   contacts: [],
   friendLinks: [],
+  username: '',
+  email: '',
+  tags: [],
+  techStack: [],
 });
 
 function hydrateDrafts() {
@@ -86,6 +91,11 @@ async function saveConfig() {
     const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
     toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
   }
+}
+
+function addTagCard() {
+  if (!profileDraft.tags) profileDraft.tags = [];
+  profileDraft.tags.push({ title: '', subtitle: '' });
 }
 
 async function saveProfile() {
@@ -374,6 +384,14 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 <span class="field-label">头衔</span>
                 <InputText v-model="profileDraft.title" placeholder="输入头衔" />
               </label>
+              <label class="form-field">
+                <span class="field-label">用户名</span>
+                <InputText v-model="profileDraft.username" placeholder="GitHub / 社交平台用户名" />
+              </label>
+              <label class="form-field">
+                <span class="field-label">邮箱</span>
+                <InputText v-model="profileDraft.email" placeholder="your@email.com" />
+              </label>
               <label class="form-field full-width">
                 <span class="field-label">头像地址</span>
                 <InputText v-model="profileDraft.avatar" placeholder="输入头像 URL" />
@@ -382,6 +400,37 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 <span class="field-label">简介</span>
                 <Textarea v-model="profileDraft.bio" auto-resize rows="3" placeholder="介绍一下自己" />
               </label>
+            </div>
+
+            <!-- 标签卡片 -->
+            <div class="contact-list">
+              <div class="contact-list__header">
+                <h3 class="sub-title">
+                  <AppIcon name="tag" :size="20" />
+                  标签卡片
+                </h3>
+                <Button label="新增" size="small" @click="addTagCard">
+                  <template #icon>
+                    <AppIcon name="plus" :size="14" />
+                  </template>
+                </Button>
+              </div>
+              <div v-if="profileDraft.tags && profileDraft.tags.length" class="contact-list__items">
+                <div v-for="(tag, index) in profileDraft.tags" :key="index" class="contact-item">
+                  <InputText v-model="tag.title" placeholder="标签标题" size="small" />
+                  <InputText v-model="tag.subtitle" placeholder="标签副标题" size="small" />
+                  <Button icon="pi pi-times" severity="danger" text size="small" @click="profileDraft.tags?.splice(index, 1)" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 技术栈 -->
+            <div class="contact-list">
+              <h3 class="sub-title">
+                <AppIcon name="code" :size="20" />
+                技术栈
+              </h3>
+              <Chips v-model="profileDraft.techStack" separator="," placeholder="输入技术名称后按回车" />
             </div>
             
             <div class="contact-list">
