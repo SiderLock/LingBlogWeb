@@ -121,7 +121,7 @@ const statusLabel = computed(() => {
             </span>
           </div>
           <div class="audio-bars">
-            <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            <div class="bar" data-animate></div><div class="bar" data-animate></div><div class="bar" data-animate></div><div class="bar" data-animate></div><div class="bar" data-animate></div>
           </div>
         </template>
 

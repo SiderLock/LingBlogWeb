@@ -35,7 +35,7 @@ onMounted(async () => {
     <div class="mini-changelog__accent-line"></div>
 
     <!-- 扫描线背景 -->
-    <div class="mini-changelog__scanline-bg"></div>
+    <div class="mini-changelog__scanline-bg" data-animate></div>
 
     <!-- Mac 终端控制台头部 -->
     <div class="mini-changelog__header">

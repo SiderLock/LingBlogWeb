@@ -868,3 +868,8 @@ html.dark-theme {
   }
 }
 
+/* 动画暂停类 - 性能优化 */
+.animation-paused {
+  animation-play-state: paused !important;
+}
+

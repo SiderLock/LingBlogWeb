@@ -222,7 +222,7 @@ function handleExplore() { emit('explore'); }
 
     <!-- 底部无限滚动个性签名磁带 -->
     <div class="hero-marquee" aria-hidden="true">
-      <div class="marquee-track">
+      <div class="marquee-track" data-animate>
         <span>{{ marqueeText }}</span>
         <span>{{ marqueeText }}</span>
       </div>

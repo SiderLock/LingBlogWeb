@@ -16,6 +16,7 @@ import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
 import { useSpotlight } from '../composables/useSpotlight';
+import { useAnimationObserver } from '../composables/useAnimationObserver';
 
 const router = useRouter();
 const store = useAppStore();
@@ -45,6 +46,8 @@ const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash } = useVinylScroll();
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+
+useAnimationObserver(scrollContainer);
 
 function handleBentoSpotlight(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement;
@@ -206,10 +209,10 @@ onBeforeUnmount(() => {});
 <template>
   <div class="home-layout">
     <div class="aurora-bg">
-      <div class="aurora-orb aurora-orb--1"></div>
-      <div class="aurora-orb aurora-orb--2"></div>
-      <div class="aurora-orb aurora-orb--3"></div>
-      <div class="aurora-orb aurora-orb--4"></div>
+      <div class="aurora-orb aurora-orb--1" data-animate></div>
+      <div class="aurora-orb aurora-orb--2" data-animate></div>
+      <div class="aurora-orb aurora-orb--3" data-animate></div>
+      <div class="aurora-orb aurora-orb--4" data-animate></div>
     </div>
     <div class="noise-overlay"></div>
 
