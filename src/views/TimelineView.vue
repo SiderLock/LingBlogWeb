@@ -3,6 +3,7 @@ import { onMounted, computed } from 'vue';
 import { setPageMeta } from '../services/seo';
 import AppIcon from '../components/common/AppIcon.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
+import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import timelineData from '../../data/timeline.json';
 
 type TimelineSourceItem = {
@@ -101,6 +102,7 @@ const groupedTimeline = computed(() => {
 
 <template>
   <div class="timeline-view" view-transition-name="timeline-space-expansion">
+    <SiteTopBar />
     <div class="timeline-view__container">
       
       <header class="timeline-header">
