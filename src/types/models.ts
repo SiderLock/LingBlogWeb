@@ -44,6 +44,7 @@ export interface ProfileInfo {
     subtitle: string;
   }>;
   techStack?: string[];
+  socials?: ContactLink[];
 }
 
 export interface BlogPostMeta {

@@ -59,6 +59,7 @@ const profileDraft = reactive<ProfileInfo>({
   email: '',
   tags: [],
   techStack: [],
+  socials: [],
 });
 
 function hydrateDrafts() {
@@ -96,6 +97,15 @@ async function saveConfig() {
 function addTagCard() {
   if (!profileDraft.tags) profileDraft.tags = [];
   profileDraft.tags.push({ title: '', subtitle: '' });
+}
+
+function addSocial() {
+  if (!profileDraft.socials) profileDraft.socials = [];
+  profileDraft.socials.push({ label: '', icon: '', url: '' });
+}
+
+function removeSocial(index: number) {
+  profileDraft.socials?.splice(index, 1);
 }
 
 async function saveProfile() {
@@ -431,6 +441,68 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 技术栈
               </h3>
               <Chips v-model="profileDraft.techStack" separator="," placeholder="输入技术名称后按回车" />
+            </div>
+
+            <!-- 社交媒体 -->
+            <div class="contact-list">
+              <div class="contact-list__header">
+                <h3 class="sub-title">
+                  <AppIcon name="share-2" :size="20" />
+                  社交媒体
+                </h3>
+                <Button label="新增" size="small" @click="addSocial">
+                  <template #icon>
+                    <AppIcon name="plus" :size="14" />
+                  </template>
+                </Button>
+              </div>
+              <div v-if="profileDraft.socials && profileDraft.socials.length" class="contact-list__items">
+                <div v-for="(social, index) in profileDraft.socials" :key="'social-' + index" class="contact-item">
+                  <InputText v-model="social.label" placeholder="名称 (如: GitHub)" size="small" />
+                  <InputText v-model="social.icon" placeholder="图标类名 (如: pi-github)" size="small" />
+                  <InputText v-model="social.url" placeholder="链接地址" size="small" />
+                  <Button size="small" text severity="danger" @click="removeSocial(index)">
+                    <template #icon>
+                      <AppIcon name="trash" :size="14" />
+                    </template>
+                  </Button>
+                </div>
+              </div>
+              <div v-else class="contact-list__empty">
+                <AppIcon name="inbox" :size="32" />
+                <p>暂未添加社交媒体</p>
+              </div>
+            </div>
+
+            <!-- 社交媒体 -->
+            <div class="contact-list">
+              <div class="contact-list__header">
+                <h3 class="sub-title">
+                  <AppIcon name="share-2" :size="20" />
+                  社交媒体
+                </h3>
+                <Button label="新增" size="small" @click="addSocial">
+                  <template #icon>
+                    <AppIcon name="plus" :size="14" />
+                  </template>
+                </Button>
+              </div>
+              <div v-if="profileDraft.socials && profileDraft.socials.length" class="contact-list__items">
+                <div v-for="(social, index) in profileDraft.socials" :key="'social-' + index" class="contact-item">
+                  <InputText v-model="social.label" placeholder="名称 (如: GitHub)" size="small" />
+                  <InputText v-model="social.icon" placeholder="图标类名 (如: pi-github)" size="small" />
+                  <InputText v-model="social.url" placeholder="链接地址" size="small" />
+                  <Button size="small" text severity="danger" @click="removeSocial(index)">
+                    <template #icon>
+                      <AppIcon name="trash" :size="14" />
+                    </template>
+                  </Button>
+                </div>
+              </div>
+              <div v-else class="contact-list__empty">
+                <AppIcon name="inbox" :size="32" />
+                <p>暂未添加社交媒体</p>
+              </div>
             </div>
             
             <div class="contact-list">
