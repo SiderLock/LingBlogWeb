@@ -413,12 +413,16 @@ const statusLabel = computed(() => {
 @media (max-width: 768px) {
   .steam-bento-card {
     width: 100%;
-    max-width: 320px;
+    max-width: none;
     height: 100px;
+    border-radius: 16px;
   }
   .game-name {
-    max-width: 150px;
+    max-width: 200px;
     font-size: 0.95rem;
+  }
+  .bento-content {
+    padding: 12px 14px;
   }
 }
 </style>

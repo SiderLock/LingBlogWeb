@@ -263,24 +263,62 @@ function handleTagSpotlight(e: MouseEvent) {
   color: rgba(255, 180, 50, 0.9);
 }
 
-/* 移动端：标签网格改为 2 列 */
+/* 移动端：标签网格改为 2 列，紧凑间距 */
 @media (max-width: 768px) {
   .profile-panel {
     max-width: 100%;
-    gap: 20px;
+    gap: 16px;
+  }
+
+  .profile-panel__avatar {
+    width: 72px;
+    height: 72px;
   }
 
   .profile-panel__username {
-    font-size: 24px;
+    font-size: 22px;
+  }
+
+  .profile-panel__title {
+    font-size: 13px;
   }
 
   .profile-panel__tags {
     grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
 
   .tag-card {
-    padding: 12px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .tag-card__number {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+
+  .tag-card__title {
+    font-size: 13px;
+  }
+
+  .tag-card__subtitle {
+    font-size: 11px;
+  }
+
+  .profile-panel__bio {
+    padding: 12px 16px;
+  }
+
+  .profile-panel__bio p {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .tech-tag {
+    padding: 4px 12px;
+    font-size: 12px;
   }
 }
 </style>

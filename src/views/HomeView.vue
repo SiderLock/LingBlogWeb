@@ -697,8 +697,29 @@ onBeforeUnmount(() => {});
   .aurora-orb { filter: blur(40px); }
   .aurora-orb--3, .aurora-orb--4 { display: none; }
 
-  /* 修复深色模式：使用设计系统变量 */
+  /* 滚动容器全宽 */
+  .scroll-container { width: 100%; }
+
+  /* snap-section 允许内容超出时滚动 */
+  .snap-section {
+    height: auto;
+    min-height: 100dvh;
+    padding: 60px 16px 40px;
+    align-items: flex-start;
+  }
+
+  /* 轨道 1 个人信息：去掉固定 padding，让内容自然撑开 */
+  .snap-section--profile {
+    padding: 60px 16px 40px;
+    overflow: visible;
+  }
+
+  /* 玻璃卡片容器：全宽 + 紧凑内边距 */
   .modern-wrapper {
+    width: 100%;
+    max-width: none;
+    padding: 1.25rem;
+    border-radius: 20px;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--bg-glass-strong);
@@ -706,48 +727,42 @@ onBeforeUnmount(() => {});
     box-shadow: var(--shadow-glass);
   }
 
+  /* 编年史 Bento Matrix：单列堆叠，紧凑间距 */
   .bento-matrix {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto;
-    width: 95%;
-    gap: 16px;
+    width: 100%;
+    max-width: none;
+    gap: 12px;
   }
 
-  .bento-terminal {
-    grid-row: auto;
-    grid-column: auto;
-  }
-
-  .bento-radar {
-    grid-row: auto;
-    grid-column: auto;
-  }
-
+  .bento-terminal,
+  .bento-radar,
   .bento-portal {
     grid-row: auto;
     grid-column: auto;
+    min-height: 160px;
+  }
+
+  .bento-terminal {
+    min-height: 220px;
   }
 
   .track-watermark {
-    font-size: 20vw;
+    font-size: 18vw;
   }
 
   .portal-content h3 {
     font-size: 1.1rem;
   }
-}
 
-.dummy-loop-section {
-  height: 40vh;
-  scroll-snap-align: none;
+  /* 触底循环区缩小 */
+  .dummy-loop-section {
+    height: 30vh;
+  }
 }
 
 .global-topbar { position: fixed; top: 0; left: 0; width: 100%; z-index: 100; }
 .topbar-fade-enter-active, .topbar-fade-leave-active { transition: opacity 0.5s ease; }
 .topbar-fade-enter-from, .topbar-fade-leave-to { opacity: 0; }
-
-@media (max-width: 768px) {
-  .scroll-container { width: 100%; }
-  .modern-wrapper { width: 90%; padding: 1.5rem; }
-}
 </style>

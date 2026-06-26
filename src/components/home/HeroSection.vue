@@ -997,31 +997,41 @@ function handleExplore() { emit('explore'); }
     display: none !important;
   }
 
-  /* Steam 舱：移动端流式排列在签名下方 */
+  /* 移动端 Hero Wrapper：垂直排列 hero + steam */
+  .hero-wrapper {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 16px;
+    padding-top: 20px;
+  }
+
+  /* Steam 舱：流式排列在 hero 下方 */
   .hero__steam-bento {
     position: static;
     bottom: auto;
     left: auto;
     margin: 0 auto;
     width: 100%;
+    max-width: 360px;
     opacity: 1;
     animation: none;
   }
 
-  /* 移动端 Hero：缩小高度，底部留空间给 Steam 舱 */
+  /* 移动端 Hero：紧凑卡片，底部留空间给 Steam 舱 */
   .hero {
-    width: calc(100vw - 32px);
+    width: 100%;
     min-height: auto;
-    max-height: 68vh;
-    margin: 24px auto 0;
+    max-height: none;
+    margin: 0 auto;
     padding: 2rem 1.2rem 1.5rem;
-    border-radius: 28px;
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     overflow: visible;
-    gap: 1rem;
+    gap: 0.8rem;
+    flex-shrink: 0;
   }
 
   .hero::before {

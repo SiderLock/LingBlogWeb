@@ -306,14 +306,49 @@ onMounted(() => {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;
     min-height: auto;
+    gap: 10px;
   }
 
   .blog-featured {
-    min-height: 220px;
+    min-height: 180px;
+    border-radius: 16px;
+  }
+
+  .blog-featured__content {
+    padding: 20px;
+  }
+
+  .blog-featured__title {
+    font-size: 1.25rem;
+  }
+
+  .blog-featured__summary {
+    font-size: 0.85rem;
   }
 
   .blog-stack {
     flex-direction: column;
+    gap: 8px;
+  }
+
+  .blog-stack-item {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .blog-stack-item__title {
+    font-size: 0.95rem;
+  }
+
+  .blog-stack-item__summary {
+    font-size: 0.78rem;
+    -webkit-line-clamp: 1;
+  }
+
+  .blog-view-all {
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 0.8rem;
   }
 
   .blog-stack-item:hover {
