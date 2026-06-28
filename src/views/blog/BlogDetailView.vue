@@ -1303,14 +1303,23 @@ watch(() => themeStore.isDark, () => {
 }
 
 /* 深色模式：mermaid 区域保持浅色模式不变（不反色），
-   强制白底 + mermaid 已用 default 浅色主题渲染，视觉效果与浅色模式完全一致 */
+   强制白底 + 深色文字 + mermaid 已用 default 浅色主题渲染，视觉效果与浅色模式完全一致 */
 .dark-theme .blog-detail__body :deep(.mermaid) {
   background: #fffcf8;
   border-color: #e5e0d8;
+  color: #3d2f28;
 }
 
 .dark-theme .blog-detail__body :deep(.mermaid svg) {
   filter: none;
+}
+
+.dark-theme .blog-detail__body :deep(.mermaid svg text),
+.dark-theme .blog-detail__body :deep(.mermaid svg .nodeLabel),
+.dark-theme .blog-detail__body :deep(.mermaid svg .edgeLabel),
+.dark-theme .blog-detail__body :deep(.mermaid svg span) {
+  color: #3d2f28;
+  fill: #3d2f28;
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
