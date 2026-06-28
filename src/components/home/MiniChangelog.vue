@@ -19,7 +19,7 @@ onMounted(async () => {
   const limit = isMobile.value ? 3 : 6;
 
   try {
-    const res = await fetch('/data/timeline.json');
+    const res = await fetch(`${import.meta.env.BASE_URL}data/timeline.json`);
     const data: TimelineEntry[] = await res.json();
     changelogs.value = data.slice(0, limit).map(entry => {
       const d = new Date(entry.date);

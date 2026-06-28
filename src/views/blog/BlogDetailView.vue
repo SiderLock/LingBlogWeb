@@ -366,7 +366,7 @@ function openPost(targetSlug: string) {
 }
 
 function goBack() {
-  router.back();
+  router.push({ name: 'Blog' });
 }
 
 // rAF 节流的滚动处理
