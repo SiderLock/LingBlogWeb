@@ -171,6 +171,9 @@ async function loadPost() {
       image: post.value.cover,
       type: 'article',
     });
+    // 提前关闭 loading，让 article 区域渲染到 DOM，
+    // 否则 prepareArticleContent() 查不到 .article-content → mermaid 不渲染
+    loading.value = false;
     await nextTick();
     prepareArticleContent();
   } catch (err) {
