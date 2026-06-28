@@ -1,5 +1,21 @@
 [
   {
+    "id": "65",
+    "date": "2026-06-28",
+    "title": "v4.13.5 - 深色模式图片反色 + 博客布局空间优化",
+    "description": "深色模式下博客正文图片选择性反色（invert(0.92)+hue-rotate(180deg)），排除 data-no-invert 标记和 mermaid SVG（已有暗色主题），hover 恢复原始颜色方便查看细节。行内 code 背景改为半透明金色提升对比度，blockquote 加微背景。布局优化：移除文章 max-width:760px 限制让内容填满剩余空间，TOC sidebar 从 200px 缩至 180px，flex gap 从 32px 缩至 24px，sticky top 从 100px 降至 80px。",
+    "type": "optimization",
+    "icon": "sun-moon"
+  },
+  {
+    "id": "64",
+    "date": "2026-06-28",
+    "title": "v4.13.4 - 移动端顶栏改为浮动按钮组",
+    "description": "移动端（≤768px）隐藏整个胶囊顶栏，右上角显示紧凑浮动按钮组（毛玻璃胶囊）：返回（条件显示）+ 首页 + 主题切换（Sun/Moon 图标）+ 音效开关（Volume2/VolumeX 图标）。所有使用 SiteTopBar 的页面自动生效。桌面端完全不变。",
+    "type": "feature",
+    "icon": "smartphone"
+  },
+  {
     "id": "63",
     "date": "2026-06-28",
     "title": "v4.13.3 - 博客返回绑定 /blog 路由 + 编年史终端 fetch 改相对路径",
