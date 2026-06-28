@@ -1302,15 +1302,15 @@ watch(() => themeStore.isDark, () => {
   transition: filter 0.3s ease;
 }
 
-/* 深色模式：mermaid 图表反色
-   invert(1) 让黑白完美互换（黑文字→白文字，白底→黑底），不加 hue-rotate 避免彩色偏移 */
-.dark-theme .blog-detail__body :deep(.mermaid svg) {
-  filter: invert(1) brightness(0.9);
+/* 深色模式：mermaid 区域保持浅色模式不变（不反色），
+   强制白底 + mermaid 已用 default 浅色主题渲染，视觉效果与浅色模式完全一致 */
+.dark-theme .blog-detail__body :deep(.mermaid) {
+  background: #fffcf8;
+  border-color: #e5e0d8;
 }
 
-.dark-theme .blog-detail__body :deep(.mermaid svg:hover) {
+.dark-theme .blog-detail__body :deep(.mermaid svg) {
   filter: none;
-  transition: filter 0.3s ease;
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
