@@ -26,6 +26,11 @@ const hoveredItem = ref<string | null>(null);
 
 const isDark = computed(() => themeStore.isDark);
 
+// 博客详情页 + 深色模式时显示 mermaid 提示
+const isBlogDetail = computed(() => {
+  return isDark.value && route.name === 'BlogDetail';
+});
+
 function toggleTheme() {
   themeStore.toggleTheme();
 }
@@ -97,7 +102,14 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
         >
           <AppIcon :name="isMuted ? 'volume-x' : 'volume-2'" :size="18" />
         </button>
-        <ThemeToggle />
+        <div class="theme-wrap">
+          <ThemeToggle />
+          <Transition name="mermaid-hint">
+            <div v-if="isDark && isBlogDetail" class="mermaid-hint">
+              Mermaid 渲染建议使用浅色模式查看
+            </div>
+          </Transition>
+        </div>
       </div>
 
     </nav>
@@ -316,6 +328,115 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 .sound-toggle--muted:hover {
   opacity: 0.7;
   background: rgba(255, 95, 87, 0.1);
+}
+
+/* 主题切换包裹层 */
+.theme-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Mermaid 深色模式提示框（仅 PC + 深色 + 博客详情页） */
+.mermaid-hint {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  white-space: nowrap;
+  padding: 8px 14px;
+  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  font-size: 0.75rem;
+  font-family: var(--font-family-mono);
+  color: var(--text-main);
+  z-index: 1001;
+  pointer-events: none;
+}
+
+.mermaid-hint::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 20px;
+  width: 8px;
+  height: 8px;
+  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
+  border-left: 1px solid var(--border-glass);
+  border-top: 1px solid var(--border-glass);
+  transform: rotate(45deg);
+}
+
+/* 提示框过渡 */
+.mermaid-hint-enter-active {
+  transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mermaid-hint-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.mermaid-hint-enter-from {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.92);
+}
+
+.mermaid-hint-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.95);
+}
+
+/* 主题切换包裹 + mermaid 提示 */
+.theme-wrap {
+  position: relative;
+}
+
+.mermaid-hint {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  white-space: nowrap;
+  padding: 6px 12px;
+  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-family-mono);
+  z-index: 1001;
+  pointer-events: none;
+}
+
+/* 提示框小箭头 */
+.mermaid-hint::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 20px;
+  width: 8px;
+  height: 8px;
+  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
+  border-left: 1px solid var(--border-glass);
+  border-top: 1px solid var(--border-glass);
+  transform: rotate(45deg);
+}
+
+/* 过渡动画 */
+.mermaid-hint-enter-active,
+.mermaid-hint-leave-active {
+  transition: all 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.mermaid-hint-enter-from,
+.mermaid-hint-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 /* 移动端适配 */
