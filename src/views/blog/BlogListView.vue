@@ -1,15 +1,24 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAppStore } from '../../stores/app';
 import Fuse from 'fuse.js';
+import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
+import Skeleton from 'primevue/skeleton';
+import { Calendar, Clock, SearchX } from 'lucide-vue-next';
 
 const router = useRouter();
 const store = useAppStore();
+
 const searchText = ref('');
+const debouncedSearch = ref('');
 const activeTag = ref<string | null>(null);
+const fuse = ref<Fuse<BlogPostMeta> | null>(null);
+
+let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+let revealObserver: IntersectionObserver | undefined;
 
 setPageMeta({
   title: '博客',
@@ -17,29 +26,49 @@ setPageMeta({
   type: 'website',
 });
 
+watch(searchText, (val) => {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    debouncedSearch.value = val;
+  }, 200);
+});
+
+watch(
+  () => store.publishedPosts,
+  (posts) => {
+    fuse.value = new Fuse<BlogPostMeta>(posts, {
+      keys: ['title', 'summary', 'tags'],
+      threshold: 0.3,
+    });
+  },
+  { immediate: true },
+);
+
+const loading = computed(
+  () => store.loading || (store.posts.length === 0 && !store.bootstrapped),
+);
+
 const allTags = computed(() => {
   const tags = new Set<string>();
-  store.publishedPosts.forEach(p => p.tags.forEach(t => tags.add(t)));
+  store.publishedPosts.forEach((p) => p.tags.forEach((t) => tags.add(t)));
   return Array.from(tags);
 });
 
-const fuse = computed(() => new Fuse(store.publishedPosts, {
-  keys: ['title', 'summary', 'tags'],
-  threshold: 0.3,
-}));
-
 const filteredPosts = computed(() => {
   let posts = store.publishedPosts;
+
   if (activeTag.value) {
-    posts = posts.filter(p => p.tags.includes(activeTag.value!));
+    const tag = activeTag.value;
+    posts = posts.filter((p) => p.tags.includes(tag));
   }
-  if (searchText.value.trim()) {
-    const results = fuse.value.search(searchText.value);
-    posts = results.map(r => r.item);
-    if (activeTag.value) {
-      posts = posts.filter(p => p.tags.includes(activeTag.value!));
-    }
+
+  const query = debouncedSearch.value.trim();
+  if (query && fuse.value) {
+    const results = fuse.value.search(query);
+    const slugSet = new Set(posts.map((p) => p.slug));
+    posts = results.map((r) => r.item).filter((item) => slugSet.has(item.slug));
   }
+
   return posts;
 });
 
@@ -50,14 +79,85 @@ function openPost(slug: string) {
 function toggleTag(tag: string) {
   activeTag.value = activeTag.value === tag ? null : tag;
 }
+
+function clearFilters() {
+  searchText.value = '';
+  debouncedSearch.value = '';
+  activeTag.value = null;
+}
+
+function updateSpotlight(event: MouseEvent) {
+  const target = event.currentTarget as HTMLElement;
+  const rect = target.getBoundingClientRect();
+  target.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
+  target.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+}
+
+function setupReveal() {
+  revealObserver?.disconnect();
+  revealObserver = undefined;
+
+  const prefersReducedMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  ).matches;
+  if (prefersReducedMotion) return;
+
+  const cards = document.querySelectorAll<HTMLElement>(
+    '.blog-card:not(.blog-card--revealed)',
+  );
+  if (!cards.length) return;
+
+  cards.forEach((el) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition =
+      'opacity 0.5s var(--ease-out-expo) var(--reveal-delay, 0ms), ' +
+      'transform 0.5s var(--ease-out-expo) var(--reveal-delay, 0ms)';
+  });
+
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const el = entry.target as HTMLElement;
+          el.style.opacity = '1';
+          el.style.transform = 'translateY(0)';
+          el.classList.add('blog-card--revealed');
+          revealObserver?.unobserve(el);
+          window.setTimeout(() => {
+            el.style.transition = '';
+            el.style.opacity = '';
+            el.style.transform = '';
+          }, 600);
+        }
+      });
+    },
+    { rootMargin: '0px 0px -10% 0px', threshold: 0.1 },
+  );
+
+  cards.forEach((el) => revealObserver!.observe(el));
+}
+
+onMounted(() => {
+  nextTick(setupReveal);
+});
+
+onUnmounted(() => {
+  revealObserver?.disconnect();
+  if (debounceTimer) clearTimeout(debounceTimer);
+});
+
+watch(filteredPosts, () => {
+  nextTick(setupReveal);
+});
 </script>
 
 <template>
   <div class="blog-list-view">
     <SiteTopBar />
+    <h1 class="sr-only">博客</h1>
 
     <div class="blog-list-container">
-      <!-- CMD Finder -->
       <div class="cmd-finder">
         <span class="cmd-finder__prompt">&gt;</span>
         <input
@@ -65,46 +165,116 @@ function toggleTag(tag: string) {
           class="cmd-finder__input"
           placeholder="Search logs_"
           type="text"
+          aria-label="搜索文章"
+          role="searchbox"
         />
-        <span class="cmd-finder__cursor"></span>
+        <span
+          class="cmd-finder__cursor"
+          :class="{ 'cmd-finder__cursor--hidden': searchText.length > 0 }"
+        ></span>
       </div>
 
-      <!-- 全息标签胶囊 -->
-      <div class="holo-tags" v-if="allTags.length">
+      <div v-if="allTags.length" class="holo-tags">
         <button
           v-for="tag in allTags"
           :key="tag"
           class="holo-tag"
           :class="{ 'holo-tag--active': activeTag === tag }"
+          :aria-pressed="activeTag === tag"
           @click="toggleTag(tag)"
         >
           {{ tag }}
         </button>
       </div>
 
-      <!-- 瀑布流阵列 -->
-      <div class="masonry-grid">
-        <TransitionGroup name="shuffle">
-          <article
-            v-for="post in filteredPosts"
-            :key="post.slug"
-            class="masonry-card spotlight-card"
-            @click="openPost(post.slug)"
-          >
-            <h3 class="masonry-card__title">{{ post.title }}</h3>
-            <p class="masonry-card__summary">{{ post.summary }}</p>
-            <div class="masonry-card__tags">
-              <span v-for="tag in post.tags" :key="tag" class="blog-tag-pill">{{ tag }}</span>
-            </div>
-            <span class="masonry-card__date">{{ new Date(post.createdAt).toLocaleDateString() }}</span>
-          </article>
-        </TransitionGroup>
+      <p v-if="!loading && filteredPosts.length" class="result-count">
+        共 {{ filteredPosts.length }} 篇文章
+      </p>
+
+      <div v-if="loading" class="blog-grid">
+        <div
+          v-for="i in 6"
+          :key="`skeleton-${i}`"
+          class="blog-card-skeleton"
+        >
+          <Skeleton height="140px" />
+          <div class="blog-card-skeleton__body">
+            <Skeleton width="60%" height="1.25rem" />
+            <Skeleton width="100%" height="0.875rem" />
+            <Skeleton width="90%" height="0.875rem" />
+            <Skeleton width="40%" height="0.75rem" />
+          </div>
+        </div>
       </div>
 
-      <!-- 空状态 -->
-      <div v-if="!filteredPosts.length" class="blog-empty-state">
-        <p>> No matching logs found.</p>
-      </div>
+      <template v-else>
+        <TransitionGroup
+          v-if="filteredPosts.length"
+          name="shuffle"
+          tag="div"
+          class="blog-grid"
+        >
+          <article
+            v-for="(post, index) in filteredPosts"
+            :key="post.slug"
+            class="blog-card spotlight-card"
+            tabindex="0"
+            role="article"
+            :aria-label="post.title"
+            :style="{ '--reveal-delay': `${Math.min(index * 50, 300)}ms` }"
+            @click="openPost(post.slug)"
+            @keydown.enter="openPost(post.slug)"
+            @mousemove="updateSpotlight"
+          >
+            <div
+              class="blog-card__cover"
+              :style="
+                post.cover
+                  ? { backgroundImage: `url(${post.cover})` }
+                  : undefined
+              "
+            >
+              <div class="blog-card__cover-overlay"></div>
+            </div>
+
+            <div class="blog-card__body">
+              <h3 class="blog-card__title">{{ post.title }}</h3>
+              <p class="blog-card__summary">{{ post.summary }}</p>
+
+              <div class="blog-card__tags">
+                <span
+                  v-for="tag in post.tags"
+                  :key="tag"
+                  class="blog-tag-pill"
+                >
+                  {{ tag }}
+                </span>
+              </div>
+
+              <div class="blog-card__meta">
+                <span class="meta-item">
+                  <Calendar :size="14" />
+                  <span>{{
+                    new Date(post.createdAt).toLocaleDateString()
+                  }}</span>
+                </span>
+                <span v-if="post.readingMinutes" class="meta-item">
+                  <Clock :size="14" />
+                  <span>{{ post.readingMinutes }} min</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        </TransitionGroup>
+
+        <div v-else class="blog-empty-state">
+          <SearchX :size="48" class="blog-empty-state__icon" />
+          <p class="blog-empty-state__text">没有找到相关文章</p>
+          <button class="blog-empty-state__btn" @click="clearFilters">
+            清除筛选
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -117,14 +287,13 @@ function toggleTag(tag: string) {
 }
 
 .blog-list-container {
-  max-width: 1200px;
+  max-width: var(--container-xl);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: var(--spacing-xl);
 }
 
-/* CMD Finder — Spotlight 风格搜索框 */
 .cmd-finder {
   display: flex;
   align-items: center;
@@ -139,7 +308,9 @@ function toggleTag(tag: string) {
   border: 1px solid var(--border-glass);
   border-radius: 20px;
   box-shadow: var(--shadow-glass);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    border-color var(--transition-normal),
+    box-shadow var(--transition-normal);
 }
 
 .cmd-finder:focus-within {
@@ -151,7 +322,7 @@ function toggleTag(tag: string) {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--accent);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-family-mono);
   user-select: none;
 }
 
@@ -161,7 +332,7 @@ function toggleTag(tag: string) {
   outline: none;
   background: transparent;
   font-size: 1.5rem;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-family-mono);
   color: var(--text-main);
   caret-color: transparent;
 }
@@ -178,12 +349,22 @@ function toggleTag(tag: string) {
   animation: cmd-blink 1s step-end infinite;
 }
 
-@keyframes cmd-blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
+.cmd-finder__cursor--hidden,
+.cmd-finder:focus-within .cmd-finder__cursor {
+  display: none;
 }
 
-/* 全息标签胶囊 */
+@keyframes cmd-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
 .holo-tags {
   display: flex;
   flex-wrap: wrap;
@@ -194,15 +375,15 @@ function toggleTag(tag: string) {
 .holo-tag {
   padding: 6px 18px;
   border: 1px solid var(--border-glass);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-glass);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--text-muted);
-  font-size: 0.875rem;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family-mono);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all var(--transition-normal);
 }
 
 .holo-tag:hover {
@@ -219,107 +400,195 @@ function toggleTag(tag: string) {
   box-shadow: 0 0 16px var(--accent-glow);
 }
 
-/* 瀑布流阵列 */
-.masonry-grid {
-  columns: 3;
-  column-gap: 20px;
+.result-count {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family-mono);
+  margin: 0;
 }
 
-.masonry-card {
-  break-inside: avoid;
-  margin-bottom: 20px;
-  padding: 24px;
+.blog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.blog-card {
+  display: flex;
+  flex-direction: column;
   background: var(--bg-glass);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-glass);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-glass);
   cursor: pointer;
-  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  display: block;
+  overflow: hidden;
+  transition:
+    transform var(--transition-normal),
+    box-shadow var(--transition-normal),
+    border-color var(--transition-normal);
 }
 
-.masonry-card:hover {
+.blog-card:hover,
+.blog-card:focus-visible {
   transform: translateY(-4px);
   border-color: var(--border-glass-hover);
   box-shadow: 0 16px 48px var(--accent-glow), var(--shadow-glass);
+  outline: none;
 }
 
-.masonry-card__title {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-  font-weight: 600;
+.blog-card:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--accent-glow),
+    0 16px 48px var(--accent-glow),
+    var(--shadow-glass);
+}
+
+.blog-card__cover {
+  height: 140px;
+  background-image: var(--gradient-sunrise);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.blog-card__cover-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 40%, var(--bg-glass) 100%);
+}
+
+.blog-card__body {
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  flex: 1;
+}
+
+.blog-card__title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-main);
-  line-height: 1.4;
+  line-height: var(--line-height-snug);
 }
 
-.masonry-card__summary {
-  margin: 0 0 16px;
-  font-size: 0.9375rem;
-  line-height: 1.6;
+.blog-card__summary {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
   color: var(--text-muted);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.masonry-card__tags {
+.blog-card__tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-top: auto;
 }
 
 .blog-tag-pill {
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--accent-glow);
   color: var(--accent);
-  font-size: 0.75rem;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
   font-weight: 500;
 }
 
-.masonry-card__date {
-  font-size: 0.8125rem;
-  color: var(--text-dim);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+.blog-card__meta {
+  display: flex;
+  gap: var(--spacing-md);
+  align-items: center;
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--border-glass);
 }
 
-/* 空状态 */
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
+}
+
+.meta-item :deep(svg) {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.blog-card-skeleton {
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-glass);
+}
+
+.blog-card-skeleton__body {
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
 .blog-empty-state {
   text-align: center;
   padding: 80px 24px;
-  color: var(--text-dim);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-lg);
 }
 
-/* Shuffle 过渡动画 */
+.blog-empty-state__icon {
+  color: var(--text-dim);
+  opacity: 0.5;
+}
+
+.blog-empty-state__text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-lg);
+  font-family: var(--font-family-mono);
+}
+
+.blog-empty-state__btn {
+  padding: var(--spacing-sm) var(--spacing-xl);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-full);
+  background: var(--bg-glass);
+  color: var(--text-main);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+}
+
+.blog-empty-state__btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
 .shuffle-enter-active,
 .shuffle-leave-active {
-  transition: all 0.4s ease;
+  transition: all 0.4s var(--ease-out-expo);
 }
 
 .shuffle-enter-from,
 .shuffle-leave-to {
   opacity: 0;
   transform: translateY(20px) scale(0.95);
-}
-
-.shuffle-leave-active {
-  position: absolute;
-  width: 100%;
-}
-
-/* 响应式 */
-@media (max-width: 1024px) {
-  .masonry-grid {
-    columns: 2;
-  }
 }
 
 @media (max-width: 768px) {
@@ -336,8 +605,8 @@ function toggleTag(tag: string) {
     font-size: 1.125rem;
   }
 
-  .masonry-grid {
-    columns: 1;
+  .blog-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
