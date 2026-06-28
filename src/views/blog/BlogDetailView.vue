@@ -18,6 +18,7 @@ import xml from 'highlight.js/lib/languages/xml';
 import 'highlight.js/styles/atom-one-dark.css';
 import 'katex/dist/katex.min.css';
 import katexPlugin from '@traptitech/markdown-it-katex';
+import { Calendar, Clock, FileText, ArrowLeft, ArrowRight } from 'lucide-vue-next';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
@@ -30,7 +31,7 @@ import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 
-// 注册highlight.js语言
+// 注册 highlight.js 语言
 hljs.registerLanguage('javascript', javascript);
 hljs.registerLanguage('typescript', typescript);
 hljs.registerLanguage('python', python);
@@ -49,27 +50,24 @@ const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
+const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 
-// 视差头图
+// 视差头图 + 阅读进度
 const scrollY = ref(0);
+const scrollProgress = ref(0);
 const heroParallaxStyle = computed(() => ({
   transform: `translateY(${scrollY.value * 0.3}px)`,
   opacity: String(Math.max(0, 1 - scrollY.value / 400)),
 }));
 
-// 阅读进度
-const readingProgress = computed(() => {
-  const el = document.documentElement;
-  const max = el.scrollHeight - el.clientHeight;
-  return max > 0 ? el.scrollTop / max : 0;
-});
+// 聚焦模式（延迟绑定）
+const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 
-// 聚焦模式
-const { isFocused } = useFocusMode('.article-content');
-
-// 滚动监听回调
-let scrollHandler: (() => void) | undefined;
+// IntersectionObserver 引用
+let activeSectionObserver: IntersectionObserver | undefined;
+let scrollRevealObserver: IntersectionObserver | undefined;
+let scrollRafId: number | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -91,7 +89,7 @@ const markdown: MarkdownIt = new MarkdownIt({
   </div>
   <pre class="hljs"><code class="hljs language-${lang}">${highlighted}</code></pre>
 </div>`;
-      } catch (__) {
+      } catch {
         // 忽略错误
       }
     }
@@ -99,7 +97,7 @@ const markdown: MarkdownIt = new MarkdownIt({
   },
 });
 
-// KaTeX 数学公式支持（$...$ 行内, $$...$$ 块级, \begin{matrix} 矩阵等）
+// KaTeX 数学公式支持
 markdown.use(katexPlugin, {
   blockClass: 'math-block',
   throwOnError: false,
@@ -121,10 +119,8 @@ const renderedContent = computed(() => {
   if (!post.value) {
     return '';
   }
-
-  // 依赖 themeVersion：主题切换时强制重新生成 HTML（mermaid divs 恢复原始文本）
+  // 依赖 themeVersion：主题切换时强制重新生成 HTML
   themeVersion.value;
-
   return DOMPurify.sanitize(markdown.render(post.value.content), {
     ADD_ATTR: ['target', 'rel', 'data-code', 'style'],
   });
@@ -150,7 +146,6 @@ const relatedPosts = computed(() => {
   if (!post.value) {
     return [];
   }
-
   const tags = new Set(post.value.tags);
   return sortedPosts.value
     .filter((item) => item.slug !== post.value?.slug && item.tags.some((tag) => tags.has(tag)))
@@ -171,8 +166,7 @@ async function loadPost() {
       image: post.value.cover,
       type: 'article',
     });
-    // 提前关闭 loading，让 article 区域渲染到 DOM，
-    // 否则 prepareArticleContent() 查不到 .article-content → mermaid 不渲染
+    // 提前关闭 loading，让 article 区域渲染到 DOM
     loading.value = false;
     await nextTick();
     prepareArticleContent();
@@ -186,7 +180,6 @@ async function loadPost() {
 
 /**
  * 动态加载 mermaid 并渲染所有未处理的 .mermaid divs
- * Mermaid 包体积大（~1MB），仅在需要时按需加载
  */
 async function renderMermaidDiagrams() {
   const elements = document.querySelectorAll<HTMLElement>('.mermaid:not([data-processed])');
@@ -212,6 +205,88 @@ async function renderMermaidDiagrams() {
   }
 }
 
+function scrollToHeading(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const offset = 80;
+  const top = el.getBoundingClientRect().top + window.scrollY - offset;
+  window.scrollTo({ top, behavior: 'smooth' });
+}
+
+/**
+ * 设置活跃章节高亮 — IntersectionObserver 追踪当前可视区域的标题
+ */
+function setupActiveSectionTracking() {
+  activeSectionObserver?.disconnect();
+  activeSectionObserver = undefined;
+
+  if (!tocItems.value.length) return;
+
+  const headingEls = tocItems.value
+    .map((item) => document.getElementById(item.id))
+    .filter((el): el is HTMLElement => el !== null);
+
+  if (!headingEls.length) return;
+
+  activeSectionObserver = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+      if (visible.length > 0) {
+        activeSectionId.value = visible[0].target.id;
+      }
+    },
+    {
+      rootMargin: '-80px 0px -70% 0px',
+      threshold: 0,
+    },
+  );
+
+  headingEls.forEach((el) => activeSectionObserver!.observe(el));
+}
+
+/**
+ * 设置滚动揭示动画 — 内容元素进入视口时淡入上移
+ */
+function setupScrollReveal() {
+  scrollRevealObserver?.disconnect();
+  scrollRevealObserver = undefined;
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) return;
+
+  const article = document.querySelector<HTMLElement>('.article-content');
+  if (!article) return;
+
+  const elements = article.querySelectorAll<HTMLElement>(
+    'h2, h3, h4, p, blockquote, pre, img, .mermaid, .math-block',
+  );
+
+  elements.forEach((el) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(16px)';
+    el.style.transition = 'opacity 0.6s var(--ease-out-expo), transform 0.6s var(--ease-out-expo)';
+  });
+
+  scrollRevealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const el = entry.target as HTMLElement;
+          el.style.opacity = '1';
+          el.style.transform = 'translateY(0)';
+          scrollRevealObserver!.unobserve(el);
+        }
+      });
+    },
+    { rootMargin: '0px 0px -10% 0px', threshold: 0.1 },
+  );
+
+  elements.forEach((el) => scrollRevealObserver!.observe(el));
+}
+
 function prepareArticleContent() {
   copyButtonCleanup?.();
   copyButtonCleanup = undefined;
@@ -222,6 +297,10 @@ function prepareArticleContent() {
     return;
   }
 
+  // 延迟绑定聚焦模式
+  rebindFocusMode('.article-content');
+
+  // 生成 TOC
   const headings = Array.from(article.querySelectorAll<HTMLHeadingElement>('h2, h3'));
   tocItems.value = headings.map((heading, index) => {
     const id = heading.id || `section-${index + 1}`;
@@ -233,6 +312,12 @@ function prepareArticleContent() {
     };
   });
 
+  // 懒加载文章内图片
+  article.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+    img.loading = 'lazy';
+  });
+
+  // 复制按钮事件
   const handleCopyClick = async (event: Event) => {
     const target = event.target as Element | null;
     const button = target?.closest<HTMLButtonElement>('.copy-code-btn');
@@ -253,7 +338,7 @@ function prepareArticleContent() {
       window.setTimeout(() => {
         button.textContent = '复制';
       }, 2000);
-    } catch (err) {
+    } catch {
       toast.add({
         severity: 'error',
         summary: '复制失败',
@@ -266,38 +351,56 @@ function prepareArticleContent() {
   article.addEventListener('click', handleCopyClick);
   copyButtonCleanup = () => article.removeEventListener('click', handleCopyClick);
 
+  // 活跃章节追踪
+  setupActiveSectionTracking();
+
+  // 滚动揭示动画
+  setupScrollReveal();
+
   // 内容进入 DOM 后渲染 mermaid 图表
   renderMermaidDiagrams();
 }
 
-function openPost(slug: string) {
-  router.push({ name: 'BlogDetail', params: { slug } });
+function openPost(targetSlug: string) {
+  router.push({ name: 'BlogDetail', params: { slug: targetSlug } });
 }
 
 function goBack() {
   router.back();
 }
 
+// rAF 节流的滚动处理
+function handleScroll() {
+  if (scrollRafId !== undefined) return;
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = undefined;
+    scrollY.value = window.scrollY;
+    const el = document.documentElement;
+    const max = el.scrollHeight - el.clientHeight;
+    scrollProgress.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0;
+  });
+}
+
 onMounted(() => {
   loadPost();
-  scrollHandler = () => {
-    scrollY.value = window.scrollY;
-  };
-  window.addEventListener('scroll', scrollHandler, { passive: true });
+  window.addEventListener('scroll', handleScroll, { passive: true });
 });
 
 onUnmounted(() => {
   copyButtonCleanup?.();
-  if (scrollHandler) {
-    window.removeEventListener('scroll', scrollHandler);
+  activeSectionObserver?.disconnect();
+  scrollRevealObserver?.disconnect();
+  if (scrollRafId !== undefined) {
+    cancelAnimationFrame(scrollRafId);
   }
+  window.removeEventListener('scroll', handleScroll);
 });
 
 watch(slug, () => {
   loadPost();
 });
 
-// 主题切换时重渲染 mermaid 图表（themeVersion 触发 renderedContent 重新计算 → v-html 更新 → 新 mermaid divs）
+// 主题切换时重渲染 mermaid 图表
 watch(() => themeStore.isDark, () => {
   themeVersion.value++;
   nextTick(() => {
@@ -311,138 +414,313 @@ watch(() => themeStore.isDark, () => {
     <PageDecorations />
     <ScrollProgress />
     <SiteTopBar />
-    <main class="blog-detail__content">
-      <Button label="返回" text @click="goBack">
-        <template #icon>
-          <AppIcon name="arrow-left" :size="16" />
-        </template>
-      </Button>
-      <ReadingPod :progress="readingProgress" :toc-items="tocItems" />
 
-      <div class="blog-hero" :style="heroParallaxStyle" v-if="post">
-        <div class="blog-hero__overlay"></div>
-        <div class="blog-hero__content">
-          <h1 class="blog-hero__title">{{ post.title }}</h1>
-          <div class="blog-hero__meta">
-            <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
-          </div>
-        </div>
-      </div>
-
-      <Skeleton v-if="loading" height="260px" :border-radius="'var(--radius-xl)'" />
-      <section v-else-if="post" class="blog-detail__article card">
-        <header class="blog-detail__header">
-          <h1>{{ post.title }}</h1>
-          <div class="blog-detail__meta">
-            <span>{{ new Date(post.createdAt).toLocaleString() }}</span>
-            <span v-if="post.wordCount">{{ post.wordCount }} 字</span>
-            <span v-if="post.readingMinutes">约 {{ post.readingMinutes }} 分钟</span>
-            <span class="blog-detail__tags">
-              <Tag v-for="tag in post.tags" :key="tag" :value="tag" severity="info" rounded />
-            </span>
-          </div>
-          <p class="blog-detail__summary">{{ post.summary }}</p>
-          <img v-if="post.cover" :src="post.cover" :alt="post.title" class="blog-detail__cover" />
-        </header>
-        <nav v-if="tocItems.length" class="blog-detail__toc" aria-label="文章目录">
-          <strong>目录</strong>
+    <main class="blog-detail__layout">
+      <!-- Desktop TOC sidebar -->
+      <aside class="blog-detail__sidebar">
+        <nav v-if="tocItems.length" class="blog-detail__toc-sidebar" aria-label="文章目录">
+          <strong class="blog-detail__toc-title">目录</strong>
           <a
             v-for="item in tocItems"
             :key="item.id"
             :href="`#${item.id}`"
-            :class="`toc-link toc-link--level-${item.level}`"
+            class="toc-link"
+            :class="[
+              `toc-link--level-${item.level}`,
+              { 'toc-link--active': activeSectionId === item.id }
+            ]"
+            @click.prevent="scrollToHeading(item.id)"
           >
             {{ item.text }}
           </a>
         </nav>
-        <article class="blog-detail__body article-content" v-html="renderedContent"></article>
-        <footer class="blog-detail__footer">
-          <div v-if="previousPost || nextPost" class="post-nav">
-            <button v-if="previousPost" type="button" class="post-nav__item" @click="openPost(previousPost.slug)">
-              <span>上一篇</span>
-              <strong>{{ previousPost.title }}</strong>
-            </button>
-            <button v-if="nextPost" type="button" class="post-nav__item post-nav__item--next" @click="openPost(nextPost.slug)">
-              <span>下一篇</span>
-              <strong>{{ nextPost.title }}</strong>
-            </button>
-          </div>
-          <section v-if="relatedPosts.length" class="related-posts" aria-label="相关文章">
-            <h2>相关文章</h2>
-            <button
-              v-for="item in relatedPosts"
-              :key="item.slug"
-              type="button"
-              class="related-posts__item"
-              @click="openPost(item.slug)"
-            >
-              <span>{{ item.title }}</span>
-              <small>{{ item.summary }}</small>
-            </button>
-          </section>
-        </footer>
-      </section>
+      </aside>
 
-      <section v-else class="blog-detail__error card">
-        <p>{{ error }}</p>
-        <Button label="返回列表" @click="router.push({ name: 'Blog' })">
-          <template #icon>
-            <AppIcon name="list" :size="16" />
-          </template>
-        </Button>
-      </section>
+      <!-- Article column -->
+      <div class="blog-detail__main">
+        <button class="blog-detail__back-btn" @click="goBack">
+          <ArrowLeft :size="16" />
+          <span>返回</span>
+        </button>
+
+        <!-- Loading -->
+        <Skeleton v-if="loading" height="400px" :border-radius="'var(--radius-xl)'" />
+
+        <!-- Post loaded -->
+        <template v-else-if="post">
+          <!-- Hero -->
+          <div class="blog-hero" :style="heroParallaxStyle">
+            <div
+              v-if="post.cover"
+              class="blog-hero__bg"
+              :style="{ backgroundImage: `url(${post.cover})` }"
+            ></div>
+            <div class="blog-hero__overlay"></div>
+            <div class="blog-hero__content">
+              <h1 class="blog-hero__title">{{ post.title }}</h1>
+              <div class="blog-hero__meta">
+                <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Article -->
+          <Transition name="fade-slide" appear>
+            <section class="blog-detail__article card">
+              <header class="blog-detail__header">
+                <div class="blog-detail__meta-bar">
+                  <span class="meta-item">
+                    <Calendar :size="15" />
+                    <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
+                  </span>
+                  <span v-if="post.readingMinutes" class="meta-item">
+                    <Clock :size="15" />
+                    <span>约 {{ post.readingMinutes }} 分钟</span>
+                  </span>
+                  <span v-if="post.wordCount" class="meta-item">
+                    <FileText :size="15" />
+                    <span>{{ post.wordCount }} 字</span>
+                  </span>
+                  <span v-if="post.tags.length" class="meta-tags">
+                    <Tag v-for="tag in post.tags" :key="tag" :value="tag" severity="info" rounded />
+                  </span>
+                </div>
+                <p class="blog-detail__summary">{{ post.summary }}</p>
+              </header>
+
+              <article class="blog-detail__body article-content" v-html="renderedContent"></article>
+
+              <footer class="blog-detail__footer">
+                <!-- Post navigation -->
+                <div v-if="previousPost || nextPost" class="post-nav">
+                  <button
+                    v-if="previousPost"
+                    type="button"
+                    class="post-nav__item"
+                    @click="openPost(previousPost.slug)"
+                  >
+                    <span class="post-nav__label">
+                      <ArrowLeft :size="14" />
+                      上一篇
+                    </span>
+                    <strong class="post-nav__title">{{ previousPost.title }}</strong>
+                  </button>
+                  <button
+                    v-if="nextPost"
+                    type="button"
+                    class="post-nav__item post-nav__item--next"
+                    @click="openPost(nextPost.slug)"
+                  >
+                    <span class="post-nav__label">
+                      下一篇
+                      <ArrowRight :size="14" />
+                    </span>
+                    <strong class="post-nav__title">{{ nextPost.title }}</strong>
+                  </button>
+                </div>
+
+                <!-- Related posts -->
+                <section v-if="relatedPosts.length" class="related-posts" aria-label="相关文章">
+                  <h2 class="related-posts__heading">相关文章</h2>
+                  <div class="related-posts__grid">
+                    <button
+                      v-for="item in relatedPosts"
+                      :key="item.slug"
+                      type="button"
+                      class="related-posts__card"
+                      @click="openPost(item.slug)"
+                    >
+                      <div class="related-posts__info">
+                        <span class="related-posts__title">{{ item.title }}</span>
+                        <small class="related-posts__summary">{{ item.summary }}</small>
+                      </div>
+                      <ArrowRight :size="16" class="related-posts__arrow" />
+                    </button>
+                  </div>
+                </section>
+              </footer>
+            </section>
+          </Transition>
+        </template>
+
+        <!-- Error -->
+        <section v-else-if="error" class="blog-detail__error card">
+          <p>{{ error }}</p>
+          <Button label="返回列表" @click="router.push({ name: 'Blog' })">
+            <template #icon>
+              <AppIcon name="list" :size="16" />
+            </template>
+          </Button>
+        </section>
+      </div>
     </main>
+
+    <ReadingPod :progress="scrollProgress" :toc-items="tocItems" :active-id="activeSectionId" />
   </div>
 </template>
 
 <style scoped>
+/* ============ Layout ============ */
 .blog-detail {
+  position: relative;
+}
+
+.blog-detail__layout {
+  display: flex;
+  gap: var(--spacing-2xl);
   max-width: var(--container-xl);
   margin: 0 auto;
   padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
+  justify-content: center;
+}
+
+/* Desktop TOC sidebar */
+.blog-detail__sidebar {
+  flex: 0 0 200px;
+  position: sticky;
+  top: 100px;
+  align-self: start;
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .blog-detail__sidebar {
+    display: block;
+  }
+}
+
+.blog-detail__toc-sidebar {
   display: grid;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-lg) var(--spacing-md);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+
+.blog-detail__toc-title {
+  color: var(--text-main);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wider);
+  margin-bottom: var(--spacing-xs);
+}
+
+.toc-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  line-height: var(--line-height-relaxed);
+  font-size: var(--font-size-sm);
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid transparent;
+  transition: color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.toc-link:hover {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+.toc-link--active {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.toc-link--level-3 {
+  padding-left: 24px;
+  font-size: var(--font-size-xs);
+}
+
+/* Article column */
+.blog-detail__main {
+  flex: 1 1 auto;
+  max-width: 720px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--spacing-xl);
 }
 
-.blog-detail__content {
-  display: grid;
-  gap: var(--spacing-xl);
-}
-
-.blog-detail__content > :deep(.p-button) {
+/* Back button */
+.blog-detail__back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-lg);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-full);
+  color: var(--text-main);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
   transition: all var(--transition-normal);
+  align-self: flex-start;
+}
+
+.blog-detail__back-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateX(-2px);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* ============ Hero ============ */
+.blog-hero {
   position: relative;
+  height: 340px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
+  background: var(--gradient-sunrise);
+  box-shadow: var(--shadow-md);
+  will-change: transform, opacity;
 }
 
-.blog-detail__content > :deep(.p-button::before) {
-  content: '';
+.blog-hero__bg {
   position: absolute;
-  top: 50%;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.blog-hero__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.blog-hero__content {
+  position: absolute;
+  bottom: 0;
   left: 0;
-  width: 0;
-  height: 100%;
-  background: rgba(var(--color-primary-rgb), 0.1);
-  transform: translateY(-50%);
-  transition: width 0.3s;
+  right: 0;
+  padding: var(--spacing-2xl);
+  z-index: 1;
 }
 
-.blog-detail__content > :deep(.p-button:hover) {
-  transform: translateX(-4px);
+.blog-hero__title {
+  margin: 0 0 var(--spacing-sm);
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  line-height: var(--line-height-tight);
 }
 
-.blog-detail__content > :deep(.p-button:hover::before) {
-  width: 100%;
+.blog-hero__meta {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--font-size-sm);
+  display: flex;
+  gap: var(--spacing-md);
 }
 
-.blog-detail__content > :deep(.p-button .pi) {
-  transition: transform var(--transition-normal);
-}
-
-.blog-detail__content > :deep(.p-button:hover .pi) {
-  transform: translateX(-4px);
-}
-
+/* ============ Article Card ============ */
 .blog-detail__article {
   padding: var(--spacing-3xl);
   display: grid;
@@ -468,50 +746,46 @@ watch(() => themeStore.isDark, () => {
   50% { background-position: 100% 50%; }
 }
 
-.blog-detail__header h1 {
-  margin: 0 0 var(--spacing-md);
-  font-size: clamp(2rem, 5vw, 3rem);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-  line-height: var(--line-height-tight);
-  transition: color var(--transition-normal);
-  position: relative;
-  display: inline-block;
+/* ============ Header / Meta Bar ============ */
+.blog-detail__header {
+  display: grid;
+  gap: var(--spacing-lg);
 }
 
-.blog-detail__header h1::after {
-  content: '';
-  position: absolute;
-  bottom: -8px;
-  left: 0;
-  width: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.blog-detail__article:hover .blog-detail__header h1::after {
-  width: 100%;
-}
-
-.blog-detail__meta {
+.blog-detail__meta-bar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-md);
+  align-items: center;
+  padding-bottom: var(--spacing-lg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-sm);
-  align-items: center;
+  transition: color var(--transition-fast);
 }
 
-.blog-detail__meta > span {
-  transition: color var(--transition-normal);
-}
-
-.blog-detail__meta > span:hover {
+.meta-item:hover {
   color: var(--color-text-secondary);
 }
 
-.blog-detail__tags :deep(.p-tag) {
+.meta-item :deep(svg) {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.meta-tags {
+  display: inline-flex;
+  gap: var(--spacing-xs);
+  flex-wrap: wrap;
+}
+
+.meta-tags :deep(.p-tag) {
   border-radius: 999px;
   font-family: var(--font-family-mono);
   font-size: 0.75rem;
@@ -523,18 +797,18 @@ watch(() => themeStore.isDark, () => {
   transition: all var(--transition-normal);
 }
 
-.blog-detail__tags :deep(.p-tag:hover) {
+.meta-tags :deep(.p-tag:hover) {
   background: rgba(var(--color-primary-rgb), 0.18);
   border-color: rgba(var(--color-primary-rgb), 0.4);
   transform: translateY(-1px);
 }
 
 .blog-detail__summary {
-  margin: var(--spacing-lg) 0 0;
+  margin: 0;
   color: var(--color-text-secondary);
   line-height: var(--line-height-relaxed);
   font-size: var(--font-size-lg);
-  padding: var(--spacing-xl) var(--spacing-2xl);
+  padding: var(--spacing-lg) var(--spacing-xl);
   background: var(--color-surface-2);
   border-left: 4px solid var(--color-primary);
   border-radius: var(--radius-md);
@@ -562,54 +836,10 @@ watch(() => themeStore.isDark, () => {
   left: 100%;
 }
 
-.blog-detail__cover {
-  width: 100%;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  max-height: 420px;
-  object-fit: cover;
-  box-shadow: var(--shadow-sm);
-  transition: all var(--transition-normal);
-}
-
-.blog-detail__cover:hover {
-  border-color: rgba(var(--color-primary-rgb), 0.3);
-}
-
+/* ============ Article Body ============ */
 .blog-detail__body {
   font-size: var(--reading-font-size, var(--font-size-base));
   line-height: var(--reading-line-height, var(--line-height-relaxed));
-}
-
-.blog-detail__toc {
-  display: grid;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-lg) var(--spacing-xl);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.blog-detail__toc strong {
-  color: var(--color-text);
-  font-size: var(--font-size-base);
-}
-
-.toc-link {
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  line-height: var(--line-height-relaxed);
-  transition: color var(--transition-fast), transform var(--transition-fast);
-}
-
-.toc-link:hover {
-  color: var(--color-primary);
-  transform: translateX(4px);
-}
-
-.toc-link--level-3 {
-  padding-left: var(--spacing-lg);
-  font-size: var(--font-size-sm);
 }
 
 .blog-detail__body :deep(p) {
@@ -661,7 +891,7 @@ watch(() => themeStore.isDark, () => {
   border-radius: var(--radius-md);
   padding: var(--spacing-lg);
   overflow-x: auto;
-  font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-family-mono);
   font-size: var(--font-size-sm);
   transition: all var(--transition-normal);
   position: relative;
@@ -671,7 +901,7 @@ watch(() => themeStore.isDark, () => {
   background: var(--color-surface-2);
   padding: 0.2em 0.4em;
   border-radius: var(--radius-sm);
-  font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-family-mono);
   font-size: 0.9em;
   transition: all var(--transition-fast);
 }
@@ -755,243 +985,7 @@ watch(() => themeStore.isDark, () => {
   color: var(--color-primary);
 }
 
-/* 代码块增强样式 */
-.blog-detail__body :deep(pre.hljs) {
-  position: relative;
-  margin: var(--spacing-xl) 0;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-  transition: all var(--transition-smooth);
-}
-
-.blog-detail__body :deep(.code-header) {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--spacing-sm) var(--spacing-lg);
-  background: var(--bg-glass);
-  border-bottom: 1px solid var(--border-glass);
-  backdrop-filter: blur(10px);
-}
-
-.blog-detail__body :deep(.language-label) {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--text-muted);
-  font-family: var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.blog-detail__body :deep(.copy-code-btn) {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: rgba(var(--color-primary-rgb), 0.12);
-  color: var(--accent);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.2);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-  font-family: var(--font-family-mono);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.blog-detail__body :deep(.copy-code-btn:hover) {
-  background: rgba(var(--color-primary-rgb), 0.2);
-  border-color: rgba(var(--color-primary-rgb), 0.4);
-  transform: scale(1.05);
-}
-
-.blog-detail__body :deep(.copy-code-btn:active) {
-  transform: scale(0.95);
-}
-
-.blog-detail__body :deep(pre.hljs code) {
-  display: block;
-  padding: var(--spacing-lg);
-  overflow-x: auto;
-  font-family: var(--font-family-mono);
-  font-size: 14px;
-  line-height: 1.6;
-  color: #abb2bf;
-  background: #282c34;
-}
-
-.blog-detail__footer {
-  display: grid;
-  gap: var(--spacing-2xl);
-}
-
-.post-nav {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--spacing-lg);
-}
-
-.post-nav__item,
-.related-posts__item {
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  color: var(--text-main);
-  cursor: pointer;
-  text-align: left;
-  transition: all var(--transition-normal);
-}
-
-.post-nav__item {
-  display: grid;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-lg);
-}
-
-.post-nav__item--next {
-  text-align: right;
-}
-
-.post-nav__item span {
-  color: var(--text-dim);
-  font-size: var(--font-size-sm);
-}
-
-.post-nav__item strong {
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-snug);
-}
-
-.related-posts {
-  display: grid;
-  gap: var(--spacing-md);
-}
-
-.related-posts h2 {
-  margin: 0;
-  color: var(--text-main);
-  font-size: var(--font-size-xl);
-}
-
-.related-posts__item {
-  display: grid;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-md) var(--spacing-lg);
-}
-
-.related-posts__item span {
-  font-weight: var(--font-weight-semibold);
-}
-
-.related-posts__item small {
-  color: var(--text-muted);
-  line-height: var(--reading-line-height, var(--line-height-relaxed));
-}
-
-.post-nav__item:hover,
-.related-posts__item:hover {
-  border-color: rgba(var(--color-primary-rgb), 0.35);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-2px);
-}
-
-/* Mermaid 图表容器 */
-.blog-detail__body :deep(.mermaid) {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: var(--spacing-xl) 0;
-  padding: var(--spacing-xl);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow-x: auto;
-  min-height: 80px;
-}
-
-.blog-detail__body :deep(.mermaid svg) {
-  max-width: 100%;
-  height: auto;
-}
-
-/* KaTeX 数学公式 */
-.blog-detail__body :deep(.katex-display) {
-  margin: var(--spacing-xl) 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: var(--spacing-md) 0;
-}
-
-.blog-detail__body :deep(.katex) {
-  font-size: 1.1em;
-}
-
-.blog-detail__body :deep(.math-block) {
-  margin: var(--spacing-xl) 0;
-  padding: var(--spacing-lg) var(--spacing-xl);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow-x: auto;
-}
-
-/* 深色主题代码块适配 */
-.dark-theme .blog-detail__body :deep(pre.hljs) {
-  box-shadow: 
-    var(--shadow-md),
-    0 0 20px rgba(var(--color-primary-rgb), 0.1);
-}
-
-.blog-detail__error {
-  padding: var(--spacing-3xl);
-  display: grid;
-  gap: var(--spacing-lg);
-  text-align: center;
-  color: var(--color-text-secondary);
-}
-
-/* 视差头图 */
-.blog-hero {
-  position: relative;
-  height: 320px;
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  background: var(--gradient-sunrise);
-  box-shadow: var(--shadow-md);
-  will-change: transform, opacity;
-}
-
-.blog-hero__overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.3) 100%);
-}
-
-.blog-hero__content {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: var(--spacing-2xl);
-  z-index: 1;
-}
-
-.blog-hero__title {
-  margin: 0 0 var(--spacing-sm);
-  font-size: var(--font-size-4xl);
-  font-weight: var(--font-weight-bold);
-  color: #fff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  line-height: var(--line-height-tight);
-}
-
-.blog-hero__meta {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: var(--font-size-sm);
-}
-
-/* 终端级代码块 */
+/* ============ Code Blocks (Terminal Style) ============ */
 .blog-detail__body :deep(.code-block-wrapper) {
   border-radius: 12px;
   overflow: hidden;
@@ -1020,17 +1014,9 @@ watch(() => themeStore.isDark, () => {
   border-radius: 50%;
 }
 
-.blog-detail__body :deep(.dot--red) {
-  background: #ff5f57;
-}
-
-.blog-detail__body :deep(.dot--yellow) {
-  background: #febc2e;
-}
-
-.blog-detail__body :deep(.dot--green) {
-  background: #28c840;
-}
+.blog-detail__body :deep(.dot--red) { background: #ff5f57; }
+.blog-detail__body :deep(.dot--yellow) { background: #febc2e; }
+.blog-detail__body :deep(.dot--green) { background: #28c840; }
 
 .blog-detail__body :deep(.code-lang) {
   font-family: var(--font-family-mono);
@@ -1074,70 +1060,269 @@ watch(() => themeStore.isDark, () => {
   background: #282c34;
 }
 
+/* Dark theme code block glow */
+.dark-theme .blog-detail__body :deep(pre.hljs) {
+  box-shadow:
+    var(--shadow-md),
+    0 0 20px rgba(var(--color-primary-rgb), 0.1);
+}
+
+/* ============ Mermaid / Math ============ */
+.blog-detail__body :deep(.mermaid) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  min-height: 80px;
+}
+
+.blog-detail__body :deep(.mermaid svg) {
+  max-width: 100%;
+  height: auto;
+}
+
+.blog-detail__body :deep(.katex-display) {
+  margin: var(--spacing-xl) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--spacing-md) 0;
+}
+
+.blog-detail__body :deep(.katex) {
+  font-size: 1.1em;
+}
+
+.blog-detail__body :deep(.math-block) {
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-lg) var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+/* ============ Footer: Post Nav + Related Posts ============ */
+.blog-detail__footer {
+  display: grid;
+  gap: var(--spacing-2xl);
+}
+
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.post-nav__item {
+  display: grid;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-lg) var(--spacing-xl);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-normal);
+}
+
+.post-nav__item--next {
+  text-align: right;
+}
+
+.post-nav__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+}
+
+.post-nav__title {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-snug);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.post-nav__item:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.35);
+  box-shadow: var(--shadow-sm), 0 0 12px var(--accent-glow);
+  transform: translateY(-2px);
+}
+
+/* Related posts */
+.related-posts__heading {
+  margin: 0 0 var(--spacing-md);
+  color: var(--text-main);
+  font-size: var(--font-size-xl);
+}
+
+.related-posts__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--spacing-md);
+}
+
+.related-posts__card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-lg);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-normal);
+}
+
+.related-posts__info {
+  display: grid;
+  gap: var(--spacing-xs);
+  flex: 1;
+  min-width: 0;
+}
+
+.related-posts__title {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-snug);
+}
+
+.related-posts__summary {
+  color: var(--text-muted);
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
+  font-size: var(--font-size-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.related-posts__arrow {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  transition: all var(--transition-fast);
+  margin-top: 2px;
+}
+
+.related-posts__card:hover {
+  border-color: rgba(var(--color-primary-rgb), 0.35);
+  box-shadow: var(--shadow-sm), 0 0 12px var(--accent-glow);
+  transform: translateY(-2px);
+}
+
+.related-posts__card:hover .related-posts__arrow {
+  color: var(--accent);
+  transform: translateX(4px);
+}
+
+/* ============ Error ============ */
+.blog-detail__error {
+  padding: var(--spacing-3xl);
+  display: grid;
+  gap: var(--spacing-lg);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+/* ============ Fade Transition ============ */
+.fade-slide-enter-active {
+  transition: opacity 0.5s var(--ease-out-expo), transform 0.5s var(--ease-out-expo);
+}
+
+.fade-slide-leave-active {
+  transition: opacity 0.3s var(--ease-out-expo), transform 0.3s var(--ease-out-expo);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+/* ============ Mobile ============ */
+@media (max-width: 1023px) {
+  .blog-detail__layout {
+    padding: var(--spacing-md) var(--spacing-md) var(--spacing-2xl);
+    gap: var(--spacing-lg);
+  }
+
+  .blog-detail__main {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 768px) {
-  .blog-detail {
+  .blog-detail__layout {
     padding: var(--spacing-lg) var(--spacing-md) var(--spacing-2xl);
   }
-  
+
   .blog-detail__article {
     padding: var(--spacing-lg);
   }
-  
-  .blog-detail__header h1 {
-    font-size: var(--font-size-2xl);
-    line-height: var(--line-height-snug);
+
+  .blog-hero {
+    height: 240px;
+    border-radius: var(--radius-lg);
   }
-  
-  .blog-detail__body :deep(h1) {
-    font-size: var(--font-size-xl);
+
+  .blog-hero__content {
+    padding: var(--spacing-lg);
   }
-  
+
+  .blog-detail__meta-bar {
+    gap: var(--spacing-sm);
+  }
+
+  .meta-item {
+    font-size: var(--font-size-xs);
+  }
+
   .blog-detail__body :deep(h2) {
     font-size: var(--font-size-lg);
   }
-  
+
   .blog-detail__body :deep(h3) {
     font-size: var(--font-size-base);
   }
-  
-  /* 移动端代码块横向滚动 */
+
   .blog-detail__body :deep(pre) {
     overflow-x: auto;
     max-width: 100%;
   }
-  
-  /* 移动端图片适配 */
+
   .blog-detail__body :deep(img) {
     max-width: 100%;
     height: auto;
   }
-  
-  /* 移动端减少动画复杂度 */
+
   .blog-detail__article::before {
     animation: none;
     background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
   }
-  
-  .blog-detail__content > :deep(.p-button:hover),
-  .blog-detail__cover:hover,
-  .blog-detail__summary:hover {
-    transform: none;
-  }
-  
-  .blog-detail__header h1::after,
-  .blog-detail__summary::before,
+
   .blog-detail__body :deep(h2::before),
   .blog-detail__body :deep(a::after),
   .blog-detail__body :deep(blockquote::before) {
     display: none;
-  }
-  
-  .blog-detail__body :deep(h2:hover),
-  .blog-detail__body :deep(h3:hover),
-  .blog-detail__body :deep(h4:hover),
-  .blog-detail__body :deep(pre:hover),
-  .blog-detail__body :deep(li:hover) {
-    transform: none;
   }
 }
 </style>

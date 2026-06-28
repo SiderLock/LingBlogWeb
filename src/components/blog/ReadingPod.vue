@@ -10,6 +10,7 @@ interface TocItem {
 const props = defineProps<{
   progress: number;
   tocItems: TocItem[];
+  activeId?: string;
 }>();
 
 const showToc = ref(false);
@@ -24,7 +25,9 @@ function scrollToTop() {
 function scrollToHeading(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const offset = 80;
+  const top = el.getBoundingClientRect().top + window.scrollY - offset;
+  window.scrollTo({ top, behavior: 'smooth' });
   showToc.value = false;
 }
 </script>
@@ -80,7 +83,10 @@ function scrollToHeading(id: string) {
           v-for="item in tocItems"
           :key="item.id"
           class="reading-pod__toc-item"
-          :class="`reading-pod__toc-item--level-${item.level}`"
+          :class="[
+            `reading-pod__toc-item--level-${item.level}`,
+            { 'reading-pod__toc-item--active': item.id === activeId }
+          ]"
           @click="scrollToHeading(item.id)"
         >
           {{ item.text }}
@@ -181,12 +187,19 @@ function scrollToHeading(id: string) {
   line-height: 1.5;
   padding: 4px 8px;
   border-radius: var(--radius-sm, 8px);
+  border-left: 2px solid transparent;
   transition: all var(--transition-fast, 0.15s ease);
 }
 
 .reading-pod__toc-item:hover {
   color: var(--accent);
   background: var(--accent-glow);
+}
+
+.reading-pod__toc-item--active {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: var(--font-weight-semibold, 600);
 }
 
 .reading-pod__toc-item--level-3 {
