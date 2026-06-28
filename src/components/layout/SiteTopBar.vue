@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
+import { ArrowLeft } from 'lucide-vue-next';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
+
+const props = defineProps<{
+  showBack?: boolean;
+}>();
+
+const emit = defineEmits<{
+  back: [];
+}>();
 
 const router = useRouter();
 const route = useRoute();
@@ -32,6 +41,16 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 <template>
   <div class="site-topbar-wrapper">
     <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }">
+
+      <button
+        v-if="props.showBack"
+        class="nav-back"
+        aria-label="返回"
+        @click="emit('back')"
+      >
+        <ArrowLeft :size="18" />
+        <span class="nav-back__label">返回</span>
+      </button>
 
       <div class="nav-brand" @click="router.push('/')">
         <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}</span>
@@ -87,6 +106,12 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   justify-content: center;
   z-index: 999;
   pointer-events: none;
+  transition: top 0.4s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* 滚动后：吸附到屏幕顶部 */
+.site-topbar-wrapper:has(.glass-pill-nav.is-scrolled) {
+  top: 0;
 }
 
 /* 核心：毛玻璃灵动胶囊 */
@@ -97,6 +122,8 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   justify-content: space-between;
   gap: 32px;
   padding: 10px 24px;
+  max-width: 1200px;
+  width: 100%;
 
   /* 极致毛玻璃质感 */
   background: var(--bg-glass);
@@ -112,11 +139,45 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 滚动后的形态变化 */
+/* 滚动后：全宽吸附 bar */
 .glass-pill-nav.is-scrolled {
-  padding: 6px 20px;
-  background: var(--bg-glass);
-  border-color: rgba(255, 180, 50, 0.15);
+  padding: 8px 24px;
+  max-width: 100%;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  border-bottom: 1px solid var(--border-glass);
+  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.85));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+}
+
+/* 返回按钮 */
+.nav-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-full, 9999px);
+  padding: 4px 14px 4px 10px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  flex-shrink: 0;
+}
+
+.nav-back:hover {
+  color: #ffc44d;
+  border-color: rgba(255, 180, 50, 0.3);
+  background: rgba(255, 180, 50, 0.08);
+}
+
+.nav-back__label {
+  white-space: nowrap;
 }
 
 /* 品牌 */

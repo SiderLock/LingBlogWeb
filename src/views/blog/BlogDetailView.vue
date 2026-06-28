@@ -413,7 +413,7 @@ watch(() => themeStore.isDark, () => {
   <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
     <ScrollProgress />
-    <SiteTopBar />
+    <SiteTopBar show-back @back="goBack" />
 
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
@@ -438,11 +438,6 @@ watch(() => themeStore.isDark, () => {
 
       <!-- Article column -->
       <div class="blog-detail__main">
-        <button class="blog-detail__back-btn" @click="goBack">
-          <ArrowLeft :size="16" />
-          <span>返回</span>
-        </button>
-
         <!-- Loading -->
         <Skeleton v-if="loading" height="400px" :border-radius="'var(--radius-xl)'" />
 
@@ -567,11 +562,10 @@ watch(() => themeStore.isDark, () => {
 
 .blog-detail__layout {
   display: flex;
-  gap: var(--spacing-2xl);
+  gap: var(--spacing-xl);
   max-width: var(--container-xl);
   margin: 0 auto;
   padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
-  justify-content: center;
 }
 
 /* Desktop TOC sidebar */
@@ -583,7 +577,7 @@ watch(() => themeStore.isDark, () => {
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .blog-detail__sidebar {
     display: block;
   }
@@ -640,34 +634,11 @@ watch(() => themeStore.isDark, () => {
 /* Article column */
 .blog-detail__main {
   flex: 1 1 auto;
-  max-width: 720px;
+  max-width: min(760px, 100%);
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xl);
-}
-
-/* Back button */
-.blog-detail__back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-lg);
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-full);
-  color: var(--text-main);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: all var(--transition-normal);
-  align-self: flex-start;
-}
-
-.blog-detail__back-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  transform: translateX(-2px);
-  box-shadow: 0 0 12px var(--accent-glow);
 }
 
 /* ============ Hero ============ */
