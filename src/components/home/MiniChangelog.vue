@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import timelineRaw from '../../../data/timeline.json';
 
 interface TimelineEntry {
   id: string;
@@ -14,13 +15,12 @@ const changelogs = ref<{ date: string; text: string }[]>([
   { date: '加载中...', text: '' },
 ]);
 
-onMounted(async () => {
+onMounted(() => {
   isMobile.value = window.matchMedia('(max-width: 768px)').matches;
   const limit = isMobile.value ? 3 : 6;
 
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/timeline.json`);
-    const data: TimelineEntry[] = await res.json();
+    const data = timelineRaw as TimelineEntry[];
     changelogs.value = data.slice(0, limit).map(entry => {
       const d = new Date(entry.date);
       const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
