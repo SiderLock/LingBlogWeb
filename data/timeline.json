@@ -1,5 +1,13 @@
 [
   {
+    "id": "67",
+    "date": "2026-06-28",
+    "title": "v4.13.7 - 修复返回路由名 + mermaid 反色文字 + PC 布局空间",
+    "description": "博客详情页返回按钮 goBack() 路由名从 'Blog' 修正为 'BlogList'（与 router 定义一致），修复点击返回无效的 Bug。mermaid 深色模式反色从 invert(0.92)+hue-rotate(180deg) 改为 invert(1)+brightness(0.9)，黑白文字完美反转不偏色，去掉 hue-rotate 避免彩色元素偏移。PC 布局 max-width 从 1180px 扩至 1400px，padding 从 32px 减至 24px，减少两侧留白浪费。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "66",
     "date": "2026-06-28",
     "title": "v4.13.6 - Mermaid 深色模式 CSS 反色统一",
