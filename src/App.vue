@@ -3,10 +3,12 @@ import { RouterView } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import CustomCursor from './components/common/CustomCursor.vue';
+import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 </script>
 
 <template>
   <CustomCursor />
+  <MobileWarningDialog />
   <RouterView v-slot="{ Component, route: r }">
     <Transition
       :name="typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade'"
