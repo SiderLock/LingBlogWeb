@@ -365,7 +365,7 @@ function openPost(targetSlug: string) {
 }
 
 function goBack() {
-  router.push({ name: 'Blog' });
+  router.push({ name: 'BlogList' });
 }
 
 // rAF 节流的滚动处理
@@ -562,9 +562,9 @@ watch(() => themeStore.isDark, () => {
 .blog-detail__layout {
   display: flex;
   gap: var(--spacing-lg);
-  max-width: var(--container-xl);
+  max-width: 1400px;
   margin: 0 auto;
-  padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-4xl);
 }
 
 /* Desktop TOC sidebar */
@@ -1292,21 +1292,20 @@ watch(() => themeStore.isDark, () => {
 }
 
 /* ============ Dark Mode: 博客内容反色优化 ============ */
-/* 深色模式下：白底图片/图表反色（hue-rotate 保持彩色不失真），
-   排除照片(data-no-invert)；mermaid 始终用浅色主题渲染后统一反色 */
+/* 深色模式下：白底图片反色（hue-rotate 保持彩色不失真），排除照片(data-no-invert) */
 .dark-theme .blog-detail__body :deep(img:not([data-no-invert])) {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
 }
 
-/* 反色后的图片 hover 恢复原始颜色（方便查看细节） */
 .dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover) {
   filter: none;
   transition: filter 0.3s ease;
 }
 
-/* 深色模式：mermaid 图表反色（mermaid 始终用 default 浅色主题渲染） */
+/* 深色模式：mermaid 图表反色
+   invert(1) 让黑白完美互换（黑文字→白文字，白底→黑底），不加 hue-rotate 避免彩色偏移 */
 .dark-theme .blog-detail__body :deep(.mermaid svg) {
-  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
+  filter: invert(1) brightness(0.9);
 }
 
 .dark-theme .blog-detail__body :deep(.mermaid svg:hover) {
