@@ -562,7 +562,7 @@ watch(() => themeStore.isDark, () => {
 
 .blog-detail__layout {
   display: flex;
-  gap: var(--spacing-xl);
+  gap: var(--spacing-lg);
   max-width: var(--container-xl);
   margin: 0 auto;
   padding: var(--spacing-md) var(--spacing-xl) var(--spacing-4xl);
@@ -570,9 +570,9 @@ watch(() => themeStore.isDark, () => {
 
 /* Desktop TOC sidebar */
 .blog-detail__sidebar {
-  flex: 0 0 200px;
+  flex: 0 0 180px;
   position: sticky;
-  top: 100px;
+  top: 80px;
   align-self: start;
   display: none;
 }
@@ -634,7 +634,6 @@ watch(() => themeStore.isDark, () => {
 /* Article column */
 .blog-detail__main {
   flex: 1 1 auto;
-  max-width: min(760px, 100%);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1235,10 +1234,6 @@ watch(() => themeStore.isDark, () => {
     padding: var(--spacing-md) var(--spacing-md) var(--spacing-2xl);
     gap: var(--spacing-lg);
   }
-
-  .blog-detail__main {
-    max-width: 100%;
-  }
 }
 
 @media (max-width: 768px) {
@@ -1295,5 +1290,34 @@ watch(() => themeStore.isDark, () => {
   .blog-detail__body :deep(blockquote::before) {
     display: none;
   }
+}
+
+/* ============ Dark Mode: 博客内容反色优化 ============ */
+/* 深色模式下：白底图片/图表反色（hue-rotate 保持彩色不失真），
+   排除照片(data-no-invert)、mermaid SVG(已有暗色主题)、代码块 */
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):not(.mermaid svg)) {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
+}
+
+/* 反色后的图片 hover 恢复原始颜色（方便查看细节） */
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):not(.mermaid svg):hover) {
+  filter: none;
+  transition: filter 0.3s ease;
+}
+
+/* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
+.dark-theme .blog-detail__body :deep(pre:not(.hljs)) {
+  background: #1e1e2e;
+}
+
+/* 深色模式：行内 code 背景与文字对比度增强 */
+.dark-theme .blog-detail__body :deep(code:not(.hljs code)) {
+  background: rgba(255, 179, 105, 0.12);
+  color: var(--color-primary-light);
+}
+
+/* 深色模式：blockquote 引用块微调 */
+.dark-theme .blog-detail__body :deep(blockquote) {
+  background: rgba(var(--color-primary-rgb), 0.05);
 }
 </style>
