@@ -1,5 +1,29 @@
 [
   {
+    "id": "62",
+    "date": "2026-06-28",
+    "title": "v4.13.2 - 顶栏滚动吸附 + 返回集成 + 文章宽度响应式",
+    "description": "SiteTopBar 滚动时从浮动胶囊（top:24px）平滑过渡到全宽吸附 bar（top:0 + border-radius:0 + 底部边框），新增 showBack prop + back emit，博客详情页返回按钮集成到顶栏左侧。文章宽度从固定 720px 改为 min(760px, 100%) 响应式自适应，移除 justify-content:center。TOC 侧边栏断点从 1024px 降至 900px，中间尺寸不再断档。",
+    "type": "fix",
+    "icon": "layout"
+  },
+  {
+    "id": "61",
+    "date": "2026-06-28",
+    "title": "v4.13.1 - 博客列表页全面优化",
+    "description": "搜索逻辑修复（tag 过滤在 search+tag 同时存在时执行两次 → 合并为单次 filter 链 + slugSet 交集），Fuse 实例从 computed 改为 watch+ref 复用，搜索输入 200ms debounce。CSS columns 瀑布流改为 CSS Grid auto-fill。卡片新增封面图区域 + meta bar（Lucide Calendar/Clock 图标）+ 结果计数 + 空状态 SearchX 图标 + 清除筛选按钮。IntersectionObserver 卡片入场 reveal（stagger 延迟）+ spotlight hover 鼠标跟随光晕。无障碍：tabindex + keydown.enter + aria-label + aria-pressed + 视觉隐藏 h1。加载状态显示 6 个骨架卡片。",
+    "type": "feature",
+    "icon": "layout"
+  },
+  {
+    "id": "60",
+    "date": "2026-06-28",
+    "title": "v4.13.0 - 博客详情页 Mermaid 修复 + 全面优化",
+    "description": "修复 Mermaid 图表在浏览页不渲染的时序 Bug（loading 在 finally 中关闭导致 article 尚未进入 DOM 时 prepareArticleContent 查不到 .article-content，renderMermaidDiagrams 永不触发，将 loading=false 提前到 nextTick 前）。修复 readingProgress computed 非响应式（直接读 DOM 属性无 scroll 监听 → rAF 节流 scrollProgress ref）。修复 useFocusMode onMounted 时 article 不在 DOM（改为 rebind() 延迟绑定）。桌面端左侧 200px sticky TOC sidebar + 居中文章内容。Hero 区改为 cover 背景图 + 渐变遮罩。Meta bar 使用 Lucide 图标。IntersectionObserver 内容滚动 reveal 淡入 + 活跃章节高亮（sidebar + ReadingPod 同步）。rAF 节流 scroll handler + 文章图片 loading=lazy + observer 正确清理。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "59",
     "date": "2026-06-26",
     "title": "v4.12.2 - 管理界面 Profile 字段补全",
