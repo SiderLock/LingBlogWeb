@@ -1,5 +1,13 @@
 [
   {
+    "id": "66",
+    "date": "2026-06-28",
+    "title": "v4.13.6 - Mermaid 深色模式 CSS 反色统一",
+    "description": "Mermaid initialize 从根据主题切换 dark/default 改为始终使用 default（浅色）主题渲染，深色模式下由 CSS invert(0.92) hue-rotate(180deg) 统一反色，与图片反色逻辑一致。hover 恢复原始颜色方便查看细节。移除 img 选择器中多余的 .mermaid svg 排除。",
+    "type": "fix",
+    "icon": "sun-moon"
+  },
+  {
     "id": "65",
     "date": "2026-06-28",
     "title": "v4.13.5 - 深色模式图片反色 + 博客布局空间优化",
