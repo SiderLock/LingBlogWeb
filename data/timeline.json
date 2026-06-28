@@ -1,5 +1,13 @@
 [
   {
+    "id": "63",
+    "date": "2026-06-28",
+    "title": "v4.13.3 - 博客返回绑定 /blog 路由 + 编年史终端 fetch 改相对路径",
+    "description": "BlogDetailView 返回按钮从 router.back()（依赖浏览器历史，直接进入详情页时无效）改为 router.push({ name: 'Blog' })，始终跳转到博客列表。MiniChangelog 组件 fetch('/data/timeline.json') 绝对路径改为 fetch(`${import.meta.env.BASE_URL}data/timeline.json`)，部署到子路径时也能正确加载编年史数据。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "62",
     "date": "2026-06-28",
     "title": "v4.13.2 - 顶栏滚动吸附 + 返回集成 + 文章宽度响应式",
