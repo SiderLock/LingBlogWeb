@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, Home, Sun, Moon, Volume2, VolumeX } from 'lucide-vue-next';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
+import { useThemeStore } from '../../stores/theme';
 
 const props = defineProps<{
   showBack?: boolean;
@@ -18,9 +19,16 @@ const emit = defineEmits<{
 const router = useRouter();
 const route = useRoute();
 const store = useAppStore();
+const themeStore = useThemeStore();
 const { isMuted, toggleMute } = useSound();
 const isScrolled = ref(false);
 const hoveredItem = ref<string | null>(null);
+
+const isDark = computed(() => themeStore.isDark);
+
+function toggleTheme() {
+  themeStore.toggleTheme();
+}
 
 // 当前路由高亮
 const activeRoute = computed(() => {
@@ -93,6 +101,29 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
       </div>
 
     </nav>
+  </div>
+
+  <!-- 移动端浮动操作按钮组 -->
+  <div class="mobile-actions">
+    <button v-if="props.showBack" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
+      <ArrowLeft :size="20" />
+    </button>
+    <button class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
+      <Home :size="20" />
+    </button>
+    <button class="mobile-actions__btn" aria-label="切换主题" @click="toggleTheme">
+      <Sun v-if="isDark" :size="20" />
+      <Moon v-else :size="20" />
+    </button>
+    <button
+      class="mobile-actions__btn"
+      :class="{ 'mobile-actions__btn--muted': isMuted }"
+      :aria-label="isMuted ? '开启音效' : '静音'"
+      @click="toggleMute"
+    >
+      <VolumeX v-if="isMuted" :size="20" />
+      <Volume2 v-else :size="20" />
+    </button>
   </div>
 </template>
 
@@ -289,13 +320,60 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
 /* 移动端适配 */
 @media (max-width: 768px) {
-  .nav-links {
+  .site-topbar-wrapper {
     display: none;
   }
 
-  .glass-pill-nav {
-    gap: 16px;
-    width: 90%;
+  .nav-links {
+    display: none;
+  }
+}
+
+/* ============ 移动端浮动操作按钮组 ============ */
+.mobile-actions {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 999;
+    padding: 6px;
+    background: var(--bg-glass);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-full, 9999px);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .mobile-actions__btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: var(--radius-full, 9999px);
+    background: none;
+    color: var(--text-main);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .mobile-actions__btn:active {
+    transform: scale(0.9);
+    background: var(--accent-glow);
+  }
+
+  .mobile-actions__btn--muted {
+    color: rgba(255, 95, 87, 0.8);
+    opacity: 0.6;
   }
 }
 </style>
