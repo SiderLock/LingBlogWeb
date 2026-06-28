@@ -186,11 +186,10 @@ async function renderMermaidDiagrams() {
   if (elements.length === 0) return;
 
   const { default: mermaid } = await import('mermaid');
-  const isDarkTheme = document.documentElement.classList.contains('dark-theme');
 
   mermaid.initialize({
     startOnLoad: false,
-    theme: isDarkTheme ? 'dark' : 'default',
+    theme: 'default',
     securityLevel: 'strict',
   });
 
@@ -1294,13 +1293,23 @@ watch(() => themeStore.isDark, () => {
 
 /* ============ Dark Mode: 博客内容反色优化 ============ */
 /* 深色模式下：白底图片/图表反色（hue-rotate 保持彩色不失真），
-   排除照片(data-no-invert)、mermaid SVG(已有暗色主题)、代码块 */
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):not(.mermaid svg)) {
+   排除照片(data-no-invert)；mermaid 始终用浅色主题渲染后统一反色 */
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert])) {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
 }
 
 /* 反色后的图片 hover 恢复原始颜色（方便查看细节） */
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):not(.mermaid svg):hover) {
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover) {
+  filter: none;
+  transition: filter 0.3s ease;
+}
+
+/* 深色模式：mermaid 图表反色（mermaid 始终用 default 浅色主题渲染） */
+.dark-theme .blog-detail__body :deep(.mermaid svg) {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
+}
+
+.dark-theme .blog-detail__body :deep(.mermaid svg:hover) {
   filter: none;
   transition: filter 0.3s ease;
 }
