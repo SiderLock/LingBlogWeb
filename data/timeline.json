@@ -1,5 +1,13 @@
 [
   {
+    "id": "68",
+    "date": "2026-06-28",
+    "title": "v4.13.8 - 移动端首次访问弹窗提醒",
+    "description": "新建 MobileWarningDialog 组件挂载到 App.vue 全局生效。检测移动端（User Agent + max-width:768px 双重判断），首次访问弹窗提醒「本网站移动端适配尚未完成，可能存在布局问题，敬请谅解！」，用户点击确认后 localStorage 记录 1 小时冷却，冷却期内跨页面不再弹窗。弹窗采用毛玻璃卡片 + 渐变按钮 + 果冻入场动画，适配深色模式。",
+    "type": "feature",
+    "icon": "smartphone"
+  },
+  {
     "id": "67",
     "date": "2026-06-28",
     "title": "v4.13.7 - 修复返回路由名 + mermaid 反色文字 + PC 布局空间",
