@@ -1,5 +1,13 @@
 [
   {
+    "id": "69",
+    "date": "2026-06-28",
+    "title": "v4.13.9 - 小终端构建后加载失败修复",
+    "description": "MiniChangelog 组件从运行时 fetch('/data/timeline.json') 改为构建时 import JSON。原因：data/timeline.json 在项目根目录而非 public/，Vite 构建时不会复制到产物，导致生产环境 fetch 404 显示「加载失败」。改为直接 import 后 Vite 将 JSON 打包进 JS 产物，dev 和 prod 均正常显示。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "68",
     "date": "2026-06-28",
     "title": "v4.13.8 - 移动端首次访问弹窗提醒",
