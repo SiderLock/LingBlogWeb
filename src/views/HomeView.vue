@@ -147,35 +147,40 @@ watch(scrollTop, (val) => {
 
 // 无限循环：下滑到底衔接到第一轨，上滑到顶衔接最后一轨
 const isLooping = ref(false);
-let loopLock = false;
+let loopLocked = false;
+let loopDebounce: number | undefined;
 
-watch(scrollTop, (val) => {
-  if (!windowHeight.value || !scrollContainer.value || loopLock) return;
+watch(scrollTop, () => {
+  if (!windowHeight.value || !scrollContainer.value || loopLocked) return;
 
-  const lastTrackTop = 4 * windowHeight.value;
+  // 清除上次防抖
+  if (loopDebounce) clearTimeout(loopDebounce);
 
-  // 下滑过最后一轨 → 跳到第一轨
-  if (val > lastTrackTop) {
-    loopLock = true;
-    isLooping.value = true;
-    scrollContainer.value.scrollTo({ top: 0, behavior: 'instant' });
-    requestAnimationFrame(() => {
-      loopLock = false;
+  // 防抖：停止滚动 100ms 后才触发循环，防止连续跳转
+  loopDebounce = window.setTimeout(() => {
+    if (loopLocked || !scrollContainer.value || !windowHeight.value) return;
+    const current = scrollContainer.value.scrollTop;
+    const trackTop = 4 * windowHeight.value;
+
+    // 下滑过最后一轨 → 跳到第一轨
+    if (current > trackTop) {
+      loopLocked = true;
+      isLooping.value = true;
+      scrollContainer.value.scrollTo({ top: 0, behavior: 'instant' });
+      setTimeout(() => { loopLocked = false; }, 500);
       setTimeout(() => { isLooping.value = false; }, 600);
-    });
-    return;
-  }
+      return;
+    }
 
-  // 上滑到顶且方向向上 → 跳到最后一轨
-  if (val < 10 && scrollDirection.value === 'up') {
-    loopLock = true;
-    isLooping.value = true;
-    scrollContainer.value.scrollTo({ top: lastTrackTop, behavior: 'instant' });
-    requestAnimationFrame(() => {
-      loopLock = false;
+    // 上滑到顶且方向向上 → 跳到最后一轨
+    if (current < 10 && scrollDirection.value === 'up') {
+      loopLocked = true;
+      isLooping.value = true;
+      scrollContainer.value.scrollTo({ top: trackTop, behavior: 'instant' });
+      setTimeout(() => { loopLocked = false; }, 500);
       setTimeout(() => { isLooping.value = false; }, 600);
-    });
-  }
+    }
+  }, 100);
 });
 
 // 快捷舱导航
