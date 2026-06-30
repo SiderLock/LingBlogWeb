@@ -56,6 +56,17 @@ function searchTags(event: { query: string }) {
     : [...allTags.value];
 }
 
+/** 处理标签输入回车事件 - 手动添加新标签 */
+function onTagEnter(event: KeyboardEvent) {
+  const input = event.target as HTMLInputElement;
+  const value = input.value.trim();
+  if (value && !editorDraft.tags.includes(value)) {
+    editorDraft.tags.push(value);
+    input.value = '';
+    event.preventDefault();
+  }
+}
+
 // 自动保存草稿
 const { lastSaved, loadDraft, clearDraft, hasNewerDraft, debouncedSave, cancelPendingSave } = useDraft(
   () => editorDraft.slug || '_new',
@@ -223,8 +234,10 @@ onMounted(async () => {
               multiple
               dropdown
               :force-selection="false"
+              :typeahead="true"
               placeholder="输入标签后按回车"
               @complete="searchTags"
+              @keydown.enter="onTagEnter"
             />
           </div>
           <label class="form-field switch-field">

@@ -86,6 +86,15 @@ async function initVditor() {
         },
       },
     ],
+    // 禁用工具栏固定，避免默认选中状态
+    toolbarConfig: {
+      pin: false,
+    },
+    // 禁用大纲默认显示
+    outline: {
+      enable: false,
+      position: 'right',
+    },
     upload: {
       url: `${apiBaseUrl}/upload`,
       fieldName: 'image',
