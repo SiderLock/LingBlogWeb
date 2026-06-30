@@ -19,16 +19,23 @@ interface GameDetails {
   price: string;
 }
 
+interface Achievements {
+  unlocked: number;
+  total: number;
+}
+
 interface SteamApiResponse {
   status: 'playing' | 'online' | 'offline';
   gameInfo: GameInfo | null;
   gameDetails: GameDetails | null;
+  achievements: Achievements | null;
   lastSeen: string | null;
 }
 
 const status = ref<SteamStatus>('loading');
 const gameInfo = ref<GameInfo | null>(null);
 const gameDetails = ref<GameDetails | null>(null);
+const achievements = ref<Achievements | null>(null);
 const lastSeen = ref<string>('');
 const currentTime = ref('');
 const isExpanded = ref(false);
@@ -46,11 +53,13 @@ async function fetchSteamStatus() {
     status.value = data.status;
     gameInfo.value = data.gameInfo;
     gameDetails.value = data.gameDetails;
+    achievements.value = data.achievements;
     lastSeen.value = data.lastSeen ?? '';
   } catch {
     status.value = 'offline';
     gameInfo.value = null;
     gameDetails.value = null;
+    achievements.value = null;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -92,6 +101,13 @@ const playtimeDisplay = computed(() => {
   if (gameInfo.value?.playtime && gameInfo.value.playtime > 0) {
     const hours = (gameInfo.value.playtime / 60).toFixed(1);
     return `PLAYTIME: ${hours} hrs`;
+  }
+  return '';
+});
+
+const achievementsDisplay = computed(() => {
+  if (achievements.value && achievements.value.total > 0) {
+    return `ACH: ${achievements.value.unlocked}/${achievements.value.total}`;
   }
   return '';
 });
@@ -150,6 +166,7 @@ onUnmounted(() => {
           <span class="info-separator">|</span>
           <span class="info-game">&gt; {{ gameInfo.name }}</span>
           <span v-if="playtimeDisplay" class="info-playtime">{{ playtimeDisplay }}</span>
+          <span v-if="achievementsDisplay" class="info-achievements">{{ achievementsDisplay }}</span>
         </template>
         <template v-else-if="status === 'online'">
           <span class="info-separator">|</span>
@@ -177,10 +194,18 @@ onUnmounted(() => {
 
     <!-- 展开面板：游戏详情 -->
     <Transition name="expand">
-      <div v-if="isExpanded && status === 'playing' && gameDetails" class="terminal-detail-panel">
+      <div v-if="isExpanded && status === 'playing'" class="terminal-detail-panel">
         <div class="detail-header">
-          <img v-if="gameDetails.headerImage" :src="gameDetails.headerImage" :alt="gameInfo?.name" class="detail-header-img" />
+          <img v-if="gameDetails?.headerImage" :src="gameDetails.headerImage" :alt="gameInfo?.name" class="detail-header-img" />
           <div class="detail-meta">
+            <div v-if="playtimeDisplay && gameInfo" class="detail-row">
+              <span class="detail-label">PLAYTIME</span>
+              <span class="detail-value">{{ (gameInfo.playtime / 60).toFixed(1) }} hrs</span>
+            </div>
+            <div v-if="achievementsDisplay && achievements" class="detail-row">
+              <span class="detail-label">ACHIEVEMENTS</span>
+              <span class="detail-value">{{ achievements.unlocked }} / {{ achievements.total }}</span>
+            </div>
             <div v-if="genresDisplay" class="detail-row">
               <span class="detail-label">GENRE</span>
               <span class="detail-value">{{ genresDisplay }}</span>
@@ -189,17 +214,17 @@ onUnmounted(() => {
               <span class="detail-label">DEV</span>
               <span class="detail-value">{{ developersDisplay }}</span>
             </div>
-            <div v-if="gameDetails.releaseDate" class="detail-row">
+            <div v-if="gameDetails?.releaseDate" class="detail-row">
               <span class="detail-label">RELEASE</span>
               <span class="detail-value">{{ gameDetails.releaseDate }}</span>
             </div>
-            <div v-if="gameDetails.price" class="detail-row">
+            <div v-if="gameDetails?.price" class="detail-row">
               <span class="detail-label">PRICE</span>
               <span class="detail-value">{{ gameDetails.price }}</span>
             </div>
           </div>
         </div>
-        <p v-if="gameDetails.shortDescription" class="detail-description">
+        <p v-if="gameDetails?.shortDescription" class="detail-description">
           {{ gameDetails.shortDescription }}
         </p>
       </div>
@@ -356,6 +381,11 @@ onUnmounted(() => {
   font-size: 0.72rem;
   flex-shrink: 0;
 }
+.info-achievements {
+  color: rgba(255, 200, 100, 0.6);
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
 .info-idle {
   color: rgba(0, 174, 255, 0.7);
 }
@@ -481,6 +511,10 @@ onUnmounted(() => {
   }
 
   .info-playtime {
+    display: none;
+  }
+
+  .info-achievements {
     display: none;
   }
 

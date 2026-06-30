@@ -868,6 +868,44 @@ async function fetchGamePlaytime(apiKey, steamId, appId) {
   }
 }
 
+// 成就缓存（5 分钟）
+let achievementsCache = new Map(); // appId → { data, ts }
+const ACHIEVEMENTS_CACHE_TTL = 300_000;
+
+/** 从 GetUserStatsForGame 获取成就进度 */
+async function fetchGameAchievements(apiKey, steamId, appId) {
+  if (!appId) return null;
+  const now = Date.now();
+
+  const cached = achievementsCache.get(appId);
+  if (cached && now - cached.ts < ACHIEVEMENTS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  try {
+    const url = `https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v2/?key=${apiKey}&steamid=${steamId}&appid=${appId}`;
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      // 403 或 400 = 该游戏无成就或未公开
+      return null;
+    }
+    const json = await resp.json();
+    const stats = json?.playerstats?.stats;
+    const achievements = json?.playerstats?.achievements;
+    if (!achievements || !Array.isArray(achievements)) return null;
+
+    // 统计已解锁的成就数
+    const unlocked = achievements.filter((a) => a.achieved === 1).length;
+    const total = achievements.length;
+
+    const data = { unlocked, total };
+    achievementsCache.set(appId, { data, ts: now });
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 /** 从 Steam Store API 获取游戏详情（描述、类型、开发商等，无需 API Key） */
 async function fetchGameDetails(appId) {
   if (!appId) return null;
@@ -1005,12 +1043,13 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
       if (gameId) {
         capsuleUrl = `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/capsule_616x353.jpg`;
       }
-      // 并行获取游玩时长和游戏详情
-      const [playtimeMinutes, gameDetails] = await Promise.all([
+      // 并行获取游玩时长、游戏详情、成就
+      const [playtimeMinutes, gameDetails, achievements] = await Promise.all([
         fetchGamePlaytime(apiKey, steamId, gameId),
         fetchGameDetails(gameId),
+        fetchGameAchievements(apiKey, steamId, gameId),
       ]);
-      console.log('[Steam] gameId:', gameId, '| playtime:', playtimeMinutes, 'min | gameDetails:', gameDetails ? 'OK' : 'NULL');
+      console.log('[Steam] gameId:', gameId, '| playtime:', playtimeMinutes, 'min | gameDetails:', gameDetails ? 'OK' : 'NULL', '| achievements:', achievements ? `${achievements.unlocked}/${achievements.total}` : '无');
       data = {
         status: 'playing',
         gameInfo: {
@@ -1019,6 +1058,7 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
           capsuleUrl,
         },
         gameDetails,
+        achievements,
         lastSeen: null,
       };
     } else if (isOnline) {
