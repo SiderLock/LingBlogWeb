@@ -145,12 +145,14 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
-// 触底回弹：PC 滚两屏回顶，移动端滑三分之一屏回顶
+// 触底回弹：到达最后一轨后，PC 再滚两屏回顶，移动端再滑三分之一屏回顶
 watch(scrollTop, (val) => {
   if (!windowHeight.value || !scrollContainer.value) return;
+  const lastTrackTop = 4 * windowHeight.value; // 最后一轨（编年史）的 scrollTop
+  if (val < lastTrackTop) return; // 还没到最后一轨，不触发
   const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const threshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value * 2;
-  if (val > threshold) {
+  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value * 2;
+  if (val > lastTrackTop + extraThreshold) {
     scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
   }
 });
