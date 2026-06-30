@@ -145,6 +145,16 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
+// 触底回弹：PC 滚两屏回顶，移动端滑三分之一屏回顶
+watch(scrollTop, (val) => {
+  if (!windowHeight.value || !scrollContainer.value) return;
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const threshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value * 2;
+  if (val > threshold) {
+    scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
 // 快捷舱导航
 function scrollToTrack(index: number) {
   if (!scrollContainer.value || !windowHeight.value) return;
@@ -308,6 +318,8 @@ onBeforeUnmount(() => {});
         </div>
       </section>
 
+      <!-- 回弹触发区：提供额外滚动空间 -->
+      <section class="snap-section dummy-loop-section"></section>
     </div>
 
     <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" />
@@ -762,6 +774,11 @@ onBeforeUnmount(() => {});
 
   .portal-content h3 {
     font-size: 1.1rem;
+  }
+
+  /* 回弹触发区：移动端缩小 */
+  .dummy-loop-section {
+    height: 30vh;
   }
 }
 
