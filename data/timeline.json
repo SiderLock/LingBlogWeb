@@ -1,5 +1,29 @@
 [
   {
+    "id": "77",
+    "date": "2026-06-30",
+    "title": "v4.14.5 - 编年史页面全面优化",
+    "description": "TimelineView 新增返回按钮（PC + 移动端均可返回首页）、头部统计栏（commits 总数 + FFeat/Fix/Refactor/Design/Docs 各类型计数）、卡片入场动画（从左侧滑入逐条延迟 0.06s）、底部终端光标效果（$ end of history）。标签识别新增 docs 类型，移动端标题/卡片/间距/热力图全面缩小适配。",
+    "type": "feature",
+    "icon": "git-branch"
+  },
+  {
+    "id": "76",
+    "date": "2026-06-30",
+    "title": "v4.14.4 - 首页回弹机制迭代修复",
+    "description": "首页触底回弹经历多轮迭代：先恢复果冻回弹（easeOutBack 缓动 + 琴弦振动拉满），再尝试无限循环（末尾衔接首轨），因鬼畜跳转回退到果冻回弹。最终方案：到达最后一轨后继续滑触发弹性回顶（PC 一屏 / 移动端 1/3 屏），回弹触发区改为 1px 不占满一屏，开屏时飞行标题初始隐藏避免提前显示。",
+    "type": "fix",
+    "icon": "refresh-cw"
+  },
+  {
+    "id": "75",
+    "date": "2026-06-30",
+    "title": "v4.14.3 - 移动端汉堡菜单 + View Transition 修复",
+    "description": "移动端底栏改为汉堡菜单+抽屉导航（博客/编年史/静音），触控热区扩大到 44px。修复 View Transition API 截断问题（await router.push + nextTick 替代错误的 router.isReady），hover 媒体查询增加 pointer:file 条件防 iPad 误判，滚动监听增加 rAF 节流。",
+    "type": "fix",
+    "icon": "menu"
+  },
+  {
     "id": "74",
     "date": "2026-06-30",
     "title": "v4.14.2 - 移动端汉堡菜单导航 + CSS 权重重构",
