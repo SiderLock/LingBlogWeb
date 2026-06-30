@@ -30,7 +30,9 @@ function shouldShowSplash(): boolean {
   try {
     const lastSeenStr = localStorage.getItem(SPLASH_STORAGE_KEY);
     if (!lastSeenStr) return true;
-    return Date.now() - parseInt(lastSeenStr, 10) >= SPLASH_COOLDOWN_MS;
+    const parsed = Number(lastSeenStr);
+    if (!Number.isFinite(parsed)) return true;
+    return Date.now() - parsed >= SPLASH_COOLDOWN_MS;
   } catch { return true; }
 }
 function markSplashSeen() {
@@ -167,8 +169,8 @@ function navigateWithTransition(path: string) {
     return;
   }
   document.startViewTransition(async () => {
-    router.push(path);
-    await router.isReady();
+    await router.push(path);
+    await nextTick();
   });
 }
 
