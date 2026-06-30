@@ -1,5 +1,21 @@
 [
   {
+    "id": "74",
+    "date": "2026-06-30",
+    "title": "v4.14.2 - 移动端汉堡菜单导航 + CSS 权重重构",
+    "description": "移动端底栏从扩展按钮改为汉堡菜单+抽屉模式（Menu/X 图标切换，博客/编年史/静音三项），抽屉采用 slide-up 过渡动画 + 毛玻璃背景。CSS 架构将 main.css 和 design-tokens.css 中的 !important 全部替换为 body #app 选择器权重提升，彻底消除级联毒害。",
+    "type": "fix",
+    "icon": "menu"
+  },
+  {
+    "id": "73",
+    "date": "2026-06-30",
+    "title": "v4.14.1 - 移动端/性能/CSS 全面审计修复",
+    "description": "5 类 13+ 问题全面修复：(1) 移动端导航恢复 + 44px 触控热区 + rAF 滚动节流；(2) scroll-snap 改 proximity 移除强制回滚 + 骨架屏响应式高度 + hover 查询增加 pointer:fine；(3) 新建 useScrollDrivenStyle 组合式函数，飞行标题动画绕过 Vue 响应式直接操作原生 DOM + 移动端 bento-card 禁用 backdrop-filter；(4) z-index 全部替换为设计令牌 + 缓动曲线统一为 4 条标准曲线；(5) View Transition API 修复 await router.push + nextTick + LocalStorage 解析 Number.isFinite 健壮化。",
+    "type": "refactor",
+    "icon": "shield-check"
+  },
+  {
     "id": "72",
     "date": "2026-06-30",
     "title": "v4.14.0 - Steam 终端沉浸条重设计 + 文章编辑器优化",
