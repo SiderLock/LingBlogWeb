@@ -145,13 +145,13 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
-// 触底回弹：到达最后一轨后，PC 再滚两屏回顶，移动端再滑三分之一屏回顶
+// 触底回弹：到达最后一轨后，PC 再滚一屏回顶，移动端再滑三分之一屏回顶
 watch(scrollTop, (val) => {
   if (!windowHeight.value || !scrollContainer.value) return;
   const lastTrackTop = 4 * windowHeight.value; // 最后一轨（编年史）的 scrollTop
   if (val < lastTrackTop) return; // 还没到最后一轨，不触发
   const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value * 2;
+  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
   if (val > lastTrackTop + extraThreshold) {
     scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -486,6 +486,12 @@ onBeforeUnmount(() => {});
   flex-shrink: 0;
 }
 
+/* 回弹触发区：不占满一屏，避免多出一轨 */
+.dummy-loop-section {
+  height: 1px;
+  scroll-snap-align: none;
+}
+
 /* 轨道 1 个人信息：全宽内容，去掉水印 */
 .snap-section--profile {
   padding: 0 8%;
@@ -776,11 +782,6 @@ onBeforeUnmount(() => {});
 
   .portal-content h3 {
     font-size: 1.1rem;
-  }
-
-  /* 回弹触发区：移动端缩小 */
-  .dummy-loop-section {
-    height: 30vh;
   }
 }
 
