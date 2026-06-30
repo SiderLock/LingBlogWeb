@@ -21,6 +21,7 @@ const lastSeen = ref<string>('');
 const currentTime = ref('');
 let pollTimer: number | null = null;
 let clockTimer: number | null = null;
+let loadingTimeout: number | null = null;
 
 async function fetchSteamStatus() {
   const controller = new AbortController();
@@ -79,11 +80,18 @@ onMounted(() => {
   clockTimer = window.setInterval(updateClock, 1000);
   fetchSteamStatus();
   pollTimer = window.setInterval(fetchSteamStatus, 60000);
+  // 5 秒后如果还在 loading，降级为 offline（避免永久卡 loading）
+  loadingTimeout = window.setTimeout(() => {
+    if (status.value === 'loading') {
+      status.value = 'offline';
+    }
+  }, 5000);
 });
 
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
   if (clockTimer) clearInterval(clockTimer);
+  if (loadingTimeout) clearTimeout(loadingTimeout);
 });
 </script>
 

@@ -833,6 +833,7 @@ if (STEAM_PROXY) {
 
 let steamCache = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
+let steamPrivacyWarn = false; // 隐私警告只输出一次
 
 // 已拥有的游戏缓存（含 playtime_forever，5 分钟刷新一次）
 let ownedGamesCache = null; // { games: [{appid, playtime_forever}], ts }
@@ -898,6 +899,15 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
     // FlowTrak 系列（含 Demo）不展示为游玩中，降级为在线
     const isHiddenGame = gameName.toLowerCase().includes('flowtrak');
     const isPlaying = !!gameName && !isHiddenGame;
+
+    // 诊断日志：帮助排查"启动游戏但显示 online"的问题
+    console.log('[Steam] personastate:', player.personastate, '| gameextrainfo:', player.gameextrainfo || '(空)', '| gameid:', player.gameid || '(空)', '| → isPlaying:', isPlaying, '| isOnline:', isOnline);
+
+    // 如果 gameextrainfo 为空但 personastate 显示在线，提示可能是隐私设置问题
+    if (isOnline && !gameName && !steamPrivacyWarn) {
+      console.warn('[Steam] 用户在线但 gameextrainfo 为空 — 请检查 Steam 隐私设置：个人资料 → 隐私设置 → 游戏详情 = 公开');
+      steamPrivacyWarn = true; // 每次进程启动只警告一次
+    }
 
     let data;
     if (isPlaying) {
