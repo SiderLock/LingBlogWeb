@@ -308,8 +308,6 @@ onBeforeUnmount(() => {});
         </div>
       </section>
 
-      <!-- 触底循环触发区 -->
-      <section class="snap-section dummy-loop-section"></section>
     </div>
 
     <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" />
@@ -416,6 +414,7 @@ onBeforeUnmount(() => {});
   display: flex;
   align-items: center;
   justify-content: center;
+  opacity: 0; /* 初始隐藏，由滚动驱动回调控制显示 */
 }
 
 /* 飞行毛玻璃底座：跟随标题飞到顶栏位置变成胶囊底 */
@@ -763,11 +762,6 @@ onBeforeUnmount(() => {});
 
   .portal-content h3 {
     font-size: 1.1rem;
-  }
-
-  /* 触底循环区缩小 */
-  .dummy-loop-section {
-    height: 30vh;
   }
 }
 
