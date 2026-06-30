@@ -834,59 +834,34 @@ if (STEAM_PROXY) {
 let steamCache = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
 
-// Steam 调试端点 - 临时用于诊断问题
-app.get('/api/steam-debug', asyncHandler(async (_req, res) => {
-  const steamConfig = await readSteam();
-  const apiKey = steamConfig.apiKey;
-  const steamId = steamConfig.steamId;
+// 已拥有的游戏缓存（含 playtime_forever，5 分钟刷新一次）
+let ownedGamesCache = null; // { games: [{appid, playtime_forever}], ts }
+const OWNED_GAMES_CACHE_TTL = 300_000; // 5 分钟
 
-  const debug = {
-    config: { apiKey: apiKey ? `${apiKey.slice(0, 8)}...` : 'missing', steamId },
-    cache: steamCache ? { age: Date.now() - steamCache.ts, data: steamCache.data } : null,
-  };
+/** 从 GetOwnedGames 获取指定游戏的总游玩时长（分钟） */
+async function fetchGamePlaytime(apiKey, steamId, appId) {
+  if (!appId) return 0;
+  const now = Date.now();
+
+  // 命中缓存直接查找
+  if (ownedGamesCache && now - ownedGamesCache.ts < OWNED_GAMES_CACHE_TTL) {
+    const game = ownedGamesCache.games.find((g) => g.appid === appId);
+    return game ? game.playtime_forever : 0;
+  }
 
   try {
-    const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`;
-    console.log('[Steam Debug] 请求 URL:', url);
+    const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${apiKey}&steamid=${steamId}&format=json&include_appinfo=false`;
     const resp = await fetch(url);
-    debug.httpStatus = resp.status;
-    
-    if (!resp.ok) {
-      debug.error = `HTTP ${resp.status}`;
-      return res.json(debug);
-    }
-    
+    if (!resp.ok) return 0;
     const json = await resp.json();
-    const player = json?.response?.players?.[0];
-    debug.rawPlayer = player ? {
-      personastate: player.personastate,
-      gameextrainfo: player.gameextrainfo,
-      gameid: player.gameid,
-      lastlogoff: player.lastlogoff,
-    } : null;
-
-    if (player) {
-      const isOnline = player.personastate > 0;
-      const gameName = player.gameextrainfo || '';
-      const isHiddenGame = gameName.toLowerCase().includes('flowtrak');
-      const isPlaying = !!gameName && !isHiddenGame;
-      
-      debug.logic = {
-        isOnline,
-        gameName,
-        isHiddenGame,
-        isPlaying,
-        finalStatus: isPlaying ? 'playing' : isOnline ? 'online' : 'offline',
-      };
-    }
-
-    res.json(debug);
-  } catch (error) {
-    debug.error = error.message;
-    debug.stack = error.stack;
-    res.json(debug);
+    const games = json?.response?.games || [];
+    ownedGamesCache = { games, ts: now };
+    const game = games.find((g) => g.appid === appId);
+    return game ? game.playtime_forever : 0;
+  } catch {
+    return 0;
   }
-}));
+}
 
 app.get('/api/steam-status', asyncHandler(async (_req, res) => {
   const steamConfig = await readSteam();
@@ -926,17 +901,19 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
 
     let data;
     if (isPlaying) {
-      // 正在玩游戏 — 尝试获取游戏封面
-      const gameId = player.gameid;
+      // 正在玩游戏 — 尝试获取游戏封面 + 真实时长
+      const gameId = parseInt(player.gameid);
       let capsuleUrl = '';
       if (gameId) {
         capsuleUrl = `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/capsule_616x353.jpg`;
       }
+      // 从 GetOwnedGames 获取真实总时长（分钟 → 小时）
+      const playtimeMinutes = await fetchGamePlaytime(apiKey, steamId, gameId);
       data = {
         status: 'playing',
         gameInfo: {
           name: player.gameextrainfo,
-          playtime: 0, // GetPlayerSummaries 不返回总时长，需额外接口
+          playtime: playtimeMinutes, // 分钟，前端负责格式化
           capsuleUrl,
         },
         lastSeen: null,

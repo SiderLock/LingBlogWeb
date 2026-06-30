@@ -898,11 +898,14 @@ function handleExplore() { emit('explore'); }
   transform: translateY(3px);
 }
 
-/* Steam 状态监测舱 — 绝对定位在 hero-wrapper 左下角 */
+/* Steam 终端沉浸条 — 全宽底部固定 */
 .hero__steam-bento {
   position: absolute;
-  bottom: 12vh;
-  left: 5vw;
+  bottom: 10vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 48px);
+  max-width: min(1180px, calc(100vw - 48px));
   z-index: 5;
   opacity: 0;
   animation: steam-bento-in 0.6s var(--ease-out-expo) 0.25s both;
@@ -911,11 +914,11 @@ function handleExplore() { emit('explore'); }
 @keyframes steam-bento-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.96);
+    transform: translateX(-50%) translateY(12px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
 }
 
@@ -1003,14 +1006,15 @@ function handleExplore() { emit('explore'); }
     padding-top: 20px;
   }
 
-  /* Steam 舱：流式排列在 hero 下方 */
+  /* Steam 终端条：流式排列在 hero 下方 */
   .hero__steam-bento {
     position: static;
     bottom: auto;
     left: auto;
+    transform: none;
     margin: 0 auto;
     width: 100%;
-    max-width: 360px;
+    max-width: none;
     opacity: 1;
     animation: none;
   }

@@ -1,5 +1,29 @@
 [
   {
+    "id": "72",
+    "date": "2026-06-30",
+    "title": "v4.14.0 - Steam 终端沉浸条重设计 + 文章编辑器优化",
+    "description": "Steam 面板从 280px 小卡片重新设计为全宽终端风沉浸条（JetBrains Mono 等宽字体 + 深色背景），新增 loading 初始态（[...] CONNECTING）避免首屏闪烁 Offline，右侧实时 CST 时间戳每秒刷新。后端移除暴露 API Key 的 /api/steam-debug 调试端点，新增 GetOwnedGames 接口获取真实游戏时长（5 分钟缓存），修复 playtime 永远为 0 的 Bug。文章编辑器工具栏从浮动隐藏改为 sticky 始终可见，移除 devtools 按钮，新增底部字数/字符统计状态栏，Header 改为 sticky + 玻璃拟态，新增 Ctrl/Cmd+S 快捷键保存。",
+    "type": "feature",
+    "icon": "terminal"
+  },
+  {
+    "id": "71",
+    "date": "2026-06-30",
+    "title": "v4.13.11 - Vditor 工具栏浮动样式 + 修复",
+    "description": "Vditor 编辑器工具栏改为浮动隐藏式（focus 时淡入显示，blur 延迟隐藏），移除工具栏按钮的激活高亮状态（消除默认选中干扰），修复编辑器工具栏默认选中和标签添加问题。工具栏配置增加 Mermaid 图表和 KaTeX 数学公式自定义按钮。",
+    "type": "optimization",
+    "icon": "edit"
+  },
+  {
+    "id": "70",
+    "date": "2026-06-30",
+    "title": "v4.13.10 - Mermaid 深色模式修复",
+    "description": "Mermaid 图表在深色模式下保持浅色不变（由 CSS invert 统一反色），修复深色模式文字强制恢复深色的问题，PC 深色模式博客详情页显示 Mermaid 浅色查看提示。",
+    "type": "fix",
+    "icon": "sun-moon"
+  },
+  {
     "id": "69",
     "date": "2026-06-28",
     "title": "v4.13.9 - 小终端构建后加载失败修复",
