@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const editorRef = ref<HTMLDivElement>();
+const isToolbarVisible = ref(false);
 let vditor: any = null; // Vditor 实例（any 因为动态 import 无静态类型）
 let isInternalChange = false;
 
@@ -122,6 +123,15 @@ async function initVditor() {
       },
     },
     cache: { enable: false },
+    focus: () => {
+      isToolbarVisible.value = true;
+    },
+    blur: () => {
+      // 延迟隐藏，避免点击工具栏按钮时立即隐藏
+      setTimeout(() => {
+        isToolbarVisible.value = false;
+      }, 200);
+    },
     input: (md: string) => {
       isInternalChange = true;
       // 统一使用 Markdown：v-model 和 @update:markdown 都 emit Markdown
@@ -180,7 +190,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="rich-editor">
+  <div class="rich-editor" :class="{ 'toolbar-visible': isToolbarVisible }">
     <div ref="editorRef" class="rich-editor__vditor" />
   </div>
 </template>
@@ -197,18 +207,46 @@ defineExpose({
 
 .rich-editor__vditor {
   min-height: 400px;
+  position: relative;
 }
 
 /* Vditor 主题适配 */
 .rich-editor .vditor {
   border: none !important;
   border-radius: 0 !important;
+  position: relative;
 }
 
+/* 浮动工具栏 - 默认隐藏 */
 .rich-editor .vditor-toolbar {
   background: var(--color-surface-2) !important;
-  border-bottom: 1px solid var(--color-border) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-md) !important;
   padding: var(--spacing-sm) var(--spacing-md) !important;
+  box-shadow: var(--shadow-lg) !important;
+  
+  /* 浮动定位 */
+  position: absolute !important;
+  top: var(--spacing-md) !important;
+  left: 50% !important;
+  transform: translateX(-50%) translateY(-10px) !important;
+  z-index: 100 !important;
+  width: auto !important;
+  max-width: 90% !important;
+  
+  /* 默认隐藏 */
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* 工具栏显示状态 */
+.rich-editor.toolbar-visible .vditor-toolbar {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translateX(-50%) translateY(0) !important;
 }
 
 .rich-editor .vditor-toolbar__item button {
@@ -250,8 +288,8 @@ defineExpose({
 
 /* 深色主题适配 */
 .dark-theme .rich-editor .vditor-toolbar {
-  background: rgba(30, 35, 45, 0.8) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(30, 35, 45, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
 }
 
 .dark-theme .rich-editor .vditor-content {
