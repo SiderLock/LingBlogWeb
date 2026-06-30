@@ -41,6 +41,7 @@ const currentTime = ref('');
 const isExpanded = ref(false);
 let pollTimer: number | null = null;
 let clockTimer: number | null = null;
+let kaomojiTimer: number | null = null;
 let loadingTimeout: number | null = null;
 
 async function fetchSteamStatus() {
@@ -55,6 +56,7 @@ async function fetchSteamStatus() {
     gameDetails.value = data.gameDetails;
     achievements.value = data.achievements;
     lastSeen.value = data.lastSeen ?? '';
+    refreshKaomoji();
   } catch {
     status.value = 'offline';
     gameInfo.value = null;
@@ -77,6 +79,35 @@ function toggleExpand() {
   if (status.value === 'playing') {
     isExpanded.value = !isExpanded.value;
   }
+}
+
+// 在线状态随机颜文字
+const onlineKaomojis = [
+  '( ˘ω˘ )',
+  '( ´͈ ᵕ `͈ )',
+  '(⌐■_■)',
+  '( ¬‿¬)',
+  '(´꒳`)´꒳`)',
+  '( ͡° ͜ʖ ͡°)',
+  '( •̀ ω •́ )✧',
+  '(◕ᴗ◕✿)',
+  '(￣ω￣)',
+  '(⌒‿⌒)',
+];
+
+const offlineKaomojis = [
+  '( -_- ) . z Z',
+  '(￣o￣) . z Z',
+  '(－ω－) zzZ',
+  '(´～`) zzZ',
+  '(︶︹︺)',
+];
+
+const randomKaomoji = ref(onlineKaomojis[0]);
+
+function refreshKaomoji() {
+  const pool = status.value === 'offline' ? offlineKaomojis : onlineKaomojis;
+  randomKaomoji.value = pool[Math.floor(Math.random() * pool.length)];
 }
 
 const statusIcon = computed(() => {
@@ -123,8 +154,11 @@ const developersDisplay = computed(() => {
 onMounted(() => {
   updateClock();
   clockTimer = window.setInterval(updateClock, 1000);
+  refreshKaomoji();
   fetchSteamStatus();
   pollTimer = window.setInterval(fetchSteamStatus, 60000);
+  // 每 30 秒换一个颜文字
+  kaomojiTimer = window.setInterval(refreshKaomoji, 30000);
   loadingTimeout = window.setTimeout(() => {
     if (status.value === 'loading') {
       status.value = 'offline';
@@ -135,6 +169,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
   if (clockTimer) clearInterval(clockTimer);
+  if (kaomojiTimer) clearInterval(kaomojiTimer);
   if (loadingTimeout) clearTimeout(loadingTimeout);
 });
 </script>
@@ -148,14 +183,14 @@ onUnmounted(() => {
 
     <!-- 左侧：主信息区（双行） -->
     <div class="terminal-main" :class="{ 'clickable': status === 'playing' }" @click="toggleExpand">
-      <!-- 第一行：状态 + 游戏名 + 展开箭头 -->
+      <!-- 第一行：状态 + 游戏名/颜文字 + 展开箭头 -->
       <div class="terminal-row">
         <span class="terminal-status" :class="`status-${status}`">
           {{ statusIcon }} {{ statusLabel }}
         </span>
         <span v-if="status === 'playing' && gameInfo" class="info-game">&gt; {{ gameInfo.name }}</span>
-        <span v-else-if="status === 'online'" class="info-idle">&gt; 等待启动...</span>
-        <span v-else-if="status === 'offline'" class="info-offline-detail">{{ lastSeen ? lastSeen : '( -_- ) . z Z' }}</span>
+        <span v-else-if="status === 'online'" class="info-kaomoji">{{ randomKaomoji }}</span>
+        <span v-else-if="status === 'offline'" class="info-kaomoji">{{ randomKaomoji }}</span>
         <span v-else class="info-loading">正在连接...</span>
         <span v-if="status === 'playing'" class="terminal-expand-hint">{{ isExpanded ? '▼' : '▶' }}</span>
       </div>
@@ -165,9 +200,13 @@ onUnmounted(() => {
         <span v-if="achievementsDisplay" class="info-achievements">{{ achievementsDisplay }}</span>
         <span v-if="genresDisplay" class="info-genre">{{ genresDisplay }}</span>
         <span v-if="developersDisplay" class="info-dev">{{ developersDisplay }}</span>
+        <span class="terminal-time terminal-time--inline">{{ currentTime }}</span>
       </div>
       <div v-else class="terminal-row terminal-row--meta">
-        <span class="terminal-time">{{ currentTime }}</span>
+        <span v-if="status === 'online'" class="info-online-msg">随时可以来找我玩</span>
+        <span v-else-if="status === 'offline' && lastSeen" class="info-offline-detail">LAST: {{ lastSeen }}</span>
+        <span v-else-if="status === 'offline'" class="info-offline-detail">暂时不在</span>
+        <span class="terminal-time terminal-time--inline">{{ currentTime }}</span>
       </div>
     </div>
 
@@ -347,12 +386,24 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 .info-idle { color: rgba(0, 174, 255, 0.7); }
+.info-kaomoji {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.7rem;
+}
+.info-online-msg {
+  color: rgba(0, 174, 255, 0.5);
+  font-size: 0.65rem;
+}
 .info-offline-detail { color: rgba(255, 255, 255, 0.3); font-size: 0.65rem; }
 .info-loading { color: rgba(255, 200, 100, 0.5); }
 .info-playtime { color: rgba(92, 255, 92, 0.6); }
 .info-achievements { color: rgba(255, 200, 100, 0.6); }
 .info-genre { color: rgba(129, 212, 250, 0.5); }
 .info-dev { color: rgba(206, 147, 216, 0.5); }
+
+.terminal-time--inline {
+  margin-left: auto;
+}
 
 .terminal-expand-hint {
   color: rgba(92, 255, 92, 0.4);
