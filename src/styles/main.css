@@ -134,17 +134,16 @@ select {
   box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
-/* 卡片组件优化 */
-.p-card,
-.card {
-  background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg)) !important;
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness)) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: 
+/* 卡片组件优化 — 使用 :is() 提升特异性，避免 !important */
+:is(.p-card, .card) {
+  background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+  border: 1px solid var(--glass-border);
+  box-shadow:
     0 4px 24px rgba(245, 158, 66, 0.1),
     0 2px 8px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 h1,
@@ -250,7 +249,7 @@ h3,
     min-height: 40px;
   }
 
-  /* 移动端卡片：使用设计系统变量，避免硬编码白色破坏深色模式 */
+  /* 移动端卡片：!important 需要覆盖 PrimeVue 运行时注入的内联样式 */
   .card {
     padding: var(--spacing-lg);
     background: var(--bg-glass-strong) !important;

@@ -25,13 +25,13 @@ import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 <style>
 /* 页面过渡动画 */
 .page-fade-enter-active {
-  animation: page-fade-in 0.4s cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation: page-fade-in 0.4s var(--ease-standard);
   position: relative;
   z-index: 1;
 }
 
 .page-fade-leave-active {
-  animation: page-fade-out 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: page-fade-out 0.25s var(--ease-standard);
   position: relative;
   z-index: 0;
 }
@@ -60,11 +60,11 @@ import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 
 /* 滑动过渡 */
 .page-slide-enter-active {
-  animation: page-slide-in 0.45s cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation: page-slide-in 0.45s var(--ease-standard);
 }
 
 .page-slide-leave-active {
-  animation: page-slide-out 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: page-slide-out 0.35s var(--ease-standard);
 }
 
 @keyframes page-slide-in {
@@ -91,11 +91,11 @@ import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 
 /* 缩放过渡 */
 .page-scale-enter-active {
-  animation: page-scale-in 0.4s cubic-bezier(0.68, -0.3, 0.265, 1.3);
+  animation: page-scale-in 0.4s var(--ease-spring);
 }
 
 .page-scale-leave-active {
-  animation: page-scale-out 0.3s cubic-bezier(0.4, 0, 1, 1);
+  animation: page-scale-out 0.3s var(--ease-in);
 }
 
 @keyframes page-scale-in {
