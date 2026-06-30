@@ -881,11 +881,23 @@ async function fetchGameDetails(appId) {
 
   try {
     const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=schinese`;
-    const resp = await fetch(url);
-    if (!resp.ok) return null;
+    const resp = await fetch(url, {
+      headers: {
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      },
+    });
+    if (!resp.ok) {
+      console.error('[Steam] appdetails HTTP', resp.status, 'for appId', appId);
+      return null;
+    }
     const json = await resp.json();
-    const info = json?.[String(appId)]?.data;
-    if (!info) return null;
+    // JSON 的 key 可能是数字或字符串，两种都试
+    const info = json?.[String(appId)]?.data || json?.[appId]?.data;
+    if (!info) {
+      console.error('[Steam] appdetails 返回空 data, appId:', appId, '| response keys:', Object.keys(json || {}));
+      return null;
+    }
 
     const details = {
       shortDescription: info.short_description || '',
@@ -962,6 +974,7 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
         fetchGamePlaytime(apiKey, steamId, gameId),
         fetchGameDetails(gameId),
       ]);
+      console.log('[Steam] gameId:', gameId, '| playtime:', playtimeMinutes, 'min | gameDetails:', gameDetails ? 'OK' : 'NULL');
       data = {
         status: 'playing',
         gameInfo: {
