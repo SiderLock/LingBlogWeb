@@ -196,7 +196,7 @@ onUnmounted(() => {
     <Transition name="expand">
       <div v-if="isExpanded && status === 'playing'" class="terminal-detail-panel">
         <div class="detail-header">
-          <img v-if="gameDetails?.headerImage" :src="gameDetails.headerImage" :alt="gameInfo?.name" class="detail-header-img" />
+          <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-header-img" />
           <div class="detail-meta">
             <div v-if="playtimeDisplay && gameInfo" class="detail-row">
               <span class="detail-label">PLAYTIME</span>

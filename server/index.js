@@ -957,6 +957,9 @@ async function fetchGameDetails(appId) {
           releaseDate: info.release_date?.date || '',
           price: info.is_free ? '免费' : (info.price_overview?.final_formatted || ''),
         };
+        console.log('[Steam] Store API 字段: desc=', details.shortDescription?.slice(0, 30) || '(空)', '| img=', details.headerImage ? 'OK' : '(空)', '| genres=', details.genres.length, '| dev=', details.developers.join(','));
+      } else {
+        console.log('[Steam] Store API success=', entry?.success, '无 data');
       }
     }
 
