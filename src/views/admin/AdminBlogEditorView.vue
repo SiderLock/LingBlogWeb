@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import Button from 'primevue/button';
@@ -141,7 +141,16 @@ function cancelEdit() {
   router.push({ name: 'AdminDashboard' });
 }
 
+/** Ctrl+S 快捷键保存 */
+function handleKeydown(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    savePost();
+  }
+}
+
 onMounted(async () => {
+  document.addEventListener('keydown', handleKeydown);
   if (!appStore.posts.length) {
     await appStore.refreshPosts();
   }
@@ -176,6 +185,10 @@ onMounted(async () => {
       draftConfirmVisible.value = true;
     }
   }
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleKeydown);
 });
 </script>
 
@@ -284,10 +297,19 @@ onMounted(async () => {
 }
 
 .blog-editor-page__header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
   gap: var(--spacing-lg);
   flex-wrap: wrap;
+  padding: var(--spacing-md) var(--spacing-xl);
+  margin: calc(-1 * var(--spacing-xl)) calc(-1 * var(--spacing-xl)) 0;
+  background: var(--color-bg-overlay);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .blog-editor-page__header h1 {
@@ -356,7 +378,21 @@ onMounted(async () => {
   gap: var(--spacing-xs);
   font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
-  opacity: 0.7;
+  padding: var(--spacing-xs) var(--spacing-md);
+  background: rgba(var(--color-primary-rgb), 0.06);
+  border-radius: var(--radius-full);
+  width: fit-content;
+  transition: all 0.3s var(--ease-standard);
+}
+
+.editor-autosave-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  opacity: 0.6;
+  flex-shrink: 0;
 }
 
 /* PrimeVue 组件样式覆盖 */
@@ -383,6 +419,13 @@ onMounted(async () => {
 }
 
 /* 深色主题适配 */
+.dark-theme .blog-editor-page__header {
+  background: rgba(30, 35, 45, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
 .dark-theme .editor-form__meta {
   background: rgba(30, 35, 45, 0.6);
 }

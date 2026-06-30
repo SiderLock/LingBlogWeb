@@ -18,9 +18,19 @@ const emit = defineEmits<{
 }>();
 
 const editorRef = ref<HTMLDivElement>();
-const isToolbarVisible = ref(false);
+const wordCount = ref(0);
+const charCount = ref(0);
 let vditor: any = null; // Vditor 实例（any 因为动态 import 无静态类型）
 let isInternalChange = false;
+
+/** 计算字数和字符数 */
+function updateCounts(md: string) {
+  charCount.value = md.length;
+  // 中文字符按字计算，英文按空格分词
+  const chineseChars = (md.match(/[\u4e00-\u9fff]/g) || []).length;
+  const englishWords = (md.replace(/[\u4e00-\u9fff]/g, ' ').match(/[a-zA-Z0-9]+/g) || []).length;
+  wordCount.value = chineseChars + englishWords;
+}
 
 // 动态加载 Vditor（~500KB 按需加载）
 async function initVditor() {
@@ -33,7 +43,7 @@ async function initVditor() {
     // 浅色主题下 Vditor 渲染正常，此处始终用 classic（路由守卫已强制 admin 浅色）
     theme: 'classic',
     placeholder: props.placeholder,
-    minHeight: 400,
+    minHeight: 500,
     width: '100%',
     toolbar: [
       'headings',
@@ -61,7 +71,6 @@ async function initVditor() {
       'fullscreen',
       'preview',
       'outline',
-      'devtools',
       '|',
       {
         name: 'mermaid',
@@ -87,9 +96,9 @@ async function initVditor() {
         },
       },
     ],
-    // 禁用工具栏固定，避免默认选中状态
+    // 工具栏始终固定在顶部（sticky）
     toolbarConfig: {
-      pin: false,
+      pin: true,
     },
     // 禁用大纲默认显示
     outline: {
@@ -123,21 +132,13 @@ async function initVditor() {
       },
     },
     cache: { enable: false },
-    focus: () => {
-      isToolbarVisible.value = true;
-    },
-    blur: () => {
-      // 延迟隐藏，避免点击工具栏按钮时立即隐藏
-      setTimeout(() => {
-        isToolbarVisible.value = false;
-      }, 200);
-    },
     input: (md: string) => {
       isInternalChange = true;
       // 统一使用 Markdown：v-model 和 @update:markdown 都 emit Markdown
       // 存储用 Markdown，渲染由 BlogDetailView 的 markdown-it 管线负责
       emit('update:modelValue', md);
       emit('update:markdown', md);
+      updateCounts(md);
       isInternalChange = false;
     },
     after: () => {
@@ -145,6 +146,7 @@ async function initVditor() {
       // 将其加载到编辑器中
       if (props.modelValue) {
         vditor?.setValue(props.modelValue);
+        updateCounts(props.modelValue);
       }
     },
   });
@@ -190,8 +192,19 @@ defineExpose({
 </script>
 
 <template>
-  <div class="rich-editor" :class="{ 'toolbar-visible': isToolbarVisible }">
+  <div class="rich-editor">
     <div ref="editorRef" class="rich-editor__vditor" />
+    <div class="rich-editor__statusbar">
+      <span class="rich-editor__status-item">
+        {{ wordCount }} 字
+      </span>
+      <span class="rich-editor__status-separator">·</span>
+      <span class="rich-editor__status-item">
+        {{ charCount }} 字符
+      </span>
+      <span class="rich-editor__status-separator">·</span>
+      <span class="rich-editor__status-item">Markdown</span>
+    </div>
   </div>
 </template>
 
@@ -206,8 +219,9 @@ defineExpose({
 }
 
 .rich-editor__vditor {
-  min-height: 400px;
+  min-height: 500px;
   position: relative;
+  flex: 1;
 }
 
 /* Vditor 主题适配 */
@@ -217,36 +231,17 @@ defineExpose({
   position: relative;
 }
 
-/* 浮动工具栏 - 默认隐藏 */
+/* 工具栏 - sticky 固定在顶部，始终可见 */
 .rich-editor .vditor-toolbar {
   background: var(--color-surface-2) !important;
-  border: 1px solid var(--color-border) !important;
-  border-radius: var(--radius-md) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
   padding: var(--spacing-sm) var(--spacing-md) !important;
-  box-shadow: var(--shadow-lg) !important;
-  
-  /* 浮动定位 */
-  position: absolute !important;
-  top: var(--spacing-md) !important;
-  left: 50% !important;
-  transform: translateX(-50%) translateY(-10px) !important;
-  z-index: 100 !important;
-  width: auto !important;
-  max-width: 90% !important;
-  
-  /* 默认隐藏 */
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-/* 工具栏显示状态 */
-.rich-editor.toolbar-visible .vditor-toolbar {
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-  transform: translateX(-50%) translateY(0) !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+  width: 100% !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .rich-editor .vditor-toolbar__item button {
@@ -286,19 +281,46 @@ defineExpose({
   padding: var(--spacing-xl) !important;
 }
 
+/* 字数统计状态栏 */
+.rich-editor__statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--color-surface-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  user-select: none;
+}
+
+.rich-editor__status-item {
+  font-variant-numeric: tabular-nums;
+}
+
+.rich-editor__status-separator {
+  opacity: 0.4;
+}
+
 /* 深色主题适配 */
 .dark-theme .rich-editor .vditor-toolbar {
   background: rgba(30, 35, 45, 0.95) !important;
   border-color: rgba(255, 255, 255, 0.15) !important;
 }
 
-.dark-theme .rich-editor .vditor-content {
-  background: rgba(20, 25, 30, 0.6) !important;
+.rich-editor .vditor-content {
+  background: var(--color-surface) !important;
 }
 
 .dark-theme .rich-editor .vditor-ir,
 .dark-theme .rich-editor .vditor-sv,
 .dark-theme .rich-editor .vditor-wysiwyg {
   color: var(--color-text) !important;
+}
+
+.dark-theme .rich-editor__statusbar {
+  background: rgba(30, 35, 45, 0.6);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.5);
 }
 </style>
