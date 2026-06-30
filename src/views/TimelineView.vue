@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { setPageMeta } from '../services/seo';
 import AppIcon from '../components/common/AppIcon.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
@@ -11,6 +12,8 @@ type TimelineSourceItem = {
   date: string;
   title: string;
   description: string;
+  type?: string;
+  icon?: string;
 };
 
 type RawEvent = {
@@ -18,14 +21,19 @@ type RawEvent = {
   date: string;
   title: string;
   description: string;
+  type?: string;
+  icon?: string;
 };
 
-// 将 timeline.json 统一转换成页面使用的 rawEvents 格式
+const router = useRouter();
+
 const rawEvents: RawEvent[] = (timelineData as TimelineSourceItem[]).map(item => ({
   id: Number(item.id),
   date: item.date.trim(),
   title: item.title,
   description: item.description,
+  type: item.type,
+  icon: item.icon,
 }));
 
 onMounted(() => {
@@ -34,12 +42,15 @@ onMounted(() => {
     description: '翎巡的个人网站编年史与版本里程碑',
     type: 'website',
   });
-  window.scrollTo(0, 0); // 确保转场后在最顶部
+  window.scrollTo(0, 0);
 });
 
-// --- 核心算法：自动将普通数据转化为 Git-Branch 数据结构 ---
+function handleBack() {
+  router.push('/');
+}
 
-// 1. 生成伪随机的 6 位 Commit Hash (保证同一条数据 hash 永远一样)
+// --- 核心算法 ---
+
 function generateHash(str: string) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -48,19 +59,19 @@ function generateHash(str: string) {
   return Math.abs(hash).toString(16).substring(0, 6).padStart(6, '0');
 }
 
-// 2. 智能打标签：根据标题和描述自动分类 Branch
 function getCommitType(text: string) {
   const t = text.toLowerCase();
-  if (t.includes('修复') || t.includes('bug') || t.includes('解决')) 
+  if (t.includes('修复') || t.includes('bug') || t.includes('解决') || t.includes('fix')) 
     return { branch: 'hotfix', type: 'Fix', color: '#ff5f57', bg: 'rgba(255,95,87,0.1)' };
-  if (t.includes('重构') || t.includes('优化') || t.includes('重做')) 
+  if (t.includes('重构') || t.includes('优化') || t.includes('重做') || t.includes('refactor')) 
     return { branch: 'refactor', type: 'Refactor', color: '#febc2e', bg: 'rgba(254,188,46,0.1)' };
-  if (t.includes('设计') || t.includes('ui') || t.includes('视觉') || t.includes('胶囊')) 
+  if (t.includes('设计') || t.includes('ui') || t.includes('视觉') || t.includes('胶囊') || t.includes('design')) 
     return { branch: 'design', type: 'Design', color: '#c45eff', bg: 'rgba(196,94,255,0.1)' };
+  if (t.includes('文档') || t.includes('docs') || t.includes('doc')) 
+    return { branch: 'docs', type: 'Docs', color: '#58a6ff', bg: 'rgba(88,166,255,0.1)' };
   return { branch: 'main', type: 'Feat', color: '#28c840', bg: 'rgba(40,200,64,0.1)' };
 }
 
-// 3. 按年份分组装配数据
 type CommitItem = RawEvent & {
   hash: string;
   displayDate: string;
@@ -74,40 +85,56 @@ type TimelineGroup = {
 
 const groupedTimeline = computed(() => {
   const groups: Record<string, CommitItem[]> = {};
-  
-  // 首先按日期降序排列
   const sorted = [...rawEvents].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   sorted.forEach(item => {
     const year = item.date.split('-')[0];
     if (!groups[year]) groups[year] = [];
-    
     const gitInfo = getCommitType(item.title + item.description);
-    
     groups[year].push({
       ...item,
       hash: generateHash(item.title + item.date),
-      displayDate: item.date.substring(5).replace('-', '.'), // 转换成 06.24 格式
+      displayDate: item.date.substring(5).replace('-', '.'),
       gitInfo
     });
   });
 
-  // 返回按年份倒序的数组
   return Object.keys(groups).sort((a, b) => Number(b) - Number(a)).map<TimelineGroup>(year => ({
     year,
     commits: groups[year]
   }));
 });
+
+// 统计信息
+const stats = computed(() => {
+  const total = rawEvents.length;
+  const types = rawEvents.reduce((acc, item) => {
+    const t = getCommitType(item.title + item.description).type;
+    acc[t] = (acc[t] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+  return { total, types };
+});
 </script>
 
 <template>
   <div class="timeline-view" view-transition-name="timeline-space-expansion">
-    <SiteTopBar />
+    <SiteTopBar :show-back="true" @back="handleBack" />
     <div class="timeline-view__container">
       
       <header class="timeline-header">
         <h1 class="glitch-title">Life & Code Commits_</h1>
         <p class="subtitle">记录这个空间的每一次迭代与进化</p>
+        <div class="header-stats">
+          <span class="stat-item">
+            <span class="stat-value">{{ stats.total }}</span>
+            <span class="stat-label">commits</span>
+          </span>
+          <span v-for="(count, type) in stats.types" :key="type" class="stat-item">
+            <span class="stat-value">{{ count }}</span>
+            <span class="stat-label">{{ type }}</span>
+          </span>
+        </div>
       </header>
 
       <div class="heatmap-section">
@@ -120,7 +147,7 @@ const groupedTimeline = computed(() => {
           <h2 class="year-label">{{ group.year }}</h2>
 
           <div class="commit-list">
-            <div v-for="commit in group.commits" :key="commit.id" class="commit-item">
+            <div v-for="(commit, idx) in group.commits" :key="commit.id" class="commit-item" :style="{ animationDelay: `${idx * 0.06}s` }">
               
               <div class="git-axis">
                 <div class="branch-line"></div>
@@ -150,6 +177,12 @@ const groupedTimeline = computed(() => {
         </div>
       </div>
 
+      <!-- 底部终端光标 -->
+      <div class="timeline-footer">
+        <span class="footer-cursor">$</span>
+        <span class="footer-text">end of history -- {{ rawEvents.length }} commits logged</span>
+      </div>
+
     </div>
   </div>
 </template>
@@ -157,7 +190,7 @@ const groupedTimeline = computed(() => {
 <style scoped>
 .timeline-view {
   min-height: 100vh;
-  background: var(--bg-base); /* 强制对齐主页日照金山底色，防转场穿帮 */
+  background: var(--bg-base);
   padding: 100px 24px 80px;
 }
 
@@ -166,14 +199,14 @@ const groupedTimeline = computed(() => {
   margin: 0 auto;
 }
 
-/* === 头部与热力图区域 === */
+/* === 头部 === */
 .timeline-header {
   margin-bottom: 40px;
 }
 
 .glitch-title {
   font-family: 'JetBrains Mono', monospace;
-  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-size: clamp(2rem, 5vw, 3.5rem);
   font-weight: 900;
   color: var(--text-main);
   margin: 0 0 12px;
@@ -183,14 +216,40 @@ const groupedTimeline = computed(() => {
 .subtitle {
   color: var(--text-muted);
   font-size: 1.1rem;
-  margin: 0;
+  margin: 0 0 20px;
 }
 
+/* 统计栏 */
+.header-stats {
+  display: flex;
+  gap: 24px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.stat-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.stat-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* === 热力图 === */
 .heatmap-section {
   margin-bottom: 60px;
 }
 
-/* === Git-Branch 编年史主体 === */
+/* === Git 时间线 === */
 .git-timeline-wrapper {
   display: flex;
   flex-direction: column;
@@ -203,7 +262,7 @@ const groupedTimeline = computed(() => {
 .year-label {
   font-size: 2.8rem;
   font-weight: 900;
-  color: var(--text-dim); /* 极低透明度的巨大年份字 */
+  color: var(--text-dim);
   margin: 0 0 24px;
   font-family: 'JetBrains Mono', monospace;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -215,11 +274,24 @@ const groupedTimeline = computed(() => {
   flex-direction: column;
 }
 
+/* 入场动画 */
 .commit-item {
   display: flex;
   gap: 24px;
   position: relative;
   margin-bottom: 24px;
+  animation: commit-slide-in 0.5s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes commit-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /* --- 极客轴线 --- */
@@ -239,7 +311,7 @@ const groupedTimeline = computed(() => {
   width: 2px;
   background: rgba(255, 255, 255, 0.06);
 }
-.commit-item:last-child .branch-line { display: none; } /* 最后一项去线 */
+.commit-item:last-child .branch-line { display: none; }
 
 .commit-node {
   width: 18px;
@@ -269,7 +341,7 @@ const groupedTimeline = computed(() => {
 }
 .commit-item:hover .node-inner { opacity: 1; }
 
-/* --- 右侧毛玻璃日志卡片 --- */
+/* --- 右侧毛玻璃卡片 --- */
 .glass-card {
   flex: 1;
   padding: 24px;
@@ -281,8 +353,8 @@ const groupedTimeline = computed(() => {
 
 .commit-item:hover .glass-card {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(245, 158, 66, 0.15); /* 日照金山反光 */
-  transform: translateX(6px); /* 悬浮右移推背感 */
+  border-color: rgba(245, 158, 66, 0.15);
+  transform: translateX(6px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -300,17 +372,86 @@ const groupedTimeline = computed(() => {
   display: flex; align-items: center; gap: 4px; 
   padding: 2px 8px; border-radius: 6px; font-weight: 600;
 }
-.commit-date { color: rgba(255, 255, 255, 0.4); margin-left: auto; } /* 靠右对齐 */
+.commit-date { color: rgba(255, 255, 255, 0.4); margin-left: auto; }
 
 .commit-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 8px; color: var(--text-main); }
 .commit-desc { margin: 0; color: var(--text-muted); line-height: 1.6; font-size: 0.95rem; }
 
-/* 移动端响应式 */
+/* === 底部终端光标 === */
+.timeline-footer {
+  margin-top: 60px;
+  padding: 20px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-cursor {
+  color: #28c840;
+  font-weight: 700;
+  animation: cursor-blink 1s step-end infinite;
+}
+
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* === 移动端响应式 === */
 @media (max-width: 768px) {
-  .timeline-view { padding: 80px 16px 40px; }
-  .commit-item { gap: 12px; }
-  .git-axis { display: none; } /* 移动端隐藏轴线留出空间 */
+  .timeline-view { 
+    padding: 80px 16px 40px; 
+  }
+
+  .glitch-title {
+    font-size: 1.8rem;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+  }
+
+  .header-stats {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+  }
+
+  .year-label {
+    font-size: 2rem;
+  }
+
+  .commit-item { 
+    gap: 12px; 
+    margin-bottom: 16px;
+  }
+
+  .git-axis { display: none; }
+
+  .glass-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
   .commit-date { margin-left: 0; }
-  .commit-meta { flex-wrap: wrap; }
+  .commit-meta { flex-wrap: wrap; gap: 8px; }
+  .commit-title { font-size: 1.1rem; }
+  .commit-desc { font-size: 0.85rem; }
+
+  .heatmap-section {
+    margin-bottom: 40px;
+  }
+
+  .timeline-footer {
+    margin-top: 40px;
+    font-size: 0.75rem;
+  }
 }
 </style>
