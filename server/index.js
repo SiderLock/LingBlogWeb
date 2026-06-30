@@ -834,6 +834,60 @@ if (STEAM_PROXY) {
 let steamCache = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
 
+// Steam 调试端点 - 临时用于诊断问题
+app.get('/api/steam-debug', asyncHandler(async (_req, res) => {
+  const steamConfig = await readSteam();
+  const apiKey = steamConfig.apiKey;
+  const steamId = steamConfig.steamId;
+
+  const debug = {
+    config: { apiKey: apiKey ? `${apiKey.slice(0, 8)}...` : 'missing', steamId },
+    cache: steamCache ? { age: Date.now() - steamCache.ts, data: steamCache.data } : null,
+  };
+
+  try {
+    const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`;
+    console.log('[Steam Debug] 请求 URL:', url);
+    const resp = await fetch(url);
+    debug.httpStatus = resp.status;
+    
+    if (!resp.ok) {
+      debug.error = `HTTP ${resp.status}`;
+      return res.json(debug);
+    }
+    
+    const json = await resp.json();
+    const player = json?.response?.players?.[0];
+    debug.rawPlayer = player ? {
+      personastate: player.personastate,
+      gameextrainfo: player.gameextrainfo,
+      gameid: player.gameid,
+      lastlogoff: player.lastlogoff,
+    } : null;
+
+    if (player) {
+      const isOnline = player.personastate > 0;
+      const gameName = player.gameextrainfo || '';
+      const isHiddenGame = gameName.toLowerCase().includes('flowtrak');
+      const isPlaying = !!gameName && !isHiddenGame;
+      
+      debug.logic = {
+        isOnline,
+        gameName,
+        isHiddenGame,
+        isPlaying,
+        finalStatus: isPlaying ? 'playing' : isOnline ? 'online' : 'offline',
+      };
+    }
+
+    res.json(debug);
+  } catch (error) {
+    debug.error = error.message;
+    debug.stack = error.stack;
+    res.json(debug);
+  }
+}));
+
 app.get('/api/steam-status', asyncHandler(async (_req, res) => {
   const steamConfig = await readSteam();
   const apiKey = steamConfig.apiKey;
