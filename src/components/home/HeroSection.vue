@@ -904,7 +904,7 @@ function handleExplore() { emit('explore'); }
   bottom: 10vh;
   left: 50%;
   transform: translateX(-50%);
-  width: 520px;
+  width: 560px;
   max-width: calc(100vw - 32px);
   z-index: 5;
   opacity: 0;

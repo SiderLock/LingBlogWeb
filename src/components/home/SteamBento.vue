@@ -141,80 +141,58 @@ onUnmounted(() => {
 
 <template>
   <div class="steam-terminal" :class="[`is-${status}`, { 'is-expanded': isExpanded }]">
-    <!-- 游戏中：模糊封面背景 -->
     <div v-if="status === 'playing' && gameInfo?.capsuleUrl" class="terminal-dynamic-bg" :style="{ backgroundImage: `url(${gameInfo.capsuleUrl})` }"></div>
     <div class="terminal-glass-overlay"></div>
     <div v-if="status === 'playing'" class="terminal-scanline"></div>
     <div class="terminal-glow-bar"></div>
 
-    <!-- 主行 -->
-    <div class="terminal-content" :class="{ 'clickable': status === 'playing' }" @click="toggleExpand">
-      <span class="terminal-status" :class="`status-${status}`">
-        {{ statusIcon }} {{ statusLabel }}
-      </span>
-
-      <span class="terminal-info">
-        <template v-if="status === 'playing' && gameInfo">
-          <span class="info-separator">|</span>
-          <span class="info-game">&gt; {{ gameInfo.name }}</span>
-          <span v-if="playtimeDisplay" class="info-playtime">{{ playtimeDisplay }}</span>
-          <span v-if="achievementsDisplay" class="info-achievements">{{ achievementsDisplay }}</span>
-        </template>
-        <template v-else-if="status === 'online'">
-          <span class="info-separator">|</span>
-          <span class="info-idle">&gt; 等待启动...</span>
-        </template>
-        <template v-else-if="status === 'offline'">
-          <span class="info-separator">|</span>
-          <span class="info-offline-detail" v-if="lastSeen">LAST: {{ lastSeen }}</span>
-          <span class="info-offline-detail" v-else>( -_- ) . z Z</span>
-        </template>
-        <template v-else>
-          <span class="info-separator">|</span>
-          <span class="info-loading">正在连接...</span>
-        </template>
-      </span>
-
-      <span v-if="status === 'playing'" class="terminal-expand-hint">
-        {{ isExpanded ? '▼' : '▶' }}
-      </span>
-      <span class="terminal-time">{{ currentTime }}</span>
+    <!-- 左侧：主信息区（双行） -->
+    <div class="terminal-main" :class="{ 'clickable': status === 'playing' }" @click="toggleExpand">
+      <!-- 第一行：状态 + 游戏名 + 展开箭头 -->
+      <div class="terminal-row">
+        <span class="terminal-status" :class="`status-${status}`">
+          {{ statusIcon }} {{ statusLabel }}
+        </span>
+        <span v-if="status === 'playing' && gameInfo" class="info-game">&gt; {{ gameInfo.name }}</span>
+        <span v-else-if="status === 'online'" class="info-idle">&gt; 等待启动...</span>
+        <span v-else-if="status === 'offline'" class="info-offline-detail">{{ lastSeen ? lastSeen : '( -_- ) . z Z' }}</span>
+        <span v-else class="info-loading">正在连接...</span>
+        <span v-if="status === 'playing'" class="terminal-expand-hint">{{ isExpanded ? '▼' : '▶' }}</span>
+      </div>
+      <!-- 第二行：数据标签 -->
+      <div v-if="status === 'playing'" class="terminal-row terminal-row--meta">
+        <span v-if="playtimeDisplay" class="info-playtime">{{ playtimeDisplay }}</span>
+        <span v-if="achievementsDisplay" class="info-achievements">{{ achievementsDisplay }}</span>
+        <span v-if="genresDisplay" class="info-genre">{{ genresDisplay }}</span>
+        <span v-if="developersDisplay" class="info-dev">{{ developersDisplay }}</span>
+      </div>
+      <div v-else class="terminal-row terminal-row--meta">
+        <span class="terminal-time">{{ currentTime }}</span>
+      </div>
     </div>
 
-    <!-- 展开面板：双列紧凑布局 -->
-    <Transition name="expand">
+    <!-- 右侧：展开详情面板 -->
+    <Transition name="slide-left">
       <div v-if="isExpanded && status === 'playing'" class="terminal-detail-panel">
-        <!-- 上半：图片 + 核心数据双列 -->
-        <div class="detail-top">
-          <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-img" />
-          <div class="detail-grid">
-            <div v-if="playtimeDisplay && gameInfo" class="detail-cell">
-              <span class="detail-key">PLAYTIME</span>
-              <span class="detail-val">{{ (gameInfo.playtime / 60).toFixed(1) }}h</span>
-            </div>
-            <div v-if="achievementsDisplay && achievements" class="detail-cell">
-              <span class="detail-key">ACH</span>
-              <span class="detail-val">{{ achievements.unlocked }}/{{ achievements.total }}</span>
-            </div>
-            <div v-if="gameDetails?.price" class="detail-cell">
-              <span class="detail-key">PRICE</span>
-              <span class="detail-val">{{ gameDetails.price }}</span>
-            </div>
-            <div v-if="gameDetails?.releaseDate" class="detail-cell">
-              <span class="detail-key">RELEASE</span>
-              <span class="detail-val">{{ gameDetails.releaseDate }}</span>
-            </div>
-            <div v-if="genresDisplay" class="detail-cell detail-cell--wide">
-              <span class="detail-key">GENRE</span>
-              <span class="detail-val">{{ genresDisplay }}</span>
-            </div>
-            <div v-if="developersDisplay" class="detail-cell detail-cell--wide">
-              <span class="detail-key">DEV</span>
-              <span class="detail-val">{{ developersDisplay }}</span>
-            </div>
+        <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-img" />
+        <div class="detail-grid">
+          <div v-if="playtimeDisplay && gameInfo" class="detail-cell">
+            <span class="detail-key">PLAY</span>
+            <span class="detail-val">{{ (gameInfo.playtime / 60).toFixed(1) }}h</span>
+          </div>
+          <div v-if="achievementsDisplay && achievements" class="detail-cell">
+            <span class="detail-key">ACH</span>
+            <span class="detail-val">{{ achievements.unlocked }}/{{ achievements.total }}</span>
+          </div>
+          <div v-if="gameDetails?.price" class="detail-cell">
+            <span class="detail-key">PRICE</span>
+            <span class="detail-val">{{ gameDetails.price }}</span>
+          </div>
+          <div v-if="gameDetails?.releaseDate" class="detail-cell">
+            <span class="detail-key">REL</span>
+            <span class="detail-val">{{ gameDetails.releaseDate }}</span>
           </div>
         </div>
-        <!-- 下半：描述 -->
         <p v-if="gameDetails?.shortDescription" class="detail-desc">
           {{ gameDetails.shortDescription }}
         </p>
@@ -226,17 +204,18 @@ onUnmounted(() => {
 <style scoped>
 .steam-terminal {
   position: relative;
-  width: 100%;
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
   font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
-  font-size: 0.8rem;
-  letter-spacing: 0.3px;
+  font-size: 0.75rem;
+  letter-spacing: 0.2px;
   background: rgba(20, 24, 30, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: stretch;
 }
 
 .is-expanded {
@@ -248,7 +227,7 @@ onUnmounted(() => {
   position: absolute;
   inset: -10px;
   filter: blur(24px) saturate(180%);
-  opacity: 0.4;
+  opacity: 0.35;
   z-index: 0;
   transition: opacity 0.8s ease;
 }
@@ -256,23 +235,22 @@ onUnmounted(() => {
 .terminal-glass-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(20, 24, 30, 0.85), rgba(28, 32, 40, 0.75));
+  background: linear-gradient(135deg, rgba(20, 24, 30, 0.88), rgba(28, 32, 40, 0.78));
   z-index: 1;
 }
 
-/* === 扫描线 === */
 .terminal-scanline {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 0%, rgba(92, 255, 92, 0.04) 50%, transparent 100%);
-  background-size: 100% 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(92, 255, 92, 0.03) 50%, transparent 100%);
+  background-size: 100% 5px;
   animation: scanline-move 3s linear infinite;
   pointer-events: none;
 }
 @keyframes scanline-move {
   0% { background-position: 0 0; }
-  100% { background-position: 0 6px; }
+  100% { background-position: 0 5px; }
 }
 
 /* === 底部发光条 === */
@@ -295,47 +273,49 @@ onUnmounted(() => {
   opacity: 0.5;
   animation: glow-bar-slide 3s ease-in-out infinite;
 }
-.is-offline .terminal-glow-bar {
-  background: rgba(255, 255, 255, 0.1);
-  opacity: 0.3;
-}
-.is-loading .terminal-glow-bar {
-  background: rgba(255, 200, 100, 0.2);
-  opacity: 0.4;
-}
+.is-offline .terminal-glow-bar { background: rgba(255, 255, 255, 0.1); opacity: 0.3; }
+.is-loading .terminal-glow-bar { background: rgba(255, 200, 100, 0.2); opacity: 0.4; }
 @keyframes glow-bar-slide {
   0%, 100% { transform: translateX(-30%); }
   50% { transform: translateX(30%); }
 }
 
-/* === 状态发光 === */
-.is-playing { box-shadow: 0 0 24px rgba(92, 255, 92, 0.06); }
-.is-online { box-shadow: 0 0 24px rgba(0, 174, 255, 0.05); }
+.is-playing { box-shadow: 0 0 20px rgba(92, 255, 92, 0.05); }
+.is-online { box-shadow: 0 0 20px rgba(0, 174, 255, 0.04); }
 
-/* === 主行内容 === */
-.terminal-content {
+/* === 左侧主信息区（双行） === */
+.terminal-main {
   position: relative;
   z-index: 2;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.terminal-main.clickable { cursor: pointer; }
+.terminal-main.clickable:hover { background: rgba(255, 255, 255, 0.03); }
+
+.terminal-row {
   display: flex;
   align-items: center;
-  height: 44px;
-  padding: 0 16px;
-  gap: 10px;
+  gap: 6px;
   white-space: nowrap;
   overflow: hidden;
 }
 
-.terminal-content.clickable {
-  cursor: pointer;
-}
-.terminal-content.clickable:hover {
-  background: rgba(255, 255, 255, 0.03);
+.terminal-row--meta {
+  gap: 8px;
+  font-size: 0.65rem;
+  opacity: 0.8;
 }
 
 /* 状态指示器 */
 .terminal-status {
   font-weight: 700;
-  text-transform: uppercase;
   flex-shrink: 0;
   transition: color 0.4s ease;
 }
@@ -348,114 +328,74 @@ onUnmounted(() => {
   50% { opacity: 1; }
 }
 
-/* 信息块 */
-.terminal-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.info-separator {
-  color: rgba(255, 255, 255, 0.15);
-  flex-shrink: 0;
-}
 .info-game {
   color: rgba(255, 255, 255, 0.9);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.info-playtime {
-  color: rgba(92, 255, 92, 0.6);
-  font-size: 0.72rem;
-  flex-shrink: 0;
-}
-.info-achievements {
-  color: rgba(255, 200, 100, 0.6);
-  font-size: 0.72rem;
-  flex-shrink: 0;
-}
-.info-idle {
-  color: rgba(0, 174, 255, 0.7);
-}
-.info-offline-detail {
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 0.72rem;
-}
-.info-loading {
-  color: rgba(255, 200, 100, 0.5);
-}
+.info-idle { color: rgba(0, 174, 255, 0.7); }
+.info-offline-detail { color: rgba(255, 255, 255, 0.3); font-size: 0.65rem; }
+.info-loading { color: rgba(255, 200, 100, 0.5); }
+.info-playtime { color: rgba(92, 255, 92, 0.6); }
+.info-achievements { color: rgba(255, 200, 100, 0.6); }
+.info-genre { color: rgba(129, 212, 250, 0.5); }
+.info-dev { color: rgba(206, 147, 216, 0.5); }
 
-/* 展开提示 */
 .terminal-expand-hint {
   color: rgba(92, 255, 92, 0.4);
-  font-size: 0.6rem;
+  font-size: 0.55rem;
+  margin-left: auto;
   flex-shrink: 0;
-  transition: transform 0.3s ease;
 }
 
-/* 时间戳 */
 .terminal-time {
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 0.7rem;
-  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 0.6rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* === 展开面板：游戏详情 === */
+/* === 右侧展开详情面板 === */
 .terminal-detail-panel {
   position: relative;
   z-index: 2;
-  border-top: 1px solid rgba(92, 255, 92, 0.1);
-  padding: 10px 14px;
-  background: rgba(10, 14, 20, 0.6);
-}
-
-/* 上半：图片 + 数据网格 */
-.detail-top {
+  flex-shrink: 0;
+  width: 280px;
+  border-left: 1px solid rgba(92, 255, 92, 0.1);
+  padding: 8px 12px;
+  background: rgba(10, 14, 20, 0.5);
   display: flex;
-  gap: 10px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .detail-img {
-  width: 120px;
-  height: 45px;
+  width: 100%;
+  height: 50px;
   object-fit: cover;
   border-radius: 4px;
-  flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* 数据网格：双列 */
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 12px;
-  flex: 1;
-  min-width: 0;
+  gap: 3px 8px;
 }
 
 .detail-cell {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 0.65rem;
+  gap: 4px;
+  font-size: 0.6rem;
   line-height: 1.3;
   overflow: hidden;
-}
-
-.detail-cell--wide {
-  grid-column: 1 / -1;
 }
 
 .detail-key {
   color: rgba(92, 255, 92, 0.5);
   font-weight: 700;
   flex-shrink: 0;
-  min-width: 50px;
 }
 
 .detail-val {
@@ -465,75 +405,66 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* 描述 */
 .detail-desc {
   margin: 0;
-  font-size: 0.65rem;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.45);
-  font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+  font-size: 0.58rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.4);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* 展开动画 */
-.expand-enter-active,
-.expand-leave-active {
+/* 右侧滑出动画 */
+.slide-left-enter-active,
+.slide-left-leave-active {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
 }
-.expand-enter-from,
-.expand-leave-to {
+.slide-left-enter-from,
+.slide-left-leave-to {
   opacity: 0;
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-left-width: 0;
 }
-.expand-enter-to,
-.expand-leave-from {
+.slide-left-enter-to,
+.slide-left-leave-from {
   opacity: 1;
-  max-height: 200px;
+  width: 280px;
 }
 
 /* === 移动端 === */
 @media (max-width: 768px) {
-  .terminal-content {
-    height: 40px;
-    padding: 0 12px;
-    gap: 8px;
-  }
-
   .steam-terminal {
     font-size: 0.7rem;
-    border-radius: 10px;
-  }
-
-  .terminal-time {
-    font-size: 0.62rem;
-  }
-
-  .info-playtime {
-    display: none;
-  }
-
-  .info-achievements {
-    display: none;
-  }
-
-  .terminal-expand-hint {
-    display: none;
-  }
-
-  .detail-img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16/3;
-  }
-
-  .detail-top {
+    border-radius: 8px;
     flex-direction: column;
+  }
+
+  .terminal-detail-panel {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid rgba(92, 255, 92, 0.1);
+  }
+
+  .slide-left-enter-from,
+  .slide-left-leave-to {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .slide-left-enter-to,
+  .slide-left-leave-from {
+    max-height: 300px;
+  }
+
+  .terminal-row--meta .info-genre,
+  .terminal-row--meta .info-dev {
+    display: none;
   }
 }
 
