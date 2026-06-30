@@ -839,6 +839,10 @@ let steamPrivacyWarn = false; // 隐私警告只输出一次
 let ownedGamesCache = null; // { games: [{appid, playtime_forever}], ts }
 const OWNED_GAMES_CACHE_TTL = 300_000; // 5 分钟
 
+// 游戏详情缓存（Steam Store API，10 分钟刷新一次）
+let gameDetailsCache = new Map(); // appId → { data, ts }
+const GAME_DETAILS_CACHE_TTL = 600_000; // 10 分钟
+
 /** 从 GetOwnedGames 获取指定游戏的总游玩时长（分钟） */
 async function fetchGamePlaytime(apiKey, steamId, appId) {
   if (!appId) return 0;
@@ -861,6 +865,42 @@ async function fetchGamePlaytime(apiKey, steamId, appId) {
     return game ? game.playtime_forever : 0;
   } catch {
     return 0;
+  }
+}
+
+/** 从 Steam Store API 获取游戏详情（描述、类型、开发商等，无需 API Key） */
+async function fetchGameDetails(appId) {
+  if (!appId) return null;
+  const now = Date.now();
+
+  // 命中缓存
+  const cached = gameDetailsCache.get(appId);
+  if (cached && now - cached.ts < GAME_DETAILS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  try {
+    const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=schinese`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    const info = json?.[String(appId)]?.data;
+    if (!info) return null;
+
+    const details = {
+      shortDescription: info.short_description || '',
+      headerImage: info.header_image || '',
+      developers: info.developers || [],
+      publishers: info.publishers || [],
+      genres: (info.genres || []).map((g) => g.description),
+      releaseDate: info.release_date?.date || '',
+      price: info.is_free ? '免费' : (info.price_overview?.final_formatted || ''),
+    };
+
+    gameDetailsCache.set(appId, { data: details, ts: now });
+    return details;
+  } catch {
+    return null;
   }
 }
 
@@ -911,21 +951,25 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
 
     let data;
     if (isPlaying) {
-      // 正在玩游戏 — 尝试获取游戏封面 + 真实时长
+      // 正在玩游戏 — 获取封面 + 真实时长 + 游戏详情
       const gameId = parseInt(player.gameid);
       let capsuleUrl = '';
       if (gameId) {
         capsuleUrl = `https://cdn.akamai.steamstatic.com/steam/apps/${gameId}/capsule_616x353.jpg`;
       }
-      // 从 GetOwnedGames 获取真实总时长（分钟 → 小时）
-      const playtimeMinutes = await fetchGamePlaytime(apiKey, steamId, gameId);
+      // 并行获取游玩时长和游戏详情
+      const [playtimeMinutes, gameDetails] = await Promise.all([
+        fetchGamePlaytime(apiKey, steamId, gameId),
+        fetchGameDetails(gameId),
+      ]);
       data = {
         status: 'playing',
         gameInfo: {
           name: player.gameextrainfo,
-          playtime: playtimeMinutes, // 分钟，前端负责格式化
+          playtime: playtimeMinutes, // 分钟
           capsuleUrl,
         },
+        gameDetails,
         lastSeen: null,
       };
     } else if (isOnline) {

@@ -5,20 +5,33 @@ type SteamStatus = 'loading' | 'playing' | 'online' | 'offline';
 
 interface GameInfo {
   name: string;
-  playtime: number; // 分钟（来自后端 GetOwnedGames）
+  playtime: number; // 分钟
   capsuleUrl: string;
+}
+
+interface GameDetails {
+  shortDescription: string;
+  headerImage: string;
+  developers: string[];
+  publishers: string[];
+  genres: string[];
+  releaseDate: string;
+  price: string;
 }
 
 interface SteamApiResponse {
   status: 'playing' | 'online' | 'offline';
   gameInfo: GameInfo | null;
+  gameDetails: GameDetails | null;
   lastSeen: string | null;
 }
 
 const status = ref<SteamStatus>('loading');
 const gameInfo = ref<GameInfo | null>(null);
+const gameDetails = ref<GameDetails | null>(null);
 const lastSeen = ref<string>('');
 const currentTime = ref('');
+const isExpanded = ref(false);
 let pollTimer: number | null = null;
 let clockTimer: number | null = null;
 let loadingTimeout: number | null = null;
@@ -32,10 +45,12 @@ async function fetchSteamStatus() {
     const data: SteamApiResponse = await res.json();
     status.value = data.status;
     gameInfo.value = data.gameInfo;
+    gameDetails.value = data.gameDetails;
     lastSeen.value = data.lastSeen ?? '';
   } catch {
     status.value = 'offline';
     gameInfo.value = null;
+    gameDetails.value = null;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -47,6 +62,12 @@ function updateClock() {
   const m = String(now.getMinutes()).padStart(2, '0');
   const s = String(now.getSeconds()).padStart(2, '0');
   currentTime.value = `${h}:${m}:${s} CST`;
+}
+
+function toggleExpand() {
+  if (status.value === 'playing') {
+    isExpanded.value = !isExpanded.value;
+  }
 }
 
 const statusIcon = computed(() => {
@@ -75,12 +96,19 @@ const playtimeDisplay = computed(() => {
   return '';
 });
 
+const genresDisplay = computed(() => {
+  return gameDetails.value?.genres?.join(' / ') || '';
+});
+
+const developersDisplay = computed(() => {
+  return gameDetails.value?.developers?.join(', ') || '';
+});
+
 onMounted(() => {
   updateClock();
   clockTimer = window.setInterval(updateClock, 1000);
   fetchSteamStatus();
   pollTimer = window.setInterval(fetchSteamStatus, 60000);
-  // 5 秒后如果还在 loading，降级为 offline（避免永久卡 loading）
   loadingTimeout = window.setTimeout(() => {
     if (status.value === 'loading') {
       status.value = 'offline';
@@ -96,7 +124,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="steam-terminal" :class="`is-${status}`">
+  <div class="steam-terminal" :class="[`is-${status}`, { 'is-expanded': isExpanded }]">
     <!-- 游戏中：模糊封面背景 -->
     <div v-if="status === 'playing' && gameInfo?.capsuleUrl" class="terminal-dynamic-bg" :style="{ backgroundImage: `url(${gameInfo.capsuleUrl})` }"></div>
 
@@ -109,8 +137,8 @@ onUnmounted(() => {
     <!-- 底部发光条 -->
     <div class="terminal-glow-bar"></div>
 
-    <!-- 内容行 -->
-    <div class="terminal-content">
+    <!-- 主行内容 -->
+    <div class="terminal-content" :class="{ 'clickable': status === 'playing' }" @click="toggleExpand">
       <!-- 左侧：状态指示器 -->
       <span class="terminal-status" :class="`status-${status}`">
         {{ statusIcon }} {{ statusLabel }}
@@ -138,9 +166,44 @@ onUnmounted(() => {
         </template>
       </span>
 
+      <!-- 展开提示（仅游戏中显示） -->
+      <span v-if="status === 'playing'" class="terminal-expand-hint">
+        {{ isExpanded ? '▼' : '▶' }}
+      </span>
+
       <!-- 右侧：时间戳 -->
       <span class="terminal-time">{{ currentTime }}</span>
     </div>
+
+    <!-- 展开面板：游戏详情 -->
+    <Transition name="expand">
+      <div v-if="isExpanded && status === 'playing' && gameDetails" class="terminal-detail-panel">
+        <div class="detail-header">
+          <img v-if="gameDetails.headerImage" :src="gameDetails.headerImage" :alt="gameInfo?.name" class="detail-header-img" />
+          <div class="detail-meta">
+            <div v-if="genresDisplay" class="detail-row">
+              <span class="detail-label">GENRE</span>
+              <span class="detail-value">{{ genresDisplay }}</span>
+            </div>
+            <div v-if="developersDisplay" class="detail-row">
+              <span class="detail-label">DEV</span>
+              <span class="detail-value">{{ developersDisplay }}</span>
+            </div>
+            <div v-if="gameDetails.releaseDate" class="detail-row">
+              <span class="detail-label">RELEASE</span>
+              <span class="detail-value">{{ gameDetails.releaseDate }}</span>
+            </div>
+            <div v-if="gameDetails.price" class="detail-row">
+              <span class="detail-label">PRICE</span>
+              <span class="detail-value">{{ gameDetails.price }}</span>
+            </div>
+          </div>
+        </div>
+        <p v-if="gameDetails.shortDescription" class="detail-description">
+          {{ gameDetails.shortDescription }}
+        </p>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -148,7 +211,6 @@ onUnmounted(() => {
 .steam-terminal {
   position: relative;
   width: 100%;
-  height: 44px;
   border-radius: 12px;
   overflow: hidden;
   font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
@@ -159,6 +221,10 @@ onUnmounted(() => {
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.is-expanded {
+  border-color: rgba(92, 255, 92, 0.15);
 }
 
 /* === 动态背景 === */
@@ -230,17 +296,24 @@ onUnmounted(() => {
 .is-playing { box-shadow: 0 0 24px rgba(92, 255, 92, 0.06); }
 .is-online { box-shadow: 0 0 24px rgba(0, 174, 255, 0.05); }
 
-/* === 内容行 === */
+/* === 主行内容 === */
 .terminal-content {
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  height: 100%;
+  height: 44px;
   padding: 0 16px;
   gap: 10px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.terminal-content.clickable {
+  cursor: pointer;
+}
+.terminal-content.clickable:hover {
+  background: rgba(255, 255, 255, 0.03);
 }
 
 /* 状态指示器 */
@@ -294,6 +367,14 @@ onUnmounted(() => {
   color: rgba(255, 200, 100, 0.5);
 }
 
+/* 展开提示 */
+.terminal-expand-hint {
+  color: rgba(92, 255, 92, 0.4);
+  font-size: 0.6rem;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
 /* 时间戳 */
 .terminal-time {
   color: rgba(255, 255, 255, 0.25);
@@ -302,22 +383,119 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
+/* === 展开面板：游戏详情 === */
+.terminal-detail-panel {
+  position: relative;
+  z-index: 2;
+  border-top: 1px solid rgba(92, 255, 92, 0.1);
+  padding: 14px 16px;
+  background: rgba(10, 14, 20, 0.6);
+}
+
+.detail-header {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.detail-header-img {
+  width: 184px;
+  height: 69px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.detail-label {
+  color: rgba(92, 255, 92, 0.5);
+  font-weight: 700;
+  flex-shrink: 0;
+  min-width: 60px;
+}
+
+.detail-value {
+  color: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-description {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+}
+
+/* 展开动画 */
+.expand-enter-active,
+.expand-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+.expand-enter-from,
+.expand-leave-to {
+  opacity: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.expand-enter-to,
+.expand-leave-from {
+  opacity: 1;
+  max-height: 300px;
+}
+
 /* === 移动端 === */
 @media (max-width: 768px) {
-  .steam-terminal {
-    height: 40px;
-    font-size: 0.7rem;
-    border-radius: 10px;
-  }
   .terminal-content {
+    height: 40px;
     padding: 0 12px;
     gap: 8px;
   }
+
+  .steam-terminal {
+    font-size: 0.7rem;
+    border-radius: 10px;
+  }
+
   .terminal-time {
     font-size: 0.62rem;
   }
+
   .info-playtime {
     display: none;
+  }
+
+  .terminal-expand-hint {
+    display: none;
+  }
+
+  .detail-header {
+    flex-direction: column;
+  }
+
+  .detail-header-img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16/3;
   }
 }
 
