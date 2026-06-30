@@ -54,7 +54,7 @@ const { preloadSounds, play } = useSound();
 
 function handleBentoSpotlight(e: MouseEvent) {
   // 移动端（无 hover 能力）直接跳过光标追踪，避免状态粘滞和性能损耗
-  if (!window.matchMedia('(hover: hover)').matches) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const el = e.currentTarget as HTMLElement;
   onMouseMove(e, el);
   el.style.setProperty('--mouse-x', mouseX.value);
@@ -173,14 +173,6 @@ const kineticScrollHeight = computed(() => {
   return scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
 });
 
-// 触底大循环机制：4.3 阈值，必须用力滑出 30% 才触发回滚
-watch(scrollTop, (val) => {
-  if (!windowHeight.value || !scrollContainer.value) return;
-  if (val > windowHeight.value * 4.3) {
-    scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-});
-
 function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
 function handleComplete() { showSplash.value = false; markSplashSeen(); }
 
@@ -267,7 +259,7 @@ onBeforeUnmount(() => {});
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
         <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 2 }">
-          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+          <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
           <BlogPreviewPanel
             v-else
             :posts="store.publishedPosts"
@@ -281,7 +273,7 @@ onBeforeUnmount(() => {});
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
         <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 3 }">
-          <Skeleton v-if="store.loading" height="500px" border-radius="24px" />
+          <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
           <HomeHighlights
             v-else
             :profile="store.profile"
@@ -430,7 +422,7 @@ onBeforeUnmount(() => {});
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 110;
+  z-index: var(--z-sticky);
   pointer-events: none;
   will-change: transform, opacity, letter-spacing;
   display: flex;
@@ -700,6 +692,11 @@ onBeforeUnmount(() => {});
   /* 滚动容器全宽 */
   .scroll-container { width: 100%; }
 
+  /* 移动端吸附放宽，避免内容超出时卡死 */
+  .scroll-container {
+    scroll-snap-type: y proximity;
+  }
+
   /* snap-section 允许内容超出时滚动 */
   .snap-section {
     height: auto;
@@ -779,7 +776,7 @@ onBeforeUnmount(() => {});
   }
 }
 
-.global-topbar { position: fixed; top: 0; left: 0; width: 100%; z-index: 100; }
+.global-topbar { position: fixed; top: 0; left: 0; width: 100%; z-index: var(--z-sticky); }
 .topbar-fade-enter-active, .topbar-fade-leave-active { transition: opacity 0.5s ease; }
 .topbar-fade-enter-from, .topbar-fade-leave-to { opacity: 0; }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ArrowLeft, Home, Sun, Moon, Volume2, VolumeX } from 'lucide-vue-next';
+import { ArrowLeft, Home, Sun, Moon, Volume2, VolumeX, BookOpen, Clock } from 'lucide-vue-next';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
@@ -43,11 +43,18 @@ const activeRoute = computed(() => {
   return '';
 });
 
+let ticking = false;
 const handleScroll = () => {
-  isScrolled.value = window.scrollY > 50;
+  if (!ticking) {
+    requestAnimationFrame(() => {
+      isScrolled.value = window.scrollY > 50;
+      ticking = false;
+    });
+    ticking = true;
+  }
 };
 
-onMounted(() => window.addEventListener('scroll', handleScroll));
+onMounted(() => window.addEventListener('scroll', handleScroll, { passive: true }));
 onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 </script>
 
@@ -123,6 +130,22 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
     <button class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
       <Home :size="20" />
     </button>
+    <button
+      class="mobile-actions__btn"
+      :class="{ 'mobile-actions__btn--active': activeRoute === 'blog' }"
+      aria-label="博客"
+      @click="router.push('/blog')"
+    >
+      <BookOpen :size="20" />
+    </button>
+    <button
+      class="mobile-actions__btn"
+      :class="{ 'mobile-actions__btn--active': activeRoute === 'timeline' }"
+      aria-label="编年史"
+      @click="router.push('/timeline')"
+    >
+      <Clock :size="20" />
+    </button>
     <button class="mobile-actions__btn" aria-label="切换主题" @click="toggleTheme">
       <Sun v-if="isDark" :size="20" />
       <Moon v-else :size="20" />
@@ -147,9 +170,9 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   width: 100%;
   display: flex;
   justify-content: center;
-  z-index: 999;
+  z-index: var(--z-fixed);
   pointer-events: none;
-  transition: top 0.4s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: top 0.4s var(--ease-out-expo);
 }
 
 /* 滚动后：吸附到屏幕顶部 */
@@ -179,7 +202,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   box-shadow: var(--shadow-glass), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
 
   /* 果冻过渡曲线 */
-  transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.5s var(--ease-jelly);
 }
 
 /* 滚动后：全宽吸附 bar */
@@ -209,7 +232,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  transition: all 0.3s var(--ease-jelly);
   flex-shrink: 0;
 }
 
@@ -353,7 +376,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   font-size: 0.75rem;
   font-family: var(--font-family-mono);
   color: var(--text-main);
-  z-index: 1001;
+  z-index: var(--z-popover);
   pointer-events: none;
 }
 
@@ -372,7 +395,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
 /* 提示框过渡 */
 .mermaid-hint-enter-active {
-  transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.25s ease, transform 0.25s var(--ease-jelly);
 }
 
 .mermaid-hint-leave-active {
@@ -409,7 +432,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   font-size: 0.75rem;
   color: var(--text-muted);
   font-family: var(--font-family-mono);
-  z-index: 1001;
+  z-index: var(--z-popover);
   pointer-events: none;
 }
 
@@ -430,7 +453,7 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 /* 过渡动画 */
 .mermaid-hint-enter-active,
 .mermaid-hint-leave-active {
-  transition: all 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: all 0.3s var(--ease-out-expo);
 }
 
 .mermaid-hint-enter-from,
@@ -463,8 +486,8 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
     position: fixed;
     top: 16px;
     right: 16px;
-    z-index: 999;
-    padding: 6px;
+    z-index: var(--z-fixed);
+    padding: 4px;
     background: var(--bg-glass);
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
@@ -474,8 +497,8 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   }
 
   .mobile-actions__btn {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -495,6 +518,11 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   .mobile-actions__btn--muted {
     color: rgba(255, 95, 87, 0.8);
     opacity: 0.6;
+  }
+
+  .mobile-actions__btn--active {
+    color: #ffc44d;
+    background: rgba(255, 196, 77, 0.12);
   }
 }
 </style>
