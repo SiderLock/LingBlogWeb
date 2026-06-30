@@ -145,51 +145,38 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
-// 果冻回弹状态
-const isBouncing = ref(false);
+// 无限循环：下滑到底衔接到第一轨，上滑到顶衔接最后一轨
+const isLooping = ref(false);
+let loopLock = false;
 
-// 触底回弹：到达最后一轨后，PC 再滚一屏回顶，移动端再滑三分之一屏回顶
 watch(scrollTop, (val) => {
-  if (!windowHeight.value || !scrollContainer.value) return;
+  if (!windowHeight.value || !scrollContainer.value || loopLock) return;
+
   const lastTrackTop = 4 * windowHeight.value;
-  if (val < lastTrackTop) return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
-  if (val > lastTrackTop + extraThreshold) {
-    isBouncing.value = true;
-    // 自定义果冻缓动回弹
-    jellyScrollTo(scrollContainer.value, 0, 800, () => {
-      isBouncing.value = false;
+
+  // 下滑过最后一轨 → 跳到第一轨
+  if (val > lastTrackTop) {
+    loopLock = true;
+    isLooping.value = true;
+    scrollContainer.value.scrollTo({ top: 0, behavior: 'instant' });
+    requestAnimationFrame(() => {
+      loopLock = false;
+      setTimeout(() => { isLooping.value = false; }, 600);
+    });
+    return;
+  }
+
+  // 上滑到顶且方向向上 → 跳到最后一轨
+  if (val < 10 && scrollDirection.value === 'up') {
+    loopLock = true;
+    isLooping.value = true;
+    scrollContainer.value.scrollTo({ top: lastTrackTop, behavior: 'instant' });
+    requestAnimationFrame(() => {
+      loopLock = false;
+      setTimeout(() => { isLooping.value = false; }, 600);
     });
   }
 });
-
-// 果冻缓动函数：先快后慢，带轻微过冲
-function easeOutBack(t: number): number {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-function jellyScrollTo(el: HTMLElement, target: number, duration: number, onDone?: () => void) {
-  const start = el.scrollTop;
-  const distance = target - start;
-  const startTime = performance.now();
-
-  function step(now: number) {
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const eased = easeOutBack(progress);
-    el.scrollTop = start + distance * eased;
-    if (progress < 1) {
-      requestAnimationFrame(step);
-    } else {
-      el.scrollTop = target;
-      onDone?.();
-    }
-  }
-  requestAnimationFrame(step);
-}
 
 // 快捷舱导航
 function scrollToTrack(index: number) {
@@ -258,7 +245,7 @@ onBeforeUnmount(() => {});
       :scroll-top="scrollTop"
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
-      :is-bouncing="isBouncing"
+      :is-looping="isLooping"
     />
 
     <Transition name="topbar-fade">
@@ -272,6 +259,9 @@ onBeforeUnmount(() => {});
     </div>
 
     <div ref="scrollContainer" class="scroll-container">
+      <!-- 上滑循环触发区 -->
+      <section class="snap-section loop-spacer"></section>
+
       <!-- 轨道 0: Hero -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">WEL_COME</div>
@@ -521,7 +511,8 @@ onBeforeUnmount(() => {});
   flex-shrink: 0;
 }
 
-/* 回弹触发区：不占满一屏，避免多出一轨 */
+/* 循环触发区：不占满一屏 */
+.loop-spacer,
 .dummy-loop-section {
   height: 1px;
   scroll-snap-align: none;
