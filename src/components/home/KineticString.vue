@@ -6,6 +6,7 @@ interface Props {
   scrollTop: number;
   scrollHeight: number;
   currentTrack: number;
+  isBouncing?: boolean;
 }
 const props = defineProps<Props>();
 
@@ -24,6 +25,17 @@ const trackProgress = computed(() => {
 const progressStyle = computed(() => ({
   '--track-progress': String(trackProgress.value),
 }));
+
+// 果冻回弹：触发琴弦最大振动
+watch(() => props.isBouncing, (bouncing) => {
+  if (bouncing) {
+    scrollIntensity.value = 1;
+    if (intensityTimer) clearTimeout(intensityTimer);
+    intensityTimer = window.setTimeout(() => {
+      scrollIntensity.value = 0;
+    }, 800);
+  }
+});
 
 watch(() => props.scrollTop, (val) => {
   const velocity = Math.abs(val - lastScrollTop);

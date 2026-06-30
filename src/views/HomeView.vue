@@ -145,17 +145,51 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
+// 果冻回弹状态
+const isBouncing = ref(false);
+
 // 触底回弹：到达最后一轨后，PC 再滚一屏回顶，移动端再滑三分之一屏回顶
 watch(scrollTop, (val) => {
   if (!windowHeight.value || !scrollContainer.value) return;
-  const lastTrackTop = 4 * windowHeight.value; // 最后一轨（编年史）的 scrollTop
-  if (val < lastTrackTop) return; // 还没到最后一轨，不触发
+  const lastTrackTop = 4 * windowHeight.value;
+  if (val < lastTrackTop) return;
   const isMobile = window.matchMedia('(max-width: 768px)').matches;
   const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
   if (val > lastTrackTop + extraThreshold) {
-    scrollContainer.value.scrollTo({ top: 0, behavior: 'smooth' });
+    isBouncing.value = true;
+    // 自定义果冻缓动回弹
+    jellyScrollTo(scrollContainer.value, 0, 800, () => {
+      isBouncing.value = false;
+    });
   }
 });
+
+// 果冻缓动函数：先快后慢，带轻微过冲
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+function jellyScrollTo(el: HTMLElement, target: number, duration: number, onDone?: () => void) {
+  const start = el.scrollTop;
+  const distance = target - start;
+  const startTime = performance.now();
+
+  function step(now: number) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = easeOutBack(progress);
+    el.scrollTop = start + distance * eased;
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    } else {
+      el.scrollTop = target;
+      onDone?.();
+    }
+  }
+  requestAnimationFrame(step);
+}
 
 // 快捷舱导航
 function scrollToTrack(index: number) {
@@ -224,6 +258,7 @@ onBeforeUnmount(() => {});
       :scroll-top="scrollTop"
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
+      :is-bouncing="isBouncing"
     />
 
     <Transition name="topbar-fade">
