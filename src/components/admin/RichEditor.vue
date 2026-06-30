@@ -219,6 +219,13 @@ defineExpose({
   color: var(--color-primary) !important;
 }
 
+/* 移除工具栏按钮的激活高亮状态 */
+.rich-editor .vditor-toolbar__item button.vditor-toolbar__item--current {
+  color: var(--color-text-secondary) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 .rich-editor .vditor-content {
   background: var(--color-surface) !important;
 }
