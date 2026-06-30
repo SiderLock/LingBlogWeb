@@ -143,24 +143,16 @@ onUnmounted(() => {
   <div class="steam-terminal" :class="[`is-${status}`, { 'is-expanded': isExpanded }]">
     <!-- 游戏中：模糊封面背景 -->
     <div v-if="status === 'playing' && gameInfo?.capsuleUrl" class="terminal-dynamic-bg" :style="{ backgroundImage: `url(${gameInfo.capsuleUrl})` }"></div>
-
-    <!-- 玻璃遮罩 -->
     <div class="terminal-glass-overlay"></div>
-
-    <!-- 游戏中：扫描线 -->
     <div v-if="status === 'playing'" class="terminal-scanline"></div>
-
-    <!-- 底部发光条 -->
     <div class="terminal-glow-bar"></div>
 
-    <!-- 主行内容 -->
+    <!-- 主行 -->
     <div class="terminal-content" :class="{ 'clickable': status === 'playing' }" @click="toggleExpand">
-      <!-- 左侧：状态指示器 -->
       <span class="terminal-status" :class="`status-${status}`">
         {{ statusIcon }} {{ statusLabel }}
       </span>
 
-      <!-- 中部：状态内容 -->
       <span class="terminal-info">
         <template v-if="status === 'playing' && gameInfo">
           <span class="info-separator">|</span>
@@ -174,57 +166,56 @@ onUnmounted(() => {
         </template>
         <template v-else-if="status === 'offline'">
           <span class="info-separator">|</span>
-          <span class="info-offline-detail" v-if="lastSeen">LAST SEEN: {{ lastSeen }}</span>
+          <span class="info-offline-detail" v-if="lastSeen">LAST: {{ lastSeen }}</span>
           <span class="info-offline-detail" v-else>( -_- ) . z Z</span>
         </template>
         <template v-else>
           <span class="info-separator">|</span>
-          <span class="info-loading">正在连接 Steam...</span>
+          <span class="info-loading">正在连接...</span>
         </template>
       </span>
 
-      <!-- 展开提示（仅游戏中显示） -->
       <span v-if="status === 'playing'" class="terminal-expand-hint">
         {{ isExpanded ? '▼' : '▶' }}
       </span>
-
-      <!-- 右侧：时间戳 -->
       <span class="terminal-time">{{ currentTime }}</span>
     </div>
 
-    <!-- 展开面板：游戏详情 -->
+    <!-- 展开面板：双列紧凑布局 -->
     <Transition name="expand">
       <div v-if="isExpanded && status === 'playing'" class="terminal-detail-panel">
-        <div class="detail-header">
-          <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-header-img" />
-          <div class="detail-meta">
-            <div v-if="playtimeDisplay && gameInfo" class="detail-row">
-              <span class="detail-label">PLAYTIME</span>
-              <span class="detail-value">{{ (gameInfo.playtime / 60).toFixed(1) }} hrs</span>
+        <!-- 上半：图片 + 核心数据双列 -->
+        <div class="detail-top">
+          <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-img" />
+          <div class="detail-grid">
+            <div v-if="playtimeDisplay && gameInfo" class="detail-cell">
+              <span class="detail-key">PLAYTIME</span>
+              <span class="detail-val">{{ (gameInfo.playtime / 60).toFixed(1) }}h</span>
             </div>
-            <div v-if="achievementsDisplay && achievements" class="detail-row">
-              <span class="detail-label">ACHIEVEMENTS</span>
-              <span class="detail-value">{{ achievements.unlocked }} / {{ achievements.total }}</span>
+            <div v-if="achievementsDisplay && achievements" class="detail-cell">
+              <span class="detail-key">ACH</span>
+              <span class="detail-val">{{ achievements.unlocked }}/{{ achievements.total }}</span>
             </div>
-            <div v-if="genresDisplay" class="detail-row">
-              <span class="detail-label">GENRE</span>
-              <span class="detail-value">{{ genresDisplay }}</span>
+            <div v-if="gameDetails?.price" class="detail-cell">
+              <span class="detail-key">PRICE</span>
+              <span class="detail-val">{{ gameDetails.price }}</span>
             </div>
-            <div v-if="developersDisplay" class="detail-row">
-              <span class="detail-label">DEV</span>
-              <span class="detail-value">{{ developersDisplay }}</span>
+            <div v-if="gameDetails?.releaseDate" class="detail-cell">
+              <span class="detail-key">RELEASE</span>
+              <span class="detail-val">{{ gameDetails.releaseDate }}</span>
             </div>
-            <div v-if="gameDetails?.releaseDate" class="detail-row">
-              <span class="detail-label">RELEASE</span>
-              <span class="detail-value">{{ gameDetails.releaseDate }}</span>
+            <div v-if="genresDisplay" class="detail-cell detail-cell--wide">
+              <span class="detail-key">GENRE</span>
+              <span class="detail-val">{{ genresDisplay }}</span>
             </div>
-            <div v-if="gameDetails?.price" class="detail-row">
-              <span class="detail-label">PRICE</span>
-              <span class="detail-value">{{ gameDetails.price }}</span>
+            <div v-if="developersDisplay" class="detail-cell detail-cell--wide">
+              <span class="detail-key">DEV</span>
+              <span class="detail-val">{{ developersDisplay }}</span>
             </div>
           </div>
         </div>
-        <p v-if="gameDetails?.shortDescription" class="detail-description">
+        <!-- 下半：描述 -->
+        <p v-if="gameDetails?.shortDescription" class="detail-desc">
           {{ gameDetails.shortDescription }}
         </p>
       </div>
@@ -418,60 +409,73 @@ onUnmounted(() => {
   position: relative;
   z-index: 2;
   border-top: 1px solid rgba(92, 255, 92, 0.1);
-  padding: 14px 16px;
+  padding: 10px 14px;
   background: rgba(10, 14, 20, 0.6);
 }
 
-.detail-header {
+/* 上半：图片 + 数据网格 */
+.detail-top {
   display: flex;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
-.detail-header-img {
-  width: 184px;
-  height: 69px;
+.detail-img {
+  width: 120px;
+  height: 45px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 4px;
   flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.detail-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* 数据网格：双列 */
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
   flex: 1;
   min-width: 0;
 }
 
-.detail-row {
+.detail-cell {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  font-size: 0.7rem;
-  line-height: 1.4;
+  gap: 6px;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  overflow: hidden;
 }
 
-.detail-label {
+.detail-cell--wide {
+  grid-column: 1 / -1;
+}
+
+.detail-key {
   color: rgba(92, 255, 92, 0.5);
   font-weight: 700;
   flex-shrink: 0;
-  min-width: 60px;
+  min-width: 50px;
 }
 
-.detail-value {
+.detail-val {
   color: rgba(255, 255, 255, 0.7);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.detail-description {
+/* 描述 */
+.detail-desc {
   margin: 0;
-  font-size: 0.72rem;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.65rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.45);
   font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* 展开动画 */
@@ -490,7 +494,7 @@ onUnmounted(() => {
 .expand-enter-to,
 .expand-leave-from {
   opacity: 1;
-  max-height: 300px;
+  max-height: 200px;
 }
 
 /* === 移动端 === */
@@ -522,14 +526,14 @@ onUnmounted(() => {
     display: none;
   }
 
-  .detail-header {
-    flex-direction: column;
-  }
-
-  .detail-header-img {
+  .detail-img {
     width: 100%;
     height: auto;
     aspect-ratio: 16/3;
+  }
+
+  .detail-top {
+    flex-direction: column;
   }
 }
 

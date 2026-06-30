@@ -898,14 +898,14 @@ function handleExplore() { emit('explore'); }
   transform: translateY(3px);
 }
 
-/* Steam 终端沉浸条 — 全宽底部固定 */
+/* Steam 终端沉浸条 — 居中固定宽度 */
 .hero__steam-bento {
   position: absolute;
   bottom: 10vh;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 48px);
-  max-width: min(1180px, calc(100vw - 48px));
+  width: 520px;
+  max-width: calc(100vw - 32px);
   z-index: 5;
   opacity: 0;
   animation: steam-bento-in 0.6s var(--ease-out-expo) 0.25s both;
