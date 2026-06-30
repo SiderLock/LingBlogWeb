@@ -879,39 +879,75 @@ async function fetchGameDetails(appId) {
     return cached.data;
   }
 
+  // Steam Store API 对数据中心 IP 经常返回 success=false
+  // 改用 SteamSpy API（不限 IP）+ Steam CDN 图片
   try {
-    const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=schinese`;
-    const resp = await fetch(url, {
-      headers: {
-        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-    });
-    if (!resp.ok) {
-      console.error('[Steam] appdetails HTTP', resp.status, 'for appId', appId);
-      return null;
-    }
-    const json = await resp.json();
-    // JSON 的 key 可能是数字或字符串，两种都试
-    const info = json?.[String(appId)]?.data || json?.[appId]?.data;
-    if (!info) {
-      console.error('[Steam] appdetails 返回空 data, appId:', appId, '| response keys:', Object.keys(json || {}));
-      return null;
-    }
+    const [storeResp, spyResp] = await Promise.all([
+      fetch(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=schinese`, {
+        headers: {
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        },
+      }).catch(() => null),
+      fetch(`https://steamspy.com/api.php?request=appdetails&appid=${appId}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      }).catch(() => null),
+    ]);
 
-    const details = {
-      shortDescription: info.short_description || '',
-      headerImage: info.header_image || '',
-      developers: info.developers || [],
-      publishers: info.publishers || [],
-      genres: (info.genres || []).map((g) => g.description),
-      releaseDate: info.release_date?.date || '',
-      price: info.is_free ? '免费' : (info.price_overview?.final_formatted || ''),
+    let details = {
+      shortDescription: '',
+      headerImage: '',
+      developers: [],
+      publishers: [],
+      genres: [],
+      releaseDate: '',
+      price: '',
     };
 
-    gameDetailsCache.set(appId, { data: details, ts: now });
-    return details;
-  } catch {
+    // 优先用 Steam Store API
+    if (storeResp && storeResp.ok) {
+      const json = await storeResp.json();
+      const entry = json?.[String(appId)] || json?.[appId];
+      if (entry?.success && entry?.data) {
+        const info = entry.data;
+        details = {
+          shortDescription: info.short_description || '',
+          headerImage: info.header_image || '',
+          developers: info.developers || [],
+          publishers: info.publishers || [],
+          genres: (info.genres || []).map((g) => g.description),
+          releaseDate: info.release_date?.date || '',
+          price: info.is_free ? '免费' : (info.price_overview?.final_formatted || ''),
+        };
+      }
+    }
+
+    // 如果 Steam Store API 失败，用 SteamSpy 补充
+    if (!details.shortDescription && spyResp && spyResp.ok) {
+      const spy = await spyResp.json();
+      if (spy) {
+        details.shortDescription = spy.short_description || spy.developer || '';
+        details.developers = spy.developer ? spy.developer.split(',').map((s) => s.trim()) : [];
+        details.publishers = spy.publisher ? spy.publisher.split(',').map((s) => s.trim()) : [];
+        details.genres = spy.genre ? spy.genre.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        details.headerImage = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`;
+        if (spy.price) {
+          details.price = spy.price === '0' ? '免费' : spy.price;
+        }
+      }
+    }
+
+    // 至少有描述或图片才缓存
+    if (details.shortDescription || details.headerImage) {
+      gameDetailsCache.set(appId, { data: details, ts: now });
+      console.log('[Steam] gameDetails 获取成功 (appId:', appId, ') 来源:', storeResp?.ok ? 'store' : 'steamspy');
+      return details;
+    }
+
+    console.error('[Steam] gameDetails 全部失败, appId:', appId);
+    return null;
+  } catch (err) {
+    console.error('[Steam] fetchGameDetails 异常:', err.message);
     return null;
   }
 }
