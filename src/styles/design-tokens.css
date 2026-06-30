@@ -633,28 +633,27 @@
     display: none !important;
   }
   
-  .card {
+  /* 移动端卡片 — 通过 body #app 提升权重，避免 !important */
+  body #app .card {
     padding: var(--spacing-lg);
-    /* 移动端卡片添加增强毛玻璃效果 - 使用!important确保生效 */
-    background: rgba(255, 255, 255, 0.75) !important;
-    backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 
-                inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+    background: var(--bg-glass-strong);
+    backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
   }
   
-  .card:hover {
-    transform: none !important;
-    box-shadow: var(--shadow-md) !important;
+  body #app .card:hover {
+    transform: none;
+    box-shadow: var(--shadow-md);
   }
   
-  .btn-primary:hover {
-    transform: none !important;
+  body #app .btn-primary:hover {
+    transform: none;
   }
   
-  .badge:hover {
-    transform: none !important;
+  body #app .badge:hover {
+    transform: none;
   }
   
   /* 简化过渡效果，防止动画过快鬼畜 */
@@ -808,8 +807,8 @@ html.dark-theme {
     radial-gradient(circle at 80% 20%, rgba(225, 190, 231, 0.03) 0%, transparent 50%);
 }
 
-/* 深色模式卡片优化 — 使用 :is() 提升特异性，避免 !important */
-:is([data-theme="dark"], .dark-theme) :is(.p-card, .card) {
+/* 深色模式卡片优化 — 通过 body #app 提升特异性，避免 !important */
+body #app :is([data-theme="dark"], .dark-theme) :is(.p-card, .card) {
   background: linear-gradient(135deg, 
     rgba(36, 31, 26, 0.75), 
     rgba(46, 40, 34, 0.72));
@@ -822,7 +821,7 @@ html.dark-theme {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-:is([data-theme="dark"], .dark-theme) .card:hover {
+body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   background: linear-gradient(135deg, 
     rgba(46, 40, 34, 0.85), 
     rgba(56, 50, 44, 0.82));

@@ -134,8 +134,9 @@ select {
   box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
-/* 卡片组件优化 — 使用 :is() 提升特异性，避免 !important */
-:is(.p-card, .card) {
+/* 卡片组件优化 — 通过提高选择器权重覆盖 PrimeVue 默认样式，去除 !important */
+body #app .p-card,
+body #app .card {
   background: linear-gradient(135deg, var(--glass-bg-strong), var(--glass-bg));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
@@ -249,14 +250,14 @@ h3,
     min-height: 40px;
   }
 
-  /* 移动端卡片：!important 需要覆盖 PrimeVue 运行时注入的内联样式 */
-  .card {
+  /* 移动端卡片：通过 body #app 提升权重覆盖 PrimeVue 运行时样式 */
+  body #app .card {
     padding: var(--spacing-lg);
-    background: var(--bg-glass-strong) !important;
-    backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05) !important;
-    border: 1px solid var(--border-glass) !important;
-    box-shadow: var(--shadow-glass) !important;
+    background: var(--bg-glass-strong);
+    backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
   }
 }
 

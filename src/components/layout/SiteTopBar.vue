@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ArrowLeft, Home, Sun, Moon, Volume2, VolumeX, BookOpen, Clock } from 'lucide-vue-next';
+import { ArrowLeft, Home, Sun, Moon, Menu, X } from 'lucide-vue-next';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
@@ -23,6 +23,7 @@ const themeStore = useThemeStore();
 const { isMuted, toggleMute } = useSound();
 const isScrolled = ref(false);
 const hoveredItem = ref<string | null>(null);
+const isMobileMenuOpen = ref(false);
 
 const isDark = computed(() => themeStore.isDark);
 
@@ -125,41 +126,45 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   <!-- 移动端浮动操作按钮组 -->
   <div class="mobile-actions">
     <button v-if="props.showBack" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
-      <ArrowLeft :size="20" />
+      <ArrowLeft :size="22" />
     </button>
     <button class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
-      <Home :size="20" />
-    </button>
-    <button
-      class="mobile-actions__btn"
-      :class="{ 'mobile-actions__btn--active': activeRoute === 'blog' }"
-      aria-label="博客"
-      @click="router.push('/blog')"
-    >
-      <BookOpen :size="20" />
-    </button>
-    <button
-      class="mobile-actions__btn"
-      :class="{ 'mobile-actions__btn--active': activeRoute === 'timeline' }"
-      aria-label="编年史"
-      @click="router.push('/timeline')"
-    >
-      <Clock :size="20" />
+      <Home :size="22" />
     </button>
     <button class="mobile-actions__btn" aria-label="切换主题" @click="toggleTheme">
-      <Sun v-if="isDark" :size="20" />
-      <Moon v-else :size="20" />
+      <Sun v-if="isDark" :size="22" />
+      <Moon v-else :size="22" />
     </button>
     <button
       class="mobile-actions__btn"
-      :class="{ 'mobile-actions__btn--muted': isMuted }"
-      :aria-label="isMuted ? '开启音效' : '静音'"
-      @click="toggleMute"
+      :class="{ 'mobile-actions__btn--active': isMobileMenuOpen }"
+      :aria-label="isMobileMenuOpen ? '关闭菜单' : '打开菜单'"
+      @click="isMobileMenuOpen = !isMobileMenuOpen"
     >
-      <VolumeX v-if="isMuted" :size="20" />
-      <Volume2 v-else :size="20" />
+      <Menu v-if="!isMobileMenuOpen" :size="22" />
+      <X v-else :size="22" />
     </button>
   </div>
+
+  <!-- 移动端导航抽屉 -->
+  <Transition name="slide-up">
+    <div v-if="isMobileMenuOpen" class="mobile-nav-drawer">
+      <a
+        class="mobile-nav-item"
+        :class="{ 'mobile-nav-item--active': activeRoute === 'blog' }"
+        @click="router.push('/blog'); isMobileMenuOpen = false"
+      >博客</a>
+      <a
+        class="mobile-nav-item"
+        :class="{ 'mobile-nav-item--active': activeRoute === 'timeline' }"
+        @click="router.push('/timeline'); isMobileMenuOpen = false"
+      >编年史</a>
+      <a
+        class="mobile-nav-item"
+        @click="toggleMute"
+      >{{ isMuted ? '开启音效' : '静音' }}</a>
+    </div>
+  </Transition>
 </template>
 
 <style scoped>
@@ -523,6 +528,51 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   .mobile-actions__btn--active {
     color: #ffc44d;
     background: rgba(255, 196, 77, 0.12);
+  }
+}
+
+/* ============ 移动端导航抽屉 ============ */
+.mobile-nav-drawer {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-nav-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: fixed;
+    bottom: 80px;
+    right: 16px;
+    background: var(--bg-glass-strong);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+    padding: 8px;
+    z-index: var(--z-dropdown);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .mobile-nav-item {
+    padding: 12px 24px;
+    font-family: var(--font-family-mono);
+    font-size: 0.9rem;
+    color: var(--text-main);
+    text-align: center;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .mobile-nav-item:active {
+    background: var(--accent-glow);
+    transform: scale(0.96);
+  }
+
+  .mobile-nav-item--active {
+    color: #ffc44d;
+    background: rgba(255, 196, 77, 0.1);
   }
 }
 </style>
