@@ -174,28 +174,40 @@ onUnmounted(() => {
     <!-- 右侧：展开详情面板 -->
     <Transition name="slide-left">
       <div v-if="isExpanded && status === 'playing'" class="terminal-detail-panel">
-        <img v-if="gameDetails?.headerImage || gameInfo?.capsuleUrl" :src="gameDetails?.headerImage || gameInfo?.capsuleUrl" :alt="gameInfo?.name" class="detail-img" />
-        <div class="detail-grid">
-          <div v-if="playtimeDisplay && gameInfo" class="detail-cell">
-            <span class="detail-key">PLAY</span>
-            <span class="detail-val">{{ (gameInfo.playtime / 60).toFixed(1) }}h</span>
+        <!-- 游戏封面作为背景，渐变遮罩 -->
+        <div class="detail-bg" :style="{ backgroundImage: `url(${gameDetails?.headerImage || gameInfo?.capsuleUrl})` }"></div>
+        <div class="detail-bg-overlay"></div>
+        <div class="detail-content">
+          <div class="detail-grid">
+            <div v-if="playtimeDisplay && gameInfo" class="detail-cell">
+              <span class="detail-key">PLAY</span>
+              <span class="detail-val">{{ (gameInfo.playtime / 60).toFixed(1) }}h</span>
+            </div>
+            <div v-if="achievementsDisplay && achievements" class="detail-cell">
+              <span class="detail-key">ACH</span>
+              <span class="detail-val">{{ achievements.unlocked }}/{{ achievements.total }}</span>
+            </div>
+            <div v-if="gameDetails?.price" class="detail-cell">
+              <span class="detail-key">PRICE</span>
+              <span class="detail-val">{{ gameDetails.price }}</span>
+            </div>
+            <div v-if="gameDetails?.releaseDate" class="detail-cell">
+              <span class="detail-key">REL</span>
+              <span class="detail-val">{{ gameDetails.releaseDate }}</span>
+            </div>
+            <div v-if="genresDisplay" class="detail-cell detail-cell--wide">
+              <span class="detail-key">GENRE</span>
+              <span class="detail-val">{{ genresDisplay }}</span>
+            </div>
+            <div v-if="developersDisplay" class="detail-cell detail-cell--wide">
+              <span class="detail-key">DEV</span>
+              <span class="detail-val">{{ developersDisplay }}</span>
+            </div>
           </div>
-          <div v-if="achievementsDisplay && achievements" class="detail-cell">
-            <span class="detail-key">ACH</span>
-            <span class="detail-val">{{ achievements.unlocked }}/{{ achievements.total }}</span>
-          </div>
-          <div v-if="gameDetails?.price" class="detail-cell">
-            <span class="detail-key">PRICE</span>
-            <span class="detail-val">{{ gameDetails.price }}</span>
-          </div>
-          <div v-if="gameDetails?.releaseDate" class="detail-cell">
-            <span class="detail-key">REL</span>
-            <span class="detail-val">{{ gameDetails.releaseDate }}</span>
-          </div>
+          <p v-if="gameDetails?.shortDescription" class="detail-desc">
+            {{ gameDetails.shortDescription }}
+          </p>
         </div>
-        <p v-if="gameDetails?.shortDescription" class="detail-desc">
-          {{ gameDetails.shortDescription }}
-        </p>
       </div>
     </Transition>
   </div>
@@ -355,26 +367,49 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
-/* === 右侧展开详情面板 === */
+/* === 右侧展开详情面板 — 图片背景 + 渐变遮罩 === */
 .terminal-detail-panel {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  width: 280px;
+  width: 300px;
   border-left: 1px solid rgba(92, 255, 92, 0.1);
-  padding: 8px 12px;
-  background: rgba(10, 14, 20, 0.5);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 游戏封面作为背景 */
+.detail-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+  filter: saturate(140%);
+}
+
+/* 渐变遮罩：左深右浅，保证文字可读 */
+.detail-bg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    135deg,
+    rgba(10, 14, 20, 0.92) 0%,
+    rgba(10, 14, 20, 0.75) 50%,
+    rgba(10, 14, 20, 0.55) 100%
+  );
+}
+
+/* 内容叠加在图片上 */
+.detail-content {
+  position: relative;
+  z-index: 2;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.detail-img {
-  width: 100%;
-  height: 50px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .detail-grid {
@@ -392,14 +427,18 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+.detail-cell--wide {
+  grid-column: 1 / -1;
+}
+
 .detail-key {
-  color: rgba(92, 255, 92, 0.5);
+  color: rgba(92, 255, 92, 0.6);
   font-weight: 700;
   flex-shrink: 0;
 }
 
 .detail-val {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.85);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -409,7 +448,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 0.58rem;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -426,14 +465,12 @@ onUnmounted(() => {
 .slide-left-leave-to {
   opacity: 0;
   width: 0;
-  padding-left: 0;
-  padding-right: 0;
   border-left-width: 0;
 }
 .slide-left-enter-to,
 .slide-left-leave-from {
   opacity: 1;
-  width: 280px;
+  width: 300px;
 }
 
 /* === 移动端 === */
