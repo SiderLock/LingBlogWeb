@@ -23,8 +23,10 @@ let pollTimer: number | null = null;
 let clockTimer: number | null = null;
 
 async function fetchSteamStatus() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch('/api/steam-status');
+    const res = await fetch('/api/steam-status', { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data: SteamApiResponse = await res.json();
     status.value = data.status;
@@ -33,6 +35,8 @@ async function fetchSteamStatus() {
   } catch {
     status.value = 'offline';
     gameInfo.value = null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
