@@ -38,16 +38,49 @@ const marqueeText = computed(() => {
   return list.join('  •  ') + '  •  ';
 });
 
-// 时段动态问候文案
+// 时段动态问候文案（随机选择 + 颜文字）
+const greetingPool: Record<string, Array<{ text: string; kaomoji: string }>> = {
+  morning: [
+    { text: '晨光熹微，今天也要写点好代码', kaomoji: '☕' },
+    { text: '早安，新的一天从第一行代码开始', kaomoji: '(｡･ω･｡)' },
+    { text: '阳光正好，适合 commit', kaomoji: '☀️' },
+    { text: '早起的鸟儿有虫吃，早起的程序员有咖啡喝', kaomoji: '(￣▽￣)' },
+    { text: '清晨的键盘声，是最好的闹钟', kaomoji: '⌨️' },
+  ],
+  day: [
+    { text: '日光正好，灵感正在路上', kaomoji: '(´・ω・`)' },
+    { text: '保持热爱，奔赴山海', kaomoji: '✨' },
+    { text: '今天也要元气满满地写代码呀', kaomoji: '(＾▽＾)' },
+    { text: '代码是最好的陪伴', kaomoji: '💻' },
+    { text: '世界很大，代码很美', kaomoji: '(｡•̀ᴗ-)✧' },
+  ],
+  evening: [
+    { text: '夕阳西下，代码仍在发光', kaomoji: '🌅' },
+    { text: '黄昏时分，适合重构旧代码', kaomoji: '(￣～￣)' },
+    { text: '傍晚的光，照亮未完成的 PR', kaomoji: '🌆' },
+    { text: '落日余晖，代码还在编译', kaomoji: '(・_・;)' },
+    { text: '华灯初上，Bug 还在躲藏', kaomoji: '🏮' },
+  ],
+  night: [
+    { text: '夜深了，是灵感涌现，还是遇到 Bug 了？', kaomoji: '🌙' },
+    { text: '深夜的代码，自带诗意', kaomoji: '(¦3[______]' },
+    { text: '月光是最好的 Debug 灯', kaomoji: '(｡•́︿•̀｡)' },
+    { text: '凌晨的 commit，往往最有灵魂', kaomoji: '🌃' },
+    { text: '夜猫子模式已激活', kaomoji: '(=｀ω´=)' },
+    { text: '星星出来了，代码还没写完', kaomoji: '⭐' },
+    { text: '静夜思：这个 Bug 到底在哪？', kaomoji: '(；一_一)' },
+  ],
+};
+
+function pickRandom<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
 const greeting = computed(() => {
   const period = themeStore.dayPeriod;
-  switch (period) {
-    case 'morning': return { text: '晨光熹微，今天也要写点好代码', icon: '☕' };
-    case 'day': return { text: '日光正好，灵感正在路上', icon: '☀️' };
-    case 'evening': return { text: '夕阳西下，代码仍在发光', icon: '🌅' };
-    case 'night': return { text: '夜深了，是灵感涌现，还是遇到 Bug 了？', icon: '🌙' };
-    default: return { text: '保持热爱，奔赴山海', icon: '✨' };
-  }
+  const pool = greetingPool[period] || greetingPool.day;
+  const picked = pickRandom(pool);
+  return picked;
 });
 
 let signatureTicker: number | undefined;
@@ -219,8 +252,8 @@ function handleExplore() { emit('explore'); }
         </a>
 
         <p class="hero__greeting">
-          <span>{{ greeting.icon }}</span>
-          <span>{{ greeting.text }}</span>
+          <span class="hero__greeting-kaomoji">{{ greeting.kaomoji }}</span>
+          <span class="hero__greeting-text">{{ greeting.text }}</span>
         </p>
 
         <h1 class="hero__welcome" data-flip-target>
@@ -508,6 +541,16 @@ function handleExplore() { emit('explore'); }
   letter-spacing: var(--letter-spacing-wide);
   margin: 0;
   opacity: 0.8;
+}
+
+.hero__greeting-kaomoji {
+  font-size: var(--font-size-base);
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.hero__greeting-text {
+  opacity: 0.85;
 }
 
 .hero__badge::before {
