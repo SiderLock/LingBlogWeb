@@ -1,5 +1,37 @@
 [
   {
+    "id": "78",
+    "date": "2026-07-02",
+    "title": "v4.15.0 - Tiptap 编辑器三步迁移",
+    "description": "用 Tiptap 完全替换 Vditor 编辑器，实现三步蜕变：(1) Headless 基础替换 — 新建 EditorToolbar + EditorBubbleMenu，跑通加粗/斜体/标题/列表/引用/代码块/链接/图片，Markdown 双向序列化（tiptap-markdown），图片上传复用 /api/upload；(2) Slash 命令菜单 — 基于 @tiptap/suggestion 实现 / 触发浮动菜单，支持 9 种命令（标题1-3、列表、引用、代码块、分割线、图片），键盘导航 + 模糊搜索 + 毛玻璃 UI；(3) Vue Component Nodes — 创建 CalloutBlock.vue 提示块（5 种变体：info/warning/error/success/tip），通过 VueNodeViewRenderer 注册为编辑器 Node，支持 Markdown 序列化。",
+    "type": "feature",
+    "icon": "pen-tool"
+  },
+  {
+    "id": "79",
+    "date": "2026-07-02",
+    "title": "v4.14.6 - 管理后台 Command Palette + 深夜星光",
+    "description": "管理后台新增全局指令面板（Cmd/Ctrl+K 唤出），支持模糊搜索文章标题、管理路由、快捷操作，键盘导航 + 毛玻璃 UI。深夜时段（19:00-06:00）自动应用星光效果：15 个随机分布微光点 + 8s 呼吸动画模拟星光闪烁，顶部栏深夜色调微调。",
+    "type": "feature",
+    "icon": "command"
+  },
+  {
+    "id": "80",
+    "date": "2026-07-02",
+    "title": "v4.14.7 - 视觉层级与微交互全面优化",
+    "description": "四项视觉优化：(1) Hero 3D 倾斜添加弹性阻尼（--ease-spring）；(2) 自定义光标增加白色投影确保复杂背景下可见；(3) 移动端跑马灯从隐藏改为极细纹理条（opacity 0.08）保留极客氛围；(4) Spotlight 光晕从 200px 改为 25vmax 响应式适配。博客阅读界面沉浸感提升：文章顶部渐变边框移除动画 + 降低透明度，导航/相关文章 hover 移除 accent-glow，深色代码块移除光晕。ReadingToolbar 改为呼吸式显隐（向下滚动隐藏，向上滚动浮现）。GPU 硬件加速：floating-shape 添加 will-change + translateZ(0)。CustomCursor 新增 spotlight 状态（hover 卡片时缩成极小点让位光晕）。",
+    "type": "feature",
+    "icon": "palette"
+  },
+  {
+    "id": "81",
+    "date": "2026-07-02",
+    "title": "v4.14.8 - useIntersection 视口优化",
+    "description": "新增 useIntersection composable，响应式检测元素视口可见性。HeroSection 鼠标跟随 3D 倾斜监听器改为动态挂载/移除，组件不在视口时自动移除 mousemove 监听器，减少无效计算。后续因 TypeScript 编译问题回退为直接绑定方式。",
+    "type": "refactor",
+    "icon": "eye"
+  },
+  {
     "id": "77",
     "date": "2026-06-30",
     "title": "v4.14.5 - 编年史页面全面优化",
