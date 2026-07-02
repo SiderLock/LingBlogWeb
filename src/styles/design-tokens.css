@@ -919,3 +919,48 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   transition: opacity 0.5s ease;
 }
 
+/* ============ 深夜星光效果 ============ */
+/* 仅在 data-deep-night 属性存在时生效（19:00-06:00） */
+[data-deep-night] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 15%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 25% 35%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 40% 8%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 55% 45%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1px 1px at 70% 20%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 85% 55%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 15% 70%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1px 1px at 35% 85%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1.5px 1.5px at 60% 75%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 80% 90%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1px 1px at 5% 50%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 92% 30%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 48% 60%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1.5px 1.5px at 75% 40%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 20% 95%, rgba(255, 255, 255, 0.4), transparent);
+  animation: starlight-twinkle 8s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+
+@keyframes starlight-twinkle {
+  0% { opacity: 0.5; }
+  50% { opacity: 0.7; }
+  100% { opacity: 0.5; }
+}
+
+/* 深夜模式下，顶部栏增加微弱星光色调 */
+[data-deep-night] .site-topbar {
+  background: rgba(26, 22, 18, 0.92);
+  border-bottom-color: rgba(255, 255, 255, 0.04);
+}
+
+/* 深夜模式下，页面装饰元素降低干扰 */
+[data-deep-night] .page-decorations {
+  opacity: 0.3;
+}
+

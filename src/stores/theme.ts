@@ -6,6 +6,7 @@ export type Theme = 'light' | 'dark' | 'auto';
 export const useThemeStore = defineStore('theme', () => {
   const currentTheme = ref<Theme>('auto');
   const isDark = ref(false);
+  const isDeepNight = ref(false);
   const beijingTimeIso = ref<string>(''); // 存储北京时间ISO字符串
 
   // 设置北京时间（从外部传入）
@@ -19,7 +20,6 @@ export const useThemeStore = defineStore('theme', () => {
   // 根据北京时间判断是否为夜间（18:00-6:00为深色）
   function isNightTimeInBeijing(): boolean {
     if (!beijingTimeIso.value) {
-      // 如果没有北京时间，回退到系统设置
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
     
@@ -28,6 +28,19 @@ export const useThemeStore = defineStore('theme', () => {
     
     // 18:00(含)到次日6:00(不含)为夜间
     return hour >= 18 || hour < 6;
+  }
+
+  // 判断是否为深夜时段（19:00-06:00，用于星光效果）
+  function isDeepNightTimeInBeijing(): boolean {
+    if (!beijingTimeIso.value) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    
+    const bjTime = new Date(beijingTimeIso.value);
+    const hour = bjTime.getHours();
+    
+    // 19:00(含)到次日6:00(不含)为深夜
+    return hour >= 19 || hour < 6;
   }
 
   // 从 localStorage 加载主题
@@ -55,8 +68,11 @@ export const useThemeStore = defineStore('theme', () => {
     }
 
     isDark.value = shouldBeDark;
+    isDeepNight.value = shouldBeDark && isDeepNightTimeInBeijing();
+    
     document.documentElement.classList.toggle('dark-theme', shouldBeDark);
     document.documentElement.setAttribute('data-theme', shouldBeDark ? 'dark' : 'light');
+    document.documentElement.toggleAttribute('data-deep-night', isDeepNight.value);
   }
 
   // 设置主题
@@ -94,6 +110,7 @@ export const useThemeStore = defineStore('theme', () => {
   return {
     currentTheme,
     isDark,
+    isDeepNight,
     beijingTimeIso,
     setBeijingTime,
     loadTheme,
