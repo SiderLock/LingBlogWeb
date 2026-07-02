@@ -1,5 +1,13 @@
 [
   {
+    "id": "82",
+    "date": "2026-07-02",
+    "title": "v4.15.1 - 时间光影轻量级方案 + 随机问候颜文字",
+    "description": "基于 dayPeriod 的环境光微调：傍晚 floating-shape 降低亮度（opacity 0.25），深夜压暗（opacity 0.15），清晨增透（opacity 0.45）。HeroSection 新增时段问候文案系统：每个时段 5-7 条随机文案，融入颜文字（(｡･ω･｡)、(´・ω・)、(＾▽＾) 等），每次刷新随机选择增加趣味性。theme.ts 新增 DayPeriod 类型和 getDayPeriod() 函数，applyTheme() 设置 data-period 属性驱动 CSS 变量。",
+    "type": "feature",
+    "icon": "sun"
+  },
+  {
     "id": "78",
     "date": "2026-07-02",
     "title": "v4.15.0 - Tiptap 编辑器三步迁移",
