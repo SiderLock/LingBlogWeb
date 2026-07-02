@@ -21,6 +21,7 @@ import { useAppStore } from '../../stores/app';
 import { useAuthStore } from '../../stores/auth';
 import { api } from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import CommandPalette from '../../components/admin/CommandPalette.vue';
 import type { BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../../types/models';
 
 const router = useRouter();
@@ -766,6 +767,9 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
     </Dialog>
 
     <ConfirmPopup />
+
+    <!-- 全局指令面板 -->
+    <CommandPalette />
   </div>
 </template>
 
