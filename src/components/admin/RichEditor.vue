@@ -10,6 +10,7 @@ import { common, createLowlight } from 'lowlight'
 import { Markdown } from 'tiptap-markdown'
 import EditorToolbar from './EditorToolbar.vue'
 import EditorBubbleMenu from './EditorBubbleMenu.vue'
+import calloutExtension from './editor/callout-extension'
 
 // 创建 lowlight 实例
 const lowlight = createLowlight(common)
@@ -104,6 +105,7 @@ const editor = useEditor({
       transformPastedText: true,
       transformCopiedText: true,
     }),
+    calloutExtension,
   ],
   onUpdate: ({ editor }) => {
     isInternalChange = true
