@@ -2,11 +2,13 @@ import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 
 export type Theme = 'light' | 'dark' | 'auto';
+export type DayPeriod = 'morning' | 'day' | 'evening' | 'night';
 
 export const useThemeStore = defineStore('theme', () => {
   const currentTheme = ref<Theme>('auto');
   const isDark = ref(false);
   const isDeepNight = ref(false);
+  const dayPeriod = ref<DayPeriod>('day');
   const beijingTimeIso = ref<string>(''); // 存储北京时间ISO字符串
 
   // 设置北京时间（从外部传入）
@@ -43,6 +45,25 @@ export const useThemeStore = defineStore('theme', () => {
     return hour >= 19 || hour < 6;
   }
 
+  // 获取当前时段（用于环境光和文案）
+  function getDayPeriod(): DayPeriod {
+    if (!beijingTimeIso.value) {
+      const hour = new Date().getHours();
+      if (hour >= 6 && hour < 10) return 'morning';
+      if (hour >= 10 && hour < 17) return 'day';
+      if (hour >= 17 && hour < 19) return 'evening';
+      return 'night';
+    }
+    
+    const bjTime = new Date(beijingTimeIso.value);
+    const hour = bjTime.getHours();
+    
+    if (hour >= 6 && hour < 10) return 'morning';
+    if (hour >= 10 && hour < 17) return 'day';
+    if (hour >= 17 && hour < 19) return 'evening';
+    return 'night';
+  }
+
   // 从 localStorage 加载主题
   function loadTheme() {
     const saved = localStorage.getItem('theme') as Theme;
@@ -69,10 +90,12 @@ export const useThemeStore = defineStore('theme', () => {
 
     isDark.value = shouldBeDark;
     isDeepNight.value = shouldBeDark && isDeepNightTimeInBeijing();
+    dayPeriod.value = getDayPeriod();
     
     document.documentElement.classList.toggle('dark-theme', shouldBeDark);
     document.documentElement.setAttribute('data-theme', shouldBeDark ? 'dark' : 'light');
     document.documentElement.toggleAttribute('data-deep-night', isDeepNight.value);
+    document.documentElement.setAttribute('data-period', dayPeriod.value);
   }
 
   // 设置主题
@@ -111,6 +134,7 @@ export const useThemeStore = defineStore('theme', () => {
     currentTheme,
     isDark,
     isDeepNight,
+    dayPeriod,
     beijingTimeIso,
     setBeijingTime,
     loadTheme,

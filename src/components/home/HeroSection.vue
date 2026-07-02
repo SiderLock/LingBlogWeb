@@ -3,6 +3,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
 import SteamBento from './SteamBento.vue';
+import { useThemeStore } from '../../stores/theme';
+
+const themeStore = useThemeStore();
 
 interface Props {
   title: string;
@@ -33,6 +36,18 @@ const marqueeText = computed(() => {
     ? signatureList.value
     : ['保持热爱，奔赴山海'];
   return list.join('  •  ') + '  •  ';
+});
+
+// 时段动态问候文案
+const greeting = computed(() => {
+  const period = themeStore.dayPeriod;
+  switch (period) {
+    case 'morning': return { text: '晨光熹微，今天也要写点好代码', icon: '☕' };
+    case 'day': return { text: '日光正好，灵感正在路上', icon: '☀️' };
+    case 'evening': return { text: '夕阳西下，代码仍在发光', icon: '🌅' };
+    case 'night': return { text: '夜深了，是灵感涌现，还是遇到 Bug 了？', icon: '🌙' };
+    default: return { text: '保持热爱，奔赴山海', icon: '✨' };
+  }
 });
 
 let signatureTicker: number | undefined;
@@ -202,6 +217,11 @@ function handleExplore() { emit('explore'); }
           <AppIcon name="sparkles" :size="16" />
           <span>欢迎来到</span>
         </a>
+
+        <p class="hero__greeting">
+          <span>{{ greeting.icon }}</span>
+          <span>{{ greeting.text }}</span>
+        </p>
 
         <h1 class="hero__welcome" data-flip-target>
           <span class="hero__welcome-text" v-html="mobileTitleHtml"></span>
@@ -474,6 +494,20 @@ function handleExplore() { emit('explore'); }
   position: relative;
   overflow: hidden;
   z-index: 3;
+}
+
+/* 时段问候文案 */
+.hero__greeting {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-family: var(--font-family-subtitle);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-wide);
+  margin: 0;
+  opacity: 0.8;
 }
 
 .hero__badge::before {

@@ -964,3 +964,22 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   opacity: 0.3;
 }
 
+/* ============ 时段环境光微调 ============ */
+/* 傍晚：floating-shape 降低亮度 */
+[data-period="evening"] .floating-shape {
+  opacity: 0.25;
+  filter: blur(40px) brightness(0.8);
+}
+
+/* 深夜：floating-shape 进一步压暗 */
+[data-period="night"] .floating-shape {
+  opacity: 0.15;
+  filter: blur(40px) brightness(0.6);
+}
+
+/* 清晨：floating-shape 保持默认，略增通透感 */
+[data-period="morning"] .floating-shape {
+  opacity: 0.45;
+  filter: blur(40px) brightness(1.1);
+}
+
