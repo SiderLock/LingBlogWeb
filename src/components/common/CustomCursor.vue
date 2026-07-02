@@ -3,14 +3,17 @@ import { ref, onMounted, onUnmounted } from 'vue';
 
 const x = ref(-100);
 const y = ref(-100);
-const state = ref<'default' | 'hover' | 'click'>('default');
+const state = ref<'default' | 'hover' | 'click' | 'spotlight'>('default');
 
 function onMouseMove(e: MouseEvent) {
   x.value = e.clientX;
   y.value = e.clientY;
 
   const target = e.target as HTMLElement;
-  if (target.closest('a, button, [role="button"], .spotlight-card, .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
+  // Spotlight-card 优先：缩小光标让位于卡片光晕
+  if (target.closest('.spotlight-card')) {
+    state.value = 'spotlight';
+  } else if (target.closest('a, button, [role="button"], .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
     state.value = 'hover';
   } else {
     state.value = 'default';
@@ -23,7 +26,13 @@ function onMouseDown() {
 
 function onMouseUp(e: MouseEvent) {
   const target = e.target as HTMLElement;
-  state.value = target.closest('a, button, [role="button"], .spotlight-card, .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea') ? 'hover' : 'default';
+  if (target.closest('.spotlight-card')) {
+    state.value = 'spotlight';
+  } else if (target.closest('a, button, [role="button"], .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
+    state.value = 'hover';
+  } else {
+    state.value = 'default';
+  }
 }
 
 onMounted(() => {
@@ -85,6 +94,16 @@ onUnmounted(() => {
   height: 5px;
   background: var(--accent);
   border: 1.5px solid transparent;
+}
+
+/* Spotlight 融合态：缩成极小点，让位于卡片光晕 */
+.cursor--spotlight {
+  width: 4px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.5);
+  border: none;
+  box-shadow: none;
+  filter: none;
 }
 
 /* 桌面端 */

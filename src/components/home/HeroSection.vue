@@ -403,6 +403,9 @@ function handleExplore() { emit('explore'); }
   opacity: 0.4;
   mix-blend-mode: multiply;
   animation: float-morph 10s ease-in-out infinite;
+  /* 强制硬件加速，减少 filter: blur 的重绘开销 */
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .floating-shape--1 {
