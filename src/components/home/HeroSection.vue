@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
 import SteamBento from './SteamBento.vue';
-import { useIntersection } from '../composables/useIntersection';
 
 interface Props {
   title: string;
@@ -18,9 +17,6 @@ const emit = defineEmits<{ (event: 'explore'): void }>();
 
 const heroRef = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
-
-// 视口可见性检测，用于按需暂停 JS 高频计算
-const { isIntersecting } = useIntersection(heroRef);
 
 const signatureList = computed(() => {
   if (props.signatures && props.signatures.length > 0) return props.signatures;
@@ -43,7 +39,6 @@ let signatureTicker: number | undefined;
 let signatureStartTimer: number | undefined;
 let animatedTitle = '';
 const cleanupListeners: Array<() => void> = [];
-let mouseListenersAttached = false;
 
 // 标题处理：去掉"的"，移动端加换行
 const mobileTitleHtml = computed(() => {
@@ -104,59 +99,6 @@ function stopSignatureRotation() {
   if (signatureStartTimer) { window.clearTimeout(signatureStartTimer); signatureStartTimer = undefined; }
 }
 
-// 提取鼠标监听器设置，供可见性控制复用
-function setupMouseListeners() {
-  if (!heroRef.value || mouseListenersAttached) return;
-  const reducedMotion = prefersReducedMotion();
-  const isMobile = isMobileViewport();
-  if (reducedMotion || isMobile) return;
-
-  // 标题 3D 倾斜
-  const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
-  if (welcomeElement) {
-    const handleWelcomeMove = (e: Event) => {
-      const mouseEvent = e as MouseEvent;
-      const rect = welcomeElement.getBoundingClientRect();
-      const x = mouseEvent.clientX - rect.left - rect.width / 2;
-      const y = mouseEvent.clientY - rect.top - rect.height / 2;
-      welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
-    };
-    const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
-    welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
-    welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
-    cleanupListeners.push(() => {
-      welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
-      welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
-    });
-  }
-
-  // 签名图标 3D 倾斜
-  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
-  if (signatureIcon) {
-    const handleSignatureMove = (e: Event) => {
-      const mouseEvent = e as MouseEvent;
-      const rect = signatureIcon.getBoundingClientRect();
-      const x = mouseEvent.clientX - rect.left - rect.width / 2;
-      const y = mouseEvent.clientY - rect.top - rect.height / 2;
-      signatureIcon.style.transform = `rotateY(${x / 22}deg) rotateX(${-y / 22}deg)`;
-    };
-    const handleSignatureLeave = () => { signatureIcon.style.transform = 'rotateY(0) rotateX(0)'; };
-    signatureIcon.addEventListener('mousemove', handleSignatureMove, { passive: true });
-    signatureIcon.addEventListener('mouseleave', handleSignatureLeave);
-    cleanupListeners.push(() => {
-      signatureIcon.removeEventListener('mousemove', handleSignatureMove);
-      signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
-    });
-  }
-
-  mouseListenersAttached = true;
-}
-
-function teardownMouseListeners() {
-  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
-  mouseListenersAttached = false;
-}
-
 onMounted(() => {
   if (!heroRef.value) return;
   const reducedMotion = prefersReducedMotion();
@@ -182,19 +124,51 @@ onMounted(() => {
     }
   }
 
-  // 鼠标监听器由 isIntersecting watch 控制，此处不重复绑定
+  // 鼠标跟随效果（桌面端）
+  if (!isMobile && !reducedMotion) {
+    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
+    if (welcomeElement) {
+      const handleWelcomeMove = (e: Event) => {
+        const mouseEvent = e as MouseEvent;
+        const rect = welcomeElement.getBoundingClientRect();
+        const x = mouseEvent.clientX - rect.left - rect.width / 2;
+        const y = mouseEvent.clientY - rect.top - rect.height / 2;
+        welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
+      };
+      const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
+      welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
+      welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
+      cleanupListeners.push(() => {
+        welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
+        welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
+      });
+    }
+  }
+
+  // 签名图标交互（桌面端）
+  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
+  if (signatureIcon && !isMobile && !reducedMotion) {
+    const handleSignatureMove = (e: Event) => {
+      const mouseEvent = e as MouseEvent;
+      const rect = signatureIcon.getBoundingClientRect();
+      const x = mouseEvent.clientX - rect.left - rect.width / 2;
+      const y = mouseEvent.clientY - rect.top - rect.height / 2;
+      signatureIcon.style.transform = `rotateY(${x / 22}deg) rotateX(${-y / 22}deg)`;
+    };
+    const handleSignatureLeave = () => { signatureIcon.style.transform = 'rotateY(0) rotateX(0)'; };
+    signatureIcon.addEventListener('mousemove', handleSignatureMove, { passive: true });
+    signatureIcon.addEventListener('mouseleave', handleSignatureLeave);
+    cleanupListeners.push(() => {
+      signatureIcon.removeEventListener('mousemove', handleSignatureMove);
+      signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
+    });
+  }
 });
 
 onUnmounted(() => {
   stopSignatureRotation();
-  teardownMouseListeners();
+  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
 });
-
-// 视口可见性变化时动态挂载/移除鼠标监听器
-watch(isIntersecting, (visible) => {
-  if (visible) setupMouseListeners();
-  else teardownMouseListeners();
-}, { immediate: true });
 
 watch(() => props.title, async () => {
   await nextTick();
