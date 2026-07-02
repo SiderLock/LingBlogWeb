@@ -520,7 +520,7 @@ function handleExplore() { emit('explore'); }
   filter: drop-shadow(0 14px 28px rgba(61, 47, 40, 0.12));
   perspective: 1000px;
   transform-style: preserve-3d;
-  transition: transform 0.3s ease;
+  transition: transform 0.15s var(--ease-spring);
   max-width: 960px;
   word-break: keep-all;
   overflow-wrap: normal;
@@ -692,7 +692,7 @@ function handleExplore() { emit('explore'); }
     inset 0 1px 0 rgba(255, 255, 255, 0.38);
   position: relative;
   cursor: pointer;
-  transition: transform 220ms ease, box-shadow 220ms ease;
+  transition: transform 0.15s var(--ease-spring), box-shadow 220ms ease;
   transform-style: preserve-3d;
 }
 
