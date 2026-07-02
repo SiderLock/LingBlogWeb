@@ -1,199 +1,207 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import 'vditor/dist/index.css';
-import { getAdminToken } from '../../services/adminToken';
+import { ref, watch, onBeforeUnmount } from 'vue'
+import { useEditor, EditorContent } from '@tiptap/vue-3'
+import StarterKit from '@tiptap/starter-kit'
+import Image from '@tiptap/extension-image'
+import Link from '@tiptap/extension-link'
+import Placeholder from '@tiptap/extension-placeholder'
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { common, createLowlight } from 'lowlight'
+import { Markdown } from 'tiptap-markdown'
+import EditorToolbar from './EditorToolbar.vue'
+import EditorBubbleMenu from './EditorBubbleMenu.vue'
+
+// 创建 lowlight 实例
+const lowlight = createLowlight(common)
 
 interface Props {
-  modelValue: string;
-  placeholder?: string;
+  modelValue: string
+  placeholder?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   placeholder: '开始创作...',
-});
+})
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string];
-  'update:markdown': [value: string];
-}>();
+  'update:modelValue': [value: string]
+  'update:markdown': [value: string]
+}>()
 
-const editorRef = ref<HTMLDivElement>();
-const wordCount = ref(0);
-const charCount = ref(0);
-let vditor: any = null; // Vditor 实例（any 因为动态 import 无静态类型）
-let isInternalChange = false;
+const wordCount = ref(0)
+const charCount = ref(0)
+let isInternalChange = false
 
 /** 计算字数和字符数 */
-function updateCounts(md: string) {
-  charCount.value = md.length;
-  // 中文字符按字计算，英文按空格分词
-  const chineseChars = (md.match(/[\u4e00-\u9fff]/g) || []).length;
-  const englishWords = (md.replace(/[\u4e00-\u9fff]/g, ' ').match(/[a-zA-Z0-9]+/g) || []).length;
-  wordCount.value = chineseChars + englishWords;
+function updateCounts(markdown: string) {
+  charCount.value = markdown.length
+  const chineseChars = (markdown.match(/[\u4e00-\u9fff]/g) || []).length
+  const englishWords = (markdown.replace(/[\u4e00-\u9fff]/g, ' ').match(/[a-zA-Z0-9]+/g) || []).length
+  wordCount.value = chineseChars + englishWords
 }
 
-// 动态加载 Vditor（~500KB 按需加载）
-async function initVditor() {
-  const Vditor = (await import('vditor')).default;
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
-  const token = getAdminToken();
+/** 上传图片 */
+async function uploadImage(file: File): Promise<string> {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api'
+  const token = localStorage.getItem('admin_token') || ''
 
-  vditor = new Vditor(editorRef.value!, {
-    mode: 'sv',
-    // 浅色主题下 Vditor 渲染正常，此处始终用 classic（路由守卫已强制 admin 浅色）
-    theme: 'classic',
-    placeholder: props.placeholder,
-    minHeight: 500,
-    width: '100%',
-    toolbar: [
-      'headings',
-      'bold',
-      'italic',
-      'strike',
-      '|',
-      'line',
-      'quote',
-      'list',
-      'ordered-list',
-      'check',
-      '|',
-      'code',
-      'inline-code',
-      'table',
-      '|',
-      'link',
-      'upload',
-      '|',
-      'undo',
-      'redo',
-      '|',
-      'edit-mode',
-      'fullscreen',
-      'preview',
-      'outline',
-      '|',
-      {
-        name: 'mermaid',
-        tipPosition: 's',
-        tip: 'Mermaid 图表',
-        icon: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9zM2.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-11z"/><path d="M5 6h6v1H5V6zm0 2h4v1H5V8z"/></svg>',
-        click: () => {
-          const selection = vditor?.getSelection();
-          if (selection) {
-            vditor?.insertValue('```mermaid\ngraph LR\n    A-->B\n```');
-          } else {
-            vditor?.insertValue('\n```mermaid\ngraph LR\n    A-->B\n```\n');
+  const formData = new FormData()
+  formData.append('image', file)
+
+  const response = await fetch(`${apiBaseUrl}/upload`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  })
+
+  if (!response.ok) {
+    throw new Error('上传失败')
+  }
+
+  const data = await response.json()
+  return data.url
+}
+
+/** 自定义图片扩展，支持上传 */
+const CustomImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      'data-filename': {
+        default: null,
+      },
+    }
+  },
+})
+
+const editor = useEditor({
+  content: props.modelValue,
+  extensions: [
+    StarterKit.configure({
+      codeBlock: false, // 使用 CodeBlockLowlight 替代
+    }),
+    CustomImage.configure({
+      inline: false,
+      allowBase64: true,
+    }),
+    Link.configure({
+      openOnClick: false,
+      HTMLAttributes: {
+        rel: 'noopener noreferrer',
+        target: '_blank',
+      },
+    }),
+    Placeholder.configure({
+      placeholder: props.placeholder,
+    }),
+    CodeBlockLowlight.configure({
+      lowlight,
+    }),
+    Markdown.configure({
+      html: true,
+      transformPastedText: true,
+      transformCopiedText: true,
+    }),
+  ],
+  onUpdate: ({ editor }) => {
+    isInternalChange = true
+    const markdown = (editor.storage as any).markdown.getMarkdown()
+    emit('update:modelValue', markdown)
+    emit('update:markdown', markdown)
+    updateCounts(markdown)
+    isInternalChange = false
+  },
+  editorProps: {
+    handlePaste: (view, event) => {
+      const items = event.clipboardData?.items
+      if (!items) return false
+
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          event.preventDefault()
+          const file = item.getAsFile()
+          if (file) {
+            uploadImage(file).then((url) => {
+              view.dispatch(
+                view.state.tr.replaceSelectionWith(
+                  view.state.schema.nodes.image.create({ src: url })
+                )
+              )
+            }).catch((error) => {
+              console.error('[editor] image upload failed:', error)
+            })
           }
-        },
-      },
-      {
-        name: 'katex',
-        tipPosition: 's',
-        tip: '数学公式',
-        icon: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 1h1v1H6V1zm0 2h1v1H6V3zm0 2h1v1H6V5zm0 2h1v1H6V7zm-3 4h1v1H3v-1zm3 0h1v1H6v-1zm3 0h1v1H9v-1zm3 0h1v1h-1v-1z"/><path d="M2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2zm12 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12z"/></svg>',
-        click: () => {
-          vditor?.insertValue('$$\n\\begin{pmatrix}\n  a & b \\\\\n  c & d\n\\end{pmatrix}\n$$');
-        },
-      },
-    ],
-    // 工具栏始终固定在顶部（sticky）
-    toolbarConfig: {
-      pin: true,
-    },
-    // 禁用大纲默认显示
-    outline: {
-      enable: false,
-      position: 'right',
-    },
-    upload: {
-      url: `${apiBaseUrl}/upload`,
-      fieldName: 'image',
-      max: 10 * 1024 * 1024,
-      accept: 'image/*',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      format: (_files: File[], responseText: string) => {
-        const resp = JSON.parse(responseText);
-        if (resp.url) {
-          return JSON.stringify({
-            msg: '',
-            code: 0,
-            data: {
-              errFiles: [],
-              succMap: { image: resp.url },
-            },
-          });
+          return true
         }
-        return JSON.stringify({ msg: '上传失败', code: -1, data: { errFiles: ['image'], succMap: {} } });
-      },
-      error: (msg: string) => {
-        console.error('[vditor] upload error:', msg);
-      },
-    },
-    cache: { enable: false },
-    input: (md: string) => {
-      isInternalChange = true;
-      // 统一使用 Markdown：v-model 和 @update:markdown 都 emit Markdown
-      // 存储用 Markdown，渲染由 BlogDetailView 的 markdown-it 管线负责
-      emit('update:modelValue', md);
-      emit('update:markdown', md);
-      updateCounts(md);
-      isInternalChange = false;
-    },
-    after: () => {
-      // Vditor 初始化完成后，如果 modelValue 已设置（父组件异步加载了内容），
-      // 将其加载到编辑器中
-      if (props.modelValue) {
-        vditor?.setValue(props.modelValue);
-        updateCounts(props.modelValue);
       }
+      return false
     },
-  });
-}
+    handleDrop: (view, event) => {
+      const files = event.dataTransfer?.files
+      if (!files?.length) return false
+
+      for (const file of files) {
+        if (file.type.startsWith('image/')) {
+          event.preventDefault()
+          uploadImage(file).then((url) => {
+            const coordinates = view.posAtCoords({
+              left: event.clientX,
+              top: event.clientY,
+            })
+            if (coordinates) {
+              view.dispatch(
+                view.state.tr.insert(
+                  coordinates.pos,
+                  view.state.schema.nodes.image.create({ src: url })
+                )
+              )
+            }
+          }).catch((error) => {
+            console.error('[editor] image upload failed:', error)
+          })
+          return true
+        }
+      }
+      return false
+    },
+  },
+})
 
 // 监听外部变化（异步加载文章 content 后触发）
 watch(() => props.modelValue, (newVal) => {
-  if (!vditor || isInternalChange) return;
-  // Markdown 对 Markdown 比较，避免 HTML/Markdown 类型不匹配
-  const currentMd = vditor.getValue();
-  if (newVal && newVal !== currentMd) {
-    vditor.setValue(newVal);
+  if (!editor.value || isInternalChange) return
+  const currentMarkdown = (editor.value.storage as any).markdown.getMarkdown()
+  if (newVal && newVal !== currentMarkdown) {
+    editor.value.commands.setContent(newVal)
+    updateCounts(newVal)
   }
-});
+})
 
-// 监听深色主题变化
-const themeObserver = new MutationObserver(() => {
-  if (vditor) {
-    const isDark = document.documentElement.classList.contains('dark-theme');
-    vditor.setTheme(isDark ? 'dark' : 'classic');
-  }
-});
-
-onMounted(() => {
-  initVditor();
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class'],
-  });
-});
+// 初始加载时计算字数
+if (props.modelValue) {
+  updateCounts(props.modelValue)
+}
 
 onBeforeUnmount(() => {
-  themeObserver.disconnect();
-  vditor?.destroy();
-  vditor = null;
-});
+  editor.value?.destroy()
+})
 
 // 暴露方法供父组件调用
 defineExpose({
-  getMarkdown: () => vditor?.getValue() ?? '',
-  getHTML: () => vditor?.getHTML() ?? '',
-});
+  getMarkdown: () => (editor.value?.storage as any).markdown.getMarkdown() ?? '',
+  getHTML: () => editor.value?.getHTML() ?? '',
+})
 </script>
 
 <template>
   <div class="rich-editor">
-    <div ref="editorRef" class="rich-editor__vditor" />
+    <EditorToolbar v-if="editor" :editor="editor" />
+    <EditorBubbleMenu v-if="editor" :editor="editor" />
+    <div class="rich-editor__content">
+      <EditorContent :editor="editor" />
+    </div>
     <div class="rich-editor__statusbar">
       <span class="rich-editor__status-item">
         {{ wordCount }} 字
@@ -209,6 +217,7 @@ defineExpose({
 </template>
 
 <style>
+/* 编辑器容器 */
 .rich-editor {
   display: flex;
   flex-direction: column;
@@ -218,67 +227,149 @@ defineExpose({
   background: var(--color-surface);
 }
 
-.rich-editor__vditor {
+/* 编辑器内容区 */
+.rich-editor__content {
   min-height: 500px;
   position: relative;
   flex: 1;
 }
 
-/* Vditor 主题适配 */
-.rich-editor .vditor {
-  border: none !important;
-  border-radius: 0 !important;
-  position: relative;
+.rich-editor__content .tiptap {
+  outline: none;
+  padding: var(--spacing-xl);
+  min-height: 500px;
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-text);
 }
 
-/* 工具栏 - sticky 固定在顶部，始终可见 */
-.rich-editor .vditor-toolbar {
-  background: var(--color-surface-2) !important;
-  border-bottom: 1px solid var(--color-border) !important;
-  border-radius: 0 !important;
-  padding: var(--spacing-sm) var(--spacing-md) !important;
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 10 !important;
-  width: 100% !important;
-  box-shadow: var(--shadow-sm) !important;
+/* Placeholder */
+.rich-editor__content .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-dim);
+  pointer-events: none;
+  height: 0;
 }
 
-.rich-editor .vditor-toolbar__item button {
-  color: var(--color-text-secondary) !important;
+/* 标题 */
+.rich-editor__content .tiptap h1 {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  margin: var(--spacing-2xl) 0 var(--spacing-lg);
+  line-height: var(--line-height-tight);
 }
 
-.rich-editor .vditor-toolbar__item:hover button {
-  color: var(--color-primary) !important;
+.rich-editor__content .tiptap h2 {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  margin: var(--spacing-xl) 0 var(--spacing-md);
+  line-height: var(--line-height-tight);
 }
 
-/* 移除工具栏按钮的激活高亮状态 */
-.rich-editor .vditor-toolbar__item button.vditor-toolbar__item--current {
-  color: var(--color-text-secondary) !important;
-  background: transparent !important;
-  box-shadow: none !important;
+.rich-editor__content .tiptap h3 {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  margin: var(--spacing-lg) 0 var(--spacing-sm);
 }
 
-.rich-editor .vditor-content {
-  background: var(--color-surface) !important;
+/* 段落 */
+.rich-editor__content .tiptap p {
+  margin: var(--spacing-md) 0;
 }
 
-.rich-editor .vditor-ir,
-.rich-editor .vditor-sv,
-.rich-editor .vditor-wysiwyg {
-  color: var(--color-text) !important;
-  font-family: var(--font-family) !important;
-  font-size: var(--font-size-base) !important;
-  line-height: var(--line-height-relaxed) !important;
-  padding: var(--spacing-xl) !important;
+/* 链接 */
+.rich-editor__content .tiptap a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
-.rich-editor .vditor-preview {
-  background: var(--color-surface) !important;
+/* 粗体 */
+.rich-editor__content .tiptap strong {
+  font-weight: var(--font-weight-bold);
 }
 
-.rich-editor .vditor-preview__preview {
-  padding: var(--spacing-xl) !important;
+/* 斜体 */
+.rich-editor__content .tiptap em {
+  font-style: italic;
+}
+
+/* 删除线 */
+.rich-editor__content .tiptap s {
+  text-decoration: line-through;
+}
+
+/* 行内代码 */
+.rich-editor__content .tiptap code {
+  background: var(--color-surface-2);
+  padding: 0.2em 0.4em;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+}
+
+/* 代码块 */
+.rich-editor__content .tiptap pre {
+  background: var(--color-surface-3);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  margin: var(--spacing-lg) 0;
+}
+
+.rich-editor__content .tiptap pre code {
+  background: none;
+  padding: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text);
+}
+
+/* 引用块 */
+.rich-editor__content .tiptap blockquote {
+  border-left: 4px solid var(--color-primary);
+  padding-left: var(--spacing-lg);
+  margin: var(--spacing-lg) 0;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+/* 列表 */
+.rich-editor__content .tiptap ul,
+.rich-editor__content .tiptap ol {
+  padding-left: var(--spacing-2xl);
+  margin: var(--spacing-md) 0;
+}
+
+.rich-editor__content .tiptap li {
+  margin: var(--spacing-xs) 0;
+}
+
+.rich-editor__content .tiptap ul li {
+  list-style-type: disc;
+}
+
+.rich-editor__content .tiptap ol li {
+  list-style-type: decimal;
+}
+
+/* 图片 */
+.rich-editor__content .tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  margin: var(--spacing-lg) 0;
+}
+
+/* 分割线 */
+.rich-editor__content .tiptap hr {
+  border: none;
+  border-top: 2px solid var(--color-border);
+  margin: var(--spacing-2xl) 0;
 }
 
 /* 字数统计状态栏 */
@@ -302,23 +393,25 @@ defineExpose({
   opacity: 0.4;
 }
 
-/* 深色主题适配 */
-.dark-theme .rich-editor .vditor-toolbar {
-  background: rgba(30, 35, 45, 0.95) !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+/* 深色模式适配 */
+[data-theme="dark"] .rich-editor {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border-medium);
 }
 
-.rich-editor .vditor-content {
-  background: var(--color-surface) !important;
+[data-theme="dark"] .rich-editor__content .tiptap {
+  color: var(--color-text-primary);
 }
 
-.dark-theme .rich-editor .vditor-ir,
-.dark-theme .rich-editor .vditor-sv,
-.dark-theme .rich-editor .vditor-wysiwyg {
-  color: var(--color-text) !important;
+[data-theme="dark"] .rich-editor__content .tiptap pre {
+  background: rgba(0, 0, 0, 0.3);
 }
 
-.dark-theme .rich-editor__statusbar {
+[data-theme="dark"] .rich-editor__content .tiptap code {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .rich-editor__statusbar {
   background: rgba(30, 35, 45, 0.6);
   border-color: rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.5);
