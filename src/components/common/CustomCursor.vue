@@ -58,6 +58,8 @@ onUnmounted(() => {
   transform: translate(-50%, -50%);
   transition: width 0.2s ease, height 0.2s ease, border-width 0.2s ease, background 0.2s ease;
   display: none;
+  /* 微弱白色投影，确保在复杂背景下可见 */
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5));
 }
 
 /* 默认态：实心小点 */

@@ -993,9 +993,23 @@ function handleExplore() { emit('explore'); }
 
 /* 响应式 */
 @media (max-width: 768px) {
-  /* 隐藏走马灯 */
+  /* 移动端跑马灯：改为极细纹理条 */
   .hero-marquee {
-    display: none !important;
+    bottom: 0;
+    transform: rotate(-2deg) scale(0.35);
+    transform-origin: left bottom;
+    opacity: 0.08;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .marquee-track {
+    animation-duration: 45s;
+  }
+
+  .marquee-track span {
+    font-size: 2rem;
+    -webkit-text-stroke: 0.5px rgba(255, 255, 255, 0.06);
   }
 
   /* 移动端 Hero Wrapper：垂直排列 hero + steam */

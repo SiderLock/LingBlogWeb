@@ -885,7 +885,7 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
     inset: 0;
     border-radius: inherit;
     background: radial-gradient(
-      200px circle at var(--mouse-x) var(--mouse-y),
+      25vmax circle at var(--mouse-x) var(--mouse-y),
       rgba(245, 158, 66, 0.15),
       transparent 70%
     );
