@@ -1,10 +1,53 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
 import { useReadingStore, type FontSize, type LineHeight } from '../../stores/reading';
 
 const readingStore = useReadingStore();
+
+// 呼吸式显隐：向下滚动隐藏，向上滚动/悬停显示
+const isVisible = ref(true);
+const isHovering = ref(false);
+let lastScrollY = 0;
+let scrollRafId: number | undefined;
+
+function handleScroll() {
+  if (scrollRafId !== undefined) return;
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = undefined;
+    const currentY = window.scrollY;
+    const delta = currentY - lastScrollY;
+
+    // 向下滚动超过 5px 隐藏，向上滚动超过 5px 显示
+    if (delta > 5 && !isHovering.value) {
+      isVisible.value = false;
+    } else if (delta < -5) {
+      isVisible.value = true;
+    }
+
+    lastScrollY = currentY;
+  });
+}
+
+function onMouseEnter() {
+  isHovering.value = true;
+  isVisible.value = true;
+}
+
+function onMouseLeave() {
+  isHovering.value = false;
+}
+
+onMounted(() => {
+  lastScrollY = window.scrollY;
+  window.addEventListener('scroll', handleScroll, { passive: true });
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll);
+  if (scrollRafId !== undefined) cancelAnimationFrame(scrollRafId);
+});
 
 const fontSizeOptions: { label: string; value: FontSize }[] = [
   { label: '小', value: 'small' },
@@ -26,7 +69,12 @@ const readingModeIcon = computed(() =>
 </script>
 
 <template>
-  <div class="reading-toolbar card">
+  <div
+    class="reading-toolbar card"
+    :class="{ 'reading-toolbar--hidden': !isVisible }"
+    @mouseenter="onMouseEnter"
+    @mouseleave="onMouseLeave"
+  >
     <div class="reading-toolbar__section">
       <span class="section-label">
         <AppIcon name="type" :size="16" />
@@ -90,6 +138,14 @@ const readingModeIcon = computed(() =>
   border-radius: var(--radius-lg);
   backdrop-filter: blur(12px);
   animation: toolbar-slide-in 0.4s ease-out;
+  /* 呼吸式显隐过渡 */
+  transition: opacity 0.3s var(--ease-standard), transform 0.3s var(--ease-standard);
+}
+
+.reading-toolbar--hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
 }
 
 @keyframes toolbar-slide-in {

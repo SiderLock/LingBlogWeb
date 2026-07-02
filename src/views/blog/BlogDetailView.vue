@@ -704,15 +704,9 @@ watch(() => themeStore.isDark, () => {
   top: 0;
   left: 0;
   right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary), var(--color-accent));
-  background-size: 200% 100%;
-  animation: gradient-flow 3s ease infinite;
-}
-
-@keyframes gradient-flow {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  opacity: 0.6;
 }
 
 /* ============ Header / Meta Bar ============ */
@@ -1029,11 +1023,9 @@ watch(() => themeStore.isDark, () => {
   background: #282c34;
 }
 
-/* Dark theme code block glow */
+/* Dark theme code block — 纯净无光晕 */
 .dark-theme .blog-detail__body :deep(pre.hljs) {
-  box-shadow:
-    var(--shadow-md),
-    0 0 20px rgba(var(--color-primary-rgb), 0.1);
+  box-shadow: var(--shadow-md);
 }
 
 /* ============ Mermaid / Math ============ */
@@ -1125,7 +1117,7 @@ watch(() => themeStore.isDark, () => {
 
 .post-nav__item:hover {
   border-color: rgba(var(--color-primary-rgb), 0.35);
-  box-shadow: var(--shadow-sm), 0 0 12px var(--accent-glow);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
@@ -1190,7 +1182,7 @@ watch(() => themeStore.isDark, () => {
 
 .related-posts__card:hover {
   border-color: rgba(var(--color-primary-rgb), 0.35);
-  box-shadow: var(--shadow-sm), 0 0 12px var(--accent-glow);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
