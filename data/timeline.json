@@ -1,5 +1,13 @@
 [
   {
+    "id": "83",
+    "date": "2026-07-03",
+    "title": "v4.16.0 - 全链路性能优化：构建产物 + 依赖治理 + 运行时渲染",
+    "description": "三轮性能优化覆盖构建、依赖、运行时三个层面。(1) Vite 构建产物：manualChunks 将 tiptap/primevue/mermaid/highlight.js/markdown 等重型依赖拆为 7 个独立 chunk，首页不再加载编辑器代码（gzip 首屏 ~279KB）；vite-plugin-compression2 构建时生成 .br + .gz 预压缩文件；Terser drop_console + drop_debugger 生产构建剔除调试代码。(2) 依赖治理：移除 primeicons（~690KB CSS+字体），唯一引用 pi pi-times 替换为 Lucide AppIcon；移除 primeflex（无任何工具类使用），修复 cssLayer order 移除不存在的 Tailwind 层；KaTeX 改为动态 import，检测到 $...$ 定界符才加载插件+CSS（260KB→仅公式文章加载）。(3) 运行时渲染：CustomCursor mousemove 改为 requestAnimationFrame 合并 + translate3d 直接写 DOM，绕过 Vue 响应式消除 Layout Thrashing；BlogDetailView 文章区添加 v-memo 跳过 vnode diff；.snap-section / .blog-card / .blog-detail__article 添加 content-visibility: auto + contain-intrinsic-size，浏览器跳过视口外元素的 Layout/Paint/Composite 三阶段。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "82",
     "date": "2026-07-02",
     "title": "v4.15.1 - 时间光影轻量级方案 + 随机问候颜文字",
