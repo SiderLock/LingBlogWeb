@@ -724,6 +724,11 @@ watch(() => themeStore.isDark, () => {
   gap: var(--spacing-2xl);
   position: relative;
   overflow: hidden;
+  /* 浏览器跳过视口外 DOM 节点的样式计算和布局，
+     长文章滚动时减少 paint/layout 开销；
+     auto 关键字在首次渲染后记住实际高度，避免滚动条跳动 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1500px;
 }
 
 .blog-detail__article::before {
