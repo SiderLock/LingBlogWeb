@@ -25,18 +25,24 @@ Nebula Nexus 的数据层是这样的：
 ```
 src/
 ├── components/
-│   ├── home/          # 首页组件（VinylDisc, SteamBento, KaomojiPop...）
-│   ├── blog/          # 博客组件（BlogDetailView, ReadingPod...）
-│   ├── admin/         # 管理后台（RichEditor, AdminDashboard...）
-│   └── common/        # 通用组件（AppIcon, CustomCursor...）
+│   ├── home/          # 首页组件（HeroSection, SteamBento, KaomojiPop...）
+│   ├── blog/          # 博客组件（ReadingPod, TagCloud, StatsPanel...）
+│   ├── admin/         # 管理后台（RichEditor...）
+│   ├── common/        # 通用组件（CustomCursor, AppIcon, ThemeToggle...）
+│   ├── layout/        # 布局组件（SiteTopBar, PageLayout）
+│   └── ui/            # 自定义 UI 组件库（ModernCard, ModernButton...）
 ├── composables/       # 组合式函数
-│   ├── useVinylScroll.ts   # 滚动驱动唱片旋转
-│   ├── useDraft.ts        # 编辑器自动保存
-│   ├── useSpotlight.ts    # 鼠标跟随聚光灯
-│   └── useSound.ts        # 音效管理
-├── views/             # 页面级组件
-├── stores/            # Pinia 状态管理
-├── services/          # API 封装
+│   ├── useVinylScroll.ts     # 滚动驱动唱片旋转
+│   ├── useScrollDrivenStyle.ts # 绕过 Vue 响应式的滚动动画
+│   ├── useDraft.ts           # 编辑器自动保存
+│   ├── useSpotlight.ts       # 鼠标跟随聚光灯
+│   ├── useSound.ts           # Howler 音效管理
+│   ├── useFocusMode.ts       # 博客聚焦模式
+│   ├── useAnimationObserver.ts # IntersectionObserver 动画
+│   └── useScrollReveal.ts    # 滚动揭示
+├── views/             # 页面级组件（含 blog/ 和 admin/ 子目录）
+├── stores/            # Pinia 状态管理（4 个 store）
+├── services/          # API 封装（api, time, seo, adminToken, weather）
 ├── styles/            # 设计令牌 + 全局样式
 └── data/              # 前端静态配置
 ```
@@ -45,15 +51,21 @@ src/
 
 - **Vue 3 + TypeScript** — Composition API + `<script setup>`
 - **PrimeVue 4** — UI 组件库（Aura 主题）
-- **Pinia** — 状态管理（只用了 1 个 store）
+- **Pinia** — 状态管理（4 个 store：app 全局数据、auth 认证、theme 主题、reading 阅读偏好）
 - **Vue Router** — 路由管理
 - **@vueuse/core** — 工具函数（`useScroll`、`useWindowSize` 等）
 - **@vueuse/motion** — 动画（无 GSAP 依赖）
+- **Howler 2** — 音效系统
+- **highlight.js** — 代码高亮
+- **DOMPurify** — XSS 过滤
+- **KaTeX** — 数学公式渲染
+- **Mermaid 11** — 图表渲染
+- **Tiptap 3** — 富文本编辑器（管理后台，Slash 命令 + Callout 节点）
 - **Vite (Rolldown)** — 构建工具
 
 ## 后端架构
 
-后端是一个单文件 Express 应用（`server/index.js`，约 1100 行），负责：
+后端是一个单文件 Express 应用（`server/index.js`，约 1140 行），负责：
 
 1. **文件读写** — 所有数据通过 `fs-extra` 读写 JSON/MD 文件
 2. **认证** — scrypt 密码哈希 + 内存 Token（8h TTL）+ 登录速率限制
@@ -108,7 +120,7 @@ const hour = new Date().getHours();
 const isDark = hour >= 18 || hour < 6;
 ```
 
-管理后台路由强制浅色（因为 Vditor 编辑器深色模式有渲染问题），离开时恢复用户偏好。
+管理后台路由强制浅色（因为 Tiptap 编辑器深色模式有渲染问题），离开时恢复用户偏好。
 
 ## 总结
 

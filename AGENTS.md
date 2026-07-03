@@ -43,20 +43,45 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 
 关键文件：
 - `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度）
+- `src/composables/useScrollDrivenStyle.ts` — 绕过 Vue 响应式的滚动驱动动画
+- `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
+- `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
+- `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
+- `src/composables/useSound.ts` — Howler 音效管理
+- `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发
+- `src/composables/useScrollReveal.ts` — 滚动揭示动画
 - `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
-- `src/components/home/VinylDisc.vue` — 唱片背景（fixed 定位，左侧边缘）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
 - `src/components/home/KaomojiPop.vue` — 颜文字弹出
 - `src/components/home/GithubHeatmap.vue` — GitHub 贡献热力图（实时同步）
+- `src/components/home/SteamBento.vue` — Steam 状态舱
+- `src/components/home/SplashScreen.vue` — 开屏动画
+- `src/components/home/FloatingNavPod.vue` — 灵动快捷舱
+- `src/components/admin/RichEditor.vue` — Tiptap 富文本编辑器
+- `src/components/common/CustomCursor.vue` — 自定义光标
 - `src/views/TimelineView.vue` — Git-Branch 编年史（commit hash + 分支标签 + 年份分组）
 
 ### Routing
 
 - `/` — 首页（5 轨道唱片）
-- `/blog/:slug` — 博客详情页（独立路由）
-- `/admin/*` — 管理后台（独立路由）
-- `/timeline` — Git-Branch 编年史（独立路由）
-- 博客列表不再有独立路由，内容直接嵌入首页轨道
+- `/blog` — 博客列表页
+- `/blog/:slug` — 博客详情页
+- `/timeline` — Git-Branch 编年史
+- `/admin-guanli/login` — 管理后台登录
+- `/admin-guanli` — 管理控制台（auth）
+- `/admin-guanli/blog/new` — 新建博客（auth）
+- `/admin-guanli/blog/:slug/edit` — 编辑博客（auth）
+- `/admin-guanli/analytics` — 访客分析（auth）
+
+### Features
+
+- **Steam 集成**：`SteamBento` 组件展示实时 Steam 状态，`/api/steam-status` 后端接口
+- **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
+- **Mermaid 图表 + KaTeX 公式**：博客 Markdown 渲染支持 Mermaid 图表和 KaTeX 数学公式，两者均按需动态加载（检测到图表/公式标记才 import，不阻塞首屏）
+- **Howler 音效系统**：`useSound` 管理全局音效，通过 Howler 2 播放
+- **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果
+- **草稿自动保存**：`useDraft` 在编辑器输入时自动保存草稿到 localStorage（15s 防抖）
+- **聚焦模式**：`useFocusMode` 在博客阅读区悬停 3s 后进入聚焦模式
 
 ## Dark mode
 
@@ -96,7 +121,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette)
 - Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
 - UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
-- Icons: Lucide (`lucide-vue-next`)
+- Icons: Lucide (`lucide-vue-next`) — sole icon system, primeicons 已移除
 - Animations: CSS Animations + `@vueuse/motion` (no GSAP)
 - Mobile breakpoint: 768px, glassmorphism (`backdrop-filter: blur`)
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
@@ -104,7 +129,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 ## Key gotchas
 
-- `server/index.js` is ~736 lines, single file — all routes, auth, file I/O live here
+- `server/index.js` is ~1139 lines, single file — all routes, auth, file I/O live here
 - No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
 - Admin auth uses in-memory `Map` for tokens — tokens lost on server restart
 - Login has rate limiting: 8 attempts per 15-minute window per IP
@@ -114,3 +139,19 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
 - Vinyl record rotation uses CSS variable `--vinyl-rotation` driven by `useVinylScroll`
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
+
+## Build optimization
+
+`vite.config.ts` contains production build optimizations:
+
+- **manualChunks**: 7 independent chunks — `vue-core`, `primevue`, `tiptap`, `markdown`, `mermaid`, `vueuse`, `vendor`. Tiptap (admin only) and markdown (blog detail only) are not loaded on the homepage.
+- **KaTeX dynamic import**: `katex` and `@traptitech/markdown-it-katex` return `undefined` from manualChunks, letting Vite create a separate dynamic import chunk loaded only when math delimiters (`$...$`) are detected.
+- **Brotli/Gzip pre-compression**: `vite-plugin-compression2` generates `.br` + `.gz` files at build time.
+- **Console stripping**: Production builds use Terser (`minify: 'terser'`) with `drop_console` + `drop_debugger`. Dev uses Oxc (`minify: 'oxc'`).
+
+## Performance optimizations
+
+- **content-visibility: auto**: Applied to `.snap-section`, `.blog-card`, `.blog-detail__article` with `contain-intrinsic-size: auto <height>`. Browser skips Layout/Paint/Composite for offscreen elements.
+- **v-memo**: `BlogDetailView` article content uses `v-memo="[renderedContent]"` to skip vnode diff when content hasn't changed (scroll, focus mode, etc.).
+- **CustomCursor rAF**: Mouse coordinates stored in plain variables (not Vue refs), position applied via `requestAnimationFrame` + `translate3d` direct DOM write. State ref only updated when value changes.
+- **CSS layer**: `cssLayer.order` is `'primevue'` (Tailwind was never installed; primeflex removed).
