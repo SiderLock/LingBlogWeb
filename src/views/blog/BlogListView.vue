@@ -425,6 +425,9 @@ watch(filteredPosts, () => {
   box-shadow: var(--shadow-glass);
   cursor: pointer;
   overflow: hidden;
+  /* 视口外卡片跳过渲染/布局，auto 关键字在首次渲染后记住实际高度 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
   transition:
     transform var(--transition-normal),
     box-shadow var(--transition-normal),

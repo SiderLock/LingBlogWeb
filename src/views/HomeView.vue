@@ -516,12 +516,19 @@ onBeforeUnmount(() => {});
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  /* 浏览器跳过视口外 section 的渲染/布局/绘制，
+     contain-intrinsic-size 的 auto 关键字让浏览器在首次渲染后
+     记住实际尺寸作为占位，避免滚动条跳动 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100dvh;
 }
 
-/* 回弹触发区：不占满一屏 */
+/* 回弹触发区：不占满一屏，覆盖 content-visibility 避免占位高度错误 */
 .dummy-loop-section {
   height: 1px;
   scroll-snap-align: none;
+  content-visibility: visible;
+  contain-intrinsic-size: auto 1px;
 }
 
 /* 轨道 1 个人信息：全宽内容，去掉水印 */

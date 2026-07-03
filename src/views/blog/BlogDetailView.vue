@@ -16,8 +16,6 @@ import java from 'highlight.js/lib/languages/java';
 import css from 'highlight.js/lib/languages/css';
 import xml from 'highlight.js/lib/languages/xml';
 import 'highlight.js/styles/atom-one-dark.css';
-import 'katex/dist/katex.min.css';
-import katexPlugin from '@traptitech/markdown-it-katex';
 import { Calendar, Clock, FileText, ArrowLeft, ArrowRight } from 'lucide-vue-next';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
@@ -97,12 +95,36 @@ const markdown: MarkdownIt = new MarkdownIt({
   },
 });
 
-// KaTeX 数学公式支持
-markdown.use(katexPlugin, {
-  blockClass: 'math-block',
-  throwOnError: false,
-  errorColor: '#cc0000',
-});
+// KaTeX 数学公式支持 — 按需动态加载
+// 检测到内容含 $...$ 或 $$...$$ 时才拉取 katex 插件 + CSS（约 280KB）
+const katexLoaded = ref(false);
+let katexLoading = false;
+
+function hasMathContent(content: string): boolean {
+  // 匹配 $...$ 或 $$...$$（排除 \$ 转义）
+  return /(?<!\\)\$\$?.+?(?<!\\)\$\$?/m.test(content);
+}
+
+async function ensureKatexLoaded() {
+  if (katexLoaded.value || katexLoading) return;
+  katexLoading = true;
+  try {
+    const [katexPluginModule] = await Promise.all([
+      import('@traptitech/markdown-it-katex'),
+      import('katex/dist/katex.min.css'),
+    ]);
+    markdown.use(katexPluginModule.default, {
+      blockClass: 'math-block',
+      throwOnError: false,
+      errorColor: '#cc0000',
+    });
+    katexLoaded.value = true;
+  } catch (err) {
+    console.error('[blog] KaTeX 动态加载失败:', err);
+  } finally {
+    katexLoading = false;
+  }
+}
 
 const defaultLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -121,6 +143,8 @@ const renderedContent = computed(() => {
   }
   // 依赖 themeVersion：主题切换时强制重新生成 HTML
   themeVersion.value;
+  // 依赖 katexLoaded：katex 插件加载完成后重新渲染数学公式
+  katexLoaded.value;
   return DOMPurify.sanitize(markdown.render(post.value.content), {
     ADD_ATTR: ['target', 'rel', 'data-code', 'style'],
   });
@@ -166,6 +190,10 @@ async function loadPost() {
       image: post.value.cover,
       type: 'article',
     });
+    // 检测数学公式 — 有则按需加载 KaTeX
+    if (hasMathContent(post.value.content)) {
+      ensureKatexLoaded();
+    }
     // 提前关闭 loading，让 article 区域渲染到 DOM
     loading.value = false;
     await nextTick();
@@ -482,7 +510,7 @@ watch(() => themeStore.isDark, () => {
                 <p class="blog-detail__summary">{{ post.summary }}</p>
               </header>
 
-              <article class="blog-detail__body article-content" v-html="renderedContent"></article>
+              <article class="blog-detail__body article-content" v-html="renderedContent" v-memo="[renderedContent]"></article>
 
               <footer class="blog-detail__footer">
                 <!-- Post navigation -->

@@ -65,9 +65,7 @@ export default defineConfig(({ mode }) => {
             // PrimeVue UI 组件库 — 全站通用
             if (
               id.includes('node_modules/primevue/') ||
-              id.includes('node_modules/@primevue/') ||
-              id.includes('node_modules/primeflex/') ||
-              id.includes('node_modules/primeicons/')
+              id.includes('node_modules/@primevue/')
             ) {
               return 'primevue';
             }
@@ -81,14 +79,14 @@ export default defineConfig(({ mode }) => {
               return 'tiptap';
             }
 
-            // Markdown 渲染 + 代码高亮 + 数学公式 — 仅博客详情页
+            // Markdown 渲染 + 代码高亮 — 仅博客详情页
+            // 注意：katex 和 @traptitech 已改为动态 import，
+            // 不放入静态 chunk，让 Vite 自动拆为按需加载的独立 chunk
             if (
               id.includes('node_modules/markdown-it/') ||
               id.includes('node_modules/dompurify/') ||
               id.includes('node_modules/highlight.js/') ||
-              id.includes('node_modules/lowlight/') ||
-              id.includes('node_modules/katex/') ||
-              id.includes('node_modules/@traptitech/')
+              id.includes('node_modules/lowlight/')
             ) {
               return 'markdown';
             }
@@ -96,6 +94,15 @@ export default defineConfig(({ mode }) => {
             // Mermaid 图表 — 动态 import，确保独立 chunk
             if (id.includes('node_modules/mermaid/')) {
               return 'mermaid';
+            }
+
+            // KaTeX 数学公式 — 动态 import，不分配到静态 chunk
+            // 让 Vite 自动拆为按需加载的独立 chunk（仅检测到 $...$ 时才拉取）
+            if (
+              id.includes('node_modules/katex/') ||
+              id.includes('node_modules/@traptitech/')
+            ) {
+              return undefined;
             }
 
             // VueUse 组合式函数库

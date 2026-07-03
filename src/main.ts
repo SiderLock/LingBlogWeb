@@ -9,8 +9,6 @@ import { useThemeStore } from './stores/theme';
 import { useAppStore } from './stores/app';
 
 import Aura from '@primevue/themes/aura';
-import 'primeicons/primeicons.css';
-import 'primeflex/primeflex.css';
 import './styles/main.css';
 import './styles/scroll-reveal.css';
 
@@ -28,7 +26,7 @@ app.use(PrimeVue, {
 			darkModeSelector: '.dark-theme',
 			cssLayer: {
 				name: 'primevue',
-				order: 'tailwind-base, tailwind-utilities, primevue',
+				order: 'primevue',
 			},
 		},
 	},

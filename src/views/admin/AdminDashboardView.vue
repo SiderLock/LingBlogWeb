@@ -430,7 +430,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 <div v-for="(tag, index) in profileDraft.tags" :key="index" class="contact-item">
                   <InputText v-model="tag.title" placeholder="标签标题" size="small" />
                   <InputText v-model="tag.subtitle" placeholder="标签副标题" size="small" />
-                  <Button icon="pi pi-times" severity="danger" text size="small" @click="profileDraft.tags?.splice(index, 1)" />
+                  <Button severity="danger" text size="small" @click="profileDraft.tags?.splice(index, 1)"><template #icon><AppIcon name="x" :size="14" /></template></Button>
                 </div>
               </div>
             </div>

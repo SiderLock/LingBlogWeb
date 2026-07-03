@@ -1,22 +1,41 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 
-const x = ref(-100);
-const y = ref(-100);
+const cursorEl = ref<HTMLElement | null>(null);
 const state = ref<'default' | 'hover' | 'click' | 'spotlight'>('default');
 
-function onMouseMove(e: MouseEvent) {
-  x.value = e.clientX;
-  y.value = e.clientY;
+// 高频坐标用普通变量存储，绕过 Vue 响应式，避免每帧触发 patch
+let mouseX = -100;
+let mouseY = -100;
+let rafId: number | null = null;
 
+function applyTransform() {
+  rafId = null;
+  if (cursorEl.value) {
+    // translate3d 触发 GPU 合成层，避免 layout / paint
+    cursorEl.value.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+  }
+}
+
+function onMouseMove(e: MouseEvent) {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+
+  // rAF 合并：一帧内多次 mousemove 只写一次 DOM
+  if (rafId === null) {
+    rafId = requestAnimationFrame(applyTransform);
+  }
+
+  // 状态检测 — 同步执行但仅在变化时写 ref，避免无谓的 re-render
   const target = e.target as HTMLElement;
-  // Spotlight-card 优先：缩小光标让位于卡片光晕
+  let newState: typeof state.value = 'default';
   if (target.closest('.spotlight-card')) {
-    state.value = 'spotlight';
+    newState = 'spotlight';
   } else if (target.closest('a, button, [role="button"], .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
-    state.value = 'hover';
-  } else {
-    state.value = 'default';
+    newState = 'hover';
+  }
+  if (newState !== state.value) {
+    state.value = newState;
   }
 }
 
@@ -45,26 +64,30 @@ onUnmounted(() => {
   document.removeEventListener('mousemove', onMouseMove);
   document.removeEventListener('mousedown', onMouseDown);
   document.removeEventListener('mouseup', onMouseUp);
+  if (rafId !== null) cancelAnimationFrame(rafId);
 });
 </script>
 
 <template>
   <div
+    ref="cursorEl"
     class="cursor"
     :class="`cursor--${state}`"
-    :style="{ left: `${x}px`, top: `${y}px` }"
   ></div>
 </template>
 
 <style scoped>
 .cursor {
   position: fixed;
+  left: 0;
+  top: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   pointer-events: none;
   z-index: 10000;
-  transform: translate(-50%, -50%);
+  /* transform 由 JS 通过 rAF 直接写入，初始移出屏幕 */
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
   transition: width 0.2s ease, height 0.2s ease, border-width 0.2s ease, background 0.2s ease;
   display: none;
   /* 微弱白色投影，确保在复杂背景下可见 */
