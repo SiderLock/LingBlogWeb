@@ -1,5 +1,13 @@
 [
   {
+    "id": "90",
+    "date": "2026-07-07",
+    "title": "v4.19.0 - 编年史四大升维：引力聚焦 + 连续线生长 + 首屏交错 + View Transitions",
+    "description": "以 Linear.app / Apple / Vercel 级别的动效标准，为编年史页面注入四大升维。(1) 引力聚焦：scroll() 绑定每个 .commit-item 的 opacity 到滚动位置，中央高亮 opacity:1，边缘暗淡 opacity:0.35，offset:['end 15%','center center','start 85%'] 三点映射，视觉焦点自动吸附到正在阅读的卡片。(2) View Transitions API：将 view-transition-name 从无效 HTML 属性移至 CSS，.bento-portal 和 .timeline-view 共享 timeline-space-expansion 名称，点击时光机卡片 GPU 形变膨胀为编年史页面（Hero Element Morphing）。(3) 连续线生长：移除 per-item .branch-line，改为 per-year .year-continuous-line 贯穿整个年份组，scroll() 绑定 scaleY:[0,1] + offset:['start center','end center']，用户滚动过程如同实时作画。(4) 首屏交错：区分首屏可见卡片（getBoundingClientRect < innerHeight）和非首屏，首屏用 stagger(0.08) 交错入场，非首屏用 inView 触发，消灭首屏卡片同时弹出的生硬感。同时修正引力聚焦 opacity 作用于容器、入场动画 opacity 作用于子元素的分层策略，CSS opacity 乘法叠加不冲突。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "89",
     "date": "2026-07-07",
     "title": "v4.18.3 - 编年史页面改用 motion inView + scroll GPU 驱动",
