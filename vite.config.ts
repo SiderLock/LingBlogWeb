@@ -105,6 +105,11 @@ export default defineConfig(({ mode }) => {
               return undefined;
             }
 
+            // Motion (WAAPI) 动效引擎 — 首页 + 博客详情页使用
+            if (id.includes('node_modules/motion/') || id.includes('node_modules/motion-dom/') || id.includes('node_modules/motion-utils/')) {
+              return 'motion';
+            }
+
             // VueUse 组合式函数库
             if (id.includes('node_modules/@vueuse/')) {
               return 'vueuse';

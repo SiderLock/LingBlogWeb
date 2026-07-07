@@ -28,6 +28,7 @@ import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
+import { animate, inView } from 'motion';
 
 // 注册 highlight.js 语言
 hljs.registerLanguage('javascript', javascript);
@@ -60,7 +61,7 @@ const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 
 // IntersectionObserver 引用
 let activeSectionObserver: IntersectionObserver | undefined;
-let scrollRevealObserver: IntersectionObserver | undefined;
+let scrollRevealCleanup: (() => void) | undefined;
 let scrollRafId: number | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
@@ -274,8 +275,9 @@ function setupActiveSectionTracking() {
  * 设置滚动揭示动画 — 内容元素进入视口时淡入上移
  */
 function setupScrollReveal() {
-  scrollRevealObserver?.disconnect();
-  scrollRevealObserver = undefined;
+  // 清理上一次的 inView 监听
+  scrollRevealCleanup?.();
+  scrollRevealCleanup = undefined;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReducedMotion) return;
@@ -287,27 +289,25 @@ function setupScrollReveal() {
     'h2, h3, h4, p, blockquote, pre, img, .mermaid, .math-block',
   );
 
+  // 设置初始隐藏状态（无 CSS transition，由 WAAPI 接管动画）
   elements.forEach((el) => {
     el.style.opacity = '0';
     el.style.transform = 'translateY(16px)';
-    el.style.transition = 'opacity 0.6s var(--ease-out-expo), transform 0.6s var(--ease-out-expo)';
   });
 
-  scrollRevealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const el = entry.target as HTMLElement;
-          el.style.opacity = '1';
-          el.style.transform = 'translateY(0)';
-          scrollRevealObserver!.unobserve(el);
-        }
-      });
+  // 引擎升级：用 motion inView 替代手写 IntersectionObserver
+  // 动画直接编译为 WAAPI，移交给 GPU 合成线程执行
+  scrollRevealCleanup = inView(
+    elements,
+    (element) => {
+      animate(
+        element,
+        { opacity: [0, 1], y: [16, 0] },
+        { duration: 0.6, ease: [0.16, 1, 0.3, 1] } // ease-out-expo 贝塞尔曲线
+      );
     },
-    { rootMargin: '0px 0px -10% 0px', threshold: 0.1 },
+    { margin: '0px 0px -10% 0px' },
   );
-
-  elements.forEach((el) => scrollRevealObserver!.observe(el));
 }
 
 function prepareArticleContent() {
@@ -421,7 +421,7 @@ onMounted(() => {
 onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
-  scrollRevealObserver?.disconnect();
+  scrollRevealCleanup?.();
   if (scrollRafId !== undefined) {
     cancelAnimationFrame(scrollRafId);
   }

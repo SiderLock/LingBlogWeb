@@ -19,6 +19,7 @@ import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useScrollDrivenStyle } from '../composables/useScrollDrivenStyle';
+import { animate, stagger, spring } from 'motion';
 
 const router = useRouter();
 const store = useAppStore();
@@ -57,6 +58,11 @@ const { preloadSounds, play } = useSound();
 
 const flyingTitleEl = ref<HTMLElement>();
 const flyingBgEl = ref<HTMLElement>();
+
+// WAAPI 引擎：轨道容器进场动画目标元素
+const blogWrapperEl = ref<HTMLElement>();    // 轨道 2: 博客预览
+const friendsWrapperEl = ref<HTMLElement>(); // 轨道 3: 友链
+const bentoMatrixEl = ref<HTMLElement>();    // 轨道 4: Bento Matrix
 
 function handleBentoSpotlight(e: MouseEvent) {
   // 移动端（无 hover 能力）直接跳过光标追踪，避免状态粘滞和性能损耗
@@ -237,6 +243,44 @@ watch(currentTrackIndex, () => {
   play('trackSwitch');
 });
 
+// WAAPI 引擎：轨道容器进场/退场动画
+// 保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），
+// 用 motion animate() 替代 CSS transition 执行实际动画（获得 WAAPI 硬件加速）
+watch(currentTrackIndex, (newIndex, oldIndex) => {
+  const enter = { opacity: [0, 1], y: [80, 0], scale: [0.95, 1] };
+  const exit = { opacity: 0, y: 80, scale: 0.95 };
+  const springEnter = { type: spring, stiffness: 200, damping: 26 };
+  const quickExit = { duration: 0.3 };
+
+  // === 进场：新轨道容器 ===
+  if (newIndex === 2 && blogWrapperEl.value) {
+    animate(blogWrapperEl.value, enter, springEnter);
+  } else if (newIndex === 3 && friendsWrapperEl.value) {
+    animate(friendsWrapperEl.value, enter, springEnter);
+  } else if (newIndex === 4 && bentoMatrixEl.value) {
+    // Bento Matrix：容器淡入 + 卡片交错弹簧进场
+    animate(bentoMatrixEl.value, { opacity: [0, 1] }, { duration: 0.3 });
+    const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
+    animate(
+      cards,
+      { opacity: [0, 1], y: [60, 0], scale: [0.95, 1] },
+      { delay: stagger(0.1), type: spring, stiffness: 300, damping: 20 }
+    );
+  }
+
+  // === 退场：旧轨道容器 ===
+  if (oldIndex === 2 && blogWrapperEl.value) {
+    animate(blogWrapperEl.value, exit, quickExit);
+  } else if (oldIndex === 3 && friendsWrapperEl.value) {
+    animate(friendsWrapperEl.value, exit, quickExit);
+  } else if (oldIndex === 4 && bentoMatrixEl.value) {
+    animate(bentoMatrixEl.value, { opacity: 0 }, quickExit);
+    // 重置卡片状态，以便下次进场时交错动画重新播放
+    const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
+    animate(cards, { opacity: 0, y: 60, scale: 0.95 }, { duration: 0 });
+  }
+});
+
 onBeforeRouteLeave(() => {});
 onBeforeUnmount(() => {});
 </script>
@@ -290,7 +334,7 @@ onBeforeUnmount(() => {});
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
-        <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 2 }">
+        <div ref="blogWrapperEl" class="modern-wrapper">
           <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
           <BlogPreviewPanel
             v-else
@@ -304,7 +348,7 @@ onBeforeUnmount(() => {});
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
-        <div class="modern-wrapper" :class="{ 'is-active': currentTrackIndex === 3 }">
+        <div ref="friendsWrapperEl" class="modern-wrapper">
           <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
           <HomeHighlights
             v-else
@@ -317,7 +361,7 @@ onBeforeUnmount(() => {});
       <section class="snap-section history-section">
         <div class="track-watermark" aria-hidden="true">CHRONICLE</div>
 
-        <div class="bento-matrix" :class="{ 'is-active': currentTrackIndex === 4 }">
+        <div ref="bentoMatrixEl" class="bento-matrix">
           <!-- 左侧大卡：微缩日志终端 -->
           <div class="bento-card bento-terminal spotlight-card"
             @mousemove="handleBentoSpotlight"
@@ -547,25 +591,8 @@ onBeforeUnmount(() => {});
   padding: 2.5rem;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  opacity: 0;
-  transform: translateY(80px) scale(0.95);
-  transition: all 0.8s var(--ease-jelly);
-}
-
-.modern-wrapper.is-active {
-  opacity: 1;
-  transform: translateY(0) scale(1);
+  opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
   box-shadow: var(--shadow-glass);
-}
-
-.changelog-wrapper {
-  opacity: 0;
-  transform: translateY(80px) scale(0.95);
-  transition: all 0.8s var(--ease-jelly);
-}
-.changelog-wrapper.is-active {
-  opacity: 1;
-  transform: translateY(0) scale(1);
 }
 
 /* ===== 编年史 Bento Matrix ===== */
@@ -601,14 +628,7 @@ onBeforeUnmount(() => {});
   grid-template-columns: 1.5fr 1fr;
   grid-template-rows: 1fr 1fr;
   gap: 20px;
-  opacity: 0;
-  transform: translateY(60px) scale(0.95);
-  transition: all 0.8s var(--ease-jelly);
-}
-
-.bento-matrix.is-active {
-  opacity: 1;
-  transform: translateY(0) scale(1);
+  opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
 }
 
 /* 基础卡片样式 */

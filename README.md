@@ -30,7 +30,7 @@
 ## 🧱 技术栈
 
 - **前端框架**：Vue 3.5、TypeScript、PrimeVue 4.4 (Aura)、Pinia 3、Vue Router 5。
-- **动画与交互**：CSS Animations + `@vueuse/core` 14 + `@vueuse/motion` 3（无 GSAP 依赖）。
+- **动画与交互**：CSS Animations + `motion` 12 (WAAPI) + `@vueuse/core` 14（无 GSAP 依赖）。
 - **音效**：Howler 2，驱动交互音效系统。
 - **富文本编辑**：Tiptap 3，管理后台所见即所得编辑器 + Slash 命令 + Callout 节点。
 - **图表与公式**：Mermaid 11 流程图 + KaTeX 数学公式（按需动态加载）+ highlight.js 代码高亮。
@@ -104,8 +104,7 @@ npm run preview      # 查看生产构建预览
     - `useSpotlight.ts`：鼠标聚光灯效果
     - `useSound.ts`：Howler 音效系统
     - `useAnimationObserver.ts`：IntersectionObserver 动画
-    - `useScrollReveal.ts`：滚动揭示入场动画
-  - `data/` — 静态配置数据
+   - `data/` — 静态配置数据
     - `tracks.ts`：5 轨道配置（标题、颜文字、颜色）
   - `stores/` — Pinia 状态管理（app、auth、theme、reading）
   - `services/` — 服务封装

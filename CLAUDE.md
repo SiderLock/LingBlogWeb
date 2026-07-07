@@ -33,11 +33,22 @@ npm run preview      # 预览生产构建产物
 ### 前端 (src/)
 - **Vue 3 + TypeScript SPA**，路由 `createWebHistory`，无 SSR/SSG
 - **状态管理:** Pinia，4 个 store — `app` (全局数据)、`auth` (认证)、`theme` (主题)、`reading` (阅读偏好)
+- **服务层:** `api.ts` (HTTP 封装)、`time.ts` (时间工具)、`seo.ts` (SEO)、`weather.ts` (天气)、`adminToken.ts` (令牌管理)
+- **路由:** `/` 首页, `/blog` 博客列表, `/blog/:slug` 博客详情, `/timeline` 编年史, `/admin-guanli/login` 登录, `/admin-guanli` 仪表盘, `/admin-guanli/blog/new` 新建博客, `/admin-guanli/blog/:slug/edit` 编辑博客, `/admin-guanli/analytics` 访客分析
 - **路由守卫:** Admin 页面 `meta: { requiresAuth: true }`，通过 `localStorage` 中的 token 鉴权
 - **UI 层:** PrimeVue 4 (Aura 主题) + 自定义 Modern UI 组件库 (`src/components/ui/`) + PrimeFlex 工具类
-- **图标:** 正从 PrimeIcons 迁移至 Lucide (`lucide-vue-next`)
-- **动画:** GSAP (ScrollTrigger、时间线)
+- **图标:** Lucide (`lucide-vue-next`)，PrimeIcons 已不再使用
+- **动画:** CSS Animations + `motion` (WAAPI)（无 GSAP 依赖）
 - **Markdown 渲染:** markdown-it + highlight.js + DOMPurify XSS 过滤
+- **Steam 集成:** SteamBento 组件展示在线状态/游戏详情，后端代理 Steam Web API
+- **富文本编辑器:** Vditor 3 (管理后台博客编辑)
+- **图表渲染:** Mermaid 11 (流程图) + KaTeX (数学公式)
+- **音效系统:** Howler 2 (轨道切换/hover/启动音效)
+- **聚光灯效果:** useSpotlight 鼠标跟随光晕
+- **自定义光标:** CustomCursor 组件
+- **草稿自动保存:** useDraft (localStorage, 15s debounce)
+- **聚焦模式:** useFocusMode (博客阅读 3s 悬停触发)
+- **滚动揭示:** motion `inView` + useAnimationObserver (IntersectionObserver)
 
 ### 后端 (server/)
 - **Express 文件型 API**，所有数据存为 JSON (`data/`) + Markdown (`content/`)
@@ -52,6 +63,8 @@ npm run preview      # 预览生产构建产物
 - `data/posts.json` — 博客文章元数据数组
 - `data/timeline.json` — 时间线事件
 - `data/admin.json` — 管理员凭证 (已 gitignore)
+- `data/steam.json` — Steam API 配置 (apiKey + steamId, 已 gitignore)
+- `data/analytics/*.json` — 访客分析运行数据 (已 gitignore)
 - `content/*.md` — 博客正文 Markdown 文件
 
 ### 设计系统

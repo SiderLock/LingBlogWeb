@@ -10,7 +10,6 @@ import { useAppStore } from './stores/app';
 
 import Aura from '@primevue/themes/aura';
 import './styles/main.css';
-import './styles/scroll-reveal.css';
 
 const app = createApp(App);
 const pinia = createPinia();

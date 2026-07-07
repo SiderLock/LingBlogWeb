@@ -48,8 +48,8 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
 - `src/composables/useSound.ts` — Howler 音效管理
-- `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发
-- `src/composables/useScrollReveal.ts` — 滚动揭示动画
+- `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发（视口外暂停 CSS 动画）
+- `src/composables/useScrollDrivenStyle.ts` — 滚动驱动的样式绑定
 - `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
 - `src/components/home/KaomojiPop.vue` — 颜文字弹出
@@ -122,7 +122,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
 - UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
 - Icons: Lucide (`lucide-vue-next`) — sole icon system, primeicons 已移除
-- Animations: CSS Animations + `@vueuse/motion` (no GSAP)
+- Animations: CSS Animations + `motion` (WAAPI, no GSAP)
 - Mobile breakpoint: 768px, glassmorphism (`backdrop-filter: blur`)
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
