@@ -1,5 +1,13 @@
 [
   {
+    "id": "94",
+    "date": "2026-07-07",
+    "title": "v4.20.3 - Lenis prevent 禁用 wheel/touch 监听，离散轨道引擎生效",
+    "description": "根因：Lenis 内部有自己的 wheel 事件监听器，即使 @wheel.prevent 阻止了浏览器默认滚动，Lenis 的平滑插值仍在执行，导致用户看到连续滑动而非离散轨道切换。修复：在 Lenis 初始化时添加 prevent: () => true，禁止 Lenis 监听任何 wheel/touch 事件。Lenis 仅作为程序化 scrollTo() 的物理执行器（lerp 阻尼插值），滚轮/触摸由 HomeView 的离散轨道引擎 handleDiscreteWheel 劫持。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "93",
     "date": "2026-07-07",
     "title": "v4.20.2 - FloatingNavPod 切轨黑胶动效：isTransitioning 状态联动",
