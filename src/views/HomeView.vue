@@ -62,7 +62,9 @@ useAnimationObserver(scrollContainer);
 
 const { preloadSounds, play } = useSound();
 
+// 修复：将标题容器、文字、底座彻底拆分，避免嵌套缩放导致的微缩 Bug
 const flyingTitleEl = ref<HTMLElement>();
+const flyingTextEl = ref<HTMLElement>();
 const flyingBgEl = ref<HTMLElement>();
 
 // WAAPI 引擎：轨道容器进场动画目标元素
@@ -80,51 +82,131 @@ function handleBentoSpotlight(e: MouseEvent) {
   el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
 }
 
-// 终极优化：motion scroll() GPU 驱动飞行标题 — 替代 40 行手摇贝塞尔计算
+// 终极优化：motion scroll() GPU 驱动飞行标题 — 三轨独立解耦
 let flyingTitleCleanup: (() => void) | undefined;
+let flyingTextCleanup: (() => void) | undefined;
 let flyingBgCleanup: (() => void) | undefined;
 
 function setupFlyingScroll() {
   // 清理上一次绑定（slug 切换 / config 异步加载时重新建立）
-  flyingTitleCleanup?.();
-  flyingBgCleanup?.();
-  flyingTitleCleanup = undefined;
-  flyingBgCleanup = undefined;
+  flyingTitleCleanup?.(); flyingTextCleanup?.(); flyingBgCleanup?.();
+  flyingTitleCleanup = undefined; flyingTextCleanup = undefined; flyingBgCleanup = undefined;
 
-  if (!scrollContainer.value || !flyingTitleEl.value || !flyingBgEl.value) return;
+  if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
 
-  // 滚动范围：0 到一屏高度（与原始 p = scrollTop / windowHeight 一致）
   const endOffset = `${scrollContainer.value.clientHeight}px` as `${number}px`;
-  // easeInOutQuart 的三次贝塞尔近似
   const easeInOutQuart: [number, number, number, number] = [0.76, 0, 0.24, 1];
 
-  // 飞行标题：缩放 + 上移 + 字距收窄 + 透明度淡出
+  // A. 容器轨道：只负责向上平移和淡出（不再缩放整体）
   flyingTitleCleanup = scroll(
     animate(flyingTitleEl.value, {
-      transform: [
-        'translate(-50%, -50%) translate(0, 0vh) scale(1)',
-        'translate(-50%, -50%) translate(0, -45vh) scale(0.18)',
-      ],
-      letterSpacing: ['0.1em', '0.04em'],
+      transform: ['translate(-50%, -50%) translateY(0vh)', 'translate(-50%, -50%) translateY(-44vh)'],
       opacity: [1, 1, 0],
     }, { ease: easeInOutQuart }),
     { container: scrollContainer.value, offset: ['0px', endOffset] },
   );
 
-  // 毛玻璃底座：尺寸收缩 + 上移 + 旋转 + 透明度淡入淡出
+  // B. 文本轨道：独立缩放和收紧字距，不受背景影响
+  flyingTextCleanup = scroll(
+    animate(flyingTextEl.value, {
+      transform: ['scale(1)', 'scale(0.28)'],
+      letterSpacing: ['0.1em', '0.02em'],
+    }, { ease: easeInOutQuart }),
+    { container: scrollContainer.value, offset: ['0px', endOffset] },
+  );
+
+  // C. 毛玻璃底座轨道：独立的形态变换
   flyingBgCleanup = scroll(
     animate(flyingBgEl.value, {
-      width: ['600px', '200px'],
-      height: ['80px', '44px'],
+      width: ['500px', '180px'],
+      height: ['80px', '40px'],
       borderRadius: ['36px', '20px'],
-      transform: [
-        'translate(-50%, -50%) translate(0, 0vh) rotate(0deg)',
-        'translate(-50%, -50%) translate(0, -45vh) rotate(-8deg)',
-      ],
+      transform: ['translate(-50%, -50%) rotate(0deg)', 'translate(-50%, -50%) rotate(-6deg)'],
       opacity: [0, 1, 0],
     }, { ease: easeInOutQuart }),
     { container: scrollContainer.value, offset: ['0px', endOffset] },
   );
+}
+
+// === 核心升维：Lenis 全屏阻尼劫持器 (Discrete Track Engine) ===
+const isBouncing = ref(false);
+let isTransitioning = false;
+let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
+
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  return 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+// 执行精准轨道跳跃（交给 Lenis 做动画）
+function executeTrackSwitch(direction: number) {
+  if (!windowHeight.value || !lenisRef.value) return;
+  const nextTrack = currentTrackIndex.value + direction;
+
+  if (nextTrack >= 0 && nextTrack <= 4) {
+    isTransitioning = true;
+    lenisRef.value.scrollTo(nextTrack * windowHeight.value, {
+      duration: 1.0,
+      easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
+      onComplete: () => {
+        // 给触控板留出 400ms 的惯性冷却时间
+        setTimeout(() => { isTransitioning = false; wheelAccumulator = 0; }, 400);
+      },
+    });
+  } else if (nextTrack > 4 && !isBouncing.value) {
+    // 触发果冻回弹
+    isBouncing.value = true;
+    isTransitioning = true;
+    lenisRef.value.scrollTo(0, {
+      duration: 1.2,
+      easing: easeOutBack,
+      onComplete: () => {
+        setTimeout(() => { isBouncing.value = false; isTransitioning = false; wheelAccumulator = 0; }, 200);
+      },
+    });
+  }
+}
+
+// 劫持鼠标滚轮
+function handleDiscreteWheel(e: WheelEvent) {
+  if (!lenisRef.value || isBouncing.value || isRestoring.value) return;
+  if (isTransitioning) return; // 动画期间锁死输入
+  wheelAccumulator += e.deltaY;
+
+  // 阈值 40px，突破阈值视为"拨动一次"
+  if (Math.abs(wheelAccumulator) > 40) {
+    const direction = wheelAccumulator > 0 ? 1 : -1;
+    wheelAccumulator = 0;
+    executeTrackSwitch(direction);
+  }
+}
+
+// 劫持移动端触摸
+let touchStartY = 0;
+function handleTouchStart(e: TouchEvent) {
+  touchStartY = e.touches[0].clientY;
+  wheelAccumulator = 0;
+}
+function handleTouchMove(e: TouchEvent) {
+  if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning) return;
+  const touchY = e.touches[0].clientY;
+  const deltaY = touchStartY - touchY;
+  // 滑动超过 40px 触发切轨
+  if (Math.abs(deltaY) > 40) {
+    touchStartY = touchY;
+    executeTrackSwitch(deltaY > 0 ? 1 : -1);
+  }
+}
+
+// 快捷舱导航
+function scrollToTrack(index: number) {
+  if (!windowHeight.value || !lenisRef.value) return;
+  isTransitioning = true;
+  lenisRef.value.scrollTo(index * windowHeight.value, {
+    duration: 1.0,
+    easing: (t: number) => 1 - Math.pow(1 - t, 4),
+    onComplete: () => { setTimeout(() => { isTransitioning = false; wheelAccumulator = 0; }, 400); },
+  });
 }
 
 // 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
@@ -151,42 +233,7 @@ watch(scrollTop, (val) => {
   }, 150);
 });
 
-// 果冻回弹：到达最后一轨后继续滑，触发弹性回顶
-const isBouncing = ref(false);
-
-// 果冻缓动：先快后慢，带轻微过冲
-function easeOutBack(t: number): number {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-watch(scrollTop, (val) => {
-  if (!windowHeight.value || !lenisRef.value) return;
-  const lastTrackTop = 4 * windowHeight.value;
-  if (val < lastTrackTop) return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
-  if (val > lastTrackTop + extraThreshold && !isBouncing.value) {
-    isBouncing.value = true;
-    lenisRef.value.scrollTo(0, {
-      duration: 1.2,
-      easing: easeOutBack,
-      onComplete: () => {
-        isBouncing.value = false;
-      },
-    });
-  }
-});
-
-// 快捷舱导航
-function scrollToTrack(index: number) {
-  if (!windowHeight.value || !lenisRef.value) return;
-  lenisRef.value.scrollTo(index * windowHeight.value, {
-    duration: 1.0,
-    easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
-  });
-}
+// 果冻回弹状态 + 离散轨道引擎已在上方定义
 
 const kineticScrollHeight = computed(() => {
   if (!scrollContainer.value) return 0;
@@ -221,35 +268,7 @@ onMounted(() => {
   requestAnimationFrame(() => restoreFromHash());
   // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
   nextTick(() => setupFlyingScroll());
-
-  // JS 轨道吸附：替代 CSS scroll-snap，由 Lenis 驱动物理吸附
-  // 滚动停止 150ms 后自动吸附到最近轨道
-  let snapTimer: number | undefined;
-  let isProgrammaticScroll = false;
-
-  lenisRef.value?.on('scroll', () => {
-    // 程序化滚动（吸附/回弹/恢复）期间不触发吸附
-    if (isProgrammaticScroll || isRestoring.value || isBouncing.value) return;
-
-    if (snapTimer) clearTimeout(snapTimer);
-    snapTimer = window.setTimeout(() => {
-      if (!windowHeight.value || !lenisRef.value) return;
-      const currentScroll = lenisRef.value.scroll;
-      const nearestTrack = Math.round(currentScroll / windowHeight.value);
-      const clampedTrack = Math.min(Math.max(nearestTrack, 0), 4);
-      const targetScroll = clampedTrack * windowHeight.value;
-
-      // 偏移 > 5px 才触发吸附，避免微小抖动
-      if (Math.abs(currentScroll - targetScroll) > 5) {
-        isProgrammaticScroll = true;
-        lenisRef.value.scrollTo(targetScroll, {
-          duration: 0.4,
-          easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
-          onComplete: () => { isProgrammaticScroll = false; },
-        });
-      }
-    }, 150);
-  });
+  // 离散轨道引擎：wheel/touch 事件通过模板 @wheel.prevent / @touchmove.prevent 绑定
 });
 
 // 轨道切换时播放音效
@@ -298,6 +317,7 @@ watch(currentTrackIndex, (newIndex, oldIndex) => {
 onBeforeRouteLeave(() => {});
 onBeforeUnmount(() => {
   flyingTitleCleanup?.();
+  flyingTextCleanup?.();
   flyingBgCleanup?.();
 });
 
@@ -328,13 +348,21 @@ watch(heroTitle, () => {
       <SiteTopBar v-show="showTopBar" class="global-topbar" />
     </Transition>
 
-    <!-- 飞行标题 + 毛玻璃底座 -->
-    <div v-if="heroTitle" ref="flyingTitleEl" class="flying-hero-title">
-      <div ref="flyingBgEl" class="flying-hero-bg"></div>
-      <h1 class="hero-text">{{ heroTitle }}</h1>
+    <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
+    <div v-if="heroTitle" class="flying-hero-wrapper">
+      <div ref="flyingTitleEl" class="flying-hero-title">
+        <div ref="flyingBgEl" class="flying-hero-bg"></div>
+        <h1 ref="flyingTextEl" class="hero-text">{{ heroTitle }}</h1>
+      </div>
     </div>
 
-    <div ref="scrollContainer" class="scroll-container">
+    <div
+      ref="scrollContainer"
+      class="scroll-container"
+      @wheel.prevent="handleDiscreteWheel"
+      @touchstart="handleTouchStart"
+      @touchmove.prevent="handleTouchMove"
+    >
       <!-- 轨道 0: Hero -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">WEL_COME</div>
@@ -515,18 +543,29 @@ watch(heroTitle, () => {
 }
 
 /* ===== 飞行标题 ===== */
-.flying-hero-title {
+/* Wrapper：固定定位 + 初始入场动画，与滚动驱动彻底隔离 */
+.flying-hero-wrapper {
   position: fixed;
+  inset: 0;
+  z-index: var(--z-sticky);
+  pointer-events: none;
+  animation: hero-fade-in 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes hero-fade-in {
+  0% { opacity: 0; transform: translateY(30px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.flying-hero-title {
+  position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: var(--z-sticky);
-  pointer-events: none;
   will-change: transform, opacity, letter-spacing;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0; /* 初始隐藏，由滚动驱动回调控制显示 */
 }
 
 /* 飞行毛玻璃底座：跟随标题飞到顶栏位置变成胶囊底 */
