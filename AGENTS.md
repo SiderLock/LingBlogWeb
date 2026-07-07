@@ -35,21 +35,21 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 首页采用左右分栏布局，左侧唱片固定，右侧内容滚动吸附：
 
 - **左栏（35%）**：黑胶唱片 `position: fixed; left: 0`，尺寸 140vh 通天彻地，只露出右半圆
-- **右栏（65%）**：5 个轨道自然排列，`scroll-snap-type: y mandatory` 吸附
-- **滚动驱动**：`useVinylScroll` 使用 `@vueuse/core` 的 `useScroll` 监听右栏，映射进度到旋转角度
-- **无限循环**：底部追加克隆 Hero 轨道，触底时 `scrollTo({ top: 0 })` 平滑回弹
+- **右栏（65%）**：5 个轨道自然排列，Lenis 驱动物理滚动 + JS 吸附（已移除 CSS scroll-snap）
+- **滚动驱动**：`useLenis` 封装 Lenis 滚动物理引擎（lerp 0.08 阻尼），`useVinylScroll` 使用 `@vueuse/core` 的 `useScroll` 监听原生 scrollTop（Lenis 使用原生滚动），映射进度到旋转角度
+- **无限循环**：底部追加克隆 Hero 轨道，触底时 `lenis.scrollTo(0)` 物理回弹
 - **颜文字**：`KaomojiPop` 组件在轨道切换时弹出动画，中心标签反向旋转保持正向
 - **顶栏 + 标题飞行**：离开轨道 0 时，Hero 标题 FLIP 飞行到顶栏位置，顶栏淡入
 
 关键文件：
-- `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度）
+- `src/composables/useLenis.ts` — Lenis 滚动物理引擎封装（生命周期 + rAF + 原生滚动）
+- `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度 + hash 同步）
 - `src/composables/useScrollDrivenStyle.ts` — 绕过 Vue 响应式的滚动驱动动画
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
 - `src/composables/useSound.ts` — Howler 音效管理
 - `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发（视口外暂停 CSS 动画）
-- `src/composables/useScrollDrivenStyle.ts` — 滚动驱动的样式绑定
 - `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
 - `src/components/home/KaomojiPop.vue` — 颜文字弹出

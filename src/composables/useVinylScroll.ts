@@ -1,11 +1,13 @@
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, type Ref } from 'vue';
 import { useScroll, useWindowSize } from '@vueuse/core';
+import Lenis from 'lenis';
 import { TRACKS } from '../data/tracks';
 
-export function useVinylScroll() {
+export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
   const scrollContainer = ref<HTMLElement | null>(null);
   const currentTrackIndex = ref(0);
-  let isRestoring = false;
+  const isRestoring = ref(false);
+  let hashTimer: number | undefined;
 
   const { y } = useScroll(scrollContainer);
   const { height: windowHeight } = useWindowSize();
@@ -25,9 +27,8 @@ export function useVinylScroll() {
   });
 
   // 轨道变化时同步 URL hash（debounce 避免频繁写入）
-  let hashTimer: number | undefined;
   watch(currentTrackIndex, (idx) => {
-    if (isRestoring) return;
+    if (isRestoring.value) return;
     const clamped = Math.min(Math.max(idx, 0), TRACKS.length - 1);
     const slug = TRACKS[clamped]?.slug;
     if (!slug) return;
@@ -44,15 +45,21 @@ export function useVinylScroll() {
     const hash = window.location.hash.replace('#', '');
     const idx = TRACKS.findIndex(t => t.slug === hash);
     if (idx >= 0 && scrollContainer.value) {
-      isRestoring = true;
+      isRestoring.value = true;
       const doScroll = () => {
         if (!scrollContainer.value || !windowHeight.value) {
           requestAnimationFrame(doScroll);
           return;
         }
-        scrollContainer.value.scrollTo({ top: idx * windowHeight.value, behavior: 'instant' as ScrollBehavior });
+        const target = idx * windowHeight.value;
+        // 优先使用 Lenis scrollTo 以同步引擎内部状态
+        if (lenisRef?.value) {
+          lenisRef.value.scrollTo(target, { immediate: true });
+        } else {
+          scrollContainer.value.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });
+        }
         currentTrackIndex.value = idx;
-        requestAnimationFrame(() => { isRestoring = false; });
+        requestAnimationFrame(() => { isRestoring.value = false; });
       };
       doScroll();
     }
@@ -65,5 +72,6 @@ export function useVinylScroll() {
     windowHeight,
     scrollProgress,
     restoreFromHash,
+    isRestoring,
   };
 }

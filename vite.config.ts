@@ -110,6 +110,11 @@ export default defineConfig(({ mode }) => {
               return 'motion';
             }
 
+            // Lenis 滚动物理引擎 — 首页使用
+            if (id.includes('node_modules/lenis/')) {
+              return 'lenis';
+            }
+
             // VueUse 组合式函数库
             if (id.includes('node_modules/@vueuse/')) {
               return 'vueuse';

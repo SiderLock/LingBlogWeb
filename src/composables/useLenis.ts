@@ -1,0 +1,47 @@
+import { onMounted, onBeforeUnmount, type Ref } from 'vue';
+import Lenis from 'lenis';
+
+/**
+ * Lenis 滚动物理引擎封装
+ *
+ * Lenis 使用原生 scrollTop（非 transform），因此 useScroll from @vueuse/core
+ * 仍然正常工作。本 composable 仅管理 Lenis 生命周期 + rAF 循环。
+ *
+ * @param scrollContainerRef 滚动容器元素 ref（必须保持 overflow-y: scroll/auto）
+ * @param lenisRef 外部 ref，用于跨 composable 共享 Lenis 实例
+ */
+export function useLenis(
+  scrollContainerRef: Ref<HTMLElement | null>,
+  lenisRef: Ref<Lenis | null>,
+) {
+  let rafId: number | null = null;
+
+  onMounted(() => {
+    if (!scrollContainerRef.value) return;
+
+    const instance = new Lenis({
+      wrapper: scrollContainerRef.value,
+      content: scrollContainerRef.value,
+      lerp: 0.08, // 核心阻尼参数 — 0.08 漂浮感，0.1 适中
+      wheelMultiplier: 1.2,
+      orientation: 'vertical',
+      gestureOrientation: 'vertical',
+      smoothWheel: true,
+      syncTouch: true, // 移动端也接入统一阻尼宇宙
+    });
+
+    lenisRef.value = instance;
+
+    function raf(time: number) {
+      instance.raf(time);
+      rafId = requestAnimationFrame(raf);
+    }
+    rafId = requestAnimationFrame(raf);
+  });
+
+  onBeforeUnmount(() => {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    lenisRef.value?.destroy();
+    lenisRef.value = null;
+  });
+}

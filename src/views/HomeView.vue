@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import Skeleton from 'primevue/skeleton';
 import { useAppStore } from '../stores/app';
@@ -19,7 +19,9 @@ import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useScrollDrivenStyle } from '../composables/useScrollDrivenStyle';
+import { useLenis } from '../composables/useLenis';
 import { animate, stagger, spring } from 'motion';
+import Lenis from 'lenis';
 
 const router = useRouter();
 const store = useAppStore();
@@ -48,7 +50,12 @@ const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash } = useVinylScroll();
+// Lenis 滚动物理引擎 — 必须在 useVinylScroll 之前创建 ref，
+// 传入 useVinylScroll 供 restoreFromHash 同步引擎状态
+const lenisRef = shallowRef<Lenis | null>(null);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash, isRestoring } = useVinylScroll(lenisRef);
+// 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
+useLenis(scrollContainer, lenisRef);
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
@@ -154,20 +161,6 @@ watch(scrollTop, (val) => {
 // 果冻回弹：到达最后一轨后继续滑，触发弹性回顶
 const isBouncing = ref(false);
 
-watch(scrollTop, (val) => {
-  if (!windowHeight.value || !scrollContainer.value) return;
-  const lastTrackTop = 4 * windowHeight.value;
-  if (val < lastTrackTop) return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
-  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
-  if (val > lastTrackTop + extraThreshold && !isBouncing.value) {
-    isBouncing.value = true;
-    jellyScrollTo(scrollContainer.value, 0, 800, () => {
-      isBouncing.value = false;
-    });
-  }
-});
-
 // 果冻缓动：先快后慢，带轻微过冲
 function easeOutBack(t: number): number {
   const c1 = 1.70158;
@@ -175,31 +168,30 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
-function jellyScrollTo(el: HTMLElement, target: number, duration: number, onDone?: () => void) {
-  const start = el.scrollTop;
-  const distance = target - start;
-  const startTime = performance.now();
-  function step(now: number) {
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const eased = easeOutBack(progress);
-    el.scrollTop = start + distance * eased;
-    if (progress < 1) {
-      requestAnimationFrame(step);
-    } else {
-      el.scrollTop = target;
-      onDone?.();
-    }
+watch(scrollTop, (val) => {
+  if (!windowHeight.value || !lenisRef.value) return;
+  const lastTrackTop = 4 * windowHeight.value;
+  if (val < lastTrackTop) return;
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const extraThreshold = isMobile ? windowHeight.value * 0.33 : windowHeight.value;
+  if (val > lastTrackTop + extraThreshold && !isBouncing.value) {
+    isBouncing.value = true;
+    lenisRef.value.scrollTo(0, {
+      duration: 1.2,
+      easing: easeOutBack,
+      onComplete: () => {
+        isBouncing.value = false;
+      },
+    });
   }
-  requestAnimationFrame(step);
-}
+});
 
 // 快捷舱导航
 function scrollToTrack(index: number) {
-  if (!scrollContainer.value || !windowHeight.value) return;
-  scrollContainer.value.scrollTo({
-    top: index * windowHeight.value,
-    behavior: 'smooth',
+  if (!windowHeight.value || !lenisRef.value) return;
+  lenisRef.value.scrollTo(index * windowHeight.value, {
+    duration: 1.0,
+    easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
   });
 }
 
@@ -236,6 +228,35 @@ onMounted(() => {
   requestAnimationFrame(() => restoreFromHash());
   // 首屏应用一次飞行样式，避免依赖滚动事件才更新
   nextTick(() => applyFlyingStyles(scrollTop.value));
+
+  // JS 轨道吸附：替代 CSS scroll-snap，由 Lenis 驱动物理吸附
+  // 滚动停止 150ms 后自动吸附到最近轨道
+  let snapTimer: number | undefined;
+  let isProgrammaticScroll = false;
+
+  lenisRef.value?.on('scroll', () => {
+    // 程序化滚动（吸附/回弹/恢复）期间不触发吸附
+    if (isProgrammaticScroll || isRestoring.value || isBouncing.value) return;
+
+    if (snapTimer) clearTimeout(snapTimer);
+    snapTimer = window.setTimeout(() => {
+      if (!windowHeight.value || !lenisRef.value) return;
+      const currentScroll = lenisRef.value.scroll;
+      const nearestTrack = Math.round(currentScroll / windowHeight.value);
+      const clampedTrack = Math.min(Math.max(nearestTrack, 0), 4);
+      const targetScroll = clampedTrack * windowHeight.value;
+
+      // 偏移 > 5px 才触发吸附，避免微小抖动
+      if (Math.abs(currentScroll - targetScroll) > 5) {
+        isProgrammaticScroll = true;
+        lenisRef.value.scrollTo(targetScroll, {
+          duration: 0.4,
+          easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
+          onComplete: () => { isProgrammaticScroll = false; },
+        });
+      }
+    }, 150);
+  });
 });
 
 // 轨道切换时播放音效
@@ -544,7 +565,7 @@ onBeforeUnmount(() => {});
   height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow-y: scroll;
   overflow-x: hidden;
-  scroll-snap-type: y mandatory;
+  /* scroll-snap-type 已移除，由 Lenis JS 吸附逻辑接管 */
   z-index: 10;
   scrollbar-width: none;
 }
@@ -555,7 +576,6 @@ onBeforeUnmount(() => {});
   width: 100%;
   height: 100vh; /* 旧设备兜底 */
   height: 100dvh; /* 现代移动端完美适配地址栏 */
-  scroll-snap-align: start;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -570,7 +590,6 @@ onBeforeUnmount(() => {});
 /* 回弹触发区：不占满一屏，覆盖 content-visibility 避免占位高度错误 */
 .dummy-loop-section {
   height: 1px;
-  scroll-snap-align: none;
   content-visibility: visible;
   contain-intrinsic-size: auto 1px;
 }
@@ -757,11 +776,6 @@ onBeforeUnmount(() => {});
 
   /* 滚动容器全宽 */
   .scroll-container { width: 100%; }
-
-  /* 移动端吸附放宽，避免内容超出时卡死 */
-  .scroll-container {
-    scroll-snap-type: y proximity;
-  }
 
   /* snap-section 允许内容超出时滚动 */
   .snap-section {

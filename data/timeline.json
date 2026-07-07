@@ -1,5 +1,13 @@
 [
   {
+    "id": "86",
+    "date": "2026-07-07",
+    "title": "v4.18.0 - 滚动物理引擎跃迁：Lenis 接管原生滚动",
+    "description": "引入 Lenis 1.3 滚动物理引擎，替代手写 jellyScrollTo + requestAnimationFrame 果冻回弹和原生 scrollTo 平滑跳转。Lenis 使用原生 scrollTop（非 transform），因此 useScroll from @vueuse/core 和 useScrollDrivenStyle 的 flush:sync 回调完全不受影响。(1) 创建 useLenis.ts composable 统一管理 Lenis 生命周期 + rAF 循环，lerp 0.08 漂浮阻尼，wheelMultiplier 1.2 灵敏度，syncTouch: true 移动端统一阻尼。(2) HomeView 重构：删除 30 行手写 jellyScrollTo + easeOutBack rAF 循环，改用 lenis.scrollTo(0, { duration: 1.2, easing: easeOutBackFn, onComplete })；scrollToTrack 改用 lenis.scrollTo(index * windowHeight, { easing: easeOutQuart })。(3) JS 轨道吸附：移除 CSS scroll-snap-type: y mandatory/proximity 和 scroll-snap-align，在 Lenis scroll 事件中实现 150ms 防抖吸附（滚动停止后自动 snap 到最近轨道，easeOutQuart 0.4s 过渡）。(4) useVinylScroll 适配：restoreFromHash 改用 lenis.scrollTo(target, { immediate: true }) 同步引擎内部状态；isRestoring 改为 ref 暴露给 HomeView 吸附逻辑判断。(5) 排查并修正方案中 overflow: hidden 致命坑（Lenis 源码检测到 overflow:hidden 会自动 internalStop）和多余的 .lenis-content DOM 包裹层（Lenis 用原生滚动不需要）。vite.config.ts 添加 lenis 独立分包（5.3KB gzip）。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "85",
     "date": "2026-07-07",
     "title": "v4.17.0 - 动画引擎换代：motion (WAAPI) 替代 CSS Transition + 手写 Observer",
