@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => {
     },
 
     build: {
+      // 生产环境关闭 SourceMap（节省内存 + 减小产物体积）
+      sourcemap: false,
       // 单 chunk 超过 600KB 时发出警告（便于发现意外的体积膨胀）
       chunkSizeWarningLimit: 600,
 
