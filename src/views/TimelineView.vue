@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue';
+import { onMounted, onUnmounted, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { setPageMeta } from '../services/seo';
 import AppIcon from '../components/common/AppIcon.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import timelineData from '../../data/timeline.json';
+import { inView, animate, scroll, spring } from 'motion';
 
 type TimelineSourceItem = {
   id: string;
@@ -36,6 +37,9 @@ const rawEvents: RawEvent[] = (timelineData as TimelineSourceItem[]).map(item =>
   icon: item.icon,
 }));
 
+// WAAPI 引擎：视口触发动画的 cleanup 函数集合
+let cleanups: (() => void)[] = [];
+
 onMounted(() => {
   setPageMeta({
     title: '网站编年史',
@@ -43,6 +47,57 @@ onMounted(() => {
     type: 'website',
   });
   window.scrollTo(0, 0);
+
+  // --- 原生滚动揭示：motion inView + scroll 替代 CSS @keyframes ---
+  nextTick(() => {
+    // 1. 年份标题：从左侧滑入
+    document.querySelectorAll('.year-label').forEach(el => {
+      const stop = inView(el, (element) => {
+        animate(element,
+          { opacity: [0, 1], x: [-30, 0] },
+          { duration: 0.6, ease: [0.16, 1, 0.3, 1] }
+        );
+      }, { margin: '-50px' });
+      cleanups.push(stop);
+    });
+
+    // 2. Commit 卡片交错入场：节点弹出 + 卡片滑入 + 轴线生长
+    document.querySelectorAll('.commit-item').forEach(item => {
+      const stop = inView(item, (element) => {
+        const node = element.querySelector<HTMLElement>('.commit-node');
+        const card = element.querySelector<HTMLElement>('.glass-card');
+        const line = element.querySelector<HTMLElement>('.branch-line');
+
+        // A. 节点：物理弹簧弹出
+        if (node) animate(node, { opacity: [0, 1], scale: [0.5, 1] }, { type: spring, stiffness: 300, damping: 20 });
+
+        // B. 卡片：从右侧滑入（略带延迟形成层级感）
+        if (card) animate(card, { opacity: [0, 1], x: [40, 0] }, { duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.1 });
+
+        // C. 连接线：从上往下生长
+        if (line) animate(line, { opacity: [0, 1], scaleY: [0, 1] }, { duration: 0.4, ease: 'easeIn' });
+      }, { margin: '-80px' });
+      cleanups.push(stop);
+    });
+
+    // 3. 头部 & 热力图滚动视差消散
+    const headerEl = document.querySelector<HTMLElement>('.timeline-header');
+    const heatmapEl = document.querySelector<HTMLElement>('.heatmap-section');
+
+    if (headerEl) {
+      const stop = scroll(animate(headerEl, { opacity: [1, 0], y: [0, 80] }), { offset: ['0px', '300px'] });
+      cleanups.push(stop);
+    }
+    if (heatmapEl) {
+      const stop = scroll(animate(heatmapEl, { opacity: [1, 0], scale: [1, 0.95] }), { offset: ['0px', '400px'] });
+      cleanups.push(stop);
+    }
+  });
+});
+
+onUnmounted(() => {
+  cleanups.forEach(stop => stop());
+  cleanups = [];
 });
 
 function handleBack() {
@@ -147,7 +202,7 @@ const stats = computed(() => {
           <h2 class="year-label">{{ group.year }}</h2>
 
           <div class="commit-list">
-            <div v-for="(commit, idx) in group.commits" :key="commit.id" class="commit-item" :style="{ animationDelay: `${idx * 0.06}s` }">
+            <div v-for="commit in group.commits" :key="commit.id" class="commit-item">
               
               <div class="git-axis">
                 <div class="branch-line"></div>
@@ -249,6 +304,12 @@ const stats = computed(() => {
   margin-bottom: 60px;
 }
 
+/* === 初始隐藏状态：由 motion inView GPU 驱动入场 === */
+.year-label, .commit-node, .glass-card, .branch-line {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
 /* === Git 时间线 === */
 .git-timeline-wrapper {
   display: flex;
@@ -274,24 +335,12 @@ const stats = computed(() => {
   flex-direction: column;
 }
 
-/* 入场动画 */
+/* 入场动画已移除，由 motion inView GPU 驱动 */
 .commit-item {
   display: flex;
   gap: 24px;
   position: relative;
   margin-bottom: 24px;
-  animation: commit-slide-in 0.5s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
-@keyframes commit-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 /* --- 极客轴线 --- */
@@ -310,6 +359,7 @@ const stats = computed(() => {
   bottom: -24px;
   width: 2px;
   background: rgba(255, 255, 255, 0.06);
+  transform-origin: top; /* 让 scaleY 从顶部向下生长 */
 }
 .commit-item:last-child .branch-line { display: none; }
 
