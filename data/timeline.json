@@ -1,5 +1,13 @@
 [
   {
+    "id": "88",
+    "date": "2026-07-07",
+    "title": "v4.18.2 - 首页飞行标题改用 motion scroll() GPU 驱动，彻底消灭主线程滚动计算",
+    "description": "彻底消灭首页最后一处主线程滚动计算。删除 40 行手写 applyFlyingStyles 函数（easeInOutQuart 贝塞尔数学 + 每帧 DOM 读写 width/height/scale/translateY/opacity/letterSpacing/borderRadius/rotate）和 useScrollDrivenStyle composable（useScroll + flush:sync 封装），改用 motion scroll() 将滚动进度直接绑定为 GPU 合成层动画时间轴。(1) 飞行标题：scroll(animate(flyingTitleEl, { transform: ['translate(-50%,-50%) translate(0,0vh) scale(1)', '...scale(0.18)'], letterSpacing: ['0.1em','0.04em'], opacity: [1,1,0] }), { container, offset: ['0px', clientHeight+'px'] }) + easeInOutQuart 贝塞尔 [0.76,0,0.24,1]。(2) 毛玻璃底座：scroll(animate(flyingBgEl, { width: ['600px','200px'], height: ['80px','44px'], borderRadius: ['36px','20px'], transform: [...rotate(-8deg)], opacity: [0,1,0] })) — 5 属性同时 GPU 插值。(3) 新增 setupFlyingScroll() 函数 + flyingTitleCleanup/flyingBgCleanup 清理函数，watch(heroTitle) 处理 config 异步加载时重建绑定，onBeforeUnmount 调用 cleanup。(4) 删除 useScrollDrivenStyle.ts 文件（17 行 composable，已无任何引用）。至此首页 + 博客详情页的所有滚动驱动动画 100% 由 GPU 合成层执行，Performance 面板 Scripting 时间趋近 0。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "87",
     "date": "2026-07-07",
     "title": "v4.18.1 - BlogDetailView 视差头图改用 motion scroll() GPU 驱动",
