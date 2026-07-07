@@ -1,5 +1,13 @@
 [
   {
+    "id": "87",
+    "date": "2026-07-07",
+    "title": "v4.18.1 - BlogDetailView 视差头图改用 motion scroll() GPU 驱动",
+    "description": "彻底消灭 BlogDetailView 主线程的滚动计算。删除 handleScroll rAF 轮询函数 + window scroll 事件监听 + scrollRafId 手动取消，改用 motion 的 scroll() API 将滚动进度直接绑定为动画时间轴。(1) 视差头图：scroll(animate(heroEl, { y: [0, 120], opacity: [1, 0] }), { offset: ['0px', '400px'] }) — 滚动 0-400px 区间直接驱动 GPU 合成层动画，Scripting 时间趋近 0。(2) 阅读进度条：scroll((progress) => scrollProgress.value = progress) — 替代 rAF + scrollY / (scrollHeight - clientHeight) 手算，motion 底层优化回调。(3) 清理：删除 handleScroll 函数（20 行）、window addEventListener/removeEventListener、scrollRafId 变量；新增 parallaxCleanup + progressCleanup 清理函数在 onUnmounted 中调用。(4) 时序：视差绑定在 loadPost() 的 prepareArticleContent() 之后设置，确保 heroEl 已渲染到 DOM。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "86",
     "date": "2026-07-07",
     "title": "v4.18.0 - 滚动物理引擎跃迁：Lenis 接管原生滚动",
