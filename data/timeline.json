@@ -1,5 +1,13 @@
 [
   {
+    "id": "89",
+    "date": "2026-07-07",
+    "title": "v4.18.3 - 编年史页面改用 motion inView + scroll GPU 驱动",
+    "description": "将 TimelineView 编年史页面的入场动画从 CSS @keyframes 一次性触发（animationDelay 0.06s 交错）改为 motion inView 视口触发 + scroll 滚动视差。100+ Commit 卡片不再在页面加载时全部渲染动画，而是按需在进入视口时才触发 GPU 合成层动画，彻底消灭长列表页面的初始加载卡顿。(1) 年份标题：inView 触发从左侧滑入（opacity [0,1] + x [-30,0] + easeOutExpo 0.6s）。(2) Commit 卡片三元素交错入场：节点 spring 物理弹簧弹出（scale 0.5→1 stiffness:300 damping:20）、卡片从右侧滑入（x 40→0 延迟 0.1s easeOutExpo 0.7s）、连接线 scaleY 0→1 从顶部向下生长（transform-origin:top easeIn 0.4s）。(3) 头部 & 热力图：scroll() 驱动滚动视差消散（header opacity+y 0-300px，heatmap opacity+scale 0-400px）。(4) 删除 CSS @keyframes commit-slide-in + animationDelay 内联 :style 绑定，新增初始 opacity:0 + will-change GPU 分层提示。(5) 修正 API 误用：easing→ease 属性名、easing:'spring'→type:spring 工厂函数、ease-in→easeIn 驼峰命名。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "88",
     "date": "2026-07-07",
     "title": "v4.18.2 - 首页飞行标题改用 motion scroll() GPU 驱动，彻底消灭主线程滚动计算",
