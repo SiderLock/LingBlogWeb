@@ -51,13 +51,9 @@ const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 
-// 视差头图 + 阅读进度
-const scrollY = ref(0);
+// 视差头图 + 阅读进度（直接操作 DOM，绕过 Vue 响应式）
+const heroEl = ref<HTMLElement | null>(null);
 const scrollProgress = ref(0);
-const heroParallaxStyle = computed(() => ({
-  transform: `translateY(${scrollY.value * 0.3}px)`,
-  opacity: String(Math.max(0, 1 - scrollY.value / 400)),
-}));
 
 // 聚焦模式（延迟绑定）
 const { isFocused, rebind: rebindFocusMode } = useFocusMode();
@@ -396,12 +392,21 @@ function goBack() {
   router.push({ name: 'BlogList' });
 }
 
-// rAF 节流的滚动处理
+// rAF 节流的滚动处理（直接操作 DOM，绕过 Vue 响应式）
 function handleScroll() {
   if (scrollRafId !== undefined) return;
   scrollRafId = requestAnimationFrame(() => {
     scrollRafId = undefined;
-    scrollY.value = window.scrollY;
+    const currentScrollY = window.scrollY;
+
+    // 直接操作 DOM，绕过 Vue 响应式，避免每帧触发 Virtual DOM Diff
+    if (heroEl.value) {
+      const yOffset = currentScrollY * 0.3;
+      const opacity = Math.max(0, 1 - currentScrollY / 400);
+      heroEl.value.style.transform = `translate3d(0, ${yOffset}px, 0)`;
+      heroEl.value.style.opacity = String(opacity);
+    }
+
     const el = document.documentElement;
     const max = el.scrollHeight - el.clientHeight;
     scrollProgress.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0;
@@ -471,7 +476,7 @@ watch(() => themeStore.isDark, () => {
         <!-- Post loaded -->
         <template v-else-if="post">
           <!-- Hero -->
-          <div class="blog-hero" :style="heroParallaxStyle">
+          <div class="blog-hero" ref="heroEl">
             <div
               v-if="post.cover"
               class="blog-hero__bg"

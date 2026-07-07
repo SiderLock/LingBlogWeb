@@ -387,27 +387,27 @@ onBeforeUnmount(() => {});
 .aurora-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
+  filter: blur(30px);
   will-change: transform;
 }
 .aurora-orb--1 {
   top: 10%; left: 15%; width: 50vw; height: 50vw;
-  background: radial-gradient(circle, var(--aurora-1), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-1), transparent 85%);
   animation: aurora-flow-1 25s ease-in-out infinite alternate;
 }
 .aurora-orb--2 {
   top: 40%; right: 5%; width: 60vw; height: 60vw;
-  background: radial-gradient(circle, var(--aurora-2), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-2), transparent 85%);
   animation: aurora-flow-2 30s ease-in-out infinite alternate-reverse;
 }
 .aurora-orb--3 {
   bottom: -5%; left: 35%; width: 40vw; height: 40vw;
-  background: radial-gradient(circle, var(--aurora-3), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-3), transparent 85%);
   animation: aurora-flow-3 20s ease-in-out infinite alternate;
 }
 .aurora-orb--4 {
   top: 15%; right: 40%; width: 45vw; height: 45vw;
-  background: radial-gradient(circle, var(--aurora-4), transparent 60%);
+  background: radial-gradient(circle, var(--aurora-4), transparent 85%);
   animation: aurora-flow-4 28s ease-in-out infinite alternate-reverse;
 }
 
