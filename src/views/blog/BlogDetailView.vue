@@ -28,7 +28,7 @@ import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
-import { animate, inView } from 'motion';
+import { animate, inView, scroll } from 'motion';
 
 // 注册 highlight.js 语言
 hljs.registerLanguage('javascript', javascript);
@@ -52,7 +52,7 @@ const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 
-// 视差头图 + 阅读进度（直接操作 DOM，绕过 Vue 响应式）
+// 视差头图 + 阅读进度（motion scroll() GPU 驱动）
 const heroEl = ref<HTMLElement | null>(null);
 const scrollProgress = ref(0);
 
@@ -62,7 +62,8 @@ const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 // IntersectionObserver 引用
 let activeSectionObserver: IntersectionObserver | undefined;
 let scrollRevealCleanup: (() => void) | undefined;
-let scrollRafId: number | undefined;
+let parallaxCleanup: (() => void) | undefined;
+let progressCleanup: (() => void) | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -195,6 +196,16 @@ async function loadPost() {
     loading.value = false;
     await nextTick();
     prepareArticleContent();
+
+    // 终极优化：用 motion scroll() 替代 rAF + 手写 DOM 操作
+    // 视差头图：滚动驱动动画直接编译为 GPU 合成层，Scripting 时间趋近 0
+    parallaxCleanup?.();
+    if (heroEl.value) {
+      parallaxCleanup = scroll(
+        animate(heroEl.value, { y: [0, 120], opacity: [1, 0] }),
+        { offset: ['0px', '400px'] },
+      );
+    }
   } catch (err) {
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
@@ -392,40 +403,20 @@ function goBack() {
   router.push({ name: 'BlogList' });
 }
 
-// rAF 节流的滚动处理（直接操作 DOM，绕过 Vue 响应式）
-function handleScroll() {
-  if (scrollRafId !== undefined) return;
-  scrollRafId = requestAnimationFrame(() => {
-    scrollRafId = undefined;
-    const currentScrollY = window.scrollY;
-
-    // 直接操作 DOM，绕过 Vue 响应式，避免每帧触发 Virtual DOM Diff
-    if (heroEl.value) {
-      const yOffset = currentScrollY * 0.3;
-      const opacity = Math.max(0, 1 - currentScrollY / 400);
-      heroEl.value.style.transform = `translate3d(0, ${yOffset}px, 0)`;
-      heroEl.value.style.opacity = String(opacity);
-    }
-
-    const el = document.documentElement;
-    const max = el.scrollHeight - el.clientHeight;
-    scrollProgress.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0;
-  });
-}
-
 onMounted(() => {
   loadPost();
-  window.addEventListener('scroll', handleScroll, { passive: true });
+  // 阅读进度条：motion scroll() 回调替代 rAF + window scroll listener
+  progressCleanup = scroll((progress: number) => {
+    scrollProgress.value = progress;
+  });
 });
 
 onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
   scrollRevealCleanup?.();
-  if (scrollRafId !== undefined) {
-    cancelAnimationFrame(scrollRafId);
-  }
-  window.removeEventListener('scroll', handleScroll);
+  parallaxCleanup?.();
+  progressCleanup?.();
 });
 
 watch(slug, () => {
