@@ -6,7 +6,7 @@ import AppIcon from '../components/common/AppIcon.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import timelineData from '../../data/timeline.json';
-import { inView, animate, scroll, spring } from 'motion';
+import { inView, animate, scroll, spring, stagger } from 'motion';
 
 type TimelineSourceItem = {
   id: string;
@@ -48,7 +48,7 @@ onMounted(() => {
   });
   window.scrollTo(0, 0);
 
-  // --- 原生滚动揭示：motion inView + scroll 替代 CSS @keyframes ---
+  // --- 原生滚动揭示 + 引力聚焦 + 连续线生长 + 首屏交错 ---
   nextTick(() => {
     // 1. 年份标题：从左侧滑入
     document.querySelectorAll('.year-label').forEach(el => {
@@ -61,26 +61,65 @@ onMounted(() => {
       cleanups.push(stop);
     });
 
-    // 2. Commit 卡片交错入场：节点弹出 + 卡片滑入 + 轴线生长
-    document.querySelectorAll('.commit-item').forEach(item => {
+    // 2. 连续线生长：每条 .year-continuous-line 随滚动从上往下"画"出来
+    document.querySelectorAll('.year-continuous-line').forEach(line => {
+      const group = line.closest('.year-group');
+      if (!group) return;
+      const stop = scroll(
+        animate(line, { opacity: [0, 1], scaleY: [0, 1] }),
+        { target: group as Element, offset: ['start center', 'end center'] },
+      );
+      cleanups.push(stop);
+    });
+
+    // 3. Commit 卡片：首屏交错入场 + 非首屏 inView 入场 + 引力聚焦
+    const allItems = Array.from(document.querySelectorAll('.commit-item'));
+    const firstScreenItems = allItems.filter(item => {
+      const rect = item.getBoundingClientRect();
+      return rect.top < window.innerHeight;
+    });
+    const belowFoldItems = allItems.filter(item => !firstScreenItems.includes(item));
+
+    // 3a. 首屏卡片：stagger 交错入场
+    if (firstScreenItems.length) {
+      const nodes = firstScreenItems
+        .map(item => item.querySelector<HTMLElement>('.commit-node'))
+        .filter((el): el is HTMLElement => el !== null);
+      const cards = firstScreenItems
+        .map(item => item.querySelector<HTMLElement>('.glass-card'))
+        .filter((el): el is HTMLElement => el !== null);
+
+      if (nodes.length) {
+        animate(nodes, { opacity: [0, 1], scale: [0.5, 1] },
+          { type: spring, stiffness: 300, damping: 20, delay: stagger(0.08) });
+      }
+      if (cards.length) {
+        animate(cards, { opacity: [0, 1], x: [40, 0] },
+          { duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: stagger(0.08, { startDelay: 0.1 }) });
+      }
+    }
+
+    // 3b. 非首屏卡片：inView 触发入场
+    belowFoldItems.forEach(item => {
       const stop = inView(item, (element) => {
         const node = element.querySelector<HTMLElement>('.commit-node');
         const card = element.querySelector<HTMLElement>('.glass-card');
-        const line = element.querySelector<HTMLElement>('.branch-line');
-
-        // A. 节点：物理弹簧弹出
         if (node) animate(node, { opacity: [0, 1], scale: [0.5, 1] }, { type: spring, stiffness: 300, damping: 20 });
-
-        // B. 卡片：从右侧滑入（略带延迟形成层级感）
         if (card) animate(card, { opacity: [0, 1], x: [40, 0] }, { duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.1 });
-
-        // C. 连接线：从上往下生长
-        if (line) animate(line, { opacity: [0, 1], scaleY: [0, 1] }, { duration: 0.4, ease: 'easeIn' });
       }, { margin: '-80px' });
       cleanups.push(stop);
     });
 
-    // 3. 头部 & 热力图滚动视差消散
+    // 3c. 引力聚焦：所有卡片的透明度随滚动位置变化（中央高亮，边缘暗淡）
+    allItems.forEach(item => {
+      const stop = scroll(
+        animate(item, { opacity: [0.35, 1, 0.35] }),
+        { target: item as Element, offset: ['end 15%', 'center center', 'start 85%'] },
+      );
+      cleanups.push(stop);
+    });
+
+    // 4. 头部 & 热力图滚动视差消散
     const headerEl = document.querySelector<HTMLElement>('.timeline-header');
     const heatmapEl = document.querySelector<HTMLElement>('.heatmap-section');
 
@@ -173,7 +212,7 @@ const stats = computed(() => {
 </script>
 
 <template>
-  <div class="timeline-view" view-transition-name="timeline-space-expansion">
+  <div class="timeline-view">
     <SiteTopBar :show-back="true" @back="handleBack" />
     <div class="timeline-view__container">
       
@@ -202,10 +241,10 @@ const stats = computed(() => {
           <h2 class="year-label">{{ group.year }}</h2>
 
           <div class="commit-list">
+            <div class="year-continuous-line"></div>
             <div v-for="commit in group.commits" :key="commit.id" class="commit-item">
               
               <div class="git-axis">
-                <div class="branch-line"></div>
                 <div class="commit-node" :style="{ borderColor: commit.gitInfo.color }">
                   <div class="node-inner" :style="{ background: commit.gitInfo.color }"></div>
                 </div>
@@ -247,6 +286,7 @@ const stats = computed(() => {
   min-height: 100vh;
   background: var(--bg-base);
   padding: 100px 24px 80px;
+  view-transition-name: timeline-space-expansion;
 }
 
 .timeline-view__container {
@@ -304,8 +344,8 @@ const stats = computed(() => {
   margin-bottom: 60px;
 }
 
-/* === 初始隐藏状态：由 motion inView GPU 驱动入场 === */
-.year-label, .commit-node, .glass-card, .branch-line {
+/* === 初始隐藏状态：由 motion inView / scroll GPU 驱动入场 === */
+.year-label, .commit-node, .glass-card, .year-continuous-line {
   opacity: 0;
   will-change: transform, opacity;
 }
@@ -333,6 +373,19 @@ const stats = computed(() => {
 .commit-list {
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* 连续轴线：贯穿整个年份组，由 scroll() 驱动从上往下生长 */
+.year-continuous-line {
+  position: absolute;
+  left: 11px; /* .git-axis 宽 24px 的中心 - 1px */
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  transform-origin: top;
+  z-index: 0;
 }
 
 /* 入场动画已移除，由 motion inView GPU 驱动 */
@@ -353,15 +406,7 @@ const stats = computed(() => {
   flex-shrink: 0;
 }
 
-.branch-line {
-  position: absolute;
-  top: 24px;
-  bottom: -24px;
-  width: 2px;
-  background: rgba(255, 255, 255, 0.06);
-  transform-origin: top; /* 让 scaleY 从顶部向下生长 */
-}
-.commit-item:last-child .branch-line { display: none; }
+/* per-item .branch-line 已被 .year-continuous-line 替代 */
 
 .commit-node {
   width: 18px;
@@ -484,6 +529,7 @@ const stats = computed(() => {
   }
 
   .git-axis { display: none; }
+  .year-continuous-line { display: none; }
 
   .glass-card {
     padding: 16px;

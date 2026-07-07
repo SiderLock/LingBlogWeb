@@ -699,6 +699,7 @@ watch(heroTitle, () => {
   background: linear-gradient(135deg, var(--bg-glass), rgba(245, 158, 66, 0.08));
   position: relative;
   overflow: hidden;
+  view-transition-name: timeline-space-expansion;
 }
 
 .bento-portal::before {
