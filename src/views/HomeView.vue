@@ -18,9 +18,8 @@ import { useVinylScroll } from '../composables/useVinylScroll';
 import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
-import { useScrollDrivenStyle } from '../composables/useScrollDrivenStyle';
 import { useLenis } from '../composables/useLenis';
-import { animate, stagger, spring } from 'motion';
+import { animate, scroll, stagger, spring } from 'motion';
 import Lenis from 'lenis';
 
 const router = useRouter();
@@ -81,58 +80,52 @@ function handleBentoSpotlight(e: MouseEvent) {
   el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
 }
 
-// 滚动驱动动画：绕过 Vue 响应式，直接操作原生 DOM
-function applyFlyingStyles(scrollTop: number) {
-  const p = windowHeight.value ? Math.min(scrollTop / windowHeight.value, 1) : 0;
+// 终极优化：motion scroll() GPU 驱动飞行标题 — 替代 40 行手摇贝塞尔计算
+let flyingTitleCleanup: (() => void) | undefined;
+let flyingBgCleanup: (() => void) | undefined;
 
-  // easeInOutQuart：前段慢加速，后段急减速
-  const ease = p < 0.5
-    ? 8 * p * p * p * p
-    : 1 - Math.pow(-2 * p + 2, 4) / 2;
+function setupFlyingScroll() {
+  // 清理上一次绑定（slug 切换 / config 异步加载时重新建立）
+  flyingTitleCleanup?.();
+  flyingBgCleanup?.();
+  flyingTitleCleanup = undefined;
+  flyingBgCleanup = undefined;
 
-  // === 飞行标题 ===
-  const scale = 1 - ease * 0.82;
-  const translateY = -ease * 45;
+  if (!scrollContainer.value || !flyingTitleEl.value || !flyingBgEl.value) return;
 
-  let opacity = 1;
-  if (p > 0.6) {
-    opacity = Math.max(0, 1 - (p - 0.6) / 0.3);
-  } else if (p > 0.05) {
-    opacity = Math.min(1, (0.6 - p) / 0.55 + (p / 0.6) * 0.4 + 0.2);
-  }
+  // 滚动范围：0 到一屏高度（与原始 p = scrollTop / windowHeight 一致）
+  const endOffset = `${scrollContainer.value.clientHeight}px` as `${number}px`;
+  // easeInOutQuart 的三次贝塞尔近似
+  const easeInOutQuart: [number, number, number, number] = [0.76, 0, 0.24, 1];
 
-  const letterSpacing = 0.1 - ease * 0.06;
+  // 飞行标题：缩放 + 上移 + 字距收窄 + 透明度淡出
+  flyingTitleCleanup = scroll(
+    animate(flyingTitleEl.value, {
+      transform: [
+        'translate(-50%, -50%) translate(0, 0vh) scale(1)',
+        'translate(-50%, -50%) translate(0, -45vh) scale(0.18)',
+      ],
+      letterSpacing: ['0.1em', '0.04em'],
+      opacity: [1, 1, 0],
+    }, { ease: easeInOutQuart }),
+    { container: scrollContainer.value, offset: ['0px', endOffset] },
+  );
 
-  if (flyingTitleEl.value) {
-    flyingTitleEl.value.style.transform = `translate(-50%, -50%) translate(0, ${translateY}vh) scale(${scale})`;
-    flyingTitleEl.value.style.opacity = String(opacity);
-    flyingTitleEl.value.style.letterSpacing = `${letterSpacing}em`;
-  }
-
-  // === 飞行毛玻璃底座 ===
-  let bgOpacity = 0;
-  if (p > 0.15 && p <= 0.5) {
-    bgOpacity = (p - 0.15) / 0.35;
-  } else if (p > 0.5) {
-    bgOpacity = Math.max(0, 1 - (p - 0.5) / 0.35);
-  }
-
-  const width = 600 - ease * 400;
-  const radius = 36 - ease * 16;
-  const height = 80 - ease * 36;
-  const bgTranslateY = -ease * 45;
-  const rotate = -ease * 8;
-
-  if (flyingBgEl.value) {
-    flyingBgEl.value.style.width = `${width}px`;
-    flyingBgEl.value.style.height = `${height}px`;
-    flyingBgEl.value.style.borderRadius = `${radius}px`;
-    flyingBgEl.value.style.transform = `translate(-50%, -50%) translate(0, ${bgTranslateY}vh) rotate(${rotate}deg)`;
-    flyingBgEl.value.style.opacity = String(bgOpacity);
-  }
+  // 毛玻璃底座：尺寸收缩 + 上移 + 旋转 + 透明度淡入淡出
+  flyingBgCleanup = scroll(
+    animate(flyingBgEl.value, {
+      width: ['600px', '200px'],
+      height: ['80px', '44px'],
+      borderRadius: ['36px', '20px'],
+      transform: [
+        'translate(-50%, -50%) translate(0, 0vh) rotate(0deg)',
+        'translate(-50%, -50%) translate(0, -45vh) rotate(-8deg)',
+      ],
+      opacity: [0, 1, 0],
+    }, { ease: easeInOutQuart }),
+    { container: scrollContainer.value, offset: ['0px', endOffset] },
+  );
 }
-
-useScrollDrivenStyle(scrollContainer, applyFlyingStyles);
 
 // 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
 const showTopBar = computed(() => {
@@ -226,8 +219,8 @@ onMounted(() => {
   play('startup');
   // 从 URL hash 恢复轨道
   requestAnimationFrame(() => restoreFromHash());
-  // 首屏应用一次飞行样式，避免依赖滚动事件才更新
-  nextTick(() => applyFlyingStyles(scrollTop.value));
+  // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
+  nextTick(() => setupFlyingScroll());
 
   // JS 轨道吸附：替代 CSS scroll-snap，由 Lenis 驱动物理吸附
   // 滚动停止 150ms 后自动吸附到最近轨道
@@ -303,7 +296,15 @@ watch(currentTrackIndex, (newIndex, oldIndex) => {
 });
 
 onBeforeRouteLeave(() => {});
-onBeforeUnmount(() => {});
+onBeforeUnmount(() => {
+  flyingTitleCleanup?.();
+  flyingBgCleanup?.();
+});
+
+// config 异步加载后 heroTitle 变为可用，重建飞行标题滚动绑定
+watch(heroTitle, () => {
+  nextTick(() => setupFlyingScroll());
+});
 </script>
 
 <template>

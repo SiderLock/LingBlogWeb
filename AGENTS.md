@@ -44,7 +44,6 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 关键文件：
 - `src/composables/useLenis.ts` — Lenis 滚动物理引擎封装（生命周期 + rAF + 原生滚动）
 - `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度 + hash 同步）
-- `src/composables/useScrollDrivenStyle.ts` — 绕过 Vue 响应式的滚动驱动动画
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
