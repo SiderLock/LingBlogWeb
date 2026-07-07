@@ -90,8 +90,9 @@ onUnmounted(() => {
   transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
   transition: width 0.2s ease, height 0.2s ease, border-width 0.2s ease, background 0.2s ease;
   display: none;
-  /* 微弱白色投影，确保在复杂背景下可见 */
-  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5));
+  /* 微弱白色光晕，确保在复杂背景下可见（box-shadow 性能远高于 filter:drop-shadow） */
+  box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);
+  will-change: transform, width, height;
 }
 
 /* 默认态：实心小点 */
@@ -126,7 +127,6 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.5);
   border: none;
   box-shadow: none;
-  filter: none;
 }
 
 /* 桌面端 */
