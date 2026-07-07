@@ -6,12 +6,17 @@ interface Props {
   currentTrack: number;
   isScrolling: boolean;
   scrollDirection: 'up' | 'down' | 'idle';
+  isTransitioning: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  isTransitioning: false,
+});
 const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
 
 const isHovering = ref(false);
+// 核心联动：主动 Hover 或 页面正在切换轨道，都会强制展开
+const isExpanded = computed(() => isHovering.value || props.isTransitioning);
 const arrivalMessage = ref('');
 const arrivalVisible = ref(false);
 
@@ -76,7 +81,8 @@ function onMouseEnter() {
 
 function onMouseLeave() {
   isHovering.value = false;
-  if (!props.isScrolling) {
+  // 切轨期间不重置颜文字，等过渡完成后再恢复
+  if (!props.isScrolling && !props.isTransitioning) {
     kaomojiState.value = 'sleeping';
     displayKaomoji.value = sleepingKaomoji.value;
   }
@@ -140,7 +146,7 @@ watch(() => props.scrollDirection, (dir) => {
 });
 
 watch(() => props.isScrolling, (scrolling) => {
-  if (!scrolling && !isHovering.value) {
+  if (!scrolling && !isHovering.value && !props.isTransitioning) {
     kaomojiState.value = 'sleeping';
     displayKaomoji.value = sleepingKaomoji.value;
   }
@@ -150,7 +156,7 @@ watch(() => props.isScrolling, (scrolling) => {
 <template>
   <div
     class="nav-pod"
-    :class="{ 'nav-pod--expanded': isHovering }"
+    :class="{ 'nav-pod--expanded': isExpanded }"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
   >
@@ -161,8 +167,16 @@ watch(() => props.isScrolling, (scrolling) => {
       </div>
     </Transition>
 
+    <!-- 切轨动效覆盖层 -->
+    <Transition name="fade-scale">
+      <div v-if="props.isTransitioning" class="nav-pod__vinyl-overlay">
+        <div class="nav-pod__vinyl-spinner"></div>
+        <span class="nav-pod__vinyl-text">SWITCHING...</span>
+      </div>
+    </Transition>
+
     <!-- 折叠态：轨道序号 + 颜文字 -->
-    <div class="nav-pod__collapsed" @click="onCapsuleClick">
+    <div class="nav-pod__collapsed" :class="{ 'nav-pod__collapsed--faded': props.isTransitioning }" @click="onCapsuleClick">
       <span class="nav-pod__track-num">{{ trackLabel }}</span>
       <span class="nav-pod__kaomoji" :class="`nav-pod__kaomoji--${kaomojiState}`">
         {{ displayKaomoji }}
@@ -419,6 +433,66 @@ watch(() => props.isScrolling, (scrolling) => {
 @keyframes bubble-out {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-4px); }
+}
+
+/* ===== 切轨动效覆盖层 ===== */
+.nav-pod__vinyl-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 10;
+  background: rgba(10, 10, 15, 0.85);
+  border-radius: 22px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.nav-pod__vinyl-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 215, 150, 0.9);
+  animation: spin-vinyl 0.8s cubic-bezier(0.68, -0.55, 0.26, 1.55) infinite;
+}
+
+@keyframes spin-vinyl {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.nav-pod__vinyl-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255, 215, 150, 0.9);
+  animation: pulse-text 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse-text {
+  0% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+/* 切轨时内容虚化 */
+.nav-pod__collapsed--faded {
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+/* Vue Transition: fade-scale */
+.fade-scale-enter-active,
+.fade-scale-leave-active {
+  transition: all 0.4s var(--ease-jelly, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.fade-scale-enter-from,
+.fade-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
 }
 
 /* 移动端隐藏 */

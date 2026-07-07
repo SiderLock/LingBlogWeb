@@ -131,7 +131,7 @@ function setupFlyingScroll() {
 
 // === 核心升维：Lenis 全屏阻尼劫持器 (Discrete Track Engine) ===
 const isBouncing = ref(false);
-let isTransitioning = false;
+const isTransitioning = ref(false); // 响应式：传递给 FloatingNavPod 驱动切轨动效
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 
@@ -146,24 +146,24 @@ function executeTrackSwitch(direction: number) {
   const nextTrack = currentTrackIndex.value + direction;
 
   if (nextTrack >= 0 && nextTrack <= 4) {
-    isTransitioning = true;
+    isTransitioning.value = true;
     lenisRef.value.scrollTo(nextTrack * windowHeight.value, {
       duration: 1.0,
       easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
       onComplete: () => {
         // 给触控板留出 400ms 的惯性冷却时间
-        setTimeout(() => { isTransitioning = false; wheelAccumulator = 0; }, 400);
+        setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400);
       },
     });
   } else if (nextTrack > 4 && !isBouncing.value) {
     // 触发果冻回弹
     isBouncing.value = true;
-    isTransitioning = true;
+    isTransitioning.value = true;
     lenisRef.value.scrollTo(0, {
       duration: 1.2,
       easing: easeOutBack,
       onComplete: () => {
-        setTimeout(() => { isBouncing.value = false; isTransitioning = false; wheelAccumulator = 0; }, 200);
+        setTimeout(() => { isBouncing.value = false; isTransitioning.value = false; wheelAccumulator = 0; }, 200);
       },
     });
   }
@@ -172,7 +172,7 @@ function executeTrackSwitch(direction: number) {
 // 劫持鼠标滚轮
 function handleDiscreteWheel(e: WheelEvent) {
   if (!lenisRef.value || isBouncing.value || isRestoring.value) return;
-  if (isTransitioning) return; // 动画期间锁死输入
+  if (isTransitioning.value) return; // 动画期间锁死输入
 
   const now = performance.now();
   // 核心优化：强制 800ms 的硬性冷却期，防止触摸板长惯性连续触发
@@ -199,7 +199,7 @@ function handleTouchStart(e: TouchEvent) {
   wheelAccumulator = 0;
 }
 function handleTouchMove(e: TouchEvent) {
-  if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning) return;
+  if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning.value) return;
 
   const now = performance.now();
   // 同样加入触摸的硬性冷却期
@@ -218,11 +218,11 @@ function handleTouchMove(e: TouchEvent) {
 // 快捷舱导航
 function scrollToTrack(index: number) {
   if (!windowHeight.value || !lenisRef.value) return;
-  isTransitioning = true;
+  isTransitioning.value = true;
   lenisRef.value.scrollTo(index * windowHeight.value, {
     duration: 1.0,
     easing: (t: number) => 1 - Math.pow(1 - t, 4),
-    onComplete: () => { setTimeout(() => { isTransitioning = false; wheelAccumulator = 0; }, 400); },
+    onComplete: () => { setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400); },
   });
 }
 
@@ -472,6 +472,7 @@ watch(heroTitle, () => {
       :current-track="Math.min(currentTrackIndex, 4)"
       :is-scrolling="isScrolling"
       :scroll-direction="scrollDirection"
+      :is-transitioning="isTransitioning"
       @navigate="scrollToTrack"
     />
 
