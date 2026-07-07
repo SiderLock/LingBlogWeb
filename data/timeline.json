@@ -1,5 +1,13 @@
 [
   {
+    "id": "93",
+    "date": "2026-07-07",
+    "title": "v4.20.2 - FloatingNavPod 切轨黑胶动效：isTransitioning 状态联动",
+    "description": "将 isTransitioning 从 let 变量改为 ref(false)，传递给 FloatingNavPod 驱动切轨时的视觉反馈。(1) HomeView：isTransitioning 响应式化，所有赋值改为 .value，新增 :is-transitioning prop 传递给 FloatingNavPod。(2) FloatingNavPod：新增 isTransitioning prop，新增 isExpanded computed(isHovering || isTransitioning) 实现主动 Hover 或切轨都会强制展开，切轨时胶囊自动膨胀展开 + 原有内容虚化(opacity 0.15 pointer-events:none) + 新增黑胶唱片旋转指示器(spin-vinyl 0.8s cubic-bezier) + SWITCHING 脉动文字(pulse-text 1s)，Vue Transition fade-scale 控制覆盖层出入场。(3) onMouseLeave / isScrolling watcher 中增加 isTransitioning 检查，防止切轨期间颜文字被重置为 sleeping 态。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "92",
     "date": "2026-07-07",
     "title": "v4.20.1 - 离散轨道引擎三重防抖：触摸板惯性冷却 + 飞行标题性能保护 + 触摸防抖",
