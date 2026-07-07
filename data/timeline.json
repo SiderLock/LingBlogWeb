@@ -1,5 +1,13 @@
 [
   {
+    "id": "96",
+    "date": "2026-07-07",
+    "title": "v4.20.5 - CSS 独立属性隔离：translate/scale 替代 transform 解除 WAAPI 冲突",
+    "description": ".commit-node 和 .glass-card 的 hover 效果原使用 transform 属性，与 WAAPI 的 x/scale 动画争夺 transform 矩阵控制权，导致掉帧和粘滞感。修复：使用现代 CSS 独立属性替代 transform — .commit-node hover 从 transform:scale(1.4) 改为 scale:1.4，.glass-card hover 从 transform:translateX(6px) 改为 translate:6px 0，transition 中的 transform 替换为 translate/scale。WAAPI 独享 transform 矩阵，CSS 独立属性 hover 互不干扰。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "95",
     "date": "2026-07-07",
     "title": "v4.20.4 - 飞行标题改用 scrollTop 直接控制，修复 scroll() 与 Lenis 兼容问题",
