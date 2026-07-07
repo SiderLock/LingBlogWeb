@@ -1,5 +1,13 @@
 [
   {
+    "id": "84",
+    "date": "2026-07-07",
+    "title": "v4.16.1 - GPU 合成层降负三连击",
+    "description": "针对 GPU 占用过高问题实施三项合成层优化。(1) 极光球体模糊降负：HomeView 4 个 aurora-orb 的 filter:blur(80px) 降至 blur(30px)，GPU 高斯卷积运算量降至约 14%，同时径向渐变 transparent 60% 扩至 85% 补偿边缘柔和度。(2) 博客视差绕过 Vue 响应式：BlogDetailView 移除 scrollY ref + heroParallaxStyle computed，改为 heroEl ref + handleScroll 内直接写 style.transform=translate3d() + style.opacity，避免每帧滚动触发 Virtual DOM Diff，与 CustomCursor 的 rAF 直写 DOM 模式对齐。(3) 自定义光标滤镜替换：CustomCursor 的 filter:drop-shadow(0 0 1.5px) 改为 box-shadow:0 0 3px，box-shadow 在合成阶段处理不随鼠标移动逐帧重算卷积，添加 will-change:transform,width,height 提示浏览器提前分层，清理 .cursor--spotlight 的 filter:none 死代码。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "83",
     "date": "2026-07-03",
     "title": "v4.16.0 - 全链路性能优化：构建产物 + 依赖治理 + 运行时渲染",
