@@ -1,5 +1,13 @@
 [
   {
+    "id": "85",
+    "date": "2026-07-07",
+    "title": "v4.17.0 - 动画引擎换代：motion (WAAPI) 替代 CSS Transition + 手写 Observer",
+    "description": "将首页 Bento Matrix + Modern Wrapper 进场动画和博客详情页滚动揭示从 CSS transition + 手写 IntersectionObserver 全面迁移至 motion 库的 animate() + inView()。动画直接编译为浏览器原生 Web Animations API (Element.animate())，由 GPU 合成线程执行，即使 Vue 主线程疯狂渲染数千节点也能保持 120fps。(1) 依赖更替：卸载死依赖 @vueuse/motion（package.json 声明但零 import），安装 motion@12.42.2（Matt Perry 的 WAAPI 库），vite.config.ts 添加 motion 独立分包（19.8KB gzip）。(2) HomeView 重构：保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），watch 回调中用 animate() 替代 CSS transition 执行实际动画；bento-matrix 卡片交错弹簧进场（stagger 0.1s + spring physics stiffness:300 damping:20）；modern-wrapper 轨道2/3 同步迁移保持引擎一致性。(3) BlogDetailView 重构：setupScrollReveal() 用 motion inView + animate 替代手写 IntersectionObserver，选择器补全 h4 + .math-block，ease 属性名修正。(4) 死代码清理：删除 useScrollReveal.ts、scroll-reveal.css、.changelog-wrapper CSS（均为零引用死代码）。(5) API 修正：spring 用作 type 而非 easing（easing: spring(...) → type: spring, stiffness, damping），easing → ease 属性名修正。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "84",
     "date": "2026-07-07",
     "title": "v4.16.1 - GPU 合成层降负三连击",
