@@ -1,5 +1,13 @@
 [
   {
+    "id": "95",
+    "date": "2026-07-07",
+    "title": "v4.20.4 - 飞行标题改用 scrollTop 直接控制，修复 scroll() 与 Lenis 兼容问题",
+    "description": "根因：motion scroll() 依赖浏览器 ScrollTimeline 或 scroll 事件，但 Lenis 的 scrollTo({ behavior: 'instant' }) 可能不触发 motion 期望的事件链，导致飞行标题的 opacity/transform 绑定失效，标题在所有轨道都保持可见。修复：删除 motion scroll() 绑定，改用 scrollContainer 的原生 scroll 事件 + 直接 DOM 操作控制。Lenis 的 scrollTo() 会触发原生 scroll 事件，因此 applyFlyingStyles 在每次滚动时都会执行。实现：applyFlyingStyles() 计算 progress=scrollTop/containerHeight，easeInOutQuart 缓动，三轨独立样式（容器 translateY+opacity，文本 scale+letterSpacing，底座 width/height/borderRadius/rotate+opacity）。scroll 事件监听 { passive: true }，cleanup 时 removeEventListener。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "94",
     "date": "2026-07-07",
     "title": "v4.20.3 - Lenis prevent 禁用 wheel/touch 监听，离散轨道引擎生效",
