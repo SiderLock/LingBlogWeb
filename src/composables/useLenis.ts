@@ -7,6 +7,10 @@ import Lenis from 'lenis';
  * Lenis 使用原生 scrollTop（非 transform），因此 useScroll from @vueuse/core
  * 仍然正常工作。本 composable 仅管理 Lenis 生命周期 + rAF 循环。
  *
+ * 重要：prevent: () => true 禁止 Lenis 监听 wheel/touch 事件，
+ * Lenis 仅作为程序化 scrollTo 的物理执行器（lerp 阻尼插值），
+ * 滚轮/触摸由 HomeView 的离散轨道引擎 handleDiscreteWheel 劫持。
+ *
  * @param scrollContainerRef 滚动容器元素 ref（必须保持 overflow-y: scroll/auto）
  * @param lenisRef 外部 ref，用于跨 composable 共享 Lenis 实例
  */
@@ -27,7 +31,10 @@ export function useLenis(
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      syncTouch: true, // 移动端也接入统一阻尼宇宙
+      syncTouch: true,
+      // 关键：禁止 Lenis 监听 wheel/touch 事件
+      // Lenis 仅作为 scrollTo() 的物理执行器，滚轮/触摸由离散轨道引擎劫持
+      prevent: () => true,
     });
 
     lenisRef.value = instance;
