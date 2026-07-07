@@ -419,7 +419,8 @@ const stats = computed(() => {
   justify-content: center;
   z-index: 2;
   margin-top: 6px;
-  transition: all 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  /* 精确过渡：排除 opacity（WAAPI 控制），保留 hover 需要的 transform + box-shadow */
+  transition: transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .node-inner {
@@ -443,7 +444,8 @@ const stats = computed(() => {
   border-radius: 16px;
   background: var(--bg-glass);
   border: 1px solid var(--border-glass);
-  transition: all 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  /* 精确过渡：排除 opacity（引力聚焦 WAAPI 控制），保留 hover 需要的属性 */
+  transition: background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .commit-item:hover .glass-card {
