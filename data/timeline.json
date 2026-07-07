@@ -1,5 +1,13 @@
 [
   {
+    "id": "91",
+    "date": "2026-07-07",
+    "title": "v4.20.0 - 离散轨道引擎：Lenis 全屏阻尼劫持 + 飞行标题三轨解耦",
+    "description": "根本性架构升级：从 Lenis 平滑滚动 + JS 吸附转变为离散轨道引擎 + Lenis 物理执行器。(1) 离散轨道引擎：@wheel.prevent 彻底封死原生连续滚动，handleDiscreteWheel 累计 deltaY 超过 40px 阈值触发 executeTrackSwitch，Lenis.scrollTo() 以 easeOutQuart 1.0s 执行精准轨道跳跃，动画期间 isTransitioning 锁死输入防止快速连击，移动端 @touchmove.prevent 劫持触摸同样 40px 阈值触发，果冻回弹集成到 executeTrackSwitch(nextTrack>4 分支)。(2) 飞行标题三轨解耦：容器轨道只负责 translateY+opacity，文本轨道独立 scale+letterSpacing，毛玻璃底座轨道独立 width/height/borderRadius/transform/opacity，新增 flyingTextEl ref 解决嵌套缩放微缩 Bug，.flying-hero-wrapper 解耦初始入场动画(hero-fade-in 1.2s)与滚动驱动。(3) 清理：删除旧 JS 吸附逻辑(snapTimer+isProgrammaticScroll+lenis.on('scroll') 回调)和旧果冻回弹 watcher，保留滚动方向追踪供 FloatingNavPod 使用。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "90",
     "date": "2026-07-07",
     "title": "v4.19.0 - 编年史四大升维：引力聚焦 + 连续线生长 + 首屏交错 + View Transitions",
