@@ -19,7 +19,7 @@ import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
-import { animate, scroll, stagger, spring } from 'motion';
+import { animate, stagger, spring } from 'motion';
 import Lenis from 'lenis';
 
 const router = useRouter();
@@ -82,51 +82,68 @@ function handleBentoSpotlight(e: MouseEvent) {
   el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
 }
 
-// 终极优化：motion scroll() GPU 驱动飞行标题 — 三轨独立解耦
+// 飞行标题：直接用 scrollTop 控制（绕开 motion scroll() 与 Lenis 的兼容问题）
 let flyingTitleCleanup: (() => void) | undefined;
 let flyingTextCleanup: (() => void) | undefined;
 let flyingBgCleanup: (() => void) | undefined;
 
 function setupFlyingScroll() {
-  // 清理上一次绑定（slug 切换 / config 异步加载时重新建立）
   flyingTitleCleanup?.(); flyingTextCleanup?.(); flyingBgCleanup?.();
   flyingTitleCleanup = undefined; flyingTextCleanup = undefined; flyingBgCleanup = undefined;
 
   if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
 
-  const endOffset = `${scrollContainer.value.clientHeight}px` as `${number}px`;
-  const easeInOutQuart: [number, number, number, number] = [0.76, 0, 0.24, 1];
+  const containerHeight = scrollContainer.value.clientHeight;
 
-  // A. 容器轨道：只负责向上平移和淡出（不再缩放整体）
-  // 4-keyframe opacity：[开始, 保持可见, 完全透明, 保持透明] — 防止淡出后浏览器仍计算时间线
-  flyingTitleCleanup = scroll(
-    animate(flyingTitleEl.value, {
-      transform: ['translate(-50%, -50%) translateY(0vh)', 'translate(-50%, -50%) translateY(-44vh)'],
-      opacity: [1, 1, 0, 0],
-    }, { ease: easeInOutQuart }),
-    { container: scrollContainer.value, offset: ['0px', endOffset] },
-  );
+  // easeInOutQuart 缓动函数
+  function easeInOutQuart(t: number): number {
+    return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+  }
 
-  // B. 文本轨道：独立缩放和收紧字距，不受背景影响
-  flyingTextCleanup = scroll(
-    animate(flyingTextEl.value, {
-      transform: ['scale(1)', 'scale(0.28)'],
-      letterSpacing: ['0.1em', '0.02em'],
-    }, { ease: easeInOutQuart }),
-    { container: scrollContainer.value, offset: ['0px', endOffset] },
-  );
+  // 飞行标题核心：scrollTop → 进度 → 各元素样式
+  function applyFlyingStyles() {
+    if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
+    const scrollTop = scrollContainer.value.scrollTop;
+    const p = containerHeight > 0 ? Math.min(scrollTop / containerHeight, 1) : 0;
+    const ease = easeInOutQuart(p);
 
-  // C. 毛玻璃底座轨道：独立的形态变换
-  flyingBgCleanup = scroll(
-    animate(flyingBgEl.value, {
-      width: ['500px', '180px'],
-      height: ['80px', '40px'],
-      borderRadius: ['36px', '20px'],
-      transform: ['translate(-50%, -50%) rotate(0deg)', 'translate(-50%, -50%) rotate(-6deg)'],
-      opacity: [0, 1, 0],
-    }, { ease: easeInOutQuart }),
-    { container: scrollContainer.value, offset: ['0px', endOffset] },
-  );
+    // A. 容器：上移 + 淡出
+    const translateY = -ease * 44;
+    const opacity = p < 0.66 ? 1 : Math.max(0, 1 - (p - 0.66) / 0.34);
+    flyingTitleEl.value.style.transform = `translate(-50%, -50%) translateY(${translateY}vh)`;
+    flyingTitleEl.value.style.opacity = String(opacity);
+
+    // B. 文本：缩放 + 收窄字距
+    const scale = 1 - ease * 0.72;
+    const letterSpacing = 0.1 - ease * 0.08;
+    flyingTextEl.value.style.transform = `scale(${scale})`;
+    flyingTextEl.value.style.letterSpacing = `${letterSpacing}em`;
+
+    // C. 毛玻璃底座：尺寸收缩 + 旋转 + 透明度淡入淡出
+    const bgWidth = 500 - ease * 320;
+    const bgHeight = 80 - ease * 40;
+    const bgRadius = 36 - ease * 16;
+    const bgRotate = -ease * 6;
+    let bgOpacity = 0;
+    if (p > 0.1 && p <= 0.4) bgOpacity = (p - 0.1) / 0.3;
+    else if (p > 0.4 && p <= 0.7) bgOpacity = 1;
+    else if (p > 0.7) bgOpacity = Math.max(0, 1 - (p - 0.7) / 0.3);
+    flyingBgEl.value.style.width = `${bgWidth}px`;
+    flyingBgEl.value.style.height = `${bgHeight}px`;
+    flyingBgEl.value.style.borderRadius = `${bgRadius}px`;
+    flyingBgEl.value.style.transform = `translate(-50%, -50%) rotate(${bgRotate}deg)`;
+    flyingBgEl.value.style.opacity = String(bgOpacity);
+  }
+
+  // 监听 scrollContainer 的 scroll 事件（Lenis 的 scrollTo 会触发原生 scroll 事件）
+  scrollContainer.value.addEventListener('scroll', applyFlyingStyles, { passive: true });
+  // 首屏立即应用一次
+  applyFlyingStyles();
+
+  // cleanup：移除事件监听
+  flyingTitleCleanup = () => {
+    scrollContainer.value?.removeEventListener('scroll', applyFlyingStyles);
+  };
 }
 
 // === 核心升维：Lenis 全屏阻尼劫持器 (Discrete Track Engine) ===
