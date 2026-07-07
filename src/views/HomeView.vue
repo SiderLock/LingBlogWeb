@@ -98,10 +98,11 @@ function setupFlyingScroll() {
   const easeInOutQuart: [number, number, number, number] = [0.76, 0, 0.24, 1];
 
   // A. 容器轨道：只负责向上平移和淡出（不再缩放整体）
+  // 4-keyframe opacity：[开始, 保持可见, 完全透明, 保持透明] — 防止淡出后浏览器仍计算时间线
   flyingTitleCleanup = scroll(
     animate(flyingTitleEl.value, {
       transform: ['translate(-50%, -50%) translateY(0vh)', 'translate(-50%, -50%) translateY(-44vh)'],
-      opacity: [1, 1, 0],
+      opacity: [1, 1, 0, 0],
     }, { ease: easeInOutQuart }),
     { container: scrollContainer.value, offset: ['0px', endOffset] },
   );
@@ -132,6 +133,7 @@ function setupFlyingScroll() {
 const isBouncing = ref(false);
 let isTransitioning = false;
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
+let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 
 function easeOutBack(t: number): number {
   const c1 = 1.70158;
@@ -171,12 +173,21 @@ function executeTrackSwitch(direction: number) {
 function handleDiscreteWheel(e: WheelEvent) {
   if (!lenisRef.value || isBouncing.value || isRestoring.value) return;
   if (isTransitioning) return; // 动画期间锁死输入
+
+  const now = performance.now();
+  // 核心优化：强制 800ms 的硬性冷却期，防止触摸板长惯性连续触发
+  if (now - lastWheelTime < 800) {
+    wheelAccumulator = 0; // 清空期间累积的废弃事件
+    return;
+  }
+
   wheelAccumulator += e.deltaY;
 
   // 阈值 40px，突破阈值视为"拨动一次"
   if (Math.abs(wheelAccumulator) > 40) {
     const direction = wheelAccumulator > 0 ? 1 : -1;
     wheelAccumulator = 0;
+    lastWheelTime = now; // 记录时间戳
     executeTrackSwitch(direction);
   }
 }
@@ -189,11 +200,17 @@ function handleTouchStart(e: TouchEvent) {
 }
 function handleTouchMove(e: TouchEvent) {
   if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning) return;
+
+  const now = performance.now();
+  // 同样加入触摸的硬性冷却期
+  if (now - lastWheelTime < 800) return;
+
   const touchY = e.touches[0].clientY;
   const deltaY = touchStartY - touchY;
-  // 滑动超过 40px 触发切轨
+  // 结合滑动距离和时间，判断是否为有效滑动，而不是轻微误触
   if (Math.abs(deltaY) > 40) {
     touchStartY = touchY;
+    lastWheelTime = now;
     executeTrackSwitch(deltaY > 0 ? 1 : -1);
   }
 }
