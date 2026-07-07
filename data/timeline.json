@@ -1,5 +1,13 @@
 [
   {
+    "id": "92",
+    "date": "2026-07-07",
+    "title": "v4.20.1 - 离散轨道引擎三重防抖：触摸板惯性冷却 + 飞行标题性能保护 + 触摸防抖",
+    "description": "针对离散轨道引擎的三重微调优化。(1) 触摸板惯性冷却：新增 lastWheelTime 时间戳，handleDiscreteWheel 强制 800ms 硬性冷却期，期间累积的 wheelAccumulator 全部清空丢弃，彻底斩断 Mac 触摸板长惯性连续触发。(2) 飞行标题性能保护：容器轨道 opacity 从 [1,1,0] 改为 [1,1,0,0] 四关键帧，淡出完成后保持 opacity:0 终点状态，防止浏览器在后续滚动中仍计算元素时间线进度。(3) 触摸防抖：handleTouchMove 复用 lastWheelTime 800ms 冷却期，防止移动端高频 touchmove 事件在动画冷却期间误触发切轨。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
     "id": "91",
     "date": "2026-07-07",
     "title": "v4.20.0 - 离散轨道引擎：Lenis 全屏阻尼劫持 + 飞行标题三轨解耦",
