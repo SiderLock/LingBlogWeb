@@ -8,13 +8,25 @@ interface Props {
 
 const props = defineProps<Props>();
 const emit = defineEmits<{
-  (event: 'open', slug: string): void;
+  (event: 'open', slug: string, coverEl: HTMLElement | null): void;
   (event: 'view-all'): void;
 }>();
 
 const isMobile = ref(false);
 const featured = computed(() => props.posts[0] ?? null);
 const stack = computed(() => props.posts.slice(1, isMobile.value ? 2 : 4));
+
+/** 精选卡片点击：提取封面元素后 emit */
+function handleFeaturedClick(e: MouseEvent) {
+  const article = e.currentTarget as HTMLElement;
+  const cover = article.querySelector('.blog-featured__cover') as HTMLElement | null;
+  emit('open', featured.value!.slug, cover);
+}
+
+/** 堆叠卡片点击：无封面，coverEl 传 null */
+function handleStackClick(slug: string) {
+  emit('open', slug, null);
+}
 
 onMounted(() => {
   isMobile.value = window.matchMedia('(max-width: 768px)').matches;
@@ -26,11 +38,14 @@ onMounted(() => {
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
-      :style="featured.cover ? { backgroundImage: `url(${featured.cover})` } : {}"
       @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
       @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
-      @click="emit('open', featured.slug)"
+      @click="handleFeaturedClick"
     >
+      <div
+        class="blog-featured__cover"
+        :style="featured.cover ? { backgroundImage: `url(${featured.cover})` } : undefined"
+      ></div>
       <div class="blog-featured__overlay"></div>
       <div class="blog-featured__content">
         <span class="blog-featured__badge">LATEST POST</span>
@@ -51,7 +66,7 @@ onMounted(() => {
         class="blog-stack-item spotlight-card"
         @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
         @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
-        @click="emit('open', post.slug)"
+        @click="handleStackClick(post.slug)"
       >
         <h4 class="blog-stack-item__title">{{ post.title }}</h4>
         <p class="blog-stack-item__summary">{{ post.summary }}</p>
@@ -109,11 +124,20 @@ onMounted(() => {
   z-index: 1;
 }
 
-.blog-featured:not([style*="background-image"]) {
+.blog-featured__cover {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+.blog-featured:not(:has(.blog-featured__cover[style])) {
   background: linear-gradient(135deg, rgba(245, 158, 66, 0.15), rgba(206, 147, 216, 0.1));
 }
 
-.blog-featured:not([style*="background-image"]) .blog-featured__overlay {
+.blog-featured:not(:has(.blog-featured__cover[style])) .blog-featured__overlay {
   background: transparent;
 }
 

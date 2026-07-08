@@ -1,0 +1,73 @@
+import { ref, nextTick } from 'vue';
+import type { Router } from 'vue-router';
+
+/**
+ * View Transitions API 组合式函数
+ *
+ * 用于博客封面 -> 详情页头图的跨路由形变动画。
+ * 采用单例命名策略：同一时刻只有一个元素携带 view-transition-name，
+ * 避免重名导致转场被跳过。
+ *
+ * 三层优雅降级：
+ * 1. 浏览器不支持 startViewTransition -> 直接 router.push
+ * 2. 用户偏好减弱动效 -> 直接 router.push
+ * 3. 文档不可见（后台标签页）-> 直接 router.push
+ */
+
+// 固定的过渡名称 —— 单例模式确保不会重名
+const VT_COVER_NAME = 'blog-cover';
+
+// 模块级共享状态 —— 跨组件读写
+const isCoverTransitionActive = ref(false);
+const isVtActive = ref(false);
+
+/** 检测浏览器是否支持 View Transitions API 且用户未禁用动效 */
+function isSupported(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    'startViewTransition' in document &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    !document.hidden
+  );
+}
+
+export function useViewTransition(router: Router) {
+  /**
+   * 启动封面形变转场
+   *
+   * @param slug  文章 slug，用于路由跳转
+   * @param coverEl 卡片封面 DOM 元素（null 时降级为普通跳转）
+   */
+  function startCoverTransition(slug: string, coverEl: HTMLElement | null) {
+    if (!coverEl || !isSupported()) {
+      router.push({ name: 'BlogDetail', params: { slug } });
+      return;
+    }
+
+    // 在源元素上设置过渡名称（浏览器截取旧快照前）
+    coverEl.style.viewTransitionName = VT_COVER_NAME;
+    isCoverTransitionActive.value = true;
+    isVtActive.value = true;
+
+    const transition = document.startViewTransition(async () => {
+      await router.push({ name: 'BlogDetail', params: { slug } });
+      await nextTick();
+    });
+
+    transition.finished
+      .then(() => {
+        // 源元素已随旧组件销毁，只需复位共享状态
+        isCoverTransitionActive.value = false;
+        isVtActive.value = false;
+      })
+      .catch(() => {
+        // 转场被跳过或出错，确保状态复位
+        isCoverTransitionActive.value = false;
+        isVtActive.value = false;
+      });
+  }
+
+  return { startCoverTransition, isCoverTransitionActive, isVtActive };
+}
+
+export { isCoverTransitionActive, isVtActive };

@@ -311,6 +311,32 @@ h3,
   z-index: 100;
 }
 
+/* ============ 博客封面 View Transition ============ */
+/* 卡片封面 -> 详情页头图的跨路由形变动画 */
+::view-transition-group(blog-cover) {
+  animation-duration: 0.4s;
+  animation-timing-function: var(--ease-out-expo);
+}
+
+/* 只保留 morph 效果，隐藏旧快照避免交叉淡入淡出 */
+::view-transition-old(blog-cover) {
+  display: none;
+}
+
+::view-transition-new(blog-cover) {
+  object-fit: cover;
+  object-position: center;
+}
+
+/* 无障碍：减弱动效偏好时禁用 VT 动画 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(blog-cover),
+  ::view-transition-old(blog-cover),
+  ::view-transition-new(blog-cover) {
+    animation: none !important;
+  }
+}
+
 /* ============ 专注模式：极光/毛玻璃/自定义光标 全局降级 ============ */
 [data-focus-mode="true"] .aurora-bg {
   display: none !important;

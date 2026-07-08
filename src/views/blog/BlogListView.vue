@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAppStore } from '../../stores/app';
+import { useViewTransition } from '@/composables/useViewTransition';
 import Fuse from 'fuse.js';
 import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
@@ -11,6 +12,7 @@ import { Calendar, Clock, SearchX } from 'lucide-vue-next';
 
 const router = useRouter();
 const store = useAppStore();
+const { startCoverTransition } = useViewTransition(router);
 
 const searchText = ref('');
 const debouncedSearch = ref('');
@@ -72,8 +74,15 @@ const filteredPosts = computed(() => {
   return posts;
 });
 
-function openPost(slug: string) {
-  router.push({ name: 'BlogDetail', params: { slug } });
+function openPost(slug: string, event?: MouseEvent | KeyboardEvent) {
+  if (event?.currentTarget) {
+    const card = event.currentTarget as HTMLElement;
+    const cover = card.querySelector('.blog-card__cover') as HTMLElement | null;
+    startCoverTransition(slug, cover);
+  } else {
+    // 无事件场景，降级为普通跳转
+    router.push({ name: 'BlogDetail', params: { slug } });
+  }
 }
 
 function toggleTag(tag: string) {
@@ -222,8 +231,8 @@ watch(filteredPosts, () => {
             role="article"
             :aria-label="post.title"
             :style="{ '--reveal-delay': `${Math.min(index * 50, 300)}ms` }"
-            @click="openPost(post.slug)"
-            @keydown.enter="openPost(post.slug)"
+            @click="openPost(post.slug, $event)"
+            @keydown.enter="openPost(post.slug, $event)"
             @mousemove="updateSpotlight"
           >
             <div

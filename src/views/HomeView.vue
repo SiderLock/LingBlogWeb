@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
+import { useViewTransition } from '@/composables/useViewTransition';
 import Skeleton from 'primevue/skeleton';
 import { useAppStore } from '../stores/app';
 import HeroSection from '../components/home/HeroSection.vue';
@@ -25,6 +26,7 @@ import Lenis from 'lenis';
 
 const router = useRouter();
 const store = useAppStore();
+const { startCoverTransition } = useViewTransition(router);
 
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
 const SPLASH_COOLDOWN_MS = 60 * 60 * 1000;
@@ -284,7 +286,9 @@ const kineticScrollHeight = computed(() => {
   return scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
 });
 
-function handleOpenPost(slug: string) { router.push({ name: 'BlogDetail', params: { slug } }); }
+function handleOpenPost(slug: string, coverEl: HTMLElement | null) {
+  startCoverTransition(slug, coverEl);
+}
 function handleComplete() { showSplash.value = false; markSplashSeen(); }
 
 // View Transitions API 导航

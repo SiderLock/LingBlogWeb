@@ -4,6 +4,7 @@ import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
+import { isVtActive } from './composables/useViewTransition';
 </script>
 
 <template>
@@ -11,8 +12,8 @@ import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
   <MobileWarningDialog />
   <RouterView v-slot="{ Component, route: r }">
     <Transition
-      :name="typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade'"
-      mode="out-in"
+      :name="isVtActive ? 'none' : (typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade')"
+      :mode="isVtActive ? undefined : 'out-in'"
     >
       <component :is="Component" :key="r.path" />
     </Transition>

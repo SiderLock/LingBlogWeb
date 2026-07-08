@@ -18,6 +18,7 @@ import xml from 'highlight.js/lib/languages/xml';
 import 'highlight.js/styles/atom-one-dark.css';
 import { Calendar, Clock, FileText, ArrowLeft, ArrowRight } from 'lucide-vue-next';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
+import { isCoverTransitionActive } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
 import PageDecorations from '../../components/common/PageDecorations.vue';
@@ -500,7 +501,10 @@ watch(() => themeStore.isDark, () => {
             <div
               v-if="post.cover"
               class="blog-hero__bg"
-              :style="{ backgroundImage: `url(${post.cover})` }"
+              :style="{
+                backgroundImage: `url(${post.cover})`,
+                viewTransitionName: isCoverTransitionActive ? 'blog-cover' : undefined,
+              }"
             ></div>
             <div class="blog-hero__overlay"></div>
             <div class="blog-hero__content">
