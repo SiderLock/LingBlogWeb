@@ -1,5 +1,13 @@
 [
   {
+    "id": "104",
+    "date": "2026-07-08",
+    "title": "v4.27.0 - 博客阅读流滚动驱动微动效（CSS animation-timeline + TOC 弹簧指示器）",
+    "description": "完全移除博客详情页 JS 滚动揭示动画（motion inView），改用现代 CSS animation-timeline: view() 实现纯 CSS 滚动驱动动效，零 JS 滚动监听开销。三层动效体系：(1) 非段落元素（h2/h3/h4/blockquote/pre/img/.mermaid/.math-block）使用 @keyframes scroll-reveal 入场动画，animation-range: cover 0% cover 35%，opacity + transform 合成器线程友好；(2) 段落 <p> 使用 @keyframes paragraph-spotlight 聚光灯效果，animation-range: cover 0% cover 100% 全程跟随，入场时 opacity 0 + blur(2px)，视口中央 15%-70% 区域满对比度无模糊，退出时 opacity 0.5 + blur(1px) 边缘弱化，引导视觉焦点；(3) 桌面端 TOC 侧边栏新增弹簧物理指示器 .toc-indicator，使用 motion spring（stiffness 250, damping 22）驱动 translateY + height 动画，替代原有 .toc-link--active border-left 硬切换。渐进增强：@supports (animation-timeline: view()) + @media (prefers-reduced-motion: no-preference) 双重守卫，不支持浏览器（Firefox）直接显示静态内容，prefers-reduced-motion 用户无动画。Lenis smoothWheel 原生滚动模式与 view() 完全兼容。移除 setupScrollReveal 函数及 scrollRevealCleanup 变量，inView 从 motion 导入移除，新增 spring 导入用于 TOC 指示器。窗口 resize 事件监听器确保指示器位置响应式更新。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "103",
     "date": "2026-07-08",
     "title": "v4.26.0 - View Transitions API 博客封面跨路由形变动画",

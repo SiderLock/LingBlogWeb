@@ -30,7 +30,7 @@ import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
-import { animate, inView, scroll } from 'motion';
+import { animate, scroll, spring } from 'motion';
 import Lenis from 'lenis';
 
 // 注册 highlight.js 语言
@@ -64,9 +64,11 @@ const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 
 // IntersectionObserver 引用
 let activeSectionObserver: IntersectionObserver | undefined;
-let scrollRevealCleanup: (() => void) | undefined;
 let parallaxCleanup: (() => void) | undefined;
 let progressCleanup: (() => void) | undefined;
+
+// TOC 弹簧指示器
+const tocIndicatorRef = ref<HTMLElement | null>(null);
 
 // RoughNotation 手绘标注（IntersectionObserver 驱动）
 const articleRef = ref<HTMLElement | null>(null);
@@ -294,41 +296,21 @@ function setupActiveSectionTracking() {
 }
 
 /**
- * 设置滚动揭示动画 — 内容元素进入视口时淡入上移
+ * 更新 TOC 弹簧指示器位置 - 基于当前活跃章节
  */
-function setupScrollReveal() {
-  // 清理上一次的 inView 监听
-  scrollRevealCleanup?.();
-  scrollRevealCleanup = undefined;
-
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReducedMotion) return;
-
-  const article = document.querySelector<HTMLElement>('.article-content');
-  if (!article) return;
-
-  const elements = article.querySelectorAll<HTMLElement>(
-    'h2, h3, h4, p, blockquote, pre, img, .mermaid, .math-block',
+function updateTocIndicator() {
+  const indicator = tocIndicatorRef.value;
+  if (!indicator) return;
+  const nav = indicator.parentElement;
+  if (!nav) return;
+  const activeLink = nav.querySelector<HTMLElement>(
+    `a[href="#${activeSectionId.value}"]`,
   );
-
-  // 设置初始隐藏状态（无 CSS transition，由 WAAPI 接管动画）
-  elements.forEach((el) => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(16px)';
-  });
-
-  // 引擎升级：用 motion inView 替代手写 IntersectionObserver
-  // 动画直接编译为 WAAPI，移交给 GPU 合成线程执行
-  scrollRevealCleanup = inView(
-    elements,
-    (element) => {
-      animate(
-        element,
-        { opacity: [0, 1], y: [16, 0] },
-        { duration: 0.6, ease: [0.16, 1, 0.3, 1] } // ease-out-expo 贝塞尔曲线
-      );
-    },
-    { margin: '0px 0px -10% 0px' },
+  if (!activeLink) return;
+  animate(
+    indicator,
+    { y: activeLink.offsetTop, height: activeLink.offsetHeight, opacity: 1 },
+    { type: spring, stiffness: 250, damping: 22 },
   );
 }
 
@@ -399,8 +381,8 @@ function prepareArticleContent() {
   // 活跃章节追踪
   setupActiveSectionTracking();
 
-  // 滚动揭示动画
-  setupScrollReveal();
+  // TOC 指示器初始定位
+  nextTick(updateTocIndicator);
 
   // 内容进入 DOM 后渲染 mermaid 图表
   renderMermaidDiagrams();
@@ -416,6 +398,10 @@ function openPost(targetSlug: string) {
 
 function goBack() {
   router.push({ name: 'BlogList' });
+}
+
+function handleResize() {
+  updateTocIndicator();
 }
 
 onMounted(() => {
@@ -435,15 +421,17 @@ onMounted(() => {
     lenisRafId = requestAnimationFrame(lenisRaf);
   }
   lenisRafId = requestAnimationFrame(lenisRaf);
+  // TOC 指示器：窗口尺寸变化时重新计算位置
+  window.addEventListener('resize', handleResize);
 });
 
 onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
-  scrollRevealCleanup?.();
   parallaxCleanup?.();
   progressCleanup?.();
   cleanupRoughNotation();
+  window.removeEventListener('resize', handleResize);
   if (lenisRafId !== null) cancelAnimationFrame(lenisRafId);
   lenisInstance?.destroy();
   lenisInstance = null;
@@ -460,6 +448,11 @@ watch(() => themeStore.isDark, () => {
     renderMermaidDiagrams();
   });
 });
+
+// TOC 弹簧指示器：活跃章节变化时滑动到新位置
+watch(activeSectionId, () => {
+  nextTick(updateTocIndicator);
+});
 </script>
 
 <template>
@@ -473,6 +466,7 @@ watch(() => themeStore.isDark, () => {
       <aside class="blog-detail__sidebar">
         <nav v-if="tocItems.length" class="blog-detail__toc-sidebar" aria-label="文章目录">
           <strong class="blog-detail__toc-title">目录</strong>
+          <div class="toc-indicator" ref="tocIndicatorRef"></div>
           <a
             v-for="item in tocItems"
             :key="item.id"
@@ -650,6 +644,7 @@ watch(() => themeStore.isDark, () => {
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   max-height: calc(100vh - 140px);
   overflow-y: auto;
+  position: relative;
 }
 
 .blog-detail__toc-title {
@@ -676,9 +671,22 @@ watch(() => themeStore.isDark, () => {
   transform: translateX(2px);
 }
 
+/* 弹簧指示器：由 motion spring 驱动滑动 */
+.toc-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 0;
+  opacity: 0;
+  background: var(--accent);
+  border-radius: 0 1px 1px 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .toc-link--active {
   color: var(--accent);
-  border-left-color: var(--accent);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -1008,6 +1016,70 @@ watch(() => themeStore.isDark, () => {
 
 .blog-detail__body :deep(li::marker) {
   color: var(--color-primary);
+}
+
+/* ============ Scroll-Driven Reading Animations ============ */
+/* 渐进增强：不支持 animation-timeline 的浏览器直接显示静态内容 */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* 非段落元素：入场动画（opacity + transform，合成器线程友好） */
+    .blog-detail__body :deep(h2),
+    .blog-detail__body :deep(h3),
+    .blog-detail__body :deep(h4),
+    .blog-detail__body :deep(blockquote),
+    .blog-detail__body :deep(pre),
+    .blog-detail__body :deep(img),
+    .blog-detail__body :deep(.mermaid),
+    .blog-detail__body :deep(.math-block) {
+      animation: scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 35%;
+    }
+
+    /* 段落：聚光灯效果（入场 + 渐进对比度 + 边缘模糊） */
+    .blog-detail__body :deep(p) {
+      animation: paragraph-spotlight linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+
+@keyframes scroll-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paragraph-spotlight {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(2px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+  30% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  70% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0.5;
+    filter: blur(1px);
+  }
 }
 
 /* ============ Code Blocks (Terminal Style) ============ */
