@@ -1,5 +1,13 @@
 [
   {
+    "id": "103",
+    "date": "2026-07-08",
+    "title": "v4.26.0 - View Transitions API 博客封面跨路由形变动画",
+    "description": "引入 View Transitions API 实现博客卡片封面 -> 详情页头图的空间连贯形变，消除传统 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：模块级共享状态（isCoverTransitionActive / isVtActive），单例命名策略确保同一时刻只有一个元素携带 view-transition-name。startCoverTransition 在点击时命令式设置 view-transition-name 于卡片封面元素，document.startViewTransition 回调内 await router.push + nextTick 确保 Vue DOM 刷新后浏览器截取新快照。三层优雅降级：浏览器不支持 startViewTransition / prefers-reduced-motion / document.hidden 均回退为普通 router.push。App.vue 路由级 <Transition mode=\"out-in\"> 在 VT 激活时自动抑制（name 置 'none'、mode 置 undefined），避免 out-in 延迟新组件挂载与 VT 冲突。BlogPreviewPanel 封面从 article 元素提取为独立 div.blog-featured__cover（absolute 定位），支持精准 VT 定位。BlogListView / HomeView / BlogDetailView 三端接线：卡片点击提取 cover 元素传入 composable，详情页 hero bg 通过 isCoverTransitionActive 响应式绑定 view-transition-name。CSS 方面：::view-transition-old(blog-cover) display:none 隐藏旧快照实现纯 morph 效果，::view-transition-new object-fit:cover 防止形变失真，prefers-reduced-motion 媒体查询禁用所有 VT 动画。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "102",
     "date": "2026-07-08",
     "title": "v4.25.0 - 博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
