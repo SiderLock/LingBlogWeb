@@ -1,5 +1,13 @@
 [
   {
+    "id": "101",
+    "date": "2026-07-08",
+    "title": "v4.24.0 - iOS 液态玻璃原生升维：SVG 折射 + 液态 Tokens + 渐变边框",
+    "description": "窃取 React 顶级生态的光学滤镜原理，注入 Vue 3 原生架构。阶段一：App.vue 植入隐形 SVG filter（feTurbulence fractalNoise + feDisplacementMap scale=5），全局可引用 url(#liquid-refraction) 实现折射变形。阶段二：design-tokens.css 新增 --liquid-bg/filter/shadow/border 四组变量，--liquid-filter 组合 blur(24px)+saturate(180%)+url(#liquid-refraction)，--liquid-shadow 四级景深（顶部液膜高光+底部内反射+漫反射+闭塞阴影），暗色模式覆写。阶段三：SiteTopBar .glass-pill-nav 和 HomeView .bento-card/.modern-wrapper 升级为液态质感，background-clip:padding-box,border-box 实现渐变透明边框，hover 增强 translateY+scale+深度阴影。阶段四：移动端 @media(max-width:768px) 彻底关闭 SVG 折射+高斯模糊，退化为实色卡片。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "100",
     "date": "2026-07-08",
     "title": "v4.23.1 - 代码精炼：移动端静默 + 滚动防抖 + A11y + 响应式微优化",
