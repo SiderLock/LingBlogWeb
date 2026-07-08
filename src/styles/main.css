@@ -88,6 +88,11 @@ select {
 }
 
 /* ============ 滚动条样式 ============ */
+/* 首页隐藏 body 滚动条（.home-layout 已有 overflow:hidden，但 100vw 可能触发外层溢出） */
+html:has(.home-layout) {
+  overflow: hidden;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
