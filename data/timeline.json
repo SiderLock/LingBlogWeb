@@ -1,5 +1,13 @@
 [
   {
+    "id": "98",
+    "date": "2026-07-08",
+    "title": "v4.22.0 - 滚动状态机解耦 + 移除 content-visibility 卡顿源",
+    "description": "维度三（滚动状态机解耦）：@vueuse/core 的 useScroll 每帧触发 Vue 响应式更新，在复杂 DOM 树中开销沉重。优化：useVinylScroll 移除 useScroll，改用 ref(0) + onScrollUpdate 回调；useLenis 新增 onRaf 参数，在 rAF 循环中调用 onScrollUpdate(instance.scroll) 统一收拢滚动数据源；currentTrackIndex 仅在跨越轨道时触发响应式（替代每帧 watch(y)）；删除死代码 scrollProgress（导出但无消费者）；优化方向追踪 watch，仅在值变化时赋值 ref。维度四（移除 content-visibility）：.snap-section 的 content-visibility:auto 在仅 5 轨道的翻页网站中成为卡顿制造机——JIT 渲染发生在 lenis.scrollTo 动画期间导致必然掉帧。优化：删除 .snap-section 和 .dummy-loop-section 的 content-visibility + contain-intrinsic-size，保留 .blog-card 和 .blog-detail__article（列表/长文场景仍适用）。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "97",
     "date": "2026-07-08",
     "title": "v4.21.0 - 首页性能优化：消除 Reflow 刺客 + 降低 GPU Overdraw",
