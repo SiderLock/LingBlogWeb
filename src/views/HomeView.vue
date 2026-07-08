@@ -113,36 +113,42 @@ function setupFlyingScroll() {
     flyingTitleEl.value.style.transform = `translate(-50%, -50%) translateY(${translateY}vh)`;
     flyingTitleEl.value.style.opacity = String(opacity);
 
-    // B. 文本：缩放 + 收窄字距
+    // B. 文本：仅缩放（letterSpacing 由 CSS 固定 0.1em，不再逐帧修改避免 Reflow）
     const scale = 1 - ease * 0.72;
-    const letterSpacing = 0.1 - ease * 0.08;
     flyingTextEl.value.style.transform = `scale(${scale})`;
-    flyingTextEl.value.style.letterSpacing = `${letterSpacing}em`;
 
-    // C. 毛玻璃底座：尺寸收缩 + 旋转 + 透明度淡入淡出
-    const bgWidth = 500 - ease * 320;
-    const bgHeight = 80 - ease * 40;
-    const bgRadius = 36 - ease * 16;
+    // C. 毛玻璃底座：transform scale 代替 width/height 修改（避免 Reflow）
+    // 初始尺寸 width: 500px / height: 80px 写死在 CSS 中，scale 等比缩小
+    const scaleX = (500 - ease * 320) / 500;
+    const scaleY = (80 - ease * 40) / 80;
     const bgRotate = -ease * 6;
     let bgOpacity = 0;
     if (p > 0.1 && p <= 0.4) bgOpacity = (p - 0.1) / 0.3;
     else if (p > 0.4 && p <= 0.7) bgOpacity = 1;
     else if (p > 0.7) bgOpacity = Math.max(0, 1 - (p - 0.7) / 0.3);
-    flyingBgEl.value.style.width = `${bgWidth}px`;
-    flyingBgEl.value.style.height = `${bgHeight}px`;
-    flyingBgEl.value.style.borderRadius = `${bgRadius}px`;
-    flyingBgEl.value.style.transform = `translate(-50%, -50%) rotate(${bgRotate}deg)`;
+    flyingBgEl.value.style.transform = `translate(-50%, -50%) rotate(${bgRotate}deg) scale(${scaleX}, ${scaleY})`;
     flyingBgEl.value.style.opacity = String(bgOpacity);
   }
 
+  // rAF 节流：避免 scroll 事件高频触发导致的主线程阻塞（匹配 ScrollProgress/ReadingToolbar 约定）
+  let flyingScrollRafId: number | undefined;
+  function throttledApplyFlyingStyles() {
+    if (flyingScrollRafId !== undefined) return;
+    flyingScrollRafId = requestAnimationFrame(() => {
+      flyingScrollRafId = undefined;
+      applyFlyingStyles();
+    });
+  }
+
   // 监听 scrollContainer 的 scroll 事件（Lenis 的 scrollTo 会触发原生 scroll 事件）
-  scrollContainer.value.addEventListener('scroll', applyFlyingStyles, { passive: true });
+  scrollContainer.value.addEventListener('scroll', throttledApplyFlyingStyles, { passive: true });
   // 首屏立即应用一次
   applyFlyingStyles();
 
-  // cleanup：移除事件监听
+  // cleanup：取消待执行的 rAF + 移除事件监听
   flyingTitleCleanup = () => {
-    scrollContainer.value?.removeEventListener('scroll', applyFlyingStyles);
+    if (flyingScrollRafId !== undefined) cancelAnimationFrame(flyingScrollRafId);
+    scrollContainer.value?.removeEventListener('scroll', throttledApplyFlyingStyles);
   };
 }
 
@@ -512,30 +518,31 @@ watch(heroTitle, () => {
   inset: -10%;
   z-index: 0;
   pointer-events: none;
+  filter: blur(20px);
+  will-change: filter;
+  contain: layout style paint;
 }
 .aurora-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(30px);
-  will-change: transform;
 }
 .aurora-orb--1 {
-  top: 10%; left: 15%; width: 50vw; height: 50vw;
+  top: 10%; left: 15%; width: 40vw; height: 40vw;
   background: radial-gradient(circle, var(--aurora-1), transparent 85%);
   animation: aurora-flow-1 25s ease-in-out infinite alternate;
 }
 .aurora-orb--2 {
-  top: 40%; right: 5%; width: 60vw; height: 60vw;
+  top: 40%; right: 5%; width: 45vw; height: 45vw;
   background: radial-gradient(circle, var(--aurora-2), transparent 85%);
   animation: aurora-flow-2 30s ease-in-out infinite alternate-reverse;
 }
 .aurora-orb--3 {
-  bottom: -5%; left: 35%; width: 40vw; height: 40vw;
+  bottom: -5%; left: 35%; width: 35vw; height: 35vw;
   background: radial-gradient(circle, var(--aurora-3), transparent 85%);
   animation: aurora-flow-3 20s ease-in-out infinite alternate;
 }
 .aurora-orb--4 {
-  top: 15%; right: 40%; width: 45vw; height: 45vw;
+  top: 15%; right: 40%; width: 38vw; height: 38vw;
   background: radial-gradient(circle, var(--aurora-4), transparent 85%);
   animation: aurora-flow-4 28s ease-in-out infinite alternate-reverse;
 }
@@ -575,6 +582,7 @@ watch(heroTitle, () => {
   pointer-events: none;
   opacity: 0.04;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px;
 }
 
 /* ===== 飞行标题 ===== */
@@ -597,7 +605,7 @@ watch(heroTitle, () => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  will-change: transform, opacity, letter-spacing;
+  will-change: transform, opacity;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -608,6 +616,9 @@ watch(heroTitle, () => {
   position: absolute;
   top: 50%;
   left: 50%;
+  width: 500px;
+  height: 80px;
+  border-radius: 36px;
   transform: translate(-50%, -50%);
   background: var(--bg-glass);
   backdrop-filter: blur(24px);
@@ -615,7 +626,7 @@ watch(heroTitle, () => {
   border: 1px solid var(--border-glass);
   box-shadow: var(--shadow-glass);
   pointer-events: none;
-  will-change: transform, opacity, width, height, border-radius;
+  will-change: transform, opacity;
 }
 
 .hero-text {
@@ -625,7 +636,6 @@ watch(heroTitle, () => {
   margin: 0;
   letter-spacing: 0.1em;
   text-shadow: 0 10px 30px var(--border-glass);
-  transition: letter-spacing 0.1s linear;
   position: relative;
   z-index: 1;
 }
@@ -846,8 +856,8 @@ watch(heroTitle, () => {
 
 /* 移动端响应式 */
 @media (max-width: 768px) {
-  /* 极光背景降级：减少模糊半径、隐藏 3/4 号球 */
-  .aurora-orb { filter: blur(40px); }
+  /* 极光背景降级：降低模糊半径、隐藏 3/4 号球 */
+  .aurora-bg { filter: blur(15px); }
   .aurora-orb--3, .aurora-orb--4 { display: none; }
 
   /* 滚动容器全宽 */
