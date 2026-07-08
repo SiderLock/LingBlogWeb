@@ -267,7 +267,7 @@
     rgba(15, 20, 30, 0.3) 100%
   );
   /* 2. 终极折射滤镜：组合高斯模糊、高饱和与 SVG 扭曲（不支持 url() 的浏览器自动忽略折射） */
-  --liquid-filter: blur(24px) saturate(180%) url(#liquid-refraction);
+  --liquid-filter: blur(30px) saturate(180%) url(#liquid-refraction);
   /* 3. 多级景深阴影：内发光 + 外阴影 */
   --liquid-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.4),
