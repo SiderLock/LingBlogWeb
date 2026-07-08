@@ -20,6 +20,17 @@ import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 
   <Toast position="top-right" />
   <ConfirmDialog />
+
+  <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
+  <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
+    <filter id="liquid-refraction" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.9" />
+      </feComponentTransfer>
+    </filter>
+  </svg>
 </template>
 
 <style>

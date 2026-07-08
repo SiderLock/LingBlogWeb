@@ -202,21 +202,23 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   max-width: 1200px;
   width: 100%;
 
-  /* 极致毛玻璃质感 */
-  background: var(--bg-glass);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  /* 液态玻璃质感 */
+  backdrop-filter: var(--liquid-filter);
+  -webkit-backdrop-filter: var(--liquid-filter);
 
-  /* 1px 物理反光边框与圆角 */
-  border: 1px solid var(--border-glass);
+  /* 核心魔法：利用背景裁剪实现液态渐变边框 */
+  border: 1px solid transparent;
+  background-image: var(--liquid-bg), var(--liquid-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   border-radius: 100px;
-  box-shadow: var(--shadow-glass), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+  box-shadow: var(--liquid-shadow), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
 
   /* 果冻过渡曲线 */
   transition: all 0.5s var(--ease-jelly);
 }
 
-/* 滚动后：全宽吸附 bar */
+/* 滚动后：全宽吸附 bar（水滴脱落感 - 阴影下沉体现脱离） */
 .glass-pill-nav.is-scrolled {
   padding: 8px 24px;
   max-width: 100%;
@@ -226,7 +228,9 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   border-top: none;
   border-bottom: 1px solid var(--border-glass);
   background: var(--bg-glass-strong, rgba(255, 255, 255, 0.85));
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.5),
+    0 12px 40px rgba(0, 0, 0, 0.12);
 }
 
 /* 返回按钮 */
@@ -619,6 +623,18 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   .mobile-nav-item--active {
     color: #ffc44d;
     background: rgba(255, 196, 77, 0.1);
+  }
+}
+
+/* 移动端液态玻璃降级：关闭 SVG 折射 + 实色替代 */
+@media (max-width: 768px) {
+  .glass-pill-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-image: none;
+    background: var(--bg-glass-strong);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
 }
 </style>

@@ -688,14 +688,16 @@ watch(heroTitle, () => {
 .modern-wrapper {
   width: 80%;
   max-width: 900px;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
+  border: 1px solid transparent;
   border-radius: 24px;
   padding: 2.5rem;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: var(--liquid-filter);
+  -webkit-backdrop-filter: var(--liquid-filter);
+  box-shadow: var(--liquid-shadow);
+  background-image: var(--liquid-bg), var(--liquid-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
-  box-shadow: var(--shadow-glass);
 }
 
 /* ===== 编年史 Bento Matrix ===== */
@@ -736,20 +738,25 @@ watch(heroTitle, () => {
 
 /* 基础卡片样式 */
 .bento-card {
-  background: var(--bg-glass);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--border-glass);
+  backdrop-filter: var(--liquid-filter);
+  -webkit-backdrop-filter: var(--liquid-filter);
+  box-shadow: var(--liquid-shadow);
+  border: 1px solid transparent;
+  background-image: var(--liquid-bg), var(--liquid-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   border-radius: 24px;
   padding: 24px;
-  box-shadow: var(--shadow-glass);
   transition: all 0.4s var(--ease-jelly);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bento-card:hover {
-    border-color: var(--border-glass-hover);
-    box-shadow: var(--shadow-glass);
+    /* 玻璃远离表面，折射率改变 */
+    transform: translateY(-4px) scale(1.01);
+    box-shadow:
+      inset 0 2px 4px rgba(255, 255, 255, 0.5),
+      0 24px 60px rgba(0, 0, 0, 0.6);
   }
   /* 同级卡片互斥降噪：hover 一张时暗化其余 */
   .bento-matrix:has(.bento-card:hover) .bento-card:not(:hover) {
@@ -785,6 +792,7 @@ watch(heroTitle, () => {
   justify-content: space-between;
   align-items: flex-end;
   background: linear-gradient(135deg, var(--bg-glass), rgba(245, 158, 66, 0.08));
+  border: 1px solid rgba(245, 158, 66, 0.15);
   position: relative;
   overflow: hidden;
   view-transition-name: timeline-space-expansion;
@@ -898,7 +906,7 @@ watch(heroTitle, () => {
     align-items: center;
   }
 
-  /* 玻璃卡片容器：全宽 + 紧凑内边距 */
+  /* 玻璃卡片容器：全宽 + 紧凑内边距 + 液态降级 */
   .modern-wrapper {
     width: 100%;
     max-width: none;
@@ -906,16 +914,20 @@ watch(heroTitle, () => {
     border-radius: 20px;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    background-image: none;
     background: var(--bg-glass-strong);
-    border-color: var(--border-glass);
-    box-shadow: var(--shadow-glass);
+    border: 1px solid var(--border-glass);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
 
-  /* 移动端关闭 bento-card 毛玻璃，避免 GPU 合成卡顿 */
+  /* 移动端关闭 bento-card 液态滤镜，避免 SVG 折射 GPU 压力 */
   .bento-card {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    background-image: none;
     background: var(--bg-glass-strong);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
 
   /* 编年史 Bento Matrix：单列堆叠，紧凑间距 */
