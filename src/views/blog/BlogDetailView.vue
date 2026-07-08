@@ -28,7 +28,9 @@ import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
+import { useRoughNotation } from '../../composables/useRoughNotation';
 import { animate, inView, scroll } from 'motion';
+import Lenis from 'lenis';
 
 // 注册 highlight.js 语言
 hljs.registerLanguage('javascript', javascript);
@@ -64,6 +66,14 @@ let activeSectionObserver: IntersectionObserver | undefined;
 let scrollRevealCleanup: (() => void) | undefined;
 let parallaxCleanup: (() => void) | undefined;
 let progressCleanup: (() => void) | undefined;
+
+// RoughNotation 手绘标注（IntersectionObserver 驱动）
+const articleRef = ref<HTMLElement | null>(null);
+const { setup: setupRoughNotation, cleanup: cleanupRoughNotation } = useRoughNotation(articleRef);
+
+// Lenis 平滑滚动（博客页 window 级别）
+let lenisInstance: Lenis | null = null;
+let lenisRafId: number | null = null;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -144,7 +154,7 @@ const renderedContent = computed(() => {
   // 依赖 katexLoaded：katex 插件加载完成后重新渲染数学公式
   katexLoaded.value;
   return DOMPurify.sanitize(markdown.render(post.value.content), {
-    ADD_ATTR: ['target', 'rel', 'data-code', 'style'],
+    ADD_ATTR: ['target', 'rel', 'data-code', 'style', 'data-rn'],
   });
 });
 
@@ -393,6 +403,10 @@ function prepareArticleContent() {
 
   // 内容进入 DOM 后渲染 mermaid 图表
   renderMermaidDiagrams();
+
+  // 手绘标注：扫描 [data-rn] 元素，进入视口时绘制
+  articleRef.value = article as HTMLElement;
+  setupRoughNotation();
 }
 
 function openPost(targetSlug: string) {
@@ -409,6 +423,17 @@ onMounted(() => {
   progressCleanup = scroll((progress: number) => {
     scrollProgress.value = progress;
   });
+  // Lenis 平滑滚动（博客页 window 级别，lerp 0.08 与首页一致）
+  lenisInstance = new Lenis({
+    lerp: 0.08,
+    wheelMultiplier: 1.2,
+    smoothWheel: true,
+  });
+  function lenisRaf(time: number) {
+    lenisInstance?.raf(time);
+    lenisRafId = requestAnimationFrame(lenisRaf);
+  }
+  lenisRafId = requestAnimationFrame(lenisRaf);
 });
 
 onUnmounted(() => {
@@ -417,6 +442,10 @@ onUnmounted(() => {
   scrollRevealCleanup?.();
   parallaxCleanup?.();
   progressCleanup?.();
+  cleanupRoughNotation();
+  if (lenisRafId !== null) cancelAnimationFrame(lenisRafId);
+  lenisInstance?.destroy();
+  lenisInstance = null;
 });
 
 watch(slug, () => {
@@ -506,7 +535,7 @@ watch(() => themeStore.isDark, () => {
                 <p class="blog-detail__summary">{{ post.summary }}</p>
               </header>
 
-              <article class="blog-detail__body article-content" v-html="renderedContent" v-memo="[renderedContent]"></article>
+              <article ref="articleRef" class="blog-detail__body article-content" v-html="renderedContent" v-memo="[renderedContent]"></article>
 
               <footer class="blog-detail__footer">
                 <!-- Post navigation -->
@@ -1094,6 +1123,13 @@ watch(() => themeStore.isDark, () => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow-x: auto;
+}
+
+/* RoughNotation 手绘标注：移除 <mark> 默认黄色背景，由 SVG 覆盖 */
+.blog-detail__body :deep(mark[data-rn]) {
+  background: transparent;
+  color: inherit;
+  border-radius: 2px;
 }
 
 /* ============ Footer: Post Nav + Related Posts ============ */

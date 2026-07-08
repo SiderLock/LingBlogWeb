@@ -45,6 +45,7 @@
     "nanoid": "^5.0.7",
     "pinia": "^3.0.4",
     "primevue": "^4.4.1",
+    "rough-notation": "^0.5.1",
     "tippy.js": "^6.3.7",
     "tiptap-markdown": "^0.9.0",
     "undici": "^8.5.0",
