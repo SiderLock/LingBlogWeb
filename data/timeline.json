@@ -1,5 +1,13 @@
 [
   {
+    "id": "102",
+    "date": "2026-07-08",
+    "title": "v4.25.0 - 博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
+    "description": "引入 RoughNotation 库实现博客长文的手绘风动态标注。新建 useRoughNotation composable：动态 import 按需加载，IntersectionObserver 驱动标注绘制，元素进入视口后延迟 400ms 触发（等 motion scroll-reveal 淡入完成），rootMargin -15% 比 scroll-reveal 的 -10% 更晚触发确保顺序。支持 7 种标注类型（highlight/underline/box/circle/bracket/strike-through/crossed-off），日照金山色板 + 暗色模式适配，multiline 模式支持多行标注。用法：Markdown 中写 mark data-rn=highlight 包裹文本，DOMPurify 放行 data-rn 属性。同时为博客详情页接入 Lenis window 级别平滑滚动（lerp 0.08 与首页一致），与 motion scroll 和 IntersectionObserver 完全兼容。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "101",
     "date": "2026-07-08",
     "title": "v4.24.0 - iOS 液态玻璃原生升维：SVG 折射 + 液态 Tokens + 渐变边框",
