@@ -1,5 +1,13 @@
 [
   {
+    "id": "100",
+    "date": "2026-07-08",
+    "title": "v4.23.1 - 代码精炼：移动端静默 + 滚动防抖 + A11y + 响应式微优化",
+    "description": "CustomCursor.vue：onMounted 阶段加 matchMedia('(hover: hover) and (pointer: fine)') 判断，触屏设备直接 return 跳过 mousemove/mousedown/mouseup 事件绑定，消除不必要的内存开销。FloatingNavPod.vue：scrollDirection watch 加 50ms 防抖，避免快速往返滚动时颜文字在 falling/rocket 间频繁闪烁；外层容器添加 aria-label=\"快捷导航菜单\"，轨道按钮添加 :aria-label=\"跳转到第N轨：标题\"，提升屏幕阅读器可访问性。useSpotlight.ts：onMouseMove 中 isHovering.value = true 改为 if (!isHovering.value) isHovering.value = true，彻底掐断重复的响应式 Setter 触发。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "id": "99",
     "date": "2026-07-08",
     "title": "v4.23.0 - UI/UX 五方向扩展：首屏聚光 + Steam 胶囊化 + 轨道反馈 + 便当盒暗化 + 专注模式",
