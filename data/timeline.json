@@ -1,5 +1,13 @@
 [
   {
+    "id": "97",
+    "date": "2026-07-08",
+    "title": "v4.21.0 - 首页性能优化：消除 Reflow 刺客 + 降低 GPU Overdraw",
+    "description": "维度一（飞行标题 Reflow 消除）：applyFlyingStyles 逐帧修改 width/height/borderRadius/letterSpacing 触发主线程 Layout Reflow，在 Lenis 60fps 滚动时导致掉帧。优化：transform: scale() 替代 width/height（GPU 合成层加速），CSS 固定初始尺寸 500x80px + border-radius 36px，移除 letterSpacing 逐帧修改（CSS 固定 0.1em），添加 rAF 节流（rafId 模式匹配 ScrollProgress/ReadingToolbar 约定），cleanup 增加 cancelAnimationFrame。维度二（极光背景 GPU Overdraw）：4 个 aurora-orb 各自 filter:blur(30px) 产生 4 个 GPU 模糊层 + 持续动画导致像素填充率过载。优化：blur 提升至 aurora-bg 容器（4 层->1 层），blur 半径 30px->20px，orb 尺寸缩小 ~25%（50/60/40/45vw->40/45/35/38vw），添加 contain:layout style paint，移动端 blur 40px->15px（之前反而更重），noise-overlay 添加显式 background-size。",
+    "type": "refactor",
+    "icon": "zap"
+  },
+  {
     "id": "96",
     "date": "2026-07-07",
     "title": "v4.20.5 - CSS 独立属性隔离：translate/scale 替代 transform 解除 WAAPI 冲突",
