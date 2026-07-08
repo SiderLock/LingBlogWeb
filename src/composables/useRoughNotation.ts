@@ -1,4 +1,5 @@
 import { onUnmounted, type Ref } from 'vue';
+import { annotate } from 'rough-notation';
 
 type AnnotationType = 'underline' | 'box' | 'circle' | 'highlight' | 'strike-through' | 'crossed-off' | 'bracket';
 
@@ -42,14 +43,11 @@ export function useRoughNotation(articleRef: Ref<HTMLElement | null>) {
     return dark ? colors[1] : colors[0];
   }
 
-  async function setup() {
+  function setup() {
     if (!articleRef.value) return;
 
     const markers = articleRef.value.querySelectorAll<HTMLElement>('[data-rn]');
     if (markers.length === 0) return;
-
-    // 动态导入，避免阻塞首屏（仅博客详情页需要时才加载）
-    const { annotate } = await import('rough-notation');
 
     cleanup();
     items = [];
