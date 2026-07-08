@@ -1,30 +1,28 @@
-import { ref, computed, watch, type Ref } from 'vue';
-import { useScroll, useWindowSize } from '@vueuse/core';
+import { ref, watch, type Ref } from 'vue';
+import { useWindowSize } from '@vueuse/core';
 import Lenis from 'lenis';
 import { TRACKS } from '../data/tracks';
 
 export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
   const scrollContainer = ref<HTMLElement | null>(null);
   const currentTrackIndex = ref(0);
+  const scrollTop = ref(0);
   const isRestoring = ref(false);
   let hashTimer: number | undefined;
 
-  const { y } = useScroll(scrollContainer);
   const { height: windowHeight } = useWindowSize();
 
-  // 滚动进度 0~1（整个右栏）
-  const scrollProgress = computed(() => {
-    if (!scrollContainer.value || !windowHeight.value) return 0;
-    const maxScroll = scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
-    if (maxScroll <= 0) return 0;
-    return scrollContainer.value.scrollTop / maxScroll;
-  });
-
-  // 当前轨道（0-4）
-  watch(y, (newY) => {
+  // 由 Lenis rAF 循环每帧调用，统一收拢滚动数据源
+  // scrollTop 仍保持响应式（KineticString 振动强度 + showTopBar 依赖）
+  // currentTrackIndex 仅在跨越轨道时触发响应式更新，避免逐帧 Vue 抖动
+  function onScrollUpdate(scrollY: number) {
+    scrollTop.value = scrollY;
     if (!windowHeight.value) return;
-    currentTrackIndex.value = Math.round(newY / windowHeight.value);
-  });
+    const targetTrack = Math.round(scrollY / windowHeight.value);
+    if (currentTrackIndex.value !== targetTrack) {
+      currentTrackIndex.value = targetTrack;
+    }
+  }
 
   // 轨道变化时同步 URL hash（debounce 避免频繁写入）
   watch(currentTrackIndex, (idx) => {
@@ -68,9 +66,9 @@ export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
   return {
     scrollContainer,
     currentTrackIndex,
-    scrollTop: y,
+    scrollTop,
     windowHeight,
-    scrollProgress,
+    onScrollUpdate,
     restoreFromHash,
     isRestoring,
   };

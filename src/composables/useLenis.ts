@@ -4,8 +4,8 @@ import Lenis from 'lenis';
 /**
  * Lenis 滚动物理引擎封装
  *
- * Lenis 使用原生 scrollTop（非 transform），因此 useScroll from @vueuse/core
- * 仍然正常工作。本 composable 仅管理 Lenis 生命周期 + rAF 循环。
+ * Lenis 使用原生 scrollTop（非 transform），原生 scroll 事件正常触发。
+ * 本 composable 仅管理 Lenis 生命周期 + rAF 循环。
  *
  * 重要：prevent: () => true 禁止 Lenis 监听 wheel/touch 事件，
  * Lenis 仅作为程序化 scrollTo 的物理执行器（lerp 阻尼插值），
@@ -13,10 +13,13 @@ import Lenis from 'lenis';
  *
  * @param scrollContainerRef 滚动容器元素 ref（必须保持 overflow-y: scroll/auto）
  * @param lenisRef 外部 ref，用于跨 composable 共享 Lenis 实例
+ * @param onRaf 每帧回调，接收 Lenis 的物理滚动值（instance.scroll），
+ *             用于收拢滚动数据源，替代 @vueuse/core 的 useScroll
  */
 export function useLenis(
   scrollContainerRef: Ref<HTMLElement | null>,
   lenisRef: Ref<Lenis | null>,
+  onRaf?: (scroll: number) => void,
 ) {
   let rafId: number | null = null;
 
@@ -41,6 +44,7 @@ export function useLenis(
 
     function raf(time: number) {
       instance.raf(time);
+      onRaf?.(instance.scroll);
       rafId = requestAnimationFrame(raf);
     }
     rafId = requestAnimationFrame(raf);

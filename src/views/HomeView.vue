@@ -52,9 +52,9 @@ const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 // Lenis 滚动物理引擎 — 必须在 useVinylScroll 之前创建 ref，
 // 传入 useVinylScroll 供 restoreFromHash 同步引擎状态
 const lenisRef = shallowRef<Lenis | null>(null);
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, restoreFromHash, isRestoring } = useVinylScroll(lenisRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring } = useVinylScroll(lenisRef);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
-useLenis(scrollContainer, lenisRef);
+useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
@@ -262,9 +262,12 @@ let scrollTimer: number | undefined;
 let lastScrollTop = 0;
 
 watch(scrollTop, (val) => {
-  isScrolling.value = true;
-  scrollDirection.value = val > lastScrollTop ? 'down' : 'up';
+  const newDirection = val > lastScrollTop ? 'down' : (val < lastScrollTop ? 'up' : scrollDirection.value);
   lastScrollTop = val;
+
+  // 仅在值变化时赋值，减少 Vue 响应式触发
+  if (!isScrolling.value) isScrolling.value = true;
+  if (scrollDirection.value !== newDirection) scrollDirection.value = newDirection;
 
   if (scrollTimer) clearTimeout(scrollTimer);
   scrollTimer = window.setTimeout(() => {
@@ -665,18 +668,11 @@ watch(heroTitle, () => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* 浏览器跳过视口外 section 的渲染/布局/绘制，
-     contain-intrinsic-size 的 auto 关键字让浏览器在首次渲染后
-     记住实际尺寸作为占位，避免滚动条跳动 */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 100dvh;
 }
 
-/* 回弹触发区：不占满一屏，覆盖 content-visibility 避免占位高度错误 */
+/* 回弹触发区：不占满一屏 */
 .dummy-loop-section {
   height: 1px;
-  content-visibility: visible;
-  contain-intrinsic-size: auto 1px;
 }
 
 /* 轨道 1 个人信息：全宽内容，去掉水印 */
