@@ -3,6 +3,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ArrowLeft, Home, Sun, Moon, Menu, X } from 'lucide-vue-next';
 import ThemeToggle from '../common/ThemeToggle.vue';
+import FocusModeToggle from '../common/FocusModeToggle.vue';
+import SteamBento from '../home/SteamBento.vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
@@ -102,6 +104,10 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
       </div>
 
       <div class="nav-actions">
+        <div class="topbar-steam">
+          <SteamBento />
+        </div>
+        <FocusModeToggle />
         <button 
           @click="toggleMute" 
           class="sound-toggle" 
@@ -326,6 +332,46 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   display: flex;
   gap: 12px;
   align-items: center;
+}
+
+/* Steam 胶囊：顶栏紧凑模式 */
+.topbar-steam {
+  position: relative;
+  max-width: 220px;
+  overflow: visible;
+}
+
+/* 胶囊模式：隐藏元数据行，仅显示状态+游戏名 */
+.topbar-steam :deep(.terminal-row--meta) {
+  display: none;
+}
+
+.topbar-steam :deep(.steam-terminal) {
+  width: auto !important;
+  max-width: 220px;
+  border-radius: 12px;
+}
+
+/* 展开时详情面板作为下拉浮层 */
+.topbar-steam :deep(.steam-terminal) {
+  overflow: visible;
+}
+
+.topbar-steam :deep(.terminal-detail-panel) {
+  position: absolute !important;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 340px !important;
+  z-index: 200;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* 移动端隐藏顶栏 Steam 胶囊（空间不足） */
+@media (max-width: 768px) {
+  .topbar-steam {
+    display: none;
+  }
 }
 
 /* 音效开关 */

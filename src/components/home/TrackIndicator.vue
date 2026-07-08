@@ -3,14 +3,20 @@ import { TRACKS } from '../../data/tracks';
 
 interface Props {
   currentTrack: number;
+  isTransitioning?: boolean;
 }
 
 defineProps<Props>();
 </script>
 
 <template>
-  <div class="track-indicator">
+  <div class="track-indicator" :class="{ 'track-indicator--transitioning': isTransitioning }">
     <div class="track-indicator__dots">
+      <!-- 高亮滑块：跟随当前轨道位置 -->
+      <div
+        class="track-indicator__slider"
+        :style="{ transform: `translateX(${currentTrack * 12}px)` }"
+      />
       <span
         v-for="track in TRACKS"
         :key="track.id"
@@ -45,6 +51,21 @@ defineProps<Props>();
 .track-indicator__dots {
   display: flex;
   gap: 4px;
+  position: relative;
+}
+
+/* 高亮滑块：跟随当前轨道，果冻缓动 */
+.track-indicator__slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  opacity: 0.25;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
 }
 
 .track-indicator__dot {
@@ -60,6 +81,18 @@ defineProps<Props>();
   opacity: 1;
   background: var(--color-primary);
   transform: scale(1.2);
+}
+
+/* 冷却期果冻反馈：轨道切换时活跃圆点产生挤压回弹 */
+.track-indicator--transitioning .track-indicator__dot--active {
+  animation: jelly-squish 0.6s ease-out;
+}
+
+@keyframes jelly-squish {
+  0%   { transform: scale(1.2); }
+  30%  { transform: scale(1.4, 0.8); }
+  60%  { transform: scale(0.9, 1.3); }
+  100% { transform: scale(1.2); }
 }
 
 .track-indicator__count {

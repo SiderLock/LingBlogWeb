@@ -445,12 +445,16 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(
-    135deg,
-    rgba(10, 14, 20, 0.92) 0%,
-    rgba(10, 14, 20, 0.75) 50%,
-    rgba(10, 14, 20, 0.55) 100%
-  );
+  background:
+    radial-gradient(ellipse at 30% 50%, rgba(0, 0, 0, 0.3), transparent 70%),
+    linear-gradient(
+      135deg,
+      rgba(10, 14, 20, 0.94) 0%,
+      rgba(10, 14, 20, 0.82) 50%,
+      rgba(10, 14, 20, 0.78) 100%
+    );
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 /* 内容叠加在图片上 */

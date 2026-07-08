@@ -10,6 +10,7 @@ import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
 import MiniChangelog from '../components/home/MiniChangelog.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
+import TrackIndicator from '../components/home/TrackIndicator.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
@@ -415,6 +416,8 @@ watch(heroTitle, () => {
           :button-label="heroButton"
           :signature="heroSignature"
           :signatures="heroSignatures"
+          :is-transitioning="isTransitioning"
+          :is-on-first-track="currentTrackIndex === 0"
         />
       </section>
 
@@ -477,7 +480,7 @@ watch(heroTitle, () => {
           <div class="bento-card bento-portal spotlight-card"
             @click="navigateWithTransition('/timeline')"
             @mousemove="handleBentoSpotlight"
-            @mouseenter="onMouseEnter"
+            @mouseenter="() => { onMouseEnter(); play('hover'); }"
             @mouseleave="onMouseLeave"
           >
             <div class="portal-content">
@@ -493,7 +496,7 @@ watch(heroTitle, () => {
       <section class="snap-section dummy-loop-section"></section>
     </div>
 
-    <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" />
+    <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" :is-transitioning="isTransitioning" />
     <FloatingNavPod
       :current-track="Math.min(currentTrackIndex, 4)"
       :is-scrolling="isScrolling"
@@ -748,6 +751,11 @@ watch(heroTitle, () => {
     border-color: var(--border-glass-hover);
     box-shadow: var(--shadow-glass);
   }
+  /* 同级卡片互斥降噪：hover 一张时暗化其余 */
+  .bento-matrix:has(.bento-card:hover) .bento-card:not(:hover) {
+    opacity: 0.7;
+    filter: brightness(0.85);
+  }
 }
 
 /* 左侧大卡：纵跨两行 */
@@ -845,7 +853,7 @@ watch(heroTitle, () => {
 @media (hover: hover) and (pointer: fine) {
   .bento-portal:hover .portal-arrow {
     color: rgba(245, 158, 66, 1);
-    transform: translateX(8px);
+    transform: translateX(12px) scaleX(1.2);
     text-shadow: 0 0 20px rgba(245, 158, 66, 0.5);
   }
 }

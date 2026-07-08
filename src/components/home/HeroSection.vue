@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import AppIcon from '../common/AppIcon.vue';
-import SteamBento from './SteamBento.vue';
 import { useThemeStore } from '../../stores/theme';
 
 const themeStore = useThemeStore();
@@ -13,6 +12,8 @@ interface Props {
   buttonLabel: string;
   signature?: string;
   signatures?: string[];
+  isTransitioning?: boolean;
+  isOnFirstTrack?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -177,6 +178,7 @@ onMounted(() => {
     const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
     if (welcomeElement) {
       const handleWelcomeMove = (e: Event) => {
+        if (props.isTransitioning) return;
         const mouseEvent = e as MouseEvent;
         const rect = welcomeElement.getBoundingClientRect();
         const x = mouseEvent.clientX - rect.left - rect.width / 2;
@@ -197,6 +199,7 @@ onMounted(() => {
   const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
   if (signatureIcon && !isMobile && !reducedMotion) {
     const handleSignatureMove = (e: Event) => {
+      if (props.isTransitioning) return;
       const mouseEvent = e as MouseEvent;
       const rect = signatureIcon.getBoundingClientRect();
       const x = mouseEvent.clientX - rect.left - rect.width / 2;
@@ -283,11 +286,8 @@ function handleExplore() { emit('explore'); }
       </div>
     </section>
 
-    <!-- Steam 实时状态监测舱 — 桌面端绝对定位左下角，移动端流式在 hero 下方 -->
-    <SteamBento class="hero__steam-bento" />
-
     <!-- 底部无限滚动个性签名磁带 -->
-    <div class="hero-marquee" aria-hidden="true">
+    <div class="hero-marquee" :class="{ 'hero-marquee--active': !isOnFirstTrack }" aria-hidden="true">
       <div class="marquee-track" data-animate>
         <span>{{ marqueeText }}</span>
         <span>{{ marqueeText }}</span>
@@ -978,30 +978,6 @@ function handleExplore() { emit('explore'); }
   transform: translateY(3px);
 }
 
-/* Steam 终端沉浸条 — 居中固定宽度 */
-.hero__steam-bento {
-  position: absolute;
-  bottom: 10vh;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 560px;
-  max-width: calc(100vw - 32px);
-  z-index: 5;
-  opacity: 0;
-  animation: steam-bento-in 0.6s var(--ease-out-expo) 0.25s both;
-}
-
-@keyframes steam-bento-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(12px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-}
-
 /* === 底部无限滚动技术栈磁带 === */
 .hero-marquee {
   position: absolute;
@@ -1012,6 +988,13 @@ function handleExplore() { emit('explore'); }
   transform: rotate(-2deg);
   pointer-events: none;
   z-index: 0;
+  opacity: 0.5;
+  transition: opacity 0.6s ease;
+}
+
+/* 离开第一轨道后渐变浮现至全透明度 */
+.hero-marquee--active {
+  opacity: 1;
 }
 
 .marquee-track {
@@ -1100,18 +1083,6 @@ function handleExplore() { emit('explore'); }
     padding-top: 20px;
   }
 
-  /* Steam 终端条：流式排列在 hero 下方 */
-  .hero__steam-bento {
-    position: static;
-    bottom: auto;
-    left: auto;
-    transform: none;
-    margin: 0 auto;
-    width: 100%;
-    max-width: none;
-    opacity: 1;
-    animation: none;
-  }
 
   /* 移动端 Hero：去掉卡片边框/背景/阴影，内容直接流式排列 */
   .hero {
