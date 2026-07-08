@@ -1,5 +1,13 @@
 [
   {
+    "id": "99",
+    "date": "2026-07-08",
+    "title": "v4.23.0 - UI/UX 五方向扩展：首屏聚光 + Steam 胶囊化 + 轨道反馈 + 便当盒暗化 + 专注模式",
+    "description": "方向一 HeroSection 视觉聚焦：hero-marquee 透明度压低 50%，离开第一轨道时渐变浮现；3D 倾斜在 isTransitioning 期间禁用防止与飞出动效叠加。方向二 SteamBento 胶囊化：从 HeroSection 绝对定位移至 SiteTopBar 顶栏，胶囊模式仅显示状态+游戏名，点击展开下拉浮层；detail-bg-overlay 遮罩增强（0.55->0.78 + 径向渐变 + blur）。方向三 轨道滚动反馈：TrackIndicator 新增高亮滑块跟随当前轨道 + 冷却期 jelly-squish 果冻动画；修复 TrackIndicator 未 import 的 bug。方向四 BentoMatrix 聚光灯协同：同级卡片 hover 暗化（:has 选择器 + opacity 0.7 + brightness 0.85）；bento-portal 箭头残影拉伸 scaleX(1.2) + hover 音效。方向五 专注模式：新建 Pinia store + FocusModeToggle 组件，一键关闭极光/毛玻璃/自定义光标，localStorage 持久化。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "98",
     "date": "2026-07-08",
     "title": "v4.22.0 - 滚动状态机解耦 + 移除 content-visibility 卡顿源",
