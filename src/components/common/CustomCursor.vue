@@ -55,6 +55,8 @@ function onMouseUp(e: MouseEvent) {
 }
 
 onMounted(() => {
+  // 移动端（无 hover 能力）彻底静默：跳过所有事件绑定，避免不必要的内存开销
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   document.addEventListener('mousemove', onMouseMove, { passive: true });
   document.addEventListener('mousedown', onMouseDown);
   document.addEventListener('mouseup', onMouseUp);

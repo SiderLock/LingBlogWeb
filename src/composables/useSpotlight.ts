@@ -12,7 +12,7 @@ export function useSpotlight() {
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     mouseX.value = `${x.toFixed(2)}%`;
     mouseY.value = `${y.toFixed(2)}%`;
-    isHovering.value = true;
+    if (!isHovering.value) isHovering.value = true;
     
     // 取消待定的 leave 事件
     if (leaveTimer) {

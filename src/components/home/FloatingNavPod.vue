@@ -132,17 +132,21 @@ function showArrivalMessage(trackIndex: number) {
   setTimeout(() => { arrivalVisible.value = false; }, 2000);
 }
 
-// 监听滚动方向变化
+// 监听滚动方向变化（50ms 防抖，避免快速往返时颜文字闪烁）
+let scrollDirTimer: number | undefined;
 watch(() => props.scrollDirection, (dir) => {
-  if (props.isScrolling) {
-    if (dir === 'down') {
-      kaomojiState.value = 'falling';
-      displayKaomoji.value = fallingKaomojis[Math.floor(Math.random() * fallingKaomojis.length)];
-    } else {
-      kaomojiState.value = 'rocket';
-      displayKaomoji.value = rocketKaomojis[Math.floor(Math.random() * rocketKaomojis.length)];
+  if (scrollDirTimer) clearTimeout(scrollDirTimer);
+  scrollDirTimer = window.setTimeout(() => {
+    if (props.isScrolling) {
+      if (dir === 'down') {
+        kaomojiState.value = 'falling';
+        displayKaomoji.value = fallingKaomojis[Math.floor(Math.random() * fallingKaomojis.length)];
+      } else {
+        kaomojiState.value = 'rocket';
+        displayKaomoji.value = rocketKaomojis[Math.floor(Math.random() * rocketKaomojis.length)];
+      }
     }
-  }
+  }, 50);
 });
 
 watch(() => props.isScrolling, (scrolling) => {
@@ -157,6 +161,7 @@ watch(() => props.isScrolling, (scrolling) => {
   <div
     class="nav-pod"
     :class="{ 'nav-pod--expanded': isExpanded }"
+    aria-label="快捷导航菜单"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
   >
@@ -192,6 +197,7 @@ watch(() => props.isScrolling, (scrolling) => {
           class="nav-pod__item"
           :class="{ 'nav-pod__item--active': currentTrack === index }"
           :style="{ animationDelay: `${index * 50}ms` }"
+          :aria-label="`跳转到第${index + 1}轨：${track.title}`"
           @click="navigateToTrack(index)"
         >
           <span class="nav-pod__item-num">{{ String(index + 1).padStart(2, '0') }}</span>
