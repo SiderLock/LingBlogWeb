@@ -1,6 +1,13 @@
 [
   {
-    "id": "105",
+    "id": "106",
+    "date": "2026-07-09",
+    "title": "v4.28.0 - 废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
+    "description": "解决右下角新老两代指示器视觉重叠与移动端交互断层问题。原架构：TrackIndicator（z-index:100, bottom:24px, right:24px）与 FloatingNavPod（z-index:200, bottom:32px, right:32px）在桌面端严重重叠，移动端 FloatingNavPod 被 display:none 隐藏导致高级交互完全失效。重构方案：(1) HomeView 移除 TrackIndicator 导入与模板挂载，右下角清爽统一；(2) FloatingNavPod 新增 isMobileExpanded 受控展开状态，isExpanded 计算属性纳入移动端点击展开（isHovering || isTransitioning || isMobileExpanded），移动端无 hover 能力时点击胶囊切换菜单展开/收起；(3) 模板 v-if=isHovering 改为 v-if=isExpanded，这是移动端菜单可见的关键修改；(4) onCapsuleClick 移动端点击切换 isMobileExpanded，navigateToTrack 跳转后自动收起，onMouseLeave/onCapsuleClick/scroll watch 均加入 isMobileExpanded 条件防止状态冲突；(5) scroll watch 新增 100ms 防抖（scrollRecoveryTimer），避免连续猛烈切轨时颜文字在 falling/rocket 与 sleeping 间瞬间闪烁；(6) CSS 移动端 display:none 改为适配样式（right:16px, bottom:calc(16px+safe-area-inset-bottom), 胶囊高度 40px, 菜单项 padding 12px 16px 便于手指点击）。TrackIndicator 组件文件保留但不再被任何视图引用，零残留。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
     "date": "2026-07-09",
     "title": "回退：聚光灯全局化重构 + WebGL 星云流体背景引擎（经评估后回退至 v4.27.0）",
     "description": "本轮尝试了两项性能与视觉优化，均通过 vue-tsc 类型检查，经整体评估后决定全部回退，恢复原始架构。(1) 聚光灯系统全局化重构：将 useSpotlight 从 per-component composable 重写为全局单例引擎（单一 document mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写绕过 Vue 响应式），移除 4 个独立 useSpotlight() 实例和 2 个手写 inline 处理器，涉及 9 文件净减 38 行；(2) WebGL 星云流体背景引擎：OffscreenCanvas + Web Worker + GLSL Simplex Noise 着色器，transferControlToOffscreen 将渲染完全丢入 Worker 主线程零开销，日照金山调色板双模式（亮色水彩底噪 / 暗色宇宙星云），鼠标坐标 + 滚动速度 + 主题切换通过 postMessage 实时传入着色器，含完整降级链（移动端 / reduced-motion / 不支持 OffscreenCanvas -> CSS 极光球兜底），涉及 8 文件新增 512 行。回退原因：经评估认为当前架构已满足性能需求，WebGL 背景引入的复杂度与维护成本在当前阶段不匹配，聚光灯全局化重构的收益不足以支撑架构变更风险。所有代码已恢复至 v4.27.0 (c8ba7bb) 状态。",
