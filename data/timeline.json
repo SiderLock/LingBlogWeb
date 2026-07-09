@@ -1,6 +1,13 @@
 [
   {
-    "id": "105",
+    "id": "106",
+    "date": "2026-07-09",
+    "title": "v4.29.0 - WebGL 星云流体背景引擎（OffscreenCanvas + Web Worker + GLSL 着色器）",
+    "description": "引入 GPU 级渲染层，在极简 UI 容器之下铺垫具有生命力的数字底噪。架构四原则：(1) 主线程剥离--transferControlToOffscreen 将 WebGL 渲染完全丢入 Web Worker 执行，主线程零渲染开销，页面滚动与交互保持满帧；(2) GLSL 着色器--手写 Simplex Noise（Ashima Arts / Stefan Gustavson 标准实现）+ 5 层 FBM 分形布朗运动 + 域扭曲（Domain Warping）生成流体星云纹理，日照金山调色板双模式（亮色水彩底噪：暖奶油底 + 极淡金粉橙 / 暗色宇宙星云：深空底 + 极光暖橙 + 极光紫 + 日照金）；(3) 响应式 Uniform--鼠标坐标（rAF 批量 postMessage）+ 滚动速度（capture 模式 scroll 监听器捕获任意容器）+ 主题切换（watch themeStore.isDark）实时传入着色器，鼠标移动产生柔和辉光跟随，滚动速度驱动噪声加速与方向偏移；(4) 物理滚动打通--document 级 capture scroll 监听器统一捕获 HomeView Lenis 容器滚动和博客页 window 滚动，速度值经 postMessage 传入 Worker 驱动着色器 u_scrollVelocity uniform。文件结构：src/shaders/quad.vert（全屏四边形顶点着色器）+ src/shaders/nebula.frag（星云流体片段着色器）+ src/workers/webgl-worker.ts（Worker 渲染引擎：着色器编译 + rAF 循环 + init/resize/uniforms/theme/visibility 消息处理）+ src/composables/useWebGLBackground.ts（主线程组合式函数：Worker 实例化 + transferControlToOffscreen + mousemove/scroll rAF 批量 postMessage + ResizeObserver + visibilitychange 暂停 + 主题 watch + 清理）+ src/components/common/WebGLBackground.vue（canvas 组件）。降级策略：移动端 / prefers-reduced-motion / 不支持 OffscreenCanvas 自动跳过，CSS 极光球兜底；Worker 报错清理回退 CSS；聚焦模式隐藏 canvas。性能优化：dpr 上限 1.5 避免高分屏过载，desynchronized: true 低延迟上下文，alpha: false 避免透明度混合，visibilitychange 暂停 rAF 节省 GPU，body.webgl-active 隐藏 CSS 极光球避免双层背景。tsconfig.app.json 添加 WebWorker lib 支持 OffscreenCanvas 类型。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "date": "2026-07-09",
     "title": "v4.28.0 - 聚光灯系统全局化重构：单一监听器 + rAF 批量更新 + 事件委托",
     "description": "针对鼠标事件引发的性能瓶颈进行系统级会诊重构。原架构存在四大问题：(1) useSpotlight 使用 ref<string> 存储鼠标坐标，1000Hz 电竞鼠标每秒上千次触发 Vue Proxy 拦截器；(2) 无 rAF 节流，每次 mousemove 直接写 ref；(3) 每个 spotlight-card 单独绑定 @mousemove 监听器，首页 6-9 个并发监听器；(4) BlogPreviewPanel 和 BlogListView 各自手写 inline 逻辑绕过 useSpotlight。重构方案：useSpotlight.ts 完全重写为全局单例引擎，导出 installGlobalSpotlight()/uninstallGlobalSpotlight()，在 App.vue onMounted 中安装一次。核心架构四原则——绕过 Vue 响应式（坐标用普通 JS 变量 latestX/latestY/latestTarget 存储）、rAF 同步（一帧内多次 mousemove 只在 requestAnimationFrame 回调中写一次 DOM）、事件委托（document 级唯一 passive mousemove 监听器，e.target.closest('.spotlight-card') 定位目标元素）、CSS 变量直写（style.setProperty('--mouse-x'/'--mouse-y') 绕过虚拟 DOM）。透明度完全交由 CSS :hover 规则管理，移除 JS opacity 控制和 150ms leave 防抖计时器。移除 4 个独立 useSpotlight() 调用（HomeView/GithubHeatmap/FriendCapsule/ProfileBanner）和 2 个手写处理器（BlogPreviewPanel inline lambda + BlogListView updateSpotlight），所有模板 @mousemove/@mouseenter/@mouseleave 绑定清除。CSS 层面 .spotlight-card::after 添加 will-change: opacity 提示浏览器分配合成层。移动端 matchMedia('(hover: hover) and (pointer: fine)') 自动跳过监听器安装。9 文件改动，净减 38 行代码。",
