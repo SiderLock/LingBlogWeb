@@ -5,6 +5,7 @@ import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
+import WebGLBackground from './components/common/WebGLBackground.vue';
 import { isVtActive } from './composables/useViewTransition';
 import { installGlobalSpotlight, uninstallGlobalSpotlight } from './composables/useSpotlight';
 
@@ -13,6 +14,7 @@ onUnmounted(() => uninstallGlobalSpotlight());
 </script>
 
 <template>
+  <WebGLBackground />
   <CustomCursor />
   <MobileWarningDialog />
   <RouterView v-slot="{ Component, route: r }">

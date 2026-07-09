@@ -8,6 +8,7 @@
       "@/*": ["src/*"]
     },
     "types": ["vite/client"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
 
     /* Linting */
     "strict": true,
