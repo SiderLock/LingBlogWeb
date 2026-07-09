@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useSpotlight } from '../../composables/useSpotlight';
-
 interface Props {
   name: string;
   url: string;
@@ -10,8 +8,6 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
-
 function getInitial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || 'F';
 }
@@ -19,18 +15,10 @@ function getInitial(name: string): string {
 function handleClick() {
   window.open(props.url, '_blank', 'noopener,noreferrer');
 }
-
-function handleMouseMove(e: MouseEvent) {
-  const el = e.currentTarget as HTMLElement;
-  onMouseMove(e, el);
-  el.style.setProperty('--mouse-x', mouseX.value);
-  el.style.setProperty('--mouse-y', mouseY.value);
-  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
-}
 </script>
 
 <template>
-  <button class="capsule spotlight-card" type="button" @click="handleClick" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
+  <button class="capsule spotlight-card" type="button" @click="handleClick">
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">

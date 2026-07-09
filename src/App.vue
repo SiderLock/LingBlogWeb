@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue';
 import { RouterView } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 import { isVtActive } from './composables/useViewTransition';
+import { installGlobalSpotlight, uninstallGlobalSpotlight } from './composables/useSpotlight';
+
+onMounted(() => installGlobalSpotlight());
+onUnmounted(() => uninstallGlobalSpotlight());
 </script>
 
 <template>

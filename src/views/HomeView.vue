@@ -17,7 +17,6 @@ import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
-import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
@@ -59,8 +58,6 @@ const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpd
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
-const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
-
 useAnimationObserver(scrollContainer);
 
 const { preloadSounds, play } = useSound();
@@ -74,16 +71,6 @@ const flyingBgEl = ref<HTMLElement>();
 const blogWrapperEl = ref<HTMLElement>();    // 轨道 2: 博客预览
 const friendsWrapperEl = ref<HTMLElement>(); // 轨道 3: 友链
 const bentoMatrixEl = ref<HTMLElement>();    // 轨道 4: Bento Matrix
-
-function handleBentoSpotlight(e: MouseEvent) {
-  // 移动端（无 hover 能力）直接跳过光标追踪，避免状态粘滞和性能损耗
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  const el = e.currentTarget as HTMLElement;
-  onMouseMove(e, el);
-  el.style.setProperty('--mouse-x', mouseX.value);
-  el.style.setProperty('--mouse-y', mouseY.value);
-  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
-}
 
 // 飞行标题：直接用 scrollTop 控制（绕开 motion scroll() 与 Lenis 的兼容问题）
 let flyingTitleCleanup: (() => void) | undefined;
@@ -463,29 +450,19 @@ watch(heroTitle, () => {
 
         <div ref="bentoMatrixEl" class="bento-matrix">
           <!-- 左侧大卡：微缩日志终端 -->
-          <div class="bento-card bento-terminal spotlight-card"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="onMouseEnter"
-            @mouseleave="onMouseLeave"
-          >
+          <div class="bento-card bento-terminal spotlight-card">
             <MiniChangelog />
           </div>
 
           <!-- 右上方：活跃度雷达 -->
-          <div class="bento-card bento-radar spotlight-card"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="onMouseEnter"
-            @mouseleave="onMouseLeave"
-          >
+          <div class="bento-card bento-radar spotlight-card">
             <GithubHeatmap />
           </div>
 
           <!-- 右下方：时光机跃迁引擎 -->
           <div class="bento-card bento-portal spotlight-card"
             @click="navigateWithTransition('/timeline')"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="() => { onMouseEnter(); play('hover'); }"
-            @mouseleave="onMouseLeave"
+            @mouseenter="play('hover')"
           >
             <div class="portal-content">
               <h3>启动时光机</h3>

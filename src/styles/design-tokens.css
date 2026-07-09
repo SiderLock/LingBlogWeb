@@ -935,6 +935,7 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
     opacity: var(--spotlight-opacity);
     pointer-events: none;
     transition: opacity 0.3s ease;
+    will-change: opacity;
     z-index: 10;
   }
 
