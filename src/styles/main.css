@@ -346,15 +346,6 @@ h3,
   display: none !important;
 }
 
-[data-focus-mode="true"] .webgl-bg {
-  display: none !important;
-}
-
-/* ── WebGL 激活时隐藏 CSS 极光球（避免双层背景）── */
-body.webgl-active .aurora-bg {
-  display: none !important;
-}
-
 /* 禁用所有 backdrop-filter 毛玻璃效果，用不透明背景替代 */
 [data-focus-mode="true"] * {
   backdrop-filter: none !important;

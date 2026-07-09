@@ -95,6 +95,13 @@ function clearFilters() {
   activeTag.value = null;
 }
 
+function updateSpotlight(event: MouseEvent) {
+  const target = event.currentTarget as HTMLElement;
+  const rect = target.getBoundingClientRect();
+  target.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
+  target.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+}
+
 function setupReveal() {
   revealObserver?.disconnect();
   revealObserver = undefined;
@@ -226,6 +233,7 @@ watch(filteredPosts, () => {
             :style="{ '--reveal-delay': `${Math.min(index * 50, 300)}ms` }"
             @click="openPost(post.slug, $event)"
             @keydown.enter="openPost(post.slug, $event)"
+            @mousemove="updateSpotlight"
           >
             <div
               class="blog-card__cover"

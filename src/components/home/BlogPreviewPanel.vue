@@ -38,6 +38,8 @@ onMounted(() => {
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
+      @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
+      @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
       @click="handleFeaturedClick"
     >
       <div
@@ -62,6 +64,8 @@ onMounted(() => {
         v-for="post in stack"
         :key="post.slug"
         class="blog-stack-item spotlight-card"
+        @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
+        @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
         @click="handleStackClick(post.slug)"
       >
         <h4 class="blog-stack-item__title">{{ post.title }}</h4>
