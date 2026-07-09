@@ -11,7 +11,6 @@ import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
 import MiniChangelog from '../components/home/MiniChangelog.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
-import TrackIndicator from '../components/home/TrackIndicator.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import SplashScreen from '../components/home/SplashScreen.vue';
 import SiteTopBar from '../components/layout/SiteTopBar.vue';
@@ -500,7 +499,6 @@ watch(heroTitle, () => {
       <section class="snap-section dummy-loop-section"></section>
     </div>
 
-    <TrackIndicator :current-track="Math.min(currentTrackIndex, 4)" :is-transitioning="isTransitioning" />
     <FloatingNavPod
       :current-track="Math.min(currentTrackIndex, 4)"
       :is-scrolling="isScrolling"

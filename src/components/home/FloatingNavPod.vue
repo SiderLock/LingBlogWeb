@@ -15,8 +15,10 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
 
 const isHovering = ref(false);
-// 核心联动：主动 Hover 或 页面正在切换轨道，都会强制展开
-const isExpanded = computed(() => isHovering.value || props.isTransitioning);
+// 移动端点击展开（桌面端用 hover，移动端无 hover 需点击切换）
+const isMobileExpanded = ref(false);
+// 核心联动：主动 Hover / 跨轨动画 / 移动端点击展开，任一为真则展开
+const isExpanded = computed(() => isHovering.value || props.isTransitioning || isMobileExpanded.value);
 const arrivalMessage = ref('');
 const arrivalVisible = ref(false);
 
@@ -82,7 +84,7 @@ function onMouseEnter() {
 function onMouseLeave() {
   isHovering.value = false;
   // 切轨期间不重置颜文字，等过渡完成后再恢复
-  if (!props.isScrolling && !props.isTransitioning) {
+  if (!props.isScrolling && !props.isTransitioning && !isMobileExpanded.value) {
     kaomojiState.value = 'sleeping';
     displayKaomoji.value = sleepingKaomoji.value;
   }
@@ -90,10 +92,15 @@ function onMouseLeave() {
 
 // 点击胶囊反应
 function onCapsuleClick() {
+  // 移动端：点击切换菜单展开/收起
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    isMobileExpanded.value = !isMobileExpanded.value;
+  }
+
   kaomojiState.value = 'wobble';
   displayKaomoji.value = clickKaomojis[Math.floor(Math.random() * clickKaomojis.length)];
   setTimeout(() => {
-    if (!isHovering.value && !props.isScrolling) {
+    if (!isHovering.value && !props.isScrolling && !isMobileExpanded.value) {
       kaomojiState.value = 'sleeping';
       displayKaomoji.value = sleepingKaomoji.value;
     }
@@ -122,6 +129,9 @@ function navigateToTrack(index: number) {
     displayKaomoji.value = trackKaomoji.value;
     showArrivalMessage(index);
   }, 600);
+
+  // 移动端跳转后自动收起菜单
+  isMobileExpanded.value = false;
 }
 
 // 到达气泡
@@ -149,10 +159,17 @@ watch(() => props.scrollDirection, (dir) => {
   }, 50);
 });
 
+let scrollRecoveryTimer: number | undefined;
 watch(() => props.isScrolling, (scrolling) => {
-  if (!scrolling && !isHovering.value && !props.isTransitioning) {
-    kaomojiState.value = 'sleeping';
-    displayKaomoji.value = sleepingKaomoji.value;
+  if (!scrolling && !isHovering.value && !props.isTransitioning && !isMobileExpanded.value) {
+    // 100ms 防抖：连续猛烈切轨时避免颜文字瞬间闪烁
+    if (scrollRecoveryTimer) clearTimeout(scrollRecoveryTimer);
+    scrollRecoveryTimer = window.setTimeout(() => {
+      if (!isHovering.value && !props.isTransitioning && !isMobileExpanded.value) {
+        kaomojiState.value = 'sleeping';
+        displayKaomoji.value = sleepingKaomoji.value;
+      }
+    }, 100);
   }
 });
 </script>
@@ -190,7 +207,7 @@ watch(() => props.isScrolling, (scrolling) => {
 
     <!-- 展开态：轨道菜单 -->
     <Transition name="menu-expand">
-      <div v-if="isHovering" class="nav-pod__menu">
+      <div v-if="isExpanded" class="nav-pod__menu">
         <button
           v-for="(track, index) in TRACKS"
           :key="track.id"
@@ -501,10 +518,19 @@ watch(() => props.isScrolling, (scrolling) => {
   transform: scale(0.8);
 }
 
-/* 移动端隐藏 */
+/* 移动端适配：不再隐藏，改为点击展开交互 */
 @media (max-width: 768px) {
   .nav-pod {
-    display: none;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .nav-pod__collapsed {
+    height: 40px;
+    padding: 8px 16px;
+    min-width: 80px;
+  }
+  .nav-pod__item {
+    padding: 12px 16px;
   }
 }
 </style>
