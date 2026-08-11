@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import AppIcon from './AppIcon.vue';
+import Eye from 'lucide-vue-next/dist/esm/icons/eye.js';
+import EyeOff from 'lucide-vue-next/dist/esm/icons/eye-off.js';
 import { useFocusModeStore } from '../../stores/focusMode';
 
 const focusModeStore = useFocusModeStore();
@@ -20,7 +21,8 @@ function handleToggle() {
     :aria-pressed="isFocusMode"
     @click="handleToggle"
   >
-    <AppIcon :name="isFocusMode ? 'eye-off' : 'eye'" :size="18" />
+    <EyeOff v-if="isFocusMode" :size="18" />
+    <Eye v-else :size="18" />
   </button>
 </template>
 

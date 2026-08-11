@@ -1,51 +1,55 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import Button from 'primevue/button';
-import Skeleton from 'primevue/skeleton';
-import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { storeToRefs } from 'pinia';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
-import hljs from 'highlight.js/lib/core';
-import javascript from 'highlight.js/lib/languages/javascript';
-import typescript from 'highlight.js/lib/languages/typescript';
-import python from 'highlight.js/lib/languages/python';
-import java from 'highlight.js/lib/languages/java';
-import css from 'highlight.js/lib/languages/css';
-import xml from 'highlight.js/lib/languages/xml';
-import 'highlight.js/styles/atom-one-dark.css';
-import { Calendar, Clock, FileText, ArrowLeft, ArrowRight } from 'lucide-vue-next';
+import Calendar from 'lucide-vue-next/dist/esm/icons/calendar.js';
+import Clock from 'lucide-vue-next/dist/esm/icons/clock.js';
+import FileText from 'lucide-vue-next/dist/esm/icons/file-text.js';
+import ArrowLeft from 'lucide-vue-next/dist/esm/icons/arrow-left.js';
+import ArrowRight from 'lucide-vue-next/dist/esm/icons/arrow-right.js';
+import List from 'lucide-vue-next/dist/esm/icons/list.js';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import { isCoverTransitionActive } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
 import PageDecorations from '../../components/common/PageDecorations.vue';
-import AppIcon from '../../components/common/AppIcon.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
 import { useAppStore } from '../../stores/app';
-import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
-import { animate, scroll, spring } from 'motion';
 import Lenis from 'lenis';
 
-// 注册 highlight.js 语言
-hljs.registerLanguage('javascript', javascript);
-hljs.registerLanguage('typescript', typescript);
-hljs.registerLanguage('python', python);
-hljs.registerLanguage('java', java);
-hljs.registerLanguage('css', css);
-hljs.registerLanguage('xml', xml);
+type HighlightCore = typeof import('highlight.js/lib/core').default;
+type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
+
+let highlighter: HighlightCore | null = null;
+
+const highlightLanguageLoaders: Record<HighlightLanguage, () => Promise<{ default: Parameters<HighlightCore['registerLanguage']>[1] }>> = {
+  javascript: () => import('highlight.js/lib/languages/javascript'),
+  typescript: () => import('highlight.js/lib/languages/typescript'),
+  python: () => import('highlight.js/lib/languages/python'),
+  java: () => import('highlight.js/lib/languages/java'),
+  css: () => import('highlight.js/lib/languages/css'),
+  xml: () => import('highlight.js/lib/languages/xml'),
+};
+
+const highlightLanguageAliases: Record<string, HighlightLanguage> = {
+  javascript: 'javascript', js: 'javascript', jsx: 'javascript',
+  typescript: 'typescript', ts: 'typescript', tsx: 'typescript',
+  python: 'python', py: 'python',
+  java: 'java', css: 'css',
+  xml: 'xml', html: 'xml', vue: 'xml',
+};
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const appStore = useAppStore();
-const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
@@ -55,7 +59,7 @@ const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 
-// 视差头图 + 阅读进度（motion scroll() GPU 驱动）
+// 视差头图 + 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const heroEl = ref<HTMLElement | null>(null);
 const scrollProgress = ref(0);
 
@@ -64,10 +68,7 @@ const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 
 // IntersectionObserver 引用
 let activeSectionObserver: IntersectionObserver | undefined;
-let parallaxCleanup: (() => void) | undefined;
-let progressCleanup: (() => void) | undefined;
-
-// TOC 弹簧指示器
+// TOC 指示器
 const tocIndicatorRef = ref<HTMLElement | null>(null);
 
 // RoughNotation 手绘标注（IntersectionObserver 驱动）
@@ -77,6 +78,8 @@ const { setup: setupRoughNotation, cleanup: cleanupRoughNotation } = useRoughNot
 // Lenis 平滑滚动（博客页 window 级别）
 let lenisInstance: Lenis | null = null;
 let lenisRafId: number | null = null;
+let scrollEffectsRafId: number | null = null;
+let postLoadGeneration = 0;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -87,9 +90,9 @@ const markdown: MarkdownIt = new MarkdownIt({
     if (lang === 'mermaid') {
       return `<div class="mermaid">${markdown.utils.escapeHtml(str)}</div>`;
     }
-    if (lang && hljs.getLanguage(lang)) {
+    if (lang && highlighter?.getLanguage(lang)) {
       try {
-        const highlighted = hljs.highlight(str, { language: lang }).value;
+        const highlighted = highlighter.highlight(str, { language: lang }).value;
         return `<div class="code-block-wrapper">
   <div class="code-block-header">
     <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
@@ -108,8 +111,8 @@ const markdown: MarkdownIt = new MarkdownIt({
 
 // KaTeX 数学公式支持 — 按需动态加载
 // 检测到内容含 $...$ 或 $$...$$ 时才拉取 katex 插件 + CSS（约 280KB）
-const katexLoaded = ref(false);
-let katexLoading = false;
+let katexLoaded = false;
+let katexLoadPromise: Promise<void> | null = null;
 
 function hasMathContent(content: string): boolean {
   // 匹配 $...$ 或 $$...$$（排除 \$ 转义）
@@ -117,23 +120,58 @@ function hasMathContent(content: string): boolean {
 }
 
 async function ensureKatexLoaded() {
-  if (katexLoaded.value || katexLoading) return;
-  katexLoading = true;
+  if (katexLoaded) return;
+  if (katexLoadPromise) return katexLoadPromise;
+
+  katexLoadPromise = (async () => {
+    try {
+      const [katexPluginModule] = await Promise.all([
+        import('@traptitech/markdown-it-katex'),
+        import('katex/dist/katex.min.css'),
+      ]);
+      markdown.use(katexPluginModule.default, {
+        blockClass: 'math-block',
+        throwOnError: false,
+        errorColor: '#cc0000',
+      });
+      katexLoaded = true;
+    } catch (err) {
+      console.error('[blog] KaTeX 动态加载失败:', err);
+    } finally {
+      katexLoadPromise = null;
+    }
+  })();
+
+  return katexLoadPromise;
+}
+
+function findHighlightLanguages(content: string): HighlightLanguage[] {
+  const languages = new Set<HighlightLanguage>();
+  const fencePattern = /^```([^\s`]+).*$/gm;
+  for (const match of content.matchAll(fencePattern)) {
+    const language = highlightLanguageAliases[match[1]?.toLowerCase() ?? ''];
+    if (language) languages.add(language);
+  }
+  return [...languages];
+}
+
+async function ensureHighlightLanguages(content: string) {
+  const languages = findHighlightLanguages(content);
+  if (languages.length === 0) return;
+
   try {
-    const [katexPluginModule] = await Promise.all([
-      import('@traptitech/markdown-it-katex'),
-      import('katex/dist/katex.min.css'),
+    const [{ default: core }] = await Promise.all([
+      import('highlight.js/lib/core'),
+      import('highlight.js/styles/atom-one-dark.css'),
     ]);
-    markdown.use(katexPluginModule.default, {
-      blockClass: 'math-block',
-      throwOnError: false,
-      errorColor: '#cc0000',
-    });
-    katexLoaded.value = true;
+    highlighter = core;
+    await Promise.all(languages.map(async (language) => {
+      if (highlighter?.getLanguage(language)) return;
+      const module = await highlightLanguageLoaders[language]();
+      highlighter?.registerLanguage(language, module.default);
+    }));
   } catch (err) {
-    console.error('[blog] KaTeX 动态加载失败:', err);
-  } finally {
-    katexLoading = false;
+    console.error('[blog] 代码高亮动态加载失败:', err);
   }
 }
 
@@ -145,17 +183,19 @@ markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
 };
 
-// 主题版本号 — 变更时触发 renderedContent 重新计算（重渲染 mermaid divs）
-const themeVersion = ref(0);
+const defaultImageRender = markdown.renderer.rules.image;
+markdown.renderer.rules.image = (tokens, idx, options, env, self) => {
+  tokens[idx]?.attrSet('loading', 'lazy');
+  tokens[idx]?.attrSet('decoding', 'async');
+  return defaultImageRender
+    ? defaultImageRender(tokens, idx, options, env, self)
+    : self.renderToken(tokens, idx, options);
+};
 
 const renderedContent = computed(() => {
   if (!post.value) {
     return '';
   }
-  // 依赖 themeVersion：主题切换时强制重新生成 HTML
-  themeVersion.value;
-  // 依赖 katexLoaded：katex 插件加载完成后重新渲染数学公式
-  katexLoaded.value;
   return DOMPurify.sanitize(markdown.render(post.value.content), {
     ADD_ATTR: ['target', 'rel', 'data-code', 'style', 'data-rn'],
   });
@@ -188,42 +228,37 @@ const relatedPosts = computed(() => {
 });
 
 async function loadPost() {
+  const generation = ++postLoadGeneration;
   loading.value = true;
   error.value = null;
   try {
     if (!appStore.posts.length) {
       await appStore.refreshPosts();
     }
-    post.value = await api.fetchPost(slug.value);
+    const payload = await api.fetchPost(slug.value);
+    await Promise.all([
+      hasMathContent(payload.content) ? ensureKatexLoaded() : Promise.resolve(),
+      ensureHighlightLanguages(payload.content),
+    ]);
+    if (generation !== postLoadGeneration) return;
+
+    post.value = payload;
     setPageMeta({
-      title: post.value.title,
-      description: post.value.summary,
-      image: post.value.cover,
+      title: payload.title,
+      description: payload.summary,
+      image: payload.cover,
       type: 'article',
     });
-    // 检测数学公式 — 有则按需加载 KaTeX
-    if (hasMathContent(post.value.content)) {
-      ensureKatexLoaded();
-    }
-    // 提前关闭 loading，让 article 区域渲染到 DOM
     loading.value = false;
     await nextTick();
     prepareArticleContent();
-
-    // 终极优化：用 motion scroll() 替代 rAF + 手写 DOM 操作
-    // 视差头图：滚动驱动动画直接编译为 GPU 合成层，Scripting 时间趋近 0
-    parallaxCleanup?.();
-    if (heroEl.value) {
-      parallaxCleanup = scroll(
-        animate(heroEl.value, { y: [0, 120], opacity: [1, 0] }),
-        { offset: ['0px', '400px'] },
-      );
-    }
+    updateScrollEffects();
   } catch (err) {
+    if (generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
   } finally {
-    loading.value = false;
+    if (generation === postLoadGeneration) loading.value = false;
   }
 }
 
@@ -231,7 +266,8 @@ async function loadPost() {
  * 动态加载 mermaid 并渲染所有未处理的 .mermaid divs
  */
 async function renderMermaidDiagrams() {
-  const elements = document.querySelectorAll<HTMLElement>('.mermaid:not([data-processed])');
+  const elements = articleRef.value?.querySelectorAll<HTMLElement>('.mermaid:not([data-processed])');
+  if (!elements) return;
   if (elements.length === 0) return;
 
   const { default: mermaid } = await import('mermaid');
@@ -244,7 +280,7 @@ async function renderMermaidDiagrams() {
 
   try {
     await mermaid.run({
-      querySelector: '.mermaid:not([data-processed])',
+      nodes: [...elements],
       suppressErrors: true,
     });
     elements.forEach((el) => el.setAttribute('data-processed', 'true'));
@@ -258,7 +294,19 @@ function scrollToHeading(id: string) {
   if (!el) return;
   const offset = 80;
   const top = el.getBoundingClientRect().top + window.scrollY - offset;
-  window.scrollTo({ top, behavior: 'smooth' });
+  scrollToPosition(top);
+}
+
+function scrollToPosition(top: number) {
+  if (!lenisInstance) {
+    window.scrollTo({ top, behavior: 'smooth' });
+    return;
+  }
+  lenisInstance.scrollTo(top, {
+    duration: 0.9,
+    easing: (value: number) => 1 - Math.pow(1 - value, 4),
+  });
+  startLenisRaf();
 }
 
 /**
@@ -307,18 +355,16 @@ function updateTocIndicator() {
     `a[href="#${activeSectionId.value}"]`,
   );
   if (!activeLink) return;
-  animate(
-    indicator,
-    { y: activeLink.offsetTop, height: activeLink.offsetHeight, opacity: 1 },
-    { type: spring, stiffness: 250, damping: 22 },
-  );
+  indicator.style.transform = `translate3d(0, ${activeLink.offsetTop}px, 0)`;
+  indicator.style.height = `${activeLink.offsetHeight}px`;
+  indicator.style.opacity = '1';
 }
 
 function prepareArticleContent() {
   copyButtonCleanup?.();
   copyButtonCleanup = undefined;
 
-  const article = document.querySelector<HTMLElement>('.article-content');
+  const article = articleRef.value;
   if (!article) {
     tocItems.value = [];
     return;
@@ -342,6 +388,7 @@ function prepareArticleContent() {
   // 懒加载文章内图片
   article.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     img.loading = 'lazy';
+    img.decoding = 'async';
   });
 
   // 复制按钮事件
@@ -385,11 +432,11 @@ function prepareArticleContent() {
   nextTick(updateTocIndicator);
 
   // 内容进入 DOM 后渲染 mermaid 图表
-  renderMermaidDiagrams();
+  void renderMermaidDiagrams();
 
   // 手绘标注：扫描 [data-rn] 元素，进入视口时绘制
   articleRef.value = article as HTMLElement;
-  setupRoughNotation();
+  void setupRoughNotation();
 }
 
 function openPost(targetSlug: string) {
@@ -401,52 +448,84 @@ function goBack() {
 }
 
 function handleResize() {
+  requestScrollEffectsUpdate();
   updateTocIndicator();
 }
 
-onMounted(() => {
-  loadPost();
-  // 阅读进度条：motion scroll() 回调替代 rAF + window scroll listener
-  progressCleanup = scroll((progress: number) => {
+function updateScrollEffects() {
+  scrollEffectsRafId = null;
+  const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
+  const progress = scrollRange > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollRange)) : 0;
+  if (Math.abs(scrollProgress.value - progress) > 0.0005) {
     scrollProgress.value = progress;
-  });
+  }
+
+  if (heroEl.value) {
+    const heroProgress = Math.min(1, Math.max(0, window.scrollY / 400));
+    heroEl.value.style.transform = `translate3d(0, ${heroProgress * 120}px, 0)`;
+    heroEl.value.style.opacity = `${1 - heroProgress}`;
+  }
+}
+
+function requestScrollEffectsUpdate() {
+  if (scrollEffectsRafId !== null) return;
+  scrollEffectsRafId = requestAnimationFrame(updateScrollEffects);
+}
+
+function lenisRaf(time: number) {
+  if (!lenisInstance) {
+    lenisRafId = null;
+    return;
+  }
+  lenisInstance.raf(time);
+  if (lenisInstance.isScrolling) {
+    lenisRafId = requestAnimationFrame(lenisRaf);
+  } else {
+    lenisRafId = null;
+  }
+}
+
+function startLenisRaf() {
+  if (!lenisInstance || lenisRafId !== null) return;
+  lenisRafId = requestAnimationFrame(lenisRaf);
+}
+
+function handleScrollInput() {
+  startLenisRaf();
+}
+
+onMounted(() => {
+  void loadPost();
   // Lenis 平滑滚动（博客页 window 级别，lerp 0.08 与首页一致）
   lenisInstance = new Lenis({
     lerp: 0.08,
     wheelMultiplier: 1.2,
     smoothWheel: true,
   });
-  function lenisRaf(time: number) {
-    lenisInstance?.raf(time);
-    lenisRafId = requestAnimationFrame(lenisRaf);
-  }
-  lenisRafId = requestAnimationFrame(lenisRaf);
+  window.addEventListener('wheel', handleScrollInput, { passive: true });
+  window.addEventListener('touchmove', handleScrollInput, { passive: true });
+  window.addEventListener('scroll', requestScrollEffectsUpdate, { passive: true });
   // TOC 指示器：窗口尺寸变化时重新计算位置
   window.addEventListener('resize', handleResize);
+  updateScrollEffects();
 });
 
 onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
-  parallaxCleanup?.();
-  progressCleanup?.();
   cleanupRoughNotation();
+  window.removeEventListener('wheel', handleScrollInput);
+  window.removeEventListener('touchmove', handleScrollInput);
+  window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
   if (lenisRafId !== null) cancelAnimationFrame(lenisRafId);
+  if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
   lenisInstance?.destroy();
   lenisInstance = null;
 });
 
 watch(slug, () => {
-  loadPost();
-});
-
-// 主题切换时重渲染 mermaid 图表
-watch(() => themeStore.isDark, () => {
-  themeVersion.value++;
-  nextTick(() => {
-    renderMermaidDiagrams();
-  });
+  void loadPost();
 });
 
 // TOC 弹簧指示器：活跃章节变化时滑动到新位置
@@ -458,7 +537,7 @@ watch(activeSectionId, () => {
 <template>
   <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
-    <ScrollProgress />
+    <ScrollProgress :progress="scrollProgress" />
     <SiteTopBar show-back @back="goBack" />
 
     <main class="blog-detail__layout">
@@ -486,20 +565,24 @@ watch(activeSectionId, () => {
       <!-- Article column -->
       <div class="blog-detail__main">
         <!-- Loading -->
-        <Skeleton v-if="loading" height="400px" :border-radius="'var(--radius-xl)'" />
+        <div v-if="loading" class="blog-detail__skeleton" aria-hidden="true"></div>
 
         <!-- Post loaded -->
         <template v-else-if="post">
           <!-- Hero -->
           <div class="blog-hero" ref="heroEl">
-            <div
+            <img
               v-if="post.cover"
               class="blog-hero__bg"
+              :src="post.cover"
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              fetchpriority="high"
               :style="{
-                backgroundImage: `url(${post.cover})`,
                 viewTransitionName: isCoverTransitionActive ? 'blog-cover' : undefined,
               }"
-            ></div>
+            />
             <div class="blog-hero__overlay"></div>
             <div class="blog-hero__content">
               <h1 class="blog-hero__title">{{ post.title }}</h1>
@@ -527,7 +610,7 @@ watch(activeSectionId, () => {
                     <span>{{ post.wordCount }} 字</span>
                   </span>
                   <span v-if="post.tags.length" class="meta-tags">
-                    <Tag v-for="tag in post.tags" :key="tag" :value="tag" severity="info" rounded />
+                    <span v-for="tag in post.tags" :key="tag" class="meta-tag">{{ tag }}</span>
                   </span>
                 </div>
                 <p class="blog-detail__summary">{{ post.summary }}</p>
@@ -591,16 +674,21 @@ watch(activeSectionId, () => {
         <!-- Error -->
         <section v-else-if="error" class="blog-detail__error card">
           <p>{{ error }}</p>
-          <Button label="返回列表" @click="router.push({ name: 'Blog' })">
-            <template #icon>
-              <AppIcon name="list" :size="16" />
-            </template>
-          </Button>
+          <button type="button" class="blog-detail__back-button" @click="router.push({ name: 'Blog' })">
+            <List :size="16" />
+            <span>返回列表</span>
+          </button>
         </section>
       </div>
     </main>
 
-    <ReadingPod :progress="scrollProgress" :toc-items="tocItems" :active-id="activeSectionId" />
+    <ReadingPod
+      :progress="scrollProgress"
+      :toc-items="tocItems"
+      :active-id="activeSectionId"
+      @top="scrollToPosition(0)"
+      @navigate="scrollToHeading"
+    />
   </div>
 </template>
 
@@ -671,7 +759,7 @@ watch(activeSectionId, () => {
   transform: translateX(2px);
 }
 
-/* 弹簧指示器：由 motion spring 驱动滑动 */
+/* 弹簧曲线指示器：CSS 合成层驱动，静止时没有 JS 帧循环 */
 .toc-indicator {
   position: absolute;
   left: 0;
@@ -683,6 +771,10 @@ watch(activeSectionId, () => {
   border-radius: 0 1px 1px 0;
   pointer-events: none;
   z-index: 1;
+  transition:
+    transform 420ms var(--ease-spring),
+    height 420ms var(--ease-spring),
+    opacity var(--transition-fast);
 }
 
 .toc-link--active {
@@ -704,6 +796,24 @@ watch(activeSectionId, () => {
   gap: var(--spacing-xl);
 }
 
+.blog-detail__skeleton {
+  height: 400px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.18) 20%,
+    rgba(255, 255, 255, 0.42) 38%,
+    rgba(255, 255, 255, 0.18) 56%
+  );
+  background-size: 220% 100%;
+  animation: detail-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes detail-skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
+}
+
 /* ============ Hero ============ */
 .blog-hero {
   position: relative;
@@ -718,9 +828,9 @@ watch(activeSectionId, () => {
 .blog-hero__bg {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .blog-hero__overlay {
@@ -818,7 +928,9 @@ watch(activeSectionId, () => {
   flex-wrap: wrap;
 }
 
-.meta-tags :deep(.p-tag) {
+.meta-tag {
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
   font-family: var(--font-family-mono);
   font-size: 0.75rem;
@@ -830,7 +942,7 @@ watch(activeSectionId, () => {
   transition: all var(--transition-normal);
 }
 
-.meta-tags :deep(.p-tag:hover) {
+.meta-tag:hover {
   background: rgba(var(--color-primary-rgb), 0.18);
   border-color: rgba(var(--color-primary-rgb), 0.4);
   transform: translateY(-1px);
@@ -1037,7 +1149,7 @@ watch(activeSectionId, () => {
       animation-range: cover 0% cover 35%;
     }
 
-    /* 段落：聚光灯效果（入场 + 渐进对比度 + 边缘模糊） */
+    /* 段落：保留入场与渐隐，避免滚动期间逐帧重绘 blur */
     .blog-detail__body :deep(p) {
       animation: paragraph-spotlight linear both;
       animation-timeline: view();
@@ -1061,24 +1173,19 @@ watch(activeSectionId, () => {
   0% {
     opacity: 0;
     transform: translateY(16px);
-    filter: blur(2px);
   }
   15% {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
   30% {
     opacity: 1;
-    filter: blur(0);
   }
   70% {
     opacity: 1;
-    filter: blur(0);
   }
   100% {
     opacity: 0.5;
-    filter: blur(1px);
   }
 }
 
@@ -1339,6 +1446,29 @@ watch(activeSectionId, () => {
   gap: var(--spacing-lg);
   text-align: center;
   color: var(--color-text-secondary);
+}
+
+.blog-detail__back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  justify-self: center;
+  min-height: 40px;
+  padding: 0 var(--spacing-lg);
+  border: 0;
+  border-radius: var(--radius-md);
+  color: #fff;
+  background: var(--color-primary);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: transform var(--transition-fast), background var(--transition-fast);
+}
+
+.blog-detail__back-button:hover {
+  transform: translateY(-1px);
+  background: var(--color-primary-dark);
 }
 
 /* ============ Fade Transition ============ */

@@ -12,6 +12,10 @@ const props = defineProps<{
   tocItems: TocItem[];
   activeId?: string;
 }>();
+const emit = defineEmits<{
+  top: [];
+  navigate: [id: string];
+}>();
 
 const showToc = ref(false);
 
@@ -19,15 +23,11 @@ const circumference = 2 * Math.PI * 20;
 const dashOffset = computed(() => circumference * (1 - Math.max(0, Math.min(1, props.progress))));
 
 function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  emit('top');
 }
 
 function scrollToHeading(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const offset = 80;
-  const top = el.getBoundingClientRect().top + window.scrollY - offset;
-  window.scrollTo({ top, behavior: 'smooth' });
+  emit('navigate', id);
   showToc.value = false;
 }
 </script>

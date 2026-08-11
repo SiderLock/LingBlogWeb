@@ -1,5 +1,4 @@
 import { onUnmounted, type Ref } from 'vue';
-import { annotate } from 'rough-notation';
 
 type AnnotationType = 'underline' | 'box' | 'circle' | 'highlight' | 'strike-through' | 'crossed-off' | 'bracket';
 
@@ -22,10 +21,12 @@ const VALID_TYPES: readonly string[] = [
  * 并附加 400ms 延迟，确保标注在元素淡入动画完成后才绘制。
  */
 export function useRoughNotation(articleRef: Ref<HTMLElement | null>) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  type AnnotationItem = { annotation: any; el: HTMLElement };
+  type AnnotationHandle = { isShowing: () => boolean; show: () => void; remove: () => void };
+  type AnnotationItem = { annotation: AnnotationHandle; el: HTMLElement };
   let items: AnnotationItem[] = [];
   let observer: IntersectionObserver | null = null;
+  let setupGeneration = 0;
+  const showTimers = new Set<number>();
 
   // 日照金山色板 + 深色模式适配
   const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -43,13 +44,19 @@ export function useRoughNotation(articleRef: Ref<HTMLElement | null>) {
     return dark ? colors[1] : colors[0];
   }
 
-  function setup() {
+  async function setup() {
     if (!articleRef.value) return;
 
     const markers = articleRef.value.querySelectorAll<HTMLElement>('[data-rn]');
-    if (markers.length === 0) return;
+    if (markers.length === 0) {
+      cleanup();
+      return;
+    }
 
     cleanup();
+    const generation = setupGeneration;
+    const { annotate } = await import('rough-notation');
+    if (generation !== setupGeneration || !articleRef.value) return;
     items = [];
 
     for (const el of Array.from(markers)) {
@@ -79,7 +86,11 @@ export function useRoughNotation(articleRef: Ref<HTMLElement | null>) {
           if (entry.isIntersecting) {
             const item = items.find((a) => a.el === entry.target);
             if (item && !item.annotation.isShowing()) {
-              window.setTimeout(() => item.annotation.show(), 400);
+              const timer = window.setTimeout(() => {
+                showTimers.delete(timer);
+                if (generation === setupGeneration) item.annotation.show();
+              }, 400);
+              showTimers.add(timer);
             }
             observer?.unobserve(entry.target);
           }
@@ -92,8 +103,11 @@ export function useRoughNotation(articleRef: Ref<HTMLElement | null>) {
   }
 
   function cleanup() {
+    setupGeneration++;
     observer?.disconnect();
     observer = null;
+    showTimers.forEach((timer) => window.clearTimeout(timer));
+    showTimers.clear();
     items.forEach(({ annotation }) => {
       try {
         annotation.remove();

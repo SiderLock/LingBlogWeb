@@ -1,47 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed } from 'vue';
 
-const progress = ref(0);
-let rafId: number | undefined;
-
-function updateProgress() {
-  const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-  if (scrollHeight <= 0) {
-    progress.value = 0;
-    return;
-  }
-  const scrolled = window.scrollY;
-  progress.value = Math.min(100, Math.max(0, (scrolled / scrollHeight) * 100));
-}
-
-function requestProgressUpdate() {
-  if (rafId !== undefined) {
-    return;
-  }
-  rafId = window.requestAnimationFrame(() => {
-    rafId = undefined;
-    updateProgress();
-  });
-}
-
-onMounted(() => {
-  window.addEventListener('scroll', requestProgressUpdate, { passive: true });
-  window.addEventListener('resize', requestProgressUpdate);
-  updateProgress();
-});
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', requestProgressUpdate);
-  window.removeEventListener('resize', requestProgressUpdate);
-  if (rafId !== undefined) {
-    window.cancelAnimationFrame(rafId);
-  }
-});
+const props = defineProps<{ progress: number }>();
+const progressScale = computed(() => Math.min(1, Math.max(0, props.progress)));
 </script>
 
 <template>
   <div class="scroll-progress">
-    <div class="scroll-progress__bar" :style="{ width: `${progress}%` }"></div>
+    <div class="scroll-progress__bar" :style="{ transform: `scaleX(${progressScale})` }"></div>
   </div>
 </template>
 
@@ -66,7 +32,8 @@ onUnmounted(() => {
     var(--color-accent)
   );
   background-size: 200% 100%;
-  transition: width 0.1s ease-out;
+  transform-origin: left center;
+  will-change: transform;
   animation: progress-gradient 3s linear infinite;
   box-shadow: 0 0 10px rgba(var(--color-primary-rgb), 0.5);
 }

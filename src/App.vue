@@ -9,6 +9,7 @@ const Toast = defineAsyncComponent(() => import('primevue/toast'));
 const ConfirmDialog = defineAsyncComponent(() => import('primevue/confirmdialog'));
 const route = useRoute();
 const needsGlobalOverlays = computed(() => route.path !== '/');
+const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli'));
 </script>
 
 <template>
@@ -24,7 +25,7 @@ const needsGlobalOverlays = computed(() => route.path !== '/');
   </RouterView>
 
   <Toast v-if="needsGlobalOverlays" position="top-right" />
-  <ConfirmDialog v-if="needsGlobalOverlays" />
+  <ConfirmDialog v-if="needsConfirmDialog" />
 
   <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
   <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">

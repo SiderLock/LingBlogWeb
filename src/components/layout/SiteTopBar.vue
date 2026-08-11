@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ArrowLeft, Home, Sun, Moon, Menu, X } from 'lucide-vue-next';
+import ArrowLeft from 'lucide-vue-next/dist/esm/icons/arrow-left.js';
+import Home from 'lucide-vue-next/dist/esm/icons/house.js';
+import Sun from 'lucide-vue-next/dist/esm/icons/sun.js';
+import Moon from 'lucide-vue-next/dist/esm/icons/moon.js';
+import Menu from 'lucide-vue-next/dist/esm/icons/menu.js';
+import X from 'lucide-vue-next/dist/esm/icons/x.js';
+import Volume2 from 'lucide-vue-next/dist/esm/icons/volume-2.js';
+import VolumeX from 'lucide-vue-next/dist/esm/icons/volume-x.js';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
-import AppIcon from '../common/AppIcon.vue';
 import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
 import { useThemeStore } from '../../stores/theme';
@@ -114,7 +120,8 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
           :class="{ 'sound-toggle--muted': isMuted }"
           :title="isMuted ? '开启音效' : '静音'"
         >
-          <AppIcon :name="isMuted ? 'volume-x' : 'volume-2'" :size="18" />
+          <VolumeX v-if="isMuted" :size="18" />
+          <Volume2 v-else :size="18" />
         </button>
         <div class="theme-wrap">
           <ThemeToggle />
