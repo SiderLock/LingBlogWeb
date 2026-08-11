@@ -1,16 +1,30 @@
-import { ref, watch, type Ref } from 'vue';
-import { useWindowSize } from '@vueuse/core';
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import Lenis from 'lenis';
 import { TRACKS } from '../data/tracks';
 
 export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
   const scrollContainer = ref<HTMLElement | null>(null);
-  const currentTrackIndex = ref(0);
+  const hash = window.location.hash.replace('#', '');
+  const hashTrackIndex = TRACKS.findIndex((track) => track.slug === hash);
+  const currentTrackIndex = ref(hashTrackIndex >= 0 ? hashTrackIndex : 0);
   const scrollTop = ref(0);
   const isRestoring = ref(false);
   let hashTimer: number | undefined;
+  let resizeRafId: number | undefined;
+  let restoreRafId: number | undefined;
 
-  const { height: windowHeight } = useWindowSize();
+  // 首页只需要视口高度，使用原生 resize 可避免为一个 ref 拉入整包 VueUse。
+  const windowHeight = ref(window.innerHeight);
+
+  function handleResize() {
+    if (resizeRafId !== undefined) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = undefined;
+      windowHeight.value = window.innerHeight;
+    });
+  }
+
+  onMounted(() => window.addEventListener('resize', handleResize, { passive: true }));
 
   // 由 Lenis rAF 循环每帧调用，统一收拢滚动数据源
   // scrollTop 仍保持响应式（KineticString 振动强度 + showTopBar 依赖）
@@ -43,10 +57,16 @@ export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
     const hash = window.location.hash.replace('#', '');
     const idx = TRACKS.findIndex(t => t.slug === hash);
     if (idx >= 0 && scrollContainer.value) {
+      // Lenis 初始化时可能先上报一次 scrollY=0；撤销它排队的 #welcome，
+      // 避免覆盖用户直接访问的深链接。
+      if (hashTimer !== undefined) {
+        clearTimeout(hashTimer);
+        hashTimer = undefined;
+      }
       isRestoring.value = true;
       const doScroll = () => {
         if (!scrollContainer.value || !windowHeight.value) {
-          requestAnimationFrame(doScroll);
+          restoreRafId = requestAnimationFrame(doScroll);
           return;
         }
         const target = idx * windowHeight.value;
@@ -56,12 +76,23 @@ export function useVinylScroll(lenisRef?: Ref<Lenis | null>) {
         } else {
           scrollContainer.value.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });
         }
+        scrollTop.value = target;
         currentTrackIndex.value = idx;
-        requestAnimationFrame(() => { isRestoring.value = false; });
+        restoreRafId = requestAnimationFrame(() => {
+          restoreRafId = undefined;
+          isRestoring.value = false;
+        });
       };
       doScroll();
     }
   }
+
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', handleResize);
+    if (hashTimer !== undefined) clearTimeout(hashTimer);
+    if (resizeRafId !== undefined) cancelAnimationFrame(resizeRafId);
+    if (restoreRafId !== undefined) cancelAnimationFrame(restoreRafId);
+  });
 
   return {
     scrollContainer,

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import Button from 'primevue/button';
-import AppIcon from '../common/AppIcon.vue';
+import ChevronDown from 'lucide-vue-next/dist/esm/icons/chevron-down.js';
+import Feather from 'lucide-vue-next/dist/esm/icons/feather.js';
+import Sparkles from 'lucide-vue-next/dist/esm/icons/sparkles.js';
 import { useThemeStore } from '../../stores/theme';
 
 const themeStore = useThemeStore();
@@ -250,7 +251,7 @@ function handleExplore() { emit('explore'); }
 
       <div class="hero__content">
         <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
-          <AppIcon name="sparkles" :size="16" />
+          <Sparkles :size="16" />
           <span>欢迎来到</span>
         </a>
 
@@ -268,20 +269,19 @@ function handleExplore() { emit('explore'); }
 
         <div v-if="signatureList.length > 0" class="hero__signature">
           <span class="hero__signature-mark" aria-hidden="true">
-            <AppIcon name="feather" :size="22" :stroke-width="1.5" />
+            <Feather :size="22" :stroke-width="1.5" />
           </span>
           <span class="hero__signature-text">{{ currentSignature }}</span>
         </div>
         
-        <Button
-          :label="buttonLabel"
+        <button
+          type="button"
           class="hero__cta"
           @click="handleExplore"
         >
-          <template #icon>
-            <AppIcon name="chevron-down" :size="20" class="hero__cta-icon" />
-          </template>
-        </Button>
+          <ChevronDown :size="20" class="hero__cta-icon" />
+          <span class="hero__cta-label">{{ buttonLabel }}</span>
+        </button>
 
       </div>
     </section>
@@ -919,6 +919,12 @@ function handleExplore() { emit('explore'); }
 }
 
 .hero__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  appearance: none;
+  cursor: pointer;
   font-family: var(--font-family-subtitle) !important;
   margin-top: 0.45rem;
   min-height: 42px;
@@ -1042,13 +1048,13 @@ function handleExplore() { emit('explore'); }
   50% { transform: translateY(4px); }
 }
 
-.hero__cta :deep(.p-button-label) {
+.hero__cta-label {
   position: relative;
   z-index: 1;
   color: white !important;
 }
 
-.hero__cta :deep(.p-button-icon) {
+.hero__cta-icon {
   position: relative;
   z-index: 1;
   color: white !important;

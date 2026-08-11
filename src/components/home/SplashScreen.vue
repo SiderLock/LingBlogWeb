@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch, nextTick } from 'vue';
-import AppIcon from '../common/AppIcon.vue';
+import ArrowRight from 'lucide-vue-next/dist/esm/icons/arrow-right.js';
 import FeatherLogo from '../common/FeatherLogo.vue';
 
 interface Props {
@@ -99,7 +99,7 @@ onUnmounted(() => {
         
         <!-- 立即进入按钮 - 居中显示 -->
         <button class="splash-skip-btn" aria-label="立即进入主页" @click="handleSkip">
-          <AppIcon name="arrow-right" :size="20" />
+          <ArrowRight :size="20" />
           <span>立即进入</span>
         </button>
       </div>

@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router';
-import Toast from 'primevue/toast';
-import ConfirmDialog from 'primevue/confirmdialog';
+import { computed, defineAsyncComponent } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 import { isVtActive } from './composables/useViewTransition';
+
+const Toast = defineAsyncComponent(() => import('primevue/toast'));
+const ConfirmDialog = defineAsyncComponent(() => import('primevue/confirmdialog'));
+const route = useRoute();
+const needsGlobalOverlays = computed(() => route.path !== '/');
 </script>
 
 <template>
@@ -19,8 +23,8 @@ import { isVtActive } from './composables/useViewTransition';
     </Transition>
   </RouterView>
 
-  <Toast position="top-right" />
-  <ConfirmDialog />
+  <Toast v-if="needsGlobalOverlays" position="top-right" />
+  <ConfirmDialog v-if="needsGlobalOverlays" />
 
   <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
   <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">

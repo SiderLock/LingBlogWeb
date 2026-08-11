@@ -1,5 +1,5 @@
 import { ref, onMounted } from 'vue';
-import { Howl } from 'howler';
+import type { Howl } from 'howler';
 
 const isMuted = ref(false);
 
@@ -16,6 +16,29 @@ const SOUNDS: Record<string, SoundConfig> = {
 };
 
 const soundCache: Record<string, Howl> = {};
+const soundPromises: Record<string, Promise<Howl | null>> = {};
+
+async function ensureSound(soundName: string): Promise<Howl | null> {
+  const config = SOUNDS[soundName];
+  if (!config) return null;
+  if (soundCache[soundName]) return soundCache[soundName];
+
+  soundPromises[soundName] ??= fetch(config.src, { method: 'HEAD' }).then(async (response) => {
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!response.ok || !contentType.startsWith('audio/')) return null;
+
+    const { Howl } = await import('howler');
+    const sound = new Howl({
+      src: [config.src],
+      volume: config.volume,
+      preload: true,
+    });
+    soundCache[soundName] = sound;
+    return sound;
+  }).catch(() => null);
+
+  return soundPromises[soundName];
+}
 
 export function useSound() {
   onMounted(() => {
@@ -23,22 +46,14 @@ export function useSound() {
     isMuted.value = saved === 'true';
   });
 
-  function preloadSounds() {
-    Object.entries(SOUNDS).forEach(([key, config]) => {
-      soundCache[key] = new Howl({
-        src: [config.src],
-        volume: config.volume,
-        preload: true,
-      });
-    });
+  function preloadSounds(soundNames = Object.keys(SOUNDS)) {
+    soundNames.forEach((soundName) => { void ensureSound(soundName); });
   }
 
-  function play(soundName: string) {
+  async function play(soundName: string) {
     if (isMuted.value) return;
-    const sound = soundCache[soundName];
-    if (sound) {
-      sound.play();
-    }
+    const sound = await ensureSound(soundName);
+    if (sound && !isMuted.value) sound.play();
   }
 
   function toggleMute() {

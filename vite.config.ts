@@ -46,87 +46,9 @@ export default defineConfig(({ mode }) => {
         },
       },
 
-      rollupOptions: {
-        output: {
-          // ── 依赖分包：将重型依赖拆分为独立 chunk ──────────────────
-          // 首页只需加载 vue-core + primevue + vueuse，
-          // tiptap（编辑器）和 markdown（博客渲染）按需加载。
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return;
-
-            // Vue 核心运行时 — 每个页面都需要，体积小且稳定
-            if (
-              id.includes('node_modules/vue/') ||
-              id.includes('node_modules/@vue/') ||
-              id.includes('node_modules/vue-router/') ||
-              id.includes('node_modules/pinia/')
-            ) {
-              return 'vue-core';
-            }
-
-            // PrimeVue UI 组件库 — 全站通用
-            if (
-              id.includes('node_modules/primevue/') ||
-              id.includes('node_modules/@primevue/')
-            ) {
-              return 'primevue';
-            }
-
-            // Tiptap 富文本编辑器 — 仅管理后台使用，首页不加载
-            if (
-              id.includes('node_modules/@tiptap/') ||
-              id.includes('node_modules/tiptap-markdown/') ||
-              id.includes('node_modules/tippy.js/')
-            ) {
-              return 'tiptap';
-            }
-
-            // Markdown 渲染 + 代码高亮 — 仅博客详情页
-            // 注意：katex 和 @traptitech 已改为动态 import，
-            // 不放入静态 chunk，让 Vite 自动拆为按需加载的独立 chunk
-            if (
-              id.includes('node_modules/markdown-it/') ||
-              id.includes('node_modules/dompurify/') ||
-              id.includes('node_modules/highlight.js/') ||
-              id.includes('node_modules/lowlight/')
-            ) {
-              return 'markdown';
-            }
-
-            // Mermaid 图表 — 动态 import，确保独立 chunk
-            if (id.includes('node_modules/mermaid/')) {
-              return 'mermaid';
-            }
-
-            // KaTeX 数学公式 — 动态 import，不分配到静态 chunk
-            // 让 Vite 自动拆为按需加载的独立 chunk（仅检测到 $...$ 时才拉取）
-            if (
-              id.includes('node_modules/katex/') ||
-              id.includes('node_modules/@traptitech/')
-            ) {
-              return undefined;
-            }
-
-            // Motion (WAAPI) 动效引擎 — 首页 + 博客详情页使用
-            if (id.includes('node_modules/motion/') || id.includes('node_modules/motion-dom/') || id.includes('node_modules/motion-utils/')) {
-              return 'motion';
-            }
-
-            // Lenis 滚动物理引擎 — 首页使用
-            if (id.includes('node_modules/lenis/')) {
-              return 'lenis';
-            }
-
-            // VueUse 组合式函数库
-            if (id.includes('node_modules/@vueuse/')) {
-              return 'vueuse';
-            }
-
-            // 其余第三方依赖（howler / axios / dayjs / fuse.js / lucide 等）
-            return 'vendor';
-          },
-        },
-      },
+      // 交给 Vite 8 / Rolldown 按动态 import 边界自动分包。
+      // 手写 manualChunks 会让预加载辅助代码落入重型异步包，
+      // 反而导致首页提前下载 Mermaid、Markdown 和 Tiptap。
     },
 
     server: {

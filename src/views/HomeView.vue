@@ -1,27 +1,39 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { useViewTransition } from '@/composables/useViewTransition';
-import Skeleton from 'primevue/skeleton';
 import { useAppStore } from '../stores/app';
 import HeroSection from '../components/home/HeroSection.vue';
-import BlogPreviewPanel from '../components/home/BlogPreviewPanel.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
-import HomeHighlights from '../components/home/HomeHighlights.vue';
 import KineticString from '../components/home/KineticString.vue';
-import MiniChangelog from '../components/home/MiniChangelog.vue';
-import GithubHeatmap from '../components/home/GithubHeatmap.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
-import SplashScreen from '../components/home/SplashScreen.vue';
-import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import { setPageMeta } from '../services/seo';
 import { useVinylScroll } from '../composables/useVinylScroll';
 import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
-import { animate, stagger, spring } from 'motion';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
+
+const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.vue');
+const loadHomeHighlights = () => import('../components/home/HomeHighlights.vue');
+const loadMiniChangelog = () => import('../components/home/MiniChangelog.vue');
+const loadGithubHeatmap = () => import('../components/home/GithubHeatmap.vue');
+const loadSiteTopBar = () => import('../components/layout/SiteTopBar.vue');
+const loadSplashScreen = () => import('../components/home/SplashScreen.vue');
+
+const BlogPreviewPanel = defineAsyncComponent(loadBlogPreviewPanel);
+const HomeHighlights = defineAsyncComponent(loadHomeHighlights);
+const MiniChangelog = defineAsyncComponent(loadMiniChangelog);
+const GithubHeatmap = defineAsyncComponent(loadGithubHeatmap);
+const SiteTopBar = defineAsyncComponent(loadSiteTopBar);
+const SplashScreen = defineAsyncComponent(loadSplashScreen);
+
+let motionModulePromise: Promise<typeof import('motion')> | undefined;
+function loadMotion() {
+  motionModulePromise ??= import('motion');
+  return motionModulePromise;
+}
 
 const router = useRouter();
 const store = useAppStore();
@@ -56,13 +68,37 @@ const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 const lenisRef = shallowRef<Lenis | null>(null);
 const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring } = useVinylScroll(lenisRef);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
-useLenis(scrollContainer, lenisRef, onScrollUpdate);
+const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
+
+// 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
+const mountedTracks = ref([true, true, false, false, false]);
+const topBarMounted = ref(currentTrackIndex.value > 0);
+
+function prepareTrack(index: number) {
+  if (index < 0 || index > 4) return;
+  mountedTracks.value[index] = true;
+
+  if (index > 0) {
+    topBarMounted.value = true;
+    void loadSiteTopBar();
+    // 第一次离开 Hero 时利用 1s 切轨窗口预热后续 WAAPI 引擎。
+    void loadMotion();
+  }
+  if (index === 2) void loadBlogPreviewPanel();
+  if (index === 3) void loadHomeHighlights();
+  if (index === 4) {
+    void loadMiniChangelog();
+    void loadGithubHeatmap();
+  }
+}
+
+prepareTrack(currentTrackIndex.value);
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
 useAnimationObserver(scrollContainer);
 
-const { preloadSounds, play } = useSound();
+const { play } = useSound();
 
 // 修复：将标题容器、文字、底座彻底拆分，避免嵌套缩放导致的微缩 Bug
 const flyingTitleEl = ref<HTMLElement>();
@@ -171,6 +207,7 @@ function executeTrackSwitch(direction: number) {
   const nextTrack = currentTrackIndex.value + direction;
 
   if (nextTrack >= 0 && nextTrack <= 4) {
+    prepareTrack(nextTrack);
     isTransitioning.value = true;
     lenisRef.value.scrollTo(nextTrack * windowHeight.value, {
       duration: 1.0,
@@ -180,6 +217,7 @@ function executeTrackSwitch(direction: number) {
         setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400);
       },
     });
+    startLenisRaf();
   } else if (nextTrack > 4 && !isBouncing.value) {
     // 触发果冻回弹
     isBouncing.value = true;
@@ -191,6 +229,7 @@ function executeTrackSwitch(direction: number) {
         setTimeout(() => { isBouncing.value = false; isTransitioning.value = false; wheelAccumulator = 0; }, 200);
       },
     });
+    startLenisRaf();
   }
 }
 
@@ -243,12 +282,14 @@ function handleTouchMove(e: TouchEvent) {
 // 快捷舱导航
 function scrollToTrack(index: number) {
   if (!windowHeight.value || !lenisRef.value) return;
+  prepareTrack(index);
   isTransitioning.value = true;
   lenisRef.value.scrollTo(index * windowHeight.value, {
     duration: 1.0,
     easing: (t: number) => 1 - Math.pow(1 - t, 4),
     onComplete: () => { setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400); },
   });
+  startLenisRaf();
 }
 
 // 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
@@ -309,8 +350,6 @@ onMounted(() => {
     type: 'website',
   });
   store.bootstrap();
-  preloadSounds();
-  play('startup');
   // 从 URL hash 恢复轨道
   requestAnimationFrame(() => restoreFromHash());
   // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
@@ -320,13 +359,22 @@ onMounted(() => {
 
 // 轨道切换时播放音效
 watch(currentTrackIndex, () => {
-  play('trackSwitch');
+  void play('trackSwitch');
 });
+
+watch(currentTrackIndex, (index) => prepareTrack(index));
 
 // WAAPI 引擎：轨道容器进场/退场动画
 // 保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），
 // 用 motion animate() 替代 CSS transition 执行实际动画（获得 WAAPI 硬件加速）
-watch(currentTrackIndex, (newIndex, oldIndex) => {
+let trackAnimationGeneration = 0;
+watch(currentTrackIndex, async (newIndex, oldIndex) => {
+  if (newIndex < 2 && oldIndex < 2) return;
+  const generation = ++trackAnimationGeneration;
+  const { animate, stagger, spring } = await loadMotion();
+  await nextTick();
+  if (generation !== trackAnimationGeneration) return;
+
   const enter = { opacity: [0, 1], y: [80, 0], scale: [0.95, 1] };
   const exit = { opacity: 0, y: 80, scale: 0.95 };
   const springEnter = { type: spring, stiffness: 200, damping: 26 };
@@ -392,7 +440,7 @@ watch(heroTitle, () => {
     />
 
     <Transition name="topbar-fade">
-      <SiteTopBar v-show="showTopBar" class="global-topbar" />
+      <SiteTopBar v-if="topBarMounted" v-show="showTopBar" class="global-topbar" />
     </Transition>
 
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
@@ -426,7 +474,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <Skeleton v-if="store.loading" height="200px" border-radius="24px" />
+        <div v-if="store.loading" class="home-skeleton home-skeleton--profile" aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" />
       </section>
 
@@ -434,9 +482,9 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
         <div ref="blogWrapperEl" class="modern-wrapper">
-          <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
+          <div v-if="store.loading" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
           <BlogPreviewPanel
-            v-else
+            v-else-if="mountedTracks[2]"
             :posts="store.publishedPosts"
             @open="handleOpenPost"
             @view-all="navigateWithTransition('/blog')"
@@ -448,9 +496,9 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
         <div ref="friendsWrapperEl" class="modern-wrapper">
-          <Skeleton v-if="store.loading" height="min(500px, 60dvh)" border-radius="24px" />
+          <div v-if="store.loading" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
           <HomeHighlights
-            v-else
+            v-else-if="mountedTracks[3]"
             :profile="store.profile"
           />
         </div>
@@ -467,7 +515,7 @@ watch(heroTitle, () => {
             @mouseenter="onMouseEnter"
             @mouseleave="onMouseLeave"
           >
-            <MiniChangelog />
+            <MiniChangelog v-if="mountedTracks[4]" />
           </div>
 
           <!-- 右上方：活跃度雷达 -->
@@ -476,7 +524,7 @@ watch(heroTitle, () => {
             @mouseenter="onMouseEnter"
             @mouseleave="onMouseLeave"
           >
-            <GithubHeatmap />
+            <GithubHeatmap v-if="mountedTracks[4]" />
           </div>
 
           <!-- 右下方：时光机跃迁引擎 -->
@@ -507,7 +555,7 @@ watch(heroTitle, () => {
       @navigate="scrollToTrack"
     />
 
-    <SplashScreen v-if="splashEnabled" :visible="showSplash" :title="store.config?.siteTitle ?? ''" @complete="handleComplete" />
+    <SplashScreen v-if="splashEnabled && showSplash" :visible="showSplash" :title="store.config?.siteTitle ?? ''" @complete="handleComplete" />
   </div>
 </template>
 
@@ -518,6 +566,27 @@ watch(heroTitle, () => {
   height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow: hidden;
   position: relative;
+}
+
+.home-skeleton {
+  width: 100%;
+  border-radius: 24px;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.18) 20%,
+    rgba(255, 255, 255, 0.42) 38%,
+    rgba(255, 255, 255, 0.18) 56%
+  );
+  background-size: 220% 100%;
+  animation: home-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.home-skeleton--profile { height: 200px; }
+.home-skeleton--panel { height: min(500px, 60dvh); }
+
+@keyframes home-skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
 }
 
 /* ===== 日照金山 深度色彩优化 ===== */

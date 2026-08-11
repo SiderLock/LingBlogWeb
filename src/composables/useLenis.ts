@@ -22,11 +22,35 @@ export function useLenis(
   onRaf?: (scroll: number) => void,
 ) {
   let rafId: number | null = null;
+  let instance: Lenis | null = null;
+
+  function startRaf() {
+    if (!instance || rafId !== null) return;
+    rafId = requestAnimationFrame(raf);
+  }
+
+  function raf(time: number) {
+    if (!instance) {
+      rafId = null;
+      return;
+    }
+
+    instance.raf(time);
+    onRaf?.(instance.scroll);
+
+    // 首页只用 Lenis 执行程序化切轨。动画结束后停止常驻 rAF，
+    // 下一次 scrollTo 前由调用方重新唤醒，保留阻尼同时消除空转。
+    if (instance.isScrolling) {
+      rafId = requestAnimationFrame(raf);
+    } else {
+      rafId = null;
+    }
+  }
 
   onMounted(() => {
     if (!scrollContainerRef.value) return;
 
-    const instance = new Lenis({
+    instance = new Lenis({
       wrapper: scrollContainerRef.value,
       content: scrollContainerRef.value,
       lerp: 0.08, // 核心阻尼参数 — 0.08 漂浮感，0.1 适中
@@ -41,18 +65,15 @@ export function useLenis(
     });
 
     lenisRef.value = instance;
-
-    function raf(time: number) {
-      instance.raf(time);
-      onRaf?.(instance.scroll);
-      rafId = requestAnimationFrame(raf);
-    }
-    rafId = requestAnimationFrame(raf);
+    onRaf?.(instance.scroll);
   });
 
   onBeforeUnmount(() => {
     if (rafId !== null) cancelAnimationFrame(rafId);
-    lenisRef.value?.destroy();
+    instance?.destroy();
+    instance = null;
     lenisRef.value = null;
   });
+
+  return { startRaf };
 }
