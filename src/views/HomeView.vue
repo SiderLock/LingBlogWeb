@@ -189,9 +189,10 @@ function setupFlyingScroll() {
     const ease = easeInOutQuart(p);
 
     // A. 容器：上移 + 淡出
-    const translateY = -ease * 44;
+    // 标题初始位置略高于视口中心；按实际容器高度计算行程，末端仍落在顶栏附近。
+    const translateY = -ease * containerHeight * 0.38;
     const opacity = p < 0.66 ? 1 : Math.max(0, 1 - (p - 0.66) / 0.34);
-    flyingTitleEl.value.style.transform = `translate(-50%, -50%) translateY(${translateY}vh)`;
+    flyingTitleEl.value.style.transform = `translate(-50%, -50%) translateY(${translateY}px)`;
     flyingTitleEl.value.style.opacity = String(opacity);
 
     // B. 文本：仅缩放（letterSpacing 由 CSS 固定 0.1em，不再逐帧修改避免 Reflow）
@@ -862,14 +863,16 @@ watch(heroTitle, () => {
 }
 
 @keyframes hero-fade-in {
-  0% { opacity: 0; transform: translateY(30px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 .flying-hero-title {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - clamp(3rem, 7vh, 4.25rem));
+  /* 桌面首页内容区占右侧 86%，其几何中心位于整屏 57% 处。 */
+  left: 57%;
+  width: min(760px, calc(86vw - 120px));
   transform: translate(-50%, -50%);
   will-change: transform, opacity;
   display: flex;
@@ -894,11 +897,15 @@ watch(heroTitle, () => {
 }
 
 .hero-text {
-  font-size: clamp(3rem, 6vw, 5rem);
+  font-size: clamp(3.5rem, 5.2vw, 4.75rem);
   font-weight: 900;
   color: var(--text-main);
   margin: 0;
-  letter-spacing: 0.1em;
+  width: 100%;
+  line-height: 1.08;
+  letter-spacing: 0.045em;
+  text-align: center;
+  white-space: nowrap;
   text-shadow: 0 10px 30px var(--border-glass);
   position: relative;
   z-index: 1;
@@ -1136,6 +1143,17 @@ watch(heroTitle, () => {
   /* 滚动容器全宽 */
   .scroll-container { width: 100%; }
 
+  .flying-hero-title {
+    left: 50%;
+    width: calc(100vw - 48px);
+  }
+
+  .hero-text {
+    font-size: clamp(2rem, 8.8vw, 2.45rem);
+    line-height: 1.12;
+    letter-spacing: 0.015em;
+  }
+
   /* snap-section 允许内容超出时滚动 */
   .snap-section {
     height: auto;
@@ -1229,6 +1247,12 @@ watch(heroTitle, () => {
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.3s var(--ease-standard), visibility 0s 0.3s;
+}
+
+@media (max-width: 380px) {
+  .hero-text {
+    font-size: 1.95rem;
+  }
 }
 .global-topbar--visible {
   opacity: 1;

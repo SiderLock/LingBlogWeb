@@ -292,10 +292,10 @@ function handleExplore() { emit('explore'); }
           <span class="hero__greeting-text">{{ greeting.text }}</span>
         </p>
 
-        <h1 class="hero__welcome" data-flip-target>
+        <div class="hero__welcome" data-flip-target aria-hidden="true">
           <span class="hero__welcome-text" v-html="mobileTitleHtml"></span>
           <span class="hero__welcome-cursor"></span>
-        </h1>
+        </div>
         
         <p class="hero__subtitle">{{ props.subtitle }}</p>
 
@@ -341,6 +341,7 @@ function handleExplore() { emit('explore'); }
 
 .hero {
   position: relative;
+  width: min(820px, calc(100% - 72px));
   margin: clamp(1rem, 3vh, 2rem) auto;
   max-width: min(1180px, calc(100vw - 48px));
   max-height: 85vh;
@@ -632,6 +633,7 @@ function handleExplore() { emit('explore'); }
   transform-style: preserve-3d;
   transition: transform 0.15s var(--ease-spring);
   max-width: 960px;
+  min-height: 1em;
   word-break: keep-all;
   overflow-wrap: normal;
 }
@@ -1114,37 +1116,41 @@ function handleExplore() { emit('explore'); }
   /* 移动端 Hero Wrapper：垂直排列 hero + steam */
   .hero-wrapper {
     flex-direction: column;
-    justify-content: flex-start;
-    gap: 16px;
-    padding-top: 20px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
   }
 
 
-  /* 移动端 Hero：去掉卡片边框/背景/阴影，内容直接流式排列 */
+  /* 移动端 Hero：用一块轻量玻璃面承载信息，和标题形成稳定的视觉分组。 */
   .hero {
-    width: 100% !important;
-    min-height: auto !important;
-    max-height: none !important;
+    width: min(100%, 390px) !important;
+    min-height: clamp(430px, 54dvh, 520px) !important;
+    max-height: calc(100dvh - 128px) !important;
     margin: 0 auto !important;
-    padding: 0 !important;
-    border-radius: 0 !important;
-    border: none !important;
-    background: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    box-shadow: none !important;
+    padding: 1.75rem 1.25rem !important;
+    border-radius: 28px !important;
+    border: 1px solid rgba(255, 255, 255, 0.44) !important;
+    background:
+      linear-gradient(150deg, rgba(255, 255, 255, 0.34), transparent 46%),
+      var(--home-liquid-surface) !important;
+    backdrop-filter: blur(16px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(145%) !important;
+    box-shadow:
+      0 18px 46px rgba(78, 51, 31, 0.11),
+      inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    overflow: visible !important;
-    gap: 0.8rem !important;
+    overflow: hidden !important;
+    gap: 0 !important;
     flex-shrink: 0 !important;
   }
 
   .hero::before,
   .hero::after {
-    display: none !important;
+    opacity: 0.32;
   }
 
   /* 移动端强制签名可见（覆盖入场动画的 opacity: 0） */
@@ -1164,7 +1170,8 @@ function handleExplore() { emit('explore'); }
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.2rem;
+    justify-content: center;
+    gap: 0.9rem;
     padding-top: 0;
     width: 100%;
   }
@@ -1189,6 +1196,7 @@ function handleExplore() { emit('explore'); }
     filter: drop-shadow(0 10px 22px rgba(61, 47, 40, 0.12));
     margin: 0;
     max-width: 100%;
+    min-height: 2.5rem;
     white-space: normal;
     text-align: center;
   }
@@ -1197,8 +1205,9 @@ function handleExplore() { emit('explore'); }
     font-size: 1rem !important;
     line-height: 1.5 !important;
     margin: 0;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--color-text-secondary);
     text-align: center;
+    max-width: 290px;
   }
 
   .hero__welcome-text {
@@ -1237,7 +1246,8 @@ function handleExplore() { emit('explore'); }
     padding: 0.8rem 1rem;
     font-size: 0.9rem;
     margin-top: 0;
-    max-width: 100%;
+    width: min(100%, 310px);
+    max-width: 310px;
     gap: 0.7rem;
     border-radius: 22px;
     -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
@@ -1292,6 +1302,24 @@ function handleExplore() { emit('explore'); }
 
   .hero__subtitle {
     font-size: 0.9rem !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero {
+    min-height: clamp(420px, 56dvh, 460px) !important;
+    padding-inline: 1rem !important;
+  }
+
+  .hero__content {
+    gap: 0.75rem;
+  }
+
+  .hero__greeting-text {
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -1480,6 +1508,19 @@ function handleExplore() { emit('explore'); }
     linear-gradient(135deg, rgba(78, 68, 58, 0.58), rgba(43, 36, 30, 0.48) 58%, rgba(82, 58, 48, 0.42)),
     linear-gradient(150deg, rgba(255, 179, 105, 0.24) 0%, rgba(225, 190, 231, 0.16) 34%, transparent 58%) !important;
   border-color: rgba(255, 244, 230, 0.24) !important;
+}
+
+@media (max-width: 768px) {
+  :global([data-theme="dark"] .hero),
+  :global(.dark-theme .hero) {
+    background:
+      linear-gradient(150deg, rgba(255, 255, 255, 0.08), transparent 46%),
+      var(--home-liquid-surface) !important;
+    border-color: rgba(255, 231, 207, 0.16) !important;
+    box-shadow:
+      0 20px 48px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  }
 }
 
 :global([data-theme="dark"] .hero__welcome-text),

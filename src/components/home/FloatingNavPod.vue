@@ -638,7 +638,31 @@ onBeforeUnmount(() => {
     min-width: 80px;
   }
   .nav-pod__item {
-    padding: 12px 16px;
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  .nav-pod__menu-shell {
+    width: min(280px, calc(100vw - 32px));
+  }
+
+  .nav-pod__menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+  }
+
+  .nav-pod__item:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .nav-pod__item-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
