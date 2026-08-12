@@ -33,12 +33,12 @@ app.use(PrimeVue, {
 app.use(ToastService);
 app.use(ConfirmationService);
 
-app.mount('#app');
-
-// 初始化主题
+// 首次绘制前应用主题，避免先亮后暗的闪烁。
 const themeStore = useThemeStore();
 themeStore.loadTheme();
 themeStore.watchSystemTheme();
+
+app.mount('#app');
 
 const appStore = useAppStore();
 void appStore.bootstrap();

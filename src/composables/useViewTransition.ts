@@ -1,5 +1,5 @@
 import { ref, nextTick } from 'vue';
-import type { Router } from 'vue-router';
+import type { RouteLocationRaw, Router } from 'vue-router';
 
 /**
  * View Transitions API 组合式函数
@@ -27,11 +27,39 @@ function isSupported(): boolean {
     typeof document !== 'undefined' &&
     'startViewTransition' in document &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
-    !document.hidden
+    !document.hidden &&
+    !document.documentElement.hasAttribute('data-theme-transition')
   );
 }
 
+function setRouteTransitionState(kind: 'page' | 'cover') {
+  document.documentElement.setAttribute('data-route-transition', kind);
+  isVtActive.value = true;
+}
+
+function clearRouteTransitionState() {
+  document.documentElement.removeAttribute('data-route-transition');
+  isCoverTransitionActive.value = false;
+  isVtActive.value = false;
+}
+
 export function useViewTransition(router: Router) {
+  /** 普通页面跳转：使用浏览器快照实现连续的淡出/抬升衔接。 */
+  function navigateWithTransition(to: RouteLocationRaw) {
+    if (!isSupported() || isVtActive.value) {
+      void router.push(to);
+      return;
+    }
+
+    setRouteTransitionState('page');
+    const transition = document.startViewTransition(async () => {
+      await router.push(to);
+      await nextTick();
+    });
+
+    void transition.finished.then(clearRouteTransitionState, clearRouteTransitionState);
+  }
+
   /**
    * 启动封面形变转场
    *
@@ -39,35 +67,26 @@ export function useViewTransition(router: Router) {
    * @param coverEl 卡片封面 DOM 元素（null 时降级为普通跳转）
    */
   function startCoverTransition(slug: string, coverEl: HTMLElement | null) {
-    if (!coverEl || !isSupported()) {
-      router.push({ name: 'BlogDetail', params: { slug } });
+    if (!coverEl || !isSupported() || isVtActive.value) {
+      void router.push({ name: 'BlogDetail', params: { slug } });
       return;
     }
 
     // 在源元素上设置过渡名称（浏览器截取旧快照前）
     coverEl.style.viewTransitionName = VT_COVER_NAME;
     isCoverTransitionActive.value = true;
-    isVtActive.value = true;
+    setRouteTransitionState('cover');
 
     const transition = document.startViewTransition(async () => {
       await router.push({ name: 'BlogDetail', params: { slug } });
       await nextTick();
     });
 
-    transition.finished
-      .then(() => {
-        // 源元素已随旧组件销毁，只需复位共享状态
-        isCoverTransitionActive.value = false;
-        isVtActive.value = false;
-      })
-      .catch(() => {
-        // 转场被跳过或出错，确保状态复位
-        isCoverTransitionActive.value = false;
-        isVtActive.value = false;
-      });
+    // 源元素通常会随旧组件销毁；若转场被浏览器跳过，也统一复位共享状态。
+    void transition.finished.then(clearRouteTransitionState, clearRouteTransitionState);
   }
 
-  return { startCoverTransition, isCoverTransitionActive, isVtActive };
+  return { navigateWithTransition, startCoverTransition, isCoverTransitionActive, isVtActive };
 }
 
 export { isCoverTransitionActive, isVtActive };

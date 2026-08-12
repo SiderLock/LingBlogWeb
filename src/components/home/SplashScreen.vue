@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch, nextTick } from 'vue';
+import { nextTick, onUnmounted, ref, watch } from 'vue';
 import ArrowRight from 'lucide-vue-next/dist/esm/icons/arrow-right.js';
 import FeatherLogo from '../common/FeatherLogo.vue';
 
@@ -13,58 +13,65 @@ const emit = defineEmits<{ (event: 'reveal'): void; (event: 'complete'): void }>
 
 const internalVisible = ref(props.visible);
 const isLeaving = ref(false);
-const canSkip = ref(false);
 let phaseTimer: number | undefined;
 let exitTimer: number | undefined;
+let hasRevealed = false;
+
+function clearTimers() {
+  if (phaseTimer !== undefined) {
+    window.clearTimeout(phaseTimer);
+    phaseTimer = undefined;
+  }
+  if (exitTimer !== undefined) {
+    window.clearTimeout(exitTimer);
+    exitTimer = undefined;
+  }
+}
+
+function beginExit(duration = 640) {
+  if (isLeaving.value) return;
+  if (phaseTimer !== undefined) {
+    window.clearTimeout(phaseTimer);
+    phaseTimer = undefined;
+  }
+
+  isLeaving.value = true;
+  if (!hasRevealed) {
+    hasRevealed = true;
+    emit('reveal');
+  }
+
+  exitTimer = window.setTimeout(() => {
+    internalVisible.value = false;
+    isLeaving.value = false;
+    exitTimer = undefined;
+    emit('complete');
+  }, duration);
+}
 
 function playIntroTimeline() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  canSkip.value = true;
-
   if (reducedMotion) {
-    phaseTimer = window.setTimeout(() => {
-      emit('reveal');
-      exitTimer = window.setTimeout(() => {
-        internalVisible.value = false;
-        emit('complete');
-      }, 180);
-    }, 150);
+    phaseTimer = window.setTimeout(() => beginExit(180), 180);
     return;
   }
 
-  // 入场动画（CSS animation 控制，延迟后触发 reveal + 退出）
-  phaseTimer = window.setTimeout(() => {
-    emit('reveal');
-    // 开始退出动画
-    isLeaving.value = true;
-    exitTimer = window.setTimeout(() => {
-      internalVisible.value = false;
-      isLeaving.value = false;
-      emit('complete');
-    }, 500);
-  }, 800);
+  // 给欢迎内容留出完整可读时间，再用幕布揭开首页。
+  phaseTimer = window.setTimeout(() => beginExit(), 1450);
 }
 
 function handleSkip() {
-  if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
-  if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
-  isLeaving.value = true;
-  setTimeout(() => {
-    internalVisible.value = false;
-    isLeaving.value = false;
-    emit('complete');
-  }, 200);
+  beginExit(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 180 : 520);
 }
 
 watch(
   () => props.visible,
   async (value) => {
+    clearTimers();
     internalVisible.value = value;
     isLeaving.value = false;
+    hasRevealed = false;
     if (value) {
-      canSkip.value = false;
-      if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
-      if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
       await nextTick();
       playIntroTimeline();
     }
@@ -72,598 +79,398 @@ watch(
   { immediate: true },
 );
 
-onUnmounted(() => {
-  if (phaseTimer) { window.clearTimeout(phaseTimer); phaseTimer = undefined; }
-  if (exitTimer) { window.clearTimeout(exitTimer); exitTimer = undefined; }
-});
+onUnmounted(clearTimers);
 </script>
 
 <template>
-  <transition name="smooth-fade">
-    <div v-if="internalVisible" class="splash-overlay" :class="{ 'splash-leave': isLeaving }" @click="handleSkip">
-      <div class="splash-background">
+  <Teleport to="body">
+    <div
+      v-if="internalVisible"
+      class="splash-overlay"
+      :class="{ 'splash-overlay--leaving': isLeaving }"
+      role="dialog"
+      aria-modal="true"
+      aria-label="网站欢迎界面"
+      @click.self="handleSkip"
+    >
+      <div class="splash-background" aria-hidden="true">
+        <div class="splash-grid"></div>
         <div class="splash-glow splash-glow--1"></div>
         <div class="splash-glow splash-glow--2"></div>
         <div class="splash-glow splash-glow--3"></div>
       </div>
-      
+
       <div class="splash-content">
-        <div class="splash-logo-wrapper" :class="{ 'can-skip': canSkip }" @click.stop="handleSkip">
+        <p class="splash-eyebrow"><span></span> NEBULA NEXUS / WELCOME</p>
+
+        <div class="splash-logo-stage" aria-hidden="true">
+          <div class="splash-orbit splash-orbit--outer"></div>
+          <div class="splash-orbit splash-orbit--inner"></div>
           <div class="splash-logo">
-            <FeatherLogo :size="104" :animated="false" />
+            <FeatherLogo :size="92" :animated="false" />
           </div>
         </div>
-        
+
         <h1 class="splash-title">{{ props.title }}</h1>
-        <p class="splash-subtitle">Welcome to My Creative Space</p>
-        
-        <!-- 立即进入按钮 - 居中显示 -->
-        <button class="splash-skip-btn" aria-label="立即进入主页" @click="handleSkip">
-          <ArrowRight :size="20" />
-          <span>立即进入</span>
+        <p class="splash-subtitle">把灵感、代码与沿途风景，装进同一张唱片</p>
+
+        <div class="splash-signal" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <button type="button" class="splash-skip-btn" aria-label="立即进入主页" @click="handleSkip">
+          <span>进入主页</span>
+          <ArrowRight :size="19" />
         </button>
+        <p class="splash-footnote">CLICK ANYWHERE TO SKIP</p>
       </div>
     </div>
-  </transition>
+  </Teleport>
 </template>
 
 <style scoped>
 .splash-overlay {
+  --splash-bg-start: #fffaf3;
+  --splash-bg-end: #f7e7d4;
+  --splash-text: #352a24;
+  --splash-muted: rgba(72, 54, 44, 0.62);
+  --splash-line: rgba(127, 91, 65, 0.16);
+  --splash-surface: rgba(255, 252, 248, 0.68);
+
   position: fixed;
   inset: 0;
-  z-index: 999;
+  /* 首屏先于移动端兼容性提示完成，避免欢迎动画在提示层后方悄悄结束。 */
+  z-index: 10020;
   display: grid;
   place-items: center;
-  /* 日照金山渐变背景 */
-  background: 
-    radial-gradient(ellipse 100% 60% at 50% -10%, rgba(245, 158, 66, 0.25), transparent),
-    radial-gradient(ellipse 80% 50% at 100% 50%, rgba(255, 138, 128, 0.2), transparent),
-    radial-gradient(ellipse 80% 50% at 0% 50%, rgba(206, 147, 216, 0.18), transparent),
-    linear-gradient(180deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
   overflow: hidden;
-  will-change: opacity;
+  isolation: isolate;
+  color: var(--splash-text);
+  background:
+    radial-gradient(circle at 18% 15%, rgba(245, 158, 66, 0.19), transparent 34%),
+    radial-gradient(circle at 84% 72%, rgba(206, 147, 216, 0.14), transparent 38%),
+    linear-gradient(145deg, var(--splash-bg-start), var(--splash-bg-end));
+  will-change: clip-path, opacity;
 }
 
-.splash-background {
+:global([data-theme="dark"] .splash-overlay) {
+  --splash-bg-start: #120e0c;
+  --splash-bg-end: #251c16;
+  --splash-text: #fff4e8;
+  --splash-muted: rgba(255, 232, 211, 0.62);
+  --splash-line: rgba(255, 201, 145, 0.13);
+  --splash-surface: rgba(38, 29, 23, 0.7);
+}
+
+.splash-background,
+.splash-grid {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  pointer-events: none;
+}
+
+.splash-grid {
+  opacity: 0.32;
+  background-image:
+    linear-gradient(var(--splash-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--splash-line) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: radial-gradient(circle at center, black, transparent 72%);
 }
 
 .splash-glow {
   position: absolute;
   border-radius: 50%;
   filter: blur(72px);
-  opacity: 0.18;
-  will-change: transform, opacity;
+  opacity: 0.24;
+  animation: splash-drift 9s ease-in-out infinite alternate;
 }
 
 .splash-glow--1 {
-  top: 10%;
-  left: 20%;
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(245, 158, 66, 0.45), transparent);
-  animation-delay: 0s;
+  top: 4%;
+  left: 13%;
+  width: min(38vw, 520px);
+  aspect-ratio: 1;
+  background: #f59e42;
 }
 
 .splash-glow--2 {
-  top: 40%;
-  right: 15%;
-  width: 350px;
-  height: 350px;
-  background: radial-gradient(circle, rgba(255, 138, 128, 0.4), transparent);
-  animation-delay: 1.5s;
+  right: 9%;
+  bottom: 5%;
+  width: min(34vw, 460px);
+  aspect-ratio: 1;
+  background: #ce93d8;
+  animation-delay: -3s;
 }
 
 .splash-glow--3 {
-  bottom: 15%;
-  left: 40%;
-  width: 380px;
-  height: 380px;
-  background: radial-gradient(circle, rgba(206, 147, 216, 0.35), transparent);
-  animation-delay: 3s;
+  left: 38%;
+  bottom: -20%;
+  width: min(42vw, 580px);
+  aspect-ratio: 1;
+  background: #81d4fa;
+  opacity: 0.14;
+  animation-delay: -6s;
 }
 
 .splash-content {
   position: relative;
-  text-align: center;
-  padding: 2rem;
   z-index: 1;
-  will-change: opacity;
+  display: flex;
+  width: min(620px, calc(100vw - 40px));
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(28px, 5vw, 54px);
+  text-align: center;
 }
 
-.splash-logo-wrapper {
-  display: inline-block;
-  margin-bottom: 2rem;
-  will-change: transform, opacity;
-  transition: transform 0.3s ease;
+.splash-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 28px;
+  color: var(--splash-muted);
+  font: 600 0.7rem/1 var(--font-family-mono);
+  letter-spacing: 0.18em;
 }
 
-.splash-logo-wrapper.can-skip {
-  cursor: pointer;
+.splash-eyebrow span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px rgba(245, 158, 66, 0.12);
 }
 
-.splash-logo-wrapper.can-skip:hover {
-  transform: translateY(-1px);
-}
-
-.splash-logo-wrapper.can-skip:hover .splash-logo {
-  box-shadow:
-    0 12px 36px rgba(245, 158, 66, 0.28),
-    0 0 0 10px rgba(245, 158, 66, 0.08);
+.splash-logo-stage {
+  position: relative;
+  display: grid;
+  width: 152px;
+  height: 152px;
+  place-items: center;
 }
 
 .splash-logo {
   position: relative;
-  width: 128px;
-  height: 128px;
+  z-index: 2;
   display: grid;
+  width: 112px;
+  height: 112px;
   place-items: center;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.15), transparent);
-  border-radius: 50%;
-  box-shadow: 
-    0 10px 32px rgba(245, 158, 66, 0.24),
-    0 0 0 10px rgba(245, 158, 66, 0.06);
-  position: relative;
-  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: 32px;
+  background: var(--splash-surface);
+  box-shadow:
+    0 22px 60px rgba(80, 48, 25, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform: rotate(-4deg);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
 }
 
-.splash-logo::before {
-  content: '';
+.splash-orbit {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at 30% 30%,
-    rgba(255, 255, 255, 0.2),
-    transparent 60%
-  );
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
   border-radius: 50%;
 }
 
-@keyframes logo-bg-shift {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
+.splash-orbit--outer {
+  inset: 0;
+  border-style: dashed;
+  animation: splash-orbit-spin 16s linear infinite;
 }
 
-@keyframes logo-shine-sweep {
-  0% {
-    transform: translateX(-100%) rotate(45deg);
-  }
-  50%, 100% {
-    transform: translateX(200%) rotate(45deg);
-  }
-}
-
-.splash-logo i {
-  font-size: 3rem;
-  color: white;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
-  position: relative;
-  z-index: 1;
+.splash-orbit--inner {
+  inset: 12px;
+  border-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  animation: splash-orbit-spin 11s linear infinite reverse;
 }
 
 .splash-title {
-  margin: 2rem 0 1rem 0;
-  font-size: clamp(2rem, 5vw, 3.6rem);
+  margin: 28px 0 12px;
+  color: var(--splash-text);
+  font-family: var(--font-family-title);
+  font-size: clamp(2rem, 5vw, 3.35rem);
   font-weight: 800;
-  letter-spacing: 0;
-  line-height: 1.15;
-  background: linear-gradient(
-    135deg, 
-    #4a4036 0%, 
-    #f59e42 25%, 
-    #ff8a80 50%, 
-    #ce93d8 75%,
-    #f59e42 100%
-  );
-  background-size: 300% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: none;
-  will-change: opacity;
-  text-shadow: 0 0 28px rgba(245, 158, 66, 0.22);
-  position: relative;
-}
-
-.splash-title::before {
-  display: none;
-}
-
-@keyframes title-gradient {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes glow-shift {
-  0% {
-    opacity: 0.4;
-    transform: scale(1.05);
-  }
-  100% {
-    opacity: 0.7;
-    transform: scale(1.1);
-  }
+  line-height: 1.08;
+  letter-spacing: -0.045em;
 }
 
 .splash-subtitle {
-  margin: 0 0 2.5rem 0;
-  font-size: clamp(0.95rem, 2vw, 1.2rem);
-  color: #5a6c7d;
-  letter-spacing: 0.12em;
-  font-weight: 500;
-  text-transform: capitalize;
-  will-change: opacity;
-  position: relative;
-  padding: 0.5rem 0;
-  opacity: 0.8;
-  line-height: 1.6;
+  max-width: 32rem;
+  color: var(--splash-muted);
+  font-size: clamp(0.9rem, 1.8vw, 1.02rem);
+  line-height: 1.7;
+  letter-spacing: 0.04em;
 }
 
-.splash-subtitle::before,
-.splash-subtitle::after {
-  content: '';
-  position: absolute;
-  height: 1px;
-  background: linear-gradient(
-    90deg, 
-    transparent, 
-    rgba(52, 152, 219, 0.4) 50%, 
-    transparent
-  );
-  left: 50%;
-  transform: translateX(-50%);
+.splash-signal {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 18px;
+  margin: 20px 0 22px;
 }
 
-.splash-subtitle::before {
-  top: 0;
-  width: 50px;
+.splash-signal span {
+  width: 3px;
+  height: 7px;
+  border-radius: 3px;
+  background: var(--accent);
+  animation: splash-signal 0.9s ease-in-out infinite alternate;
 }
 
-.splash-subtitle::after {
-  bottom: 0;
-  width: 70px;
-  animation-delay: 0.3s;
-}
+.splash-signal span:nth-child(2) { height: 13px; animation-delay: -0.2s; }
+.splash-signal span:nth-child(3) { height: 18px; animation-delay: -0.4s; }
+.splash-signal span:nth-child(4) { height: 11px; animation-delay: -0.6s; }
+.splash-signal span:nth-child(5) { height: 6px; animation-delay: -0.8s; }
 
-.splash-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 2rem;
-  padding: 0.7rem 1.8rem;
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.1), rgba(206, 147, 216, 0.08));
-  border: 1px solid rgba(245, 158, 66, 0.25);
-  border-radius: 50px;
-  color: #f59e42;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  animation: hint-pulse 2s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.splash-hint:hover {
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.15), rgba(206, 147, 216, 0.12));
-  border-color: rgba(52, 152, 219, 0.35);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(52, 152, 219, 0.2);
-}
-
-.splash-hint i {
-  font-size: 1.1rem;
-  animation: pointer-bounce 1.5s ease-in-out infinite;
-}
-
-@keyframes hint-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(52, 152, 219, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(52, 152, 219, 0);
-  }
-}
-
-@keyframes pointer-bounce {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-.smooth-fade-enter-active,
-.smooth-fade-leave-active {
-  transition: opacity 0.24s ease;
-}
-
-.smooth-fade-enter-from {
-  opacity: 0;
-}
-
-.smooth-fade-leave-to {
-  opacity: 0;
-}
-
-/* 立即进入按钮 - 居中显示 */
 .splash-skip-btn {
   position: relative;
-  margin-top: 2rem;
-  z-index: 10;
-  
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.9rem 2.5rem;
-  
-  background: linear-gradient(135deg, #f59e42 0%, #e67e22 50%, #ff8a80 100%);
-  background-size: 200% auto;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50px;
-  
-  color: white;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  
-  cursor: pointer;
-  outline: none;
-  
-  box-shadow:
-    0 6px 20px rgba(245, 158, 66, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  
-  transition: transform 180ms ease, box-shadow 180ms ease, background-position 180ms ease;
-  will-change: auto;
+  gap: 11px;
+  min-height: 46px;
+  padding: 0 20px 0 23px;
   overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--splash-surface) 88%, var(--accent) 12%);
+  color: var(--splash-text);
+  box-shadow: 0 12px 36px rgba(80, 48, 25, 0.13);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition:
+    transform 0.3s var(--ease-spring),
+    border-color 0.25s ease,
+    box-shadow 0.3s ease;
 }
 
 .splash-skip-btn::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    120deg,
-    transparent,
-    rgba(255, 255, 255, 0.25),
-    transparent
-  );
-  transform: translateX(-100%);
-  transition: transform 0.5s;
+  background: linear-gradient(110deg, transparent 28%, rgba(255, 255, 255, 0.3), transparent 72%);
+  transform: translateX(-120%);
+  transition: transform 0.6s var(--ease-out-expo);
 }
 
-.splash-skip-btn:hover::before {
-  transform: translateX(100%);
-}
-
-.splash-skip-btn:hover {
+.splash-skip-btn:hover,
+.splash-skip-btn:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: 0 16px 42px rgba(118, 70, 32, 0.2), 0 0 0 4px rgba(245, 158, 66, 0.1);
   transform: translateY(-2px);
-  background-position: 100% 50%;
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 
-    0 10px 28px rgba(245, 158, 66, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  letter-spacing: 0.08em;
 }
 
-.splash-skip-btn:active {
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: 
-    0 4px 20px rgba(245, 158, 66, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+.splash-skip-btn:hover::before,
+.splash-skip-btn:focus-visible::before {
+  transform: translateX(120%);
 }
 
-.splash-skip-btn i {
-  font-size: 1.1rem;
-  transition: transform 0.3s;
+.splash-skip-btn svg {
+  transition: transform 0.3s var(--ease-spring);
 }
 
-.splash-skip-btn:hover i {
-  transform: translateX(3px) scale(1.1);
+.splash-skip-btn:hover svg,
+.splash-skip-btn:focus-visible svg {
+  transform: translateX(3px);
 }
 
-@keyframes skip-icon-slide {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(4px);
-  }
+.splash-footnote {
+  margin-top: 14px;
+  color: color-mix(in srgb, var(--splash-muted) 62%, transparent);
+  font: 500 0.6rem/1 var(--font-family-mono);
+  letter-spacing: 0.16em;
 }
 
-@media (max-width: 768px) {
-  /* 移动端简化动画 */
-  .splash-overlay {
-    animation: none !important;
-  }
-  
-  .splash-logo {
-    width: 70px;
-    height: 70px;
-  }
-  
-  .splash-logo i {
-    font-size: 1.8rem;
-  }
-  
-  .splash-title {
-    font-size: 1.5rem !important;
-    margin-top: 1.5rem;
-    /* 移动端禁用闪烁动画，使用静态渐变色 */
-    animation: none !important;
-    background: linear-gradient(
-      135deg, 
-      #f59e42 0%, 
-      #ff8a80 50%,
-      #ce93d8 100%
-    ) !important;
-    background-size: 100% auto !important;
-    -webkit-background-clip: text !important;
-    -webkit-text-fill-color: transparent !important;
-    background-clip: text !important;
-    text-shadow: none !important;
-  }
-  
-  /* 移动端禁用标题发光效果 */
-  .splash-title::before {
-    display: none !important;
-  }
-  
-  .splash-subtitle {
-    font-size: 0.95rem;
-    margin-top: 0.75rem;
-    padding: 0 1rem;
-    /* 移动端禁用副标题闪烁 */
-    animation: none !important;
-  }
-  
-  .splash-subtitle::before,
-  .splash-subtitle::after {
-    /* 移动端禁用副标题装饰线动画 */
-    animation: none !important;
-  }
-  
-  .splash-skip-btn {
-    margin-top: 2rem;
-    padding: 0.7rem 1.8rem;
-    font-size: 0.9rem;
-    gap: 0.5rem;
-  }
-  
-  .splash-skip-btn i {
-    font-size: 0.95rem;
-  }
-  
-  /* 移动端减少粒子数量和复杂度 */
-  .particle {
-    opacity: 0.25;
-    width: 4px;
-    height: 4px;
-    animation-duration: 4s !important;
-  }
-  
-  .particle:nth-child(2),
-  .particle:nth-child(4) {
-    width: 4px;
-    height: 4px;
-  }
-  
-  .particle:nth-child(5),
-  .particle:nth-child(6) {
-    width: 3px;
-    height: 3px;
-  }
-  
-  /* 隐藏额外粒子，减少性能开销 */
-  .particle:nth-child(7),
-  .particle:nth-child(8) {
-    display: none;
-  }
-  
-  .splash-glow {
-    opacity: 0.15;
-    filter: blur(40px);
-  }
-  
-  /* 移动端禁用hover效果 */
-  .splash-skip-btn:hover {
-    transform: none;
-    letter-spacing: 0.05em;
-  }
-  
-  .splash-skip-btn:hover::before {
-    transform: none;
-  }
-}
-
-/* ===== 入场/退出动画（替代 gsap timeline）===== */
-
-.splash-logo-wrapper,
+.splash-eyebrow,
+.splash-logo-stage,
 .splash-title,
 .splash-subtitle,
-.splash-skip-btn {
-  animation: splash-in 0.4s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+.splash-signal,
+.splash-skip-btn,
+.splash-footnote {
+  animation: splash-content-in 0.7s var(--ease-out-expo) both;
 }
 
-.splash-logo-wrapper { animation-delay: 0s; }
-.splash-title { animation-delay: 0.04s; }
-.splash-subtitle { animation-delay: 0.08s; }
-.splash-skip-btn { animation-delay: 0.12s; }
+.splash-logo-stage { animation-delay: 0.05s; }
+.splash-title { animation-delay: 0.1s; }
+.splash-subtitle { animation-delay: 0.15s; }
+.splash-signal { animation-delay: 0.2s; }
+.splash-skip-btn { animation-delay: 0.25s; }
+.splash-footnote { animation-delay: 0.3s; }
 
-@keyframes splash-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.splash-overlay--leaving {
+  pointer-events: none;
+  animation: splash-curtain-out 0.64s var(--ease-out-expo) both;
 }
 
-/* 退出动画通过 .splash-leave 类触发 */
-.splash-overlay.splash-leave .splash-logo-wrapper,
-.splash-overlay.splash-leave .splash-title,
-.splash-overlay.splash-leave .splash-subtitle,
-.splash-overlay.splash-leave .splash-skip-btn {
-  animation: splash-out 0.25s cubic-bezier(0.4, 0, 1, 1) both;
+.splash-overlay--leaving .splash-content {
+  animation: splash-content-out 0.34s var(--ease-standard) both;
 }
 
-.splash-overlay.splash-leave .splash-logo-wrapper { animation-delay: 0s; }
-.splash-overlay.splash-leave .splash-title { animation-delay: 0.02s; }
-.splash-overlay.splash-leave .splash-subtitle { animation-delay: 0.04s; }
-.splash-overlay.splash-leave .splash-skip-btn { animation-delay: 0.06s; }
-
-@keyframes splash-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-10px) scale(1.05);
-  }
+.splash-overlay--leaving .splash-glow {
+  animation: splash-glow-out 0.5s ease both;
 }
 
-.splash-overlay.splash-leave .splash-glow {
-  animation: splash-glow-out 0.3s ease-in both;
+@keyframes splash-content-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes splash-content-out {
+  to { opacity: 0; transform: translateY(-14px) scale(0.985); }
+}
+
+@keyframes splash-curtain-out {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  72% { opacity: 1; }
+  100% { clip-path: inset(0 0 100% 0); opacity: 0.96; }
 }
 
 @keyframes splash-glow-out {
-  to {
-    opacity: 0;
-    transform: scale(1.22);
-  }
+  to { opacity: 0; transform: scale(1.18); }
 }
 
-.splash-overlay.splash-leave {
-  animation: splash-overlay-out 0.25s ease-in-out 0.15s both;
+@keyframes splash-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(0.96); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.06); }
 }
 
-@keyframes splash-overlay-out {
-  to { opacity: 0; }
+@keyframes splash-orbit-spin {
+  to { transform: rotate(360deg); }
 }
 
-/* reduced-motion */
+@keyframes splash-signal {
+  to { transform: scaleY(0.45); opacity: 0.48; }
+}
+
+@media (max-width: 768px) {
+  .splash-content { padding: 24px; }
+  .splash-eyebrow { margin-bottom: 20px; font-size: 0.62rem; }
+  .splash-logo-stage { width: 124px; height: 124px; }
+  .splash-logo { width: 92px; height: 92px; border-radius: 26px; }
+  .splash-title { margin-top: 22px; font-size: clamp(1.7rem, 9vw, 2.25rem); }
+  .splash-subtitle { max-width: 18rem; font-size: 0.86rem; }
+  .splash-glow { filter: blur(44px); }
+  .splash-glow--3 { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .splash-logo-wrapper,
+  .splash-overlay,
+  .splash-content,
+  .splash-eyebrow,
+  .splash-logo-stage,
   .splash-title,
   .splash-subtitle,
-  .splash-skip-btn {
-    animation: none;
-    opacity: 1;
-    transform: none;
+  .splash-signal,
+  .splash-skip-btn,
+  .splash-footnote,
+  .splash-glow,
+  .splash-orbit,
+  .splash-signal span {
+    animation: none !important;
   }
 }
 </style>

@@ -12,13 +12,14 @@ import ArrowLeft from 'lucide-vue-next/dist/esm/icons/arrow-left.js';
 import ArrowRight from 'lucide-vue-next/dist/esm/icons/arrow-right.js';
 import List from 'lucide-vue-next/dist/esm/icons/list.js';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
-import { isCoverTransitionActive } from '@/composables/useViewTransition';
+import { isCoverTransitionActive, useViewTransition } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
 import PageDecorations from '../../components/common/PageDecorations.vue';
 import { api } from '../../services/api';
 import type { BlogPostPayload } from '../../types/models';
 import { useAppStore } from '../../stores/app';
+import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
@@ -49,7 +50,10 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const appStore = useAppStore();
+const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
+const { isDark } = storeToRefs(themeStore);
+const { navigateWithTransition } = useViewTransition(router);
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
@@ -77,6 +81,7 @@ let scrollEffectsRafId: number | null = null;
 let pageResizeObserver: ResizeObserver | undefined;
 let scrollRange = 0;
 let postLoadGeneration = 0;
+let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -263,17 +268,64 @@ async function loadPost() {
 /**
  * 动态加载 mermaid 并渲染所有未处理的 .mermaid divs
  */
-async function renderMermaidDiagrams() {
-  const elements = articleRef.value?.querySelectorAll<HTMLElement>('.mermaid:not([data-processed])');
-  if (!elements) return;
-  if (elements.length === 0) return;
+async function renderMermaidDiagrams(force = false) {
+  const selector = force
+    ? '.mermaid[data-mermaid-source], .mermaid:not([data-processed])'
+    : '.mermaid:not([data-processed])';
+  const candidates = articleRef.value?.querySelectorAll<HTMLElement>(selector);
+  if (!candidates?.length) return;
 
-  const { default: mermaid } = await import('mermaid');
+  const elements = [...candidates];
+  elements.forEach((element) => {
+    const source = element.dataset.mermaidSource || element.textContent?.trim() || '';
+    element.dataset.mermaidSource = source;
+    element.dataset.mermaidTheme = isDark.value ? 'dark' : 'light';
+    if (force) {
+      element.removeAttribute('data-processed');
+      element.textContent = source;
+    }
+  });
+
+  mermaidModulePromise ??= import('mermaid');
+  const { default: mermaid } = await mermaidModulePromise;
+  const dark = isDark.value;
 
   mermaid.initialize({
     startOnLoad: false,
-    theme: 'default',
+    theme: 'base',
+    darkMode: dark,
     securityLevel: 'strict',
+    themeVariables: dark ? {
+      background: '#1a1612',
+      primaryColor: '#3d342b',
+      primaryTextColor: '#fff4e8',
+      primaryBorderColor: '#ffb369',
+      lineColor: '#d8b48e',
+      secondaryColor: '#332820',
+      tertiaryColor: '#27211d',
+      textColor: '#fff4e8',
+      mainBkg: '#2e2822',
+      nodeBorder: '#ffb369',
+      clusterBkg: '#241f1a',
+      clusterBorder: '#705540',
+      edgeLabelBackground: '#241f1a',
+      fontFamily: 'Inter, HarmonyOS Sans SC, sans-serif',
+    } : {
+      background: '#fffcf8',
+      primaryColor: '#fff0df',
+      primaryTextColor: '#3d2f28',
+      primaryBorderColor: '#e67e22',
+      lineColor: '#806757',
+      secondaryColor: '#f5e7f7',
+      tertiaryColor: '#e8f5fb',
+      textColor: '#3d2f28',
+      mainBkg: '#fff8f0',
+      nodeBorder: '#e67e22',
+      clusterBkg: '#fff4e6',
+      clusterBorder: '#d7b89f',
+      edgeLabelBackground: '#fffcf8',
+      fontFamily: 'Inter, HarmonyOS Sans SC, sans-serif',
+    },
   });
 
   try {
@@ -431,11 +483,11 @@ function prepareArticleContent() {
 }
 
 function openPost(targetSlug: string) {
-  router.push({ name: 'BlogDetail', params: { slug: targetSlug } });
+  navigateWithTransition({ name: 'BlogDetail', params: { slug: targetSlug } });
 }
 
 function goBack() {
-  router.push({ name: 'BlogList' });
+  navigateWithTransition({ name: 'BlogList' });
 }
 
 function handleResize() {
@@ -491,6 +543,11 @@ watch(slug, () => {
 // TOC 弹簧指示器：活跃章节变化时滑动到新位置
 watch(activeSectionId, () => {
   nextTick(updateTocIndicator);
+});
+
+watch(isDark, async () => {
+  await nextTick();
+  await renderMermaidDiagrams(true);
 });
 </script>
 
@@ -637,7 +694,7 @@ watch(activeSectionId, () => {
         <!-- Error -->
         <section v-else-if="error" class="blog-detail__error card">
           <p>{{ error }}</p>
-          <button type="button" class="blog-detail__back-button" @click="router.push({ name: 'Blog' })">
+          <button type="button" class="blog-detail__back-button" @click="goBack">
             <List :size="16" />
             <span>返回列表</span>
           </button>
@@ -1177,16 +1234,26 @@ watch(activeSectionId, () => {
   align-items: center;
   margin: var(--spacing-xl) 0;
   padding: var(--spacing-xl);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(var(--color-primary-rgb), 0.08), transparent 34%),
+    var(--color-surface-2);
+  border: 1px solid var(--color-border-medium);
   border-radius: var(--radius-lg);
   overflow-x: auto;
   min-height: 80px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--shadow-sm);
+  transition:
+    background-color 0.35s var(--ease-standard),
+    border-color 0.35s var(--ease-standard),
+    box-shadow 0.35s var(--ease-standard);
 }
 
 .blog-detail__body :deep(.mermaid svg) {
   max-width: 100%;
   height: auto;
+  overflow: visible;
 }
 
 .blog-detail__body :deep(.katex-display) {
@@ -1462,24 +1529,24 @@ watch(activeSectionId, () => {
   transition: filter 0.3s ease;
 }
 
-/* 深色模式：mermaid 区域保持浅色模式不变（不反色），
-   强制白底 + 深色文字 + mermaid 已用 default 浅色主题渲染，视觉效果与浅色模式完全一致 */
-.dark-theme .blog-detail__body :deep(.mermaid) {
-  background: #fffcf8;
-  border-color: #e5e0d8;
-  color: #3d2f28;
+/* Mermaid 会按主题重新渲染，深色页面不再出现突兀的白色孤岛。 */
+:global([data-theme="dark"] .blog-detail__body .mermaid) {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(255, 179, 105, 0.1), transparent 36%),
+    linear-gradient(145deg, #211a16, #17120f);
+  border-color: rgba(255, 179, 105, 0.2);
+  color: #fff4e8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 34px rgba(0, 0, 0, 0.24);
 }
 
-.dark-theme .blog-detail__body :deep(.mermaid svg) {
+:global([data-theme="dark"] .blog-detail__body .mermaid svg) {
   filter: none;
 }
 
-.dark-theme .blog-detail__body :deep(.mermaid svg text),
-.dark-theme .blog-detail__body :deep(.mermaid svg .nodeLabel),
-.dark-theme .blog-detail__body :deep(.mermaid svg .edgeLabel),
-.dark-theme .blog-detail__body :deep(.mermaid svg span) {
-  color: #3d2f28;
-  fill: #3d2f28;
+:global([data-theme="dark"] .blog-detail__body .mermaid svg .edgeLabel) {
+  background-color: #241f1a;
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */

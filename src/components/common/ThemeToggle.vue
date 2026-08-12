@@ -1,24 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useThemeStore } from '../../stores/theme';
 
 const themeStore = useThemeStore();
+const switchRef = ref<HTMLElement | null>(null);
 
 const isDark = computed(() => themeStore.isDark);
+const isTransitioning = computed(() => themeStore.isThemeTransitioning);
+const controlLabel = computed(() => isDark.value ? '切换为浅色模式' : '切换为深色模式');
 
 const handleToggle = () => {
-  themeStore.toggleTheme();
+  const rect = switchRef.value?.getBoundingClientRect();
+  themeStore.toggleTheme(rect ? {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  } : undefined);
 };
 </script>
 
 <template>
-  <label class="theme-switch">
+  <label ref="switchRef" class="theme-switch" :class="{ 'theme-switch--busy': isTransitioning }">
     <input 
       type="checkbox" 
       :checked="isDark"
+      :disabled="isTransitioning"
       role="switch"
-      aria-label="切换深色模式"
+      :aria-label="controlLabel"
       :aria-checked="isDark"
+      :aria-busy="isTransitioning"
       @change="handleToggle"
     />
     <span class="slider">
@@ -59,6 +68,14 @@ const handleToggle = () => {
 
 .theme-switch:active {
   transform: scale(0.98);
+}
+
+.theme-switch--busy {
+  pointer-events: none;
+}
+
+.theme-switch--busy .slider {
+  filter: saturate(1.12);
 }
 
 /* Hide default checkbox */

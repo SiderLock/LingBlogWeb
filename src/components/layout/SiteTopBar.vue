@@ -17,6 +17,7 @@ import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
 import { useThemeStore } from '../../stores/theme';
 import { useFocusModeStore } from '../../stores/focusMode';
+import { useViewTransition } from '../../composables/useViewTransition';
 
 const props = defineProps<{
   showBack?: boolean;
@@ -32,6 +33,7 @@ const route = useRoute();
 const store = useAppStore();
 const themeStore = useThemeStore();
 const focusModeStore = useFocusModeStore();
+const { navigateWithTransition } = useViewTransition(router);
 const { isMuted, toggleMute } = useSound();
 const isScrolled = ref(false);
 const isMobileMenuOpen = ref(false);
@@ -44,8 +46,17 @@ const showMermaidHint = computed(() => {
 });
 const isFocusMode = computed(() => focusModeStore.isFocusMode);
 
-function toggleTheme() {
-  themeStore.toggleTheme();
+function toggleTheme(event: MouseEvent) {
+  const rect = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect();
+  themeStore.toggleTheme(rect ? {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  } : undefined);
+}
+
+function navigateTo(path: string) {
+  isMobileMenuOpen.value = false;
+  navigateWithTransition(path);
 }
 
 // 当前路由高亮
@@ -60,7 +71,8 @@ let scrollRafId: number | undefined;
 const handleScroll = () => {
   if (scrollRafId !== undefined) return;
   scrollRafId = requestAnimationFrame(() => {
-    isScrolled.value = window.scrollY > 50;
+    // 进入/离开使用不同阈值，避免临界点反复吸附。
+    isScrolled.value = isScrolled.value ? window.scrollY > 24 : window.scrollY > 72;
     scrollRafId = undefined;
   });
 };
@@ -96,7 +108,7 @@ onUnmounted(() => {
       'site-topbar--reduced-effects': props.reducedEffects,
     }"
   >
-    <div class="site-topbar-wrapper">
+    <div class="site-topbar-wrapper" :class="{ 'site-topbar-wrapper--scrolled': isScrolled }">
       <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }" aria-label="主导航">
         <div class="nav-leading">
           <button
@@ -110,7 +122,7 @@ onUnmounted(() => {
             <span class="nav-back__label">返回</span>
           </button>
 
-          <button type="button" class="nav-brand" aria-label="返回首页" @click="router.push('/')">
+          <button type="button" class="nav-brand" aria-label="返回首页" @click="navigateTo('/')">
             <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}</span>
           </button>
         </div>
@@ -120,19 +132,19 @@ onUnmounted(() => {
             href="/"
             class="nav-item"
             :class="{ 'nav-item--active': activeRoute === 'home' }"
-            @click.prevent="router.push('/')"
+            @click.prevent="navigateTo('/')"
           >首页</a>
           <a
             href="/blog"
             class="nav-item"
             :class="{ 'nav-item--active': activeRoute === 'blog' }"
-            @click.prevent="router.push('/blog')"
+            @click.prevent="navigateTo('/blog')"
           >博客</a>
           <a
             href="/timeline"
             class="nav-item"
             :class="{ 'nav-item--active': activeRoute === 'timeline' }"
-            @click.prevent="router.push('/timeline')"
+            @click.prevent="navigateTo('/timeline')"
           >编年史</a>
         </div>
 
@@ -156,7 +168,7 @@ onUnmounted(() => {
             <div class="theme-wrap">
               <ThemeToggle />
               <div v-if="showMermaidHint" class="mermaid-hint" role="tooltip">
-                图表采用浅色配色，可切换浅色主题查看
+                图表已自动适配深色配色
               </div>
             </div>
           </div>
@@ -186,7 +198,7 @@ onUnmounted(() => {
       <button v-if="props.showBack" type="button" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
         <ArrowLeft :size="22" />
       </button>
-      <button type="button" class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
+      <button type="button" class="mobile-actions__btn" aria-label="首页" @click="navigateTo('/')">
         <Home :size="22" />
       </button>
       <FocusModeToggle compact />
@@ -213,13 +225,13 @@ onUnmounted(() => {
           href="/blog"
           class="mobile-nav-item"
           :class="{ 'mobile-nav-item--active': activeRoute === 'blog' }"
-          @click.prevent="router.push('/blog'); isMobileMenuOpen = false"
+          @click.prevent="navigateTo('/blog')"
         >博客</a>
         <a
           href="/timeline"
           class="mobile-nav-item"
           :class="{ 'mobile-nav-item--active': activeRoute === 'timeline' }"
-          @click.prevent="router.push('/timeline'); isMobileMenuOpen = false"
+          @click.prevent="navigateTo('/timeline')"
         >编年史</a>
         <button type="button" class="mobile-nav-item" @click="toggleMute">
           {{ isMuted ? '开启音效' : '静音' }}
@@ -233,11 +245,15 @@ onUnmounted(() => {
 .site-topbar {
   position: relative;
   z-index: var(--z-fixed);
+  --topbar-surface: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent);
+  --topbar-surface-scrolled: color-mix(in srgb, var(--bg-glass-strong) 92%, transparent);
+  --topbar-blur: 20px;
+  --topbar-saturation: 145%;
 }
 
 .site-topbar-wrapper {
   position: fixed;
-  top: 24px;
+  top: 20px;
   left: 0;
   width: 100%;
   display: flex;
@@ -254,9 +270,9 @@ onUnmounted(() => {
     visibility 0s;
 }
 
-/* 滚动后：吸附到屏幕顶部 */
-.site-topbar-wrapper:has(.glass-pill-nav.is-scrolled) {
-  top: 0;
+/* 滚动后：带回差阈值的磁吸停靠，避免边界抖动。 */
+.site-topbar-wrapper--scrolled {
+  top: 8px;
 }
 
 /* 核心：毛玻璃灵动胶囊 */
@@ -270,13 +286,15 @@ onUnmounted(() => {
   max-width: 1200px;
   width: 100%;
 
-  /* 液态玻璃质感 */
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
+  /* 稳定的光学模糊：保留景深，不再对文字层叠加 SVG 折射。 */
+  -webkit-backdrop-filter: blur(var(--topbar-blur)) saturate(var(--topbar-saturation));
+  backdrop-filter: blur(var(--topbar-blur)) saturate(var(--topbar-saturation));
 
   /* 核心魔法：利用背景裁剪实现液态渐变边框 */
   border: 1px solid transparent;
-  background-image: var(--liquid-bg), var(--liquid-border);
+  background-image:
+    linear-gradient(var(--topbar-surface), var(--topbar-surface)),
+    var(--liquid-border);
   background-origin: border-box;
   background-clip: padding-box, border-box;
   border-radius: 100px;
@@ -292,13 +310,14 @@ onUnmounted(() => {
 
 /* 滚动密集页面使用稳定表面，避免背景每帧穿过液态折射滤镜。 */
 .site-topbar--reduced-effects .glass-pill-nav {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
   background-image:
-    linear-gradient(var(--bg-glass-strong), var(--bg-glass-strong)),
+    linear-gradient(var(--topbar-surface), var(--topbar-surface)),
     var(--liquid-border);
   transition:
     padding 0.3s var(--ease-jelly),
+    max-width 0.38s var(--ease-out-expo),
     border-radius 0.3s var(--ease-jelly),
     box-shadow 0.3s ease;
 }
@@ -315,19 +334,21 @@ onUnmounted(() => {
     visibility 0s 0.34s;
 }
 
-/* 滚动后：全宽吸附 bar（水滴脱落感 - 阴影下沉体现脱离） */
+/* 滚动后：靠近视口边缘但保留一圈呼吸空间，形成吸附而非硬贴边。 */
 .glass-pill-nav.is-scrolled {
-  padding: 8px 24px;
-  max-width: 100%;
-  border-radius: 0;
-  border-left: none;
-  border-right: none;
-  border-top: none;
-  border-bottom: 1px solid var(--border-glass);
-  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.85));
+  padding: 8px 20px;
+  max-width: calc(100% - 24px);
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(var(--topbar-surface-scrolled), var(--topbar-surface-scrolled)),
+    var(--liquid-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.5),
-    0 12px 40px rgba(0, 0, 0, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 34px rgba(0, 0, 0, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .nav-leading,
@@ -675,8 +696,8 @@ onUnmounted(() => {
     z-index: var(--z-fixed);
     padding: 4px;
     background: var(--bg-glass);
-    backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-full, 9999px);
     box-shadow: var(--shadow-glass);
@@ -744,8 +765,8 @@ onUnmounted(() => {
     bottom: 80px;
     right: 16px;
     background: var(--bg-glass-strong);
-    backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-lg);
     padding: 8px;
@@ -793,8 +814,8 @@ onUnmounted(() => {
 /* 移动端液态玻璃降级：关闭 SVG 折射 + 实色替代 */
 @media (max-width: 768px) {
   .glass-pill-nav {
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     background-image: none;
     background: var(--bg-glass-strong);
     border: 1px solid var(--border-glass);

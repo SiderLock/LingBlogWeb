@@ -62,8 +62,11 @@ const router = createRouter({
       component: () => import('../views/NotFoundView.vue'),
     },
   ],
-  scrollBehavior() {
-    return { top: 0, behavior: 'smooth' };
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) return { el: to.hash, behavior: 'smooth' };
+    // 跨页面转场由快照负责连续感，立即归顶避免新页面在快照中继续滑动。
+    return { top: 0 };
   },
 });
 

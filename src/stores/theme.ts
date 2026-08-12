@@ -3,12 +3,14 @@ import { ref, watch } from 'vue';
 
 export type Theme = 'light' | 'dark' | 'auto';
 export type DayPeriod = 'morning' | 'day' | 'evening' | 'night';
+export type ThemeTransitionOrigin = { x: number; y: number };
 
 export const useThemeStore = defineStore('theme', () => {
   const currentTheme = ref<Theme>('auto');
   const isDark = ref(false);
   const isDeepNight = ref(false);
   const dayPeriod = ref<DayPeriod>('day');
+  const isThemeTransitioning = ref(false);
   const beijingTimeIso = ref<string>(''); // 存储北京时间ISO字符串
 
   // 设置北京时间（从外部传入）
@@ -94,6 +96,7 @@ export const useThemeStore = defineStore('theme', () => {
     
     document.documentElement.classList.toggle('dark-theme', shouldBeDark);
     document.documentElement.setAttribute('data-theme', shouldBeDark ? 'dark' : 'light');
+    document.documentElement.style.colorScheme = shouldBeDark ? 'dark' : 'light';
     document.documentElement.toggleAttribute('data-deep-night', isDeepNight.value);
     document.documentElement.setAttribute('data-period', dayPeriod.value);
   }
@@ -106,13 +109,65 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   // 切换主题
-  function toggleTheme() {
-    // 简化切换逻辑：只在亮/暗之间切换，手动切换后不再自动
-    if (isDark.value) {
-      setTheme('light');
-    } else {
-      setTheme('dark');
+  function toggleTheme(origin?: ThemeTransitionOrigin) {
+    if (isThemeTransitioning.value) return;
+    const nextTheme: Theme = isDark.value ? 'light' : 'dark';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canAnimate = (
+      'startViewTransition' in document
+      && !reducedMotion
+      && !document.hidden
+      && !document.documentElement.hasAttribute('data-route-transition')
+    );
+
+    if (!canAnimate) {
+      setTheme(nextTheme);
+      return;
     }
+
+    const html = document.documentElement;
+    const x = origin?.x ?? window.innerWidth / 2;
+    const y = origin?.y ?? window.innerHeight / 2;
+    const radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    isThemeTransitioning.value = true;
+    html.setAttribute('data-theme-transition', nextTheme === 'dark' ? 'to-dark' : 'to-light');
+    html.style.setProperty('--theme-transition-x', `${x}px`);
+    html.style.setProperty('--theme-transition-y', `${y}px`);
+
+    const transition = document.startViewTransition(() => {
+      setTheme(nextTheme);
+    });
+
+    void transition.ready.then(() => {
+      html.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${radius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 560,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'both',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    }).catch(() => {
+      // 浏览器可在页面状态变化时跳过转场，主题本身仍已应用。
+    });
+
+    const cleanup = () => {
+      isThemeTransitioning.value = false;
+      html.removeAttribute('data-theme-transition');
+      html.style.removeProperty('--theme-transition-x');
+      html.style.removeProperty('--theme-transition-y');
+    };
+    void transition.finished.then(cleanup, cleanup);
   }
 
   // 监听系统主题变化（作为fallback）
@@ -135,6 +190,7 @@ export const useThemeStore = defineStore('theme', () => {
     isDark,
     isDeepNight,
     dayPeriod,
+    isThemeTransitioning,
     beijingTimeIso,
     setBeijingTime,
     loadTheme,

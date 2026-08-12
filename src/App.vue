@@ -42,13 +42,13 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
 <style>
 /* 页面过渡动画 */
 .page-fade-enter-active {
-  animation: page-fade-in 0.4s var(--ease-standard);
+  animation: page-fade-in 0.42s var(--ease-out-expo);
   position: relative;
   z-index: 1;
 }
 
 .page-fade-leave-active {
-  animation: page-fade-out 0.25s var(--ease-standard);
+  animation: page-fade-out 0.16s var(--ease-standard);
   position: relative;
   z-index: 0;
 }
@@ -56,7 +56,7 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
 @keyframes page-fade-in {
   0% {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translate3d(0, 10px, 0) scale(0.994);
   }
   100% {
     opacity: 1;
@@ -71,9 +71,37 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
   }
   100% {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translate3d(0, -5px, 0) scale(0.997);
   }
 }
+
+/* 原生 View Transition：普通路由连续衔接，避免 out-in 中间空白。 */
+html[data-route-transition]::view-transition-old(root) {
+  animation: route-snapshot-out 0.24s var(--ease-standard) both;
+}
+
+html[data-route-transition]::view-transition-new(root) {
+  animation: route-snapshot-in 0.46s var(--ease-out-expo) both;
+}
+
+@keyframes route-snapshot-out {
+  to { opacity: 0; transform: scale(1.008); }
+}
+
+@keyframes route-snapshot-in {
+  from { opacity: 0; transform: translate3d(0, 9px, 0) scale(0.994); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 主题切换由点击位置向外揭开新主题，不再整页瞬间跳色。 */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(root) { z-index: 1; }
+html[data-theme-transition]::view-transition-new(root) { z-index: 2; }
 
 /* 滑动过渡 */
 .page-slide-enter-active {

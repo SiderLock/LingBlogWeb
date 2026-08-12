@@ -37,7 +37,7 @@ function loadMotion() {
 
 const router = useRouter();
 const store = useAppStore();
-const { startCoverTransition } = useViewTransition(router);
+const { navigateWithTransition, startCoverTransition } = useViewTransition(router);
 
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
 const SPLASH_COOLDOWN_MS = 60 * 60 * 1000;
@@ -55,6 +55,7 @@ function markSplashSeen() {
   try { localStorage.setItem(SPLASH_STORAGE_KEY, Date.now().toString()); } catch { /* ignore */ }
 }
 const showSplash = ref(shouldShowSplash());
+const splashRevealing = ref(false);
 
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
@@ -337,18 +338,13 @@ const kineticScrollHeight = computed(() => {
 function handleOpenPost(slug: string, coverEl: HTMLElement | null) {
   startCoverTransition(slug, coverEl);
 }
-function handleComplete() { showSplash.value = false; markSplashSeen(); }
-
-// View Transitions API 导航
-function navigateWithTransition(path: string) {
-  if (!document.startViewTransition) {
-    router.push(path);
-    return;
-  }
-  document.startViewTransition(async () => {
-    await router.push(path);
-    await nextTick();
-  });
+function handleSplashReveal() {
+  splashRevealing.value = true;
+}
+function handleComplete() {
+  showSplash.value = false;
+  splashRevealing.value = false;
+  markSplashSeen();
 }
 
 onMounted(() => {
@@ -434,7 +430,13 @@ watch(heroTitle, () => {
 </script>
 
 <template>
-  <div class="home-layout">
+  <div
+    class="home-layout"
+    :class="{
+      'home-layout--splash': splashEnabled && showSplash,
+      'home-layout--revealing': splashRevealing,
+    }"
+  >
     <div class="aurora-bg">
       <div class="aurora-orb aurora-orb--1" data-animate></div>
       <div class="aurora-orb aurora-orb--2" data-animate></div>
@@ -569,7 +571,13 @@ watch(heroTitle, () => {
       @navigate="scrollToTrack"
     />
 
-    <SplashScreen v-if="splashEnabled && showSplash" :visible="showSplash" :title="store.config?.siteTitle ?? ''" @complete="handleComplete" />
+    <SplashScreen
+      v-if="splashEnabled && showSplash"
+      :visible="showSplash"
+      :title="store.config?.siteTitle ?? ''"
+      @reveal="handleSplashReveal"
+      @complete="handleComplete"
+    />
   </div>
 </template>
 
@@ -580,6 +588,15 @@ watch(heroTitle, () => {
   height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow: hidden;
   position: relative;
+}
+
+.home-layout--splash {
+  opacity: 0.78;
+}
+
+.home-layout--splash.home-layout--revealing {
+  opacity: 1;
+  transition: opacity 0.72s var(--ease-out-expo);
 }
 
 .home-skeleton {
