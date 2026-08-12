@@ -8,7 +8,7 @@ import App from './App.vue';
 import { useThemeStore } from './stores/theme';
 import { useAppStore } from './stores/app';
 
-import Aura from '@primevue/themes/aura';
+import Aura from '@primeuix/themes/aura';
 import './styles/main.css';
 
 const app = createApp(App);

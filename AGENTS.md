@@ -120,7 +120,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette)
 - Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
 - UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
-- Icons: Lucide (`lucide-vue-next`) — sole icon system, primeicons 已移除
+- Icons: Lucide (`@lucide/vue`) — sole icon system, primeicons 已移除
 - Animations: CSS Animations + `motion` (WAAPI, no GSAP)
 - Mobile breakpoint: 768px, glassmorphism (`backdrop-filter: blur`)
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)

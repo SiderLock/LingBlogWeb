@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue';
-import ArrowRight from 'lucide-vue-next/dist/esm/icons/arrow-right.js';
+import { ArrowRight } from '@lucide/vue';
 import FeatherLogo from '../common/FeatherLogo.vue';
 
 interface Props {

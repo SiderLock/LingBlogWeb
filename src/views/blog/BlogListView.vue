@@ -8,7 +8,7 @@ import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
 import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import Skeleton from 'primevue/skeleton';
-import { Calendar, Clock, SearchX } from 'lucide-vue-next';
+import { Calendar, Clock, SearchX } from '@lucide/vue';
 
 const router = useRouter();
 const store = useAppStore();

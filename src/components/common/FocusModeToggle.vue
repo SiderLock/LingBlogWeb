@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import Eye from 'lucide-vue-next/dist/esm/icons/eye.js';
-import EyeOff from 'lucide-vue-next/dist/esm/icons/eye-off.js';
+import { Eye, EyeOff } from '@lucide/vue';
 import { useFocusModeStore } from '../../stores/focusMode';
 
 withDefaults(defineProps<{ compact?: boolean }>(), {

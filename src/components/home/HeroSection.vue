@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import ChevronDown from 'lucide-vue-next/dist/esm/icons/chevron-down.js';
-import Feather from 'lucide-vue-next/dist/esm/icons/feather.js';
-import Sparkles from 'lucide-vue-next/dist/esm/icons/sparkles.js';
+import { ChevronDown, Feather, Sparkles } from '@lucide/vue';
 import { useThemeStore } from '../../stores/theme';
 
 const themeStore = useThemeStore();

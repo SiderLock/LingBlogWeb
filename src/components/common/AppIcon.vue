@@ -61,12 +61,6 @@ import {
   HelpCircle,
   Loader2,
   RefreshCw,
-  Github,
-  Twitter,
-  Linkedin,
-  Instagram,
-  Facebook,
-  Youtube,
   Code,
   Terminal,
   Cpu,
@@ -164,7 +158,7 @@ import {
   Heading,
   Tv,
   Gamepad2,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 interface Props {
   name: string;
@@ -286,13 +280,13 @@ const iconMap: Record<string, any> = {
   loader: Loader2,
   'refresh-cw': RefreshCw,
   
-  // 社交媒体
-  github: Github,
-  twitter: Twitter,
-  linkedin: Linkedin,
-  instagram: Instagram,
-  facebook: Facebook,
-  youtube: Youtube,
+  // 社交媒体：@lucide/vue 不提供品牌字标，保留旧名称并使用通用图标降级。
+  github: Code,
+  twitter: Send,
+  linkedin: Briefcase,
+  instagram: Camera,
+  facebook: Users,
+  youtube: Play,
   
   // 开发
   code: Code,

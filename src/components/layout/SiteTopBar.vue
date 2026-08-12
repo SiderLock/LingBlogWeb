@@ -1,15 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import ArrowLeft from 'lucide-vue-next/dist/esm/icons/arrow-left.js';
-import Home from 'lucide-vue-next/dist/esm/icons/house.js';
-import Sun from 'lucide-vue-next/dist/esm/icons/sun.js';
-import Moon from 'lucide-vue-next/dist/esm/icons/moon.js';
-import Menu from 'lucide-vue-next/dist/esm/icons/menu.js';
-import X from 'lucide-vue-next/dist/esm/icons/x.js';
-import Volume2 from 'lucide-vue-next/dist/esm/icons/volume-2.js';
-import VolumeX from 'lucide-vue-next/dist/esm/icons/volume-x.js';
-import EyeOff from 'lucide-vue-next/dist/esm/icons/eye-off.js';
+import { ArrowLeft, EyeOff, House as Home, Menu, Moon, Sun, Volume2, VolumeX, X } from '@lucide/vue';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
