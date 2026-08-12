@@ -152,6 +152,14 @@ body #app .card {
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
+/* 长文章卡片必须使用稳定表面，避免滚动时持续重绘整篇正文的毛玻璃。 */
+body #app .blog-detail__article.card {
+  background: var(--surface-primary);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
+}
+
 h1,
 .page-title,
 .display-title {

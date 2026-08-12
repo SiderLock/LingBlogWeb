@@ -31,23 +31,9 @@ const progressScale = computed(() => Math.min(1, Math.max(0, props.progress)));
     var(--color-secondary),
     var(--color-accent)
   );
-  background-size: 200% 100%;
   transform-origin: left center;
   will-change: transform;
-  animation: progress-gradient 3s linear infinite;
   box-shadow: 0 0 10px rgba(var(--color-primary-rgb), 0.5);
-}
-
-@keyframes progress-gradient {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
 }
 
 /* 深色主题 */

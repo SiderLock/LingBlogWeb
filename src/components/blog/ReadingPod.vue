@@ -21,6 +21,7 @@ const showToc = ref(false);
 
 const circumference = 2 * Math.PI * 20;
 const dashOffset = computed(() => circumference * (1 - Math.max(0, Math.min(1, props.progress))));
+const progressPercent = computed(() => Math.round(props.progress * 100));
 
 function scrollToTop() {
   emit('top');
@@ -37,7 +38,7 @@ function scrollToHeading(id: string) {
     <!-- 环形进度 + 返回顶部 -->
     <button
       class="reading-pod__btn"
-      :title="`阅读进度 ${Math.round(progress * 100)}%`"
+      :title="`阅读进度 ${progressPercent}%`"
       @click="scrollToTop"
     >
       <svg viewBox="0 0 48 48" class="reading-pod__svg">
@@ -54,7 +55,7 @@ function scrollToHeading(id: string) {
           :stroke-dashoffset="dashOffset"
         />
       </svg>
-      <span class="reading-pod__percent">{{ Math.round(progress * 100) }}</span>
+      <span class="reading-pod__percent">{{ progressPercent }}</span>
     </button>
 
     <!-- TOC 弹出按钮 -->
@@ -106,23 +107,22 @@ function scrollToHeading(id: string) {
   flex-direction: column;
   gap: 12px;
   align-items: flex-end;
+  contain: layout style;
 }
 
 .reading-pod__btn {
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full, 9999px);
-  background: var(--bg-glass);
+  background: var(--surface-primary);
   border: 1px solid var(--border-glass);
   box-shadow: var(--shadow-glass);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: var(--text-main);
-  transition: all var(--transition-normal, 0.3s ease-out);
+  transition: border-color var(--transition-normal, 0.3s ease-out), box-shadow var(--transition-normal, 0.3s ease-out), transform var(--transition-normal, 0.3s ease-out);
   position: relative;
 }
 
@@ -149,7 +149,6 @@ function scrollToHeading(id: string) {
 
 .reading-pod__bar {
   stroke: var(--accent);
-  transition: stroke-dashoffset 0.2s linear;
 }
 
 .reading-pod__percent {
@@ -166,12 +165,10 @@ function scrollToHeading(id: string) {
   flex-direction: column;
   gap: 4px;
   padding: var(--spacing-md, 1rem);
-  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.75));
+  background: var(--surface-primary);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg, 16px);
   box-shadow: var(--shadow-glass);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
   max-width: 260px;
   max-height: 320px;
   overflow-y: auto;
@@ -188,7 +185,7 @@ function scrollToHeading(id: string) {
   padding: 4px 8px;
   border-radius: var(--radius-sm, 8px);
   border-left: 2px solid transparent;
-  transition: all var(--transition-fast, 0.15s ease);
+  transition: color var(--transition-fast, 0.15s ease), background-color var(--transition-fast, 0.15s ease), border-color var(--transition-fast, 0.15s ease);
 }
 
 .reading-pod__toc-item:hover {
@@ -209,7 +206,7 @@ function scrollToHeading(id: string) {
 
 .toc-pop-enter-active,
 .toc-pop-leave-active {
-  transition: all 0.25s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: opacity 0.2s ease, transform 0.25s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .toc-pop-enter-from,

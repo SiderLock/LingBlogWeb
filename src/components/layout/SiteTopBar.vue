@@ -18,6 +18,7 @@ import { useThemeStore } from '../../stores/theme';
 
 const props = defineProps<{
   showBack?: boolean;
+  reducedEffects?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -68,7 +69,10 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 </script>
 
 <template>
-  <div class="site-topbar-wrapper">
+  <div
+    class="site-topbar-wrapper"
+    :class="{ 'site-topbar-wrapper--reduced-effects': props.reducedEffects }"
+  >
     <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }">
 
       <button
@@ -223,6 +227,23 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
   /* 果冻过渡曲线 */
   transition: all 0.5s var(--ease-jelly);
+}
+
+/* 滚动密集页面使用稳定表面，避免背景每帧穿过液态折射滤镜。 */
+.site-topbar-wrapper--reduced-effects .glass-pill-nav {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-image:
+    linear-gradient(var(--bg-glass-strong), var(--bg-glass-strong)),
+    var(--liquid-border);
+  transition:
+    padding 0.3s var(--ease-jelly),
+    border-radius 0.3s var(--ease-jelly),
+    box-shadow 0.3s ease;
+}
+
+.site-topbar-wrapper--reduced-effects {
+  transition: none;
 }
 
 /* 滚动后：全宽吸附 bar（水滴脱落感 - 阴影下沉体现脱离） */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
 
 interface Props {
@@ -17,10 +17,13 @@ const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
 const isHovering = ref(false);
 // 移动端点击展开（桌面端用 hover，移动端无 hover 需点击切换）
 const isMobileExpanded = ref(false);
-// 核心联动：主动 Hover / 跨轨动画 / 移动端点击展开，任一为真则展开
-const isExpanded = computed(() => isHovering.value || props.isTransitioning || isMobileExpanded.value);
+// 菜单只响应用户意图。切轨时强制展开会与整页轨道动画争抢布局和合成资源。
+const isExpanded = computed(() => isHovering.value || isMobileExpanded.value);
 const arrivalMessage = ref('');
 const arrivalVisible = ref(false);
+let capsuleResetTimer: number | undefined;
+let navigationTimer: number | undefined;
+let arrivalTimer: number | undefined;
 
 // 颜文字状态机
 const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling' | 'wobble'>('sleeping');
@@ -99,7 +102,8 @@ function onCapsuleClick() {
 
   kaomojiState.value = 'wobble';
   displayKaomoji.value = clickKaomojis[Math.floor(Math.random() * clickKaomojis.length)];
-  setTimeout(() => {
+  if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
+  capsuleResetTimer = window.setTimeout(() => {
     if (!isHovering.value && !props.isScrolling && !isMobileExpanded.value) {
       kaomojiState.value = 'sleeping';
       displayKaomoji.value = sleepingKaomoji.value;
@@ -109,6 +113,10 @@ function onCapsuleClick() {
 
 // 点击跳转
 function navigateToTrack(index: number) {
+  // 桌面端切轨时保持当前菜单布局稳定；移动端点击后收起。
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    isMobileExpanded.value = false;
+  }
   emit('navigate', index);
 
   // 颜文字推背感
@@ -124,14 +132,13 @@ function navigateToTrack(index: number) {
   }
 
   // 到达终点后恢复
-  setTimeout(() => {
+  if (navigationTimer) clearTimeout(navigationTimer);
+  navigationTimer = window.setTimeout(() => {
     kaomojiState.value = 'thrilled';
     displayKaomoji.value = trackKaomoji.value;
     showArrivalMessage(index);
   }, 600);
 
-  // 移动端跳转后自动收起菜单
-  isMobileExpanded.value = false;
 }
 
 // 到达气泡
@@ -139,7 +146,8 @@ function showArrivalMessage(trackIndex: number) {
   const title = TRACKS[trackIndex]?.title ?? '未知';
   arrivalMessage.value = `已抵达 ${title}`;
   arrivalVisible.value = true;
-  setTimeout(() => { arrivalVisible.value = false; }, 2000);
+  if (arrivalTimer) clearTimeout(arrivalTimer);
+  arrivalTimer = window.setTimeout(() => { arrivalVisible.value = false; }, 2000);
 }
 
 // 监听滚动方向变化（50ms 防抖，避免快速往返时颜文字闪烁）
@@ -171,6 +179,14 @@ watch(() => props.isScrolling, (scrolling) => {
       }
     }, 100);
   }
+});
+
+onBeforeUnmount(() => {
+  if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
+  if (navigationTimer) clearTimeout(navigationTimer);
+  if (arrivalTimer) clearTimeout(arrivalTimer);
+  if (scrollDirTimer) clearTimeout(scrollDirTimer);
+  if (scrollRecoveryTimer) clearTimeout(scrollRecoveryTimer);
 });
 </script>
 
@@ -213,7 +229,6 @@ watch(() => props.isScrolling, (scrolling) => {
           :key="track.id"
           class="nav-pod__item"
           :class="{ 'nav-pod__item--active': currentTrack === index }"
-          :style="{ animationDelay: `${index * 50}ms` }"
           :aria-label="`跳转到第${index + 1}轨：${track.title}`"
           @click="navigateToTrack(index)"
         >
@@ -245,13 +260,15 @@ watch(() => props.isScrolling, (scrolling) => {
   padding: 10px 20px;
   min-width: 100px;
   height: 44px;
-  background: rgba(10, 10, 15, 0.7);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(10, 10, 15, 0.94);
   border: 1px solid rgba(255, 215, 150, 0.2);
   border-radius: 22px;
   cursor: pointer;
-  transition: all 0.3s var(--ease-jelly);
+  transition:
+    border-radius 0.24s var(--ease-jelly),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.24s ease;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
@@ -273,7 +290,7 @@ watch(() => props.isScrolling, (scrolling) => {
 .nav-pod__kaomoji {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.8);
-  transition: all 0.3s var(--ease-jelly);
+  transition: color 0.2s ease, transform 0.3s var(--ease-jelly);
   white-space: nowrap;
 }
 
@@ -347,25 +364,24 @@ watch(() => props.isScrolling, (scrolling) => {
   flex-direction: column;
   gap: 2px;
   padding: 8px;
-  background: rgba(10, 10, 15, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(10, 10, 15, 0.96);
   border: 1px solid rgba(255, 215, 150, 0.15);
   border-radius: 16px 16px 16px 16px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   min-width: 140px;
-  animation: menu-slide-up 0.3s var(--ease-jelly);
+  transform-origin: bottom right;
 }
 
-@keyframes menu-slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.menu-expand-enter-active,
+.menu-expand-leave-active {
+  transition: opacity 0.2s ease, transform 0.24s var(--ease-jelly);
+  will-change: opacity, transform;
+}
+
+.menu-expand-enter-from,
+.menu-expand-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.97);
 }
 
 .nav-pod__item {
@@ -377,20 +393,7 @@ watch(() => props.isScrolling, (scrolling) => {
   background: transparent;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s var(--ease-jelly);
-  opacity: 0;
-  animation: item-slide-in 0.3s var(--ease-jelly) forwards;
-}
-
-@keyframes item-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
 .nav-pod__item:hover {
@@ -429,9 +432,7 @@ watch(() => props.isScrolling, (scrolling) => {
   right: 0;
   margin-bottom: 8px;
   padding: 6px 12px;
-  background: rgba(10, 10, 15, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(10, 10, 15, 0.95);
   border: 1px solid rgba(255, 215, 150, 0.15);
   border-radius: 12px;
   font-family: 'JetBrains Mono', monospace;
@@ -467,10 +468,8 @@ watch(() => props.isScrolling, (scrolling) => {
   justify-content: center;
   gap: 12px;
   z-index: 10;
-  background: rgba(10, 10, 15, 0.85);
+  background: rgba(10, 10, 15, 0.96);
   border-radius: 22px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 .nav-pod__vinyl-spinner {
@@ -493,12 +492,6 @@ watch(() => props.isScrolling, (scrolling) => {
   font-weight: 700;
   letter-spacing: 0.1em;
   color: rgba(255, 215, 150, 0.9);
-  animation: pulse-text 1s ease-in-out infinite alternate;
-}
-
-@keyframes pulse-text {
-  0% { opacity: 0.5; }
-  100% { opacity: 1; }
 }
 
 /* 切轨时内容虚化 */
@@ -510,7 +503,7 @@ watch(() => props.isScrolling, (scrolling) => {
 /* Vue Transition: fade-scale */
 .fade-scale-enter-active,
 .fade-scale-leave-active {
-  transition: all 0.4s var(--ease-jelly, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: opacity 0.28s ease, transform 0.32s var(--ease-jelly, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .fade-scale-enter-from,
 .fade-scale-leave-to {
@@ -531,6 +524,20 @@ watch(() => props.isScrolling, (scrolling) => {
   }
   .nav-pod__item {
     padding: 12px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pod__kaomoji,
+  .nav-pod__vinyl-spinner {
+    animation: none;
+  }
+
+  .menu-expand-enter-active,
+  .menu-expand-leave-active,
+  .fade-scale-enter-active,
+  .fade-scale-leave-active {
+    transition-duration: 0.01ms;
   }
 }
 </style>

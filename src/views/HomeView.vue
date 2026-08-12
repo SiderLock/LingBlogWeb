@@ -73,6 +73,7 @@ const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScroll
 // 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
 const mountedTracks = ref([true, true, false, false, false]);
 const topBarMounted = ref(currentTrackIndex.value > 0);
+let globalUiPrewarmTimer: number | undefined;
 
 function prepareTrack(index: number) {
   if (index < 0 || index > 4) return;
@@ -90,6 +91,13 @@ function prepareTrack(index: number) {
     void loadMiniChangelog();
     void loadGithubHeatmap();
   }
+}
+
+function prewarmGlobalUi() {
+  void loadMotion();
+  void loadSiteTopBar().then(() => {
+    topBarMounted.value = true;
+  });
 }
 
 prepareTrack(currentTrackIndex.value);
@@ -354,6 +362,8 @@ onMounted(() => {
   requestAnimationFrame(() => restoreFromHash());
   // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
   nextTick(() => setupFlyingScroll());
+  // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
+  globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
   // 离散轨道引擎：wheel/touch 事件通过模板 @wheel.prevent / @touchmove.prevent 绑定
 });
 
@@ -414,6 +424,7 @@ onBeforeUnmount(() => {
   flyingTitleCleanup?.();
   flyingTextCleanup?.();
   flyingBgCleanup?.();
+  if (globalUiPrewarmTimer) clearTimeout(globalUiPrewarmTimer);
 });
 
 // config 异步加载后 heroTitle 变为可用，重建飞行标题滚动绑定
@@ -439,9 +450,13 @@ watch(heroTitle, () => {
       :is-bouncing="isBouncing"
     />
 
-    <Transition name="topbar-fade">
-      <SiteTopBar v-if="topBarMounted" v-show="showTopBar" class="global-topbar" />
-    </Transition>
+    <div
+      v-if="topBarMounted"
+      class="global-topbar"
+      :class="{ 'global-topbar--visible': showTopBar }"
+    >
+      <SiteTopBar reduced-effects />
+    </div>
 
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
     <div v-if="heroTitle" class="flying-hero-wrapper">
@@ -595,8 +610,6 @@ watch(heroTitle, () => {
   inset: -10%;
   z-index: 0;
   pointer-events: none;
-  filter: blur(20px);
-  will-change: filter;
   contain: layout style paint;
 }
 .aurora-orb {
@@ -697,9 +710,7 @@ watch(heroTitle, () => {
   height: 80px;
   border-radius: 36px;
   transform: translate(-50%, -50%);
-  background: var(--bg-glass);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: var(--bg-glass-strong);
   border: 1px solid var(--border-glass);
   box-shadow: var(--shadow-glass);
   pointer-events: none;
@@ -1031,7 +1042,19 @@ watch(heroTitle, () => {
   }
 }
 
-.global-topbar { position: fixed; top: 0; left: 0; width: 100%; z-index: var(--z-sticky); }
-.topbar-fade-enter-active, .topbar-fade-leave-active { transition: opacity 0.5s ease; }
-.topbar-fade-enter-from, .topbar-fade-leave-to { opacity: 0; }
+.global-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: var(--z-sticky);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.global-topbar--visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
 </style>

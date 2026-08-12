@@ -22,7 +22,6 @@ import { useAppStore } from '../../stores/app';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
-import Lenis from 'lenis';
 
 type HighlightCore = typeof import('highlight.js/lib/core').default;
 type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
@@ -59,8 +58,7 @@ const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 
-// 视差头图 + 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
-const heroEl = ref<HTMLElement | null>(null);
+// 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
 
 // 聚焦模式（延迟绑定）
@@ -75,10 +73,9 @@ const tocIndicatorRef = ref<HTMLElement | null>(null);
 const articleRef = ref<HTMLElement | null>(null);
 const { setup: setupRoughNotation, cleanup: cleanupRoughNotation } = useRoughNotation(articleRef);
 
-// Lenis 平滑滚动（博客页 window 级别）
-let lenisInstance: Lenis | null = null;
-let lenisRafId: number | null = null;
 let scrollEffectsRafId: number | null = null;
+let pageResizeObserver: ResizeObserver | undefined;
+let scrollRange = 0;
 let postLoadGeneration = 0;
 
 const markdown: MarkdownIt = new MarkdownIt({
@@ -251,6 +248,7 @@ async function loadPost() {
     });
     loading.value = false;
     await nextTick();
+    refreshScrollMetrics();
     prepareArticleContent();
     updateScrollEffects();
   } catch (err) {
@@ -284,6 +282,7 @@ async function renderMermaidDiagrams() {
       suppressErrors: true,
     });
     elements.forEach((el) => el.setAttribute('data-processed', 'true'));
+    refreshScrollMetrics();
   } catch (err) {
     console.error('[blog] mermaid render failed', err);
   }
@@ -298,15 +297,7 @@ function scrollToHeading(id: string) {
 }
 
 function scrollToPosition(top: number) {
-  if (!lenisInstance) {
-    window.scrollTo({ top, behavior: 'smooth' });
-    return;
-  }
-  lenisInstance.scrollTo(top, {
-    duration: 0.9,
-    easing: (value: number) => 1 - Math.pow(1 - value, 4),
-  });
-  startLenisRaf();
+  window.scrollTo({ top, behavior: 'smooth' });
 }
 
 /**
@@ -448,23 +439,22 @@ function goBack() {
 }
 
 function handleResize() {
+  refreshScrollMetrics();
   requestScrollEffectsUpdate();
   updateTocIndicator();
 }
 
+function refreshScrollMetrics() {
+  scrollRange = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+}
+
 function updateScrollEffects() {
   scrollEffectsRafId = null;
-  const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
   const progress = scrollRange > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollRange)) : 0;
-  if (Math.abs(scrollProgress.value - progress) > 0.0005) {
+  if (Math.abs(scrollProgress.value - progress) > 0.005 || progress === 0 || progress === 1) {
     scrollProgress.value = progress;
   }
 
-  if (heroEl.value) {
-    const heroProgress = Math.min(1, Math.max(0, window.scrollY / 400));
-    heroEl.value.style.transform = `translate3d(0, ${heroProgress * 120}px, 0)`;
-    heroEl.value.style.opacity = `${1 - heroProgress}`;
-  }
 }
 
 function requestScrollEffectsUpdate() {
@@ -472,41 +462,14 @@ function requestScrollEffectsUpdate() {
   scrollEffectsRafId = requestAnimationFrame(updateScrollEffects);
 }
 
-function lenisRaf(time: number) {
-  if (!lenisInstance) {
-    lenisRafId = null;
-    return;
-  }
-  lenisInstance.raf(time);
-  if (lenisInstance.isScrolling) {
-    lenisRafId = requestAnimationFrame(lenisRaf);
-  } else {
-    lenisRafId = null;
-  }
-}
-
-function startLenisRaf() {
-  if (!lenisInstance || lenisRafId !== null) return;
-  lenisRafId = requestAnimationFrame(lenisRaf);
-}
-
-function handleScrollInput() {
-  startLenisRaf();
-}
-
 onMounted(() => {
   void loadPost();
-  // Lenis 平滑滚动（博客页 window 级别，lerp 0.08 与首页一致）
-  lenisInstance = new Lenis({
-    lerp: 0.08,
-    wheelMultiplier: 1.2,
-    smoothWheel: true,
-  });
-  window.addEventListener('wheel', handleScrollInput, { passive: true });
-  window.addEventListener('touchmove', handleScrollInput, { passive: true });
   window.addEventListener('scroll', requestScrollEffectsUpdate, { passive: true });
   // TOC 指示器：窗口尺寸变化时重新计算位置
   window.addEventListener('resize', handleResize);
+  pageResizeObserver = new ResizeObserver(refreshScrollMetrics);
+  pageResizeObserver.observe(document.body);
+  refreshScrollMetrics();
   updateScrollEffects();
 });
 
@@ -514,14 +477,11 @@ onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
   cleanupRoughNotation();
-  window.removeEventListener('wheel', handleScrollInput);
-  window.removeEventListener('touchmove', handleScrollInput);
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
-  if (lenisRafId !== null) cancelAnimationFrame(lenisRafId);
+  pageResizeObserver?.disconnect();
+  pageResizeObserver = undefined;
   if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
-  lenisInstance?.destroy();
-  lenisInstance = null;
 });
 
 watch(slug, () => {
@@ -538,7 +498,7 @@ watch(activeSectionId, () => {
   <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
     <ScrollProgress :progress="scrollProgress" />
-    <SiteTopBar show-back @back="goBack" />
+    <SiteTopBar show-back reduced-effects @back="goBack" />
 
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
@@ -570,7 +530,7 @@ watch(activeSectionId, () => {
         <!-- Post loaded -->
         <template v-else-if="post">
           <!-- Hero -->
-          <div class="blog-hero" ref="heroEl">
+          <div class="blog-hero">
             <img
               v-if="post.cover"
               class="blog-hero__bg"
@@ -594,7 +554,10 @@ watch(activeSectionId, () => {
 
           <!-- Article -->
           <Transition name="fade-slide" appear>
-            <section class="blog-detail__article card">
+            <section
+              class="blog-detail__article card"
+              style="backdrop-filter: none; -webkit-backdrop-filter: none;"
+            >
               <header class="blog-detail__header">
                 <div class="blog-detail__meta-bar">
                   <span class="meta-item">
@@ -725,11 +688,9 @@ watch(activeSectionId, () => {
   display: grid;
   gap: var(--spacing-xs);
   padding: var(--spacing-lg) var(--spacing-md);
-  background: var(--bg-glass);
+  background: var(--surface-primary);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
   max-height: calc(100vh - 140px);
   overflow-y: auto;
   position: relative;
@@ -822,7 +783,7 @@ watch(activeSectionId, () => {
   overflow: hidden;
   background: var(--gradient-sunrise);
   box-shadow: var(--shadow-md);
-  will-change: transform, opacity;
+  contain: paint;
 }
 
 .blog-hero__bg {
@@ -1130,65 +1091,6 @@ watch(activeSectionId, () => {
   color: var(--color-primary);
 }
 
-/* ============ Scroll-Driven Reading Animations ============ */
-/* 渐进增强：不支持 animation-timeline 的浏览器直接显示静态内容 */
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* 非段落元素：入场动画（opacity + transform，合成器线程友好） */
-    .blog-detail__body :deep(h2),
-    .blog-detail__body :deep(h3),
-    .blog-detail__body :deep(h4),
-    .blog-detail__body :deep(blockquote),
-    .blog-detail__body :deep(pre),
-    .blog-detail__body :deep(img),
-    .blog-detail__body :deep(.mermaid),
-    .blog-detail__body :deep(.math-block) {
-      animation: scroll-reveal linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 35%;
-    }
-
-    /* 段落：保留入场与渐隐，避免滚动期间逐帧重绘 blur */
-    .blog-detail__body :deep(p) {
-      animation: paragraph-spotlight linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-  }
-}
-
-@keyframes scroll-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes paragraph-spotlight {
-  0% {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  15% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.5;
-  }
-}
-
 /* ============ Code Blocks (Terminal Style) ============ */
 .blog-detail__body :deep(.code-block-wrapper) {
   border-radius: 12px;
@@ -1202,9 +1104,8 @@ watch(activeSectionId, () => {
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background: var(--bg-glass);
+  background: var(--bg-glass-strong);
   border-bottom: 1px solid var(--border-glass);
-  backdrop-filter: blur(10px);
 }
 
 .blog-detail__body :deep(.code-dots) {
@@ -1334,12 +1235,10 @@ watch(activeSectionId, () => {
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
   background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: all var(--transition-normal);
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
 }
 
 .post-nav__item--next {
@@ -1390,12 +1289,10 @@ watch(activeSectionId, () => {
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
   background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: all var(--transition-normal);
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
 }
 
 .related-posts__info {
