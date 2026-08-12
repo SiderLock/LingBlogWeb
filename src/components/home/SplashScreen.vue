@@ -11,11 +11,19 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{ (event: 'reveal'): void; (event: 'complete'): void }>();
 
+const AUTO_EXIT_DELAY_MS = 1900;
+const NORMAL_EXIT_MS = 620;
+const SKIP_EXIT_MS = 360;
+const REDUCED_HOLD_MS = 220;
+const REDUCED_EXIT_MS = 160;
+
 const internalVisible = ref(props.visible);
 const isLeaving = ref(false);
+const exitDuration = ref(NORMAL_EXIT_MS);
 let phaseTimer: number | undefined;
 let exitTimer: number | undefined;
 let hasRevealed = false;
+let hasCompleted = false;
 
 function clearTimers() {
   if (phaseTimer !== undefined) {
@@ -28,40 +36,54 @@ function clearTimers() {
   }
 }
 
-function beginExit(duration = 640) {
-  if (isLeaving.value) return;
+function finishExit() {
+  if (hasCompleted) return;
+  hasCompleted = true;
+  if (exitTimer !== undefined) {
+    window.clearTimeout(exitTimer);
+    exitTimer = undefined;
+  }
+  internalVisible.value = false;
+  isLeaving.value = false;
+  emit('complete');
+}
+
+function beginExit(duration = NORMAL_EXIT_MS) {
+  if (isLeaving.value || hasCompleted || !internalVisible.value) return;
   if (phaseTimer !== undefined) {
     window.clearTimeout(phaseTimer);
     phaseTimer = undefined;
   }
 
+  exitDuration.value = duration;
   isLeaving.value = true;
   if (!hasRevealed) {
     hasRevealed = true;
     emit('reveal');
   }
 
-  exitTimer = window.setTimeout(() => {
-    internalVisible.value = false;
-    isLeaving.value = false;
-    exitTimer = undefined;
-    emit('complete');
-  }, duration);
+  // animationend 是正常完成路径；定时器只在动画事件被系统打断时兜底。
+  exitTimer = window.setTimeout(finishExit, duration + 60);
+}
+
+function handleOverlayAnimationEnd(event: AnimationEvent) {
+  if (event.target !== event.currentTarget || !isLeaving.value) return;
+  if (event.animationName.includes('splash-curtain-out')) finishExit();
 }
 
 function playIntroTimeline() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reducedMotion) {
-    phaseTimer = window.setTimeout(() => beginExit(180), 180);
+    phaseTimer = window.setTimeout(() => beginExit(REDUCED_EXIT_MS), REDUCED_HOLD_MS);
     return;
   }
 
-  // 给欢迎内容留出完整可读时间，再用幕布揭开首页。
-  phaseTimer = window.setTimeout(() => beginExit(), 1450);
+  // 最后一个元素约 1.2s 完成入场，再留近 1s 的稳定阅读时间。
+  phaseTimer = window.setTimeout(() => beginExit(), AUTO_EXIT_DELAY_MS);
 }
 
 function handleSkip() {
-  beginExit(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 180 : 520);
+  beginExit(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? REDUCED_EXIT_MS : SKIP_EXIT_MS);
 }
 
 watch(
@@ -71,6 +93,8 @@ watch(
     internalVisible.value = value;
     isLeaving.value = false;
     hasRevealed = false;
+    hasCompleted = false;
+    exitDuration.value = NORMAL_EXIT_MS;
     if (value) {
       await nextTick();
       playIntroTimeline();
@@ -88,10 +112,12 @@ onUnmounted(clearTimers);
       v-if="internalVisible"
       class="splash-overlay"
       :class="{ 'splash-overlay--leaving': isLeaving }"
+      :style="{ '--splash-exit-duration': `${exitDuration}ms` }"
       role="dialog"
       aria-modal="true"
       aria-label="网站欢迎界面"
-      @click.self="handleSkip"
+      @click="handleSkip"
+      @animationend="handleOverlayAnimationEnd"
     >
       <div class="splash-background" aria-hidden="true">
         <div class="splash-grid"></div>
@@ -118,7 +144,7 @@ onUnmounted(clearTimers);
           <span></span><span></span><span></span><span></span><span></span>
         </div>
 
-        <button type="button" class="splash-skip-btn" aria-label="立即进入主页" @click="handleSkip">
+        <button type="button" class="splash-skip-btn" aria-label="立即进入主页" @click.stop="handleSkip">
           <span>进入主页</span>
           <ArrowRight :size="19" />
         </button>
@@ -136,6 +162,7 @@ onUnmounted(clearTimers);
   --splash-muted: rgba(72, 54, 44, 0.62);
   --splash-line: rgba(127, 91, 65, 0.16);
   --splash-surface: rgba(255, 252, 248, 0.68);
+  --splash-exit-duration: 620ms;
 
   position: fixed;
   inset: 0;
@@ -150,7 +177,7 @@ onUnmounted(clearTimers);
     radial-gradient(circle at 18% 15%, rgba(245, 158, 66, 0.19), transparent 34%),
     radial-gradient(circle at 84% 72%, rgba(206, 147, 216, 0.14), transparent 38%),
     linear-gradient(145deg, var(--splash-bg-start), var(--splash-bg-end));
-  will-change: clip-path, opacity;
+  animation: splash-surface-in 0.48s var(--ease-out-expo) both;
 }
 
 :global([data-theme="dark"] .splash-overlay) {
@@ -167,6 +194,10 @@ onUnmounted(clearTimers);
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+.splash-background {
+  animation: splash-backdrop-in 0.76s var(--ease-out-expo) both;
 }
 
 .splash-grid {
@@ -391,27 +422,45 @@ onUnmounted(clearTimers);
 .splash-signal,
 .splash-skip-btn,
 .splash-footnote {
-  animation: splash-content-in 0.7s var(--ease-out-expo) both;
+  animation: splash-content-in 0.72s var(--ease-out-expo) both;
 }
 
-.splash-logo-stage { animation-delay: 0.05s; }
-.splash-title { animation-delay: 0.1s; }
-.splash-subtitle { animation-delay: 0.15s; }
-.splash-signal { animation-delay: 0.2s; }
-.splash-skip-btn { animation-delay: 0.25s; }
-.splash-footnote { animation-delay: 0.3s; }
+.splash-eyebrow { animation-delay: 0.08s; }
+.splash-logo-stage { animation-delay: 0.14s; }
+.splash-title { animation-delay: 0.24s; }
+.splash-subtitle { animation-delay: 0.32s; }
+.splash-signal { animation-delay: 0.4s; }
+.splash-skip-btn { animation-delay: 0.46s; }
+.splash-footnote { animation-delay: 0.52s; }
 
 .splash-overlay--leaving {
   pointer-events: none;
-  animation: splash-curtain-out 0.64s var(--ease-out-expo) both;
+  will-change: clip-path, opacity, transform;
+  animation: splash-curtain-out var(--splash-exit-duration) var(--ease-out-expo) both;
 }
 
 .splash-overlay--leaving .splash-content {
-  animation: splash-content-out 0.34s var(--ease-standard) both;
+  animation: splash-content-out 0.38s var(--ease-standard) both;
 }
 
 .splash-overlay--leaving .splash-glow {
-  animation: splash-glow-out 0.5s ease both;
+  animation: splash-glow-out 0.52s ease both;
+}
+
+.splash-overlay--leaving .splash-orbit,
+.splash-overlay--leaving .splash-signal span {
+  animation-play-state: paused;
+}
+
+@keyframes splash-surface-in {
+  /* 幕布首帧必须保持不透明，避免移动端首次合成时闪出底层弹窗。 */
+  from { opacity: 1; transform: scale(1.012); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes splash-backdrop-in {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes splash-content-in {
@@ -426,7 +475,7 @@ onUnmounted(clearTimers);
 @keyframes splash-curtain-out {
   0% { clip-path: inset(0 0 0 0); opacity: 1; }
   72% { opacity: 1; }
-  100% { clip-path: inset(0 0 100% 0); opacity: 0.96; }
+  100% { clip-path: inset(0 0 100% 0); opacity: 0.96; transform: translate3d(0, -1.5%, 0); }
 }
 
 @keyframes splash-glow-out {

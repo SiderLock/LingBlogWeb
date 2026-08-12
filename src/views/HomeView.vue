@@ -238,6 +238,31 @@ const isBouncing = ref(false);
 const isTransitioning = ref(false); // 响应式：传递给 FloatingNavPod 驱动切轨动效
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
+let transitionSettleTimer: number | undefined;
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function easeOutQuart(t: number): number {
+  return 1 - Math.pow(1 - t, 4);
+}
+
+function clearTransitionSettleTimer() {
+  if (transitionSettleTimer === undefined) return;
+  window.clearTimeout(transitionSettleTimer);
+  transitionSettleTimer = undefined;
+}
+
+function settleTrackTransition(delay: number, after?: () => void) {
+  clearTransitionSettleTimer();
+  transitionSettleTimer = window.setTimeout(() => {
+    transitionSettleTimer = undefined;
+    after?.();
+    isTransitioning.value = false;
+    wheelAccumulator = 0;
+  }, delay);
+}
 
 function easeOutBack(t: number): number {
   const c1 = 1.70158;
@@ -251,13 +276,15 @@ function executeTrackSwitch(direction: number) {
 
   if (nextTrack >= 0 && nextTrack <= 4) {
     prepareTrack(nextTrack);
+    clearTransitionSettleTimer();
     isTransitioning.value = true;
+    const isMovingUp = direction < 0;
     lenisRef.value.scrollTo(nextTrack * windowHeight.value, {
-      duration: 1.0,
-      easing: (t: number) => 1 - Math.pow(1 - t, 4), // easeOutQuart
+      // 上翻略快且使用更轻的三次缓动，减少“拉住页面”的迟滞感。
+      duration: isMovingUp ? 0.82 : 0.94,
+      easing: isMovingUp ? easeOutCubic : easeOutQuart,
       onComplete: () => {
-        // 给触控板留出 400ms 的惯性冷却时间
-        setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400);
+        settleTrackTransition(isMovingUp ? 160 : 240);
       },
     });
     startLenisRaf();
@@ -265,11 +292,12 @@ function executeTrackSwitch(direction: number) {
     // 触发果冻回弹
     isBouncing.value = true;
     isTransitioning.value = true;
+    clearTransitionSettleTimer();
     lenisRef.value.scrollTo(0, {
       duration: 1.2,
       easing: easeOutBack,
       onComplete: () => {
-        setTimeout(() => { isBouncing.value = false; isTransitioning.value = false; wheelAccumulator = 0; }, 200);
+        settleTrackTransition(200, () => { isBouncing.value = false; });
       },
     });
     startLenisRaf();
@@ -325,12 +353,17 @@ function handleTouchMove(e: TouchEvent) {
 // 快捷舱导航
 function scrollToTrack(index: number) {
   if (!windowHeight.value || !lenisRef.value) return;
+  const direction = Math.sign(index - currentTrackIndex.value);
+  if (direction === 0) return;
   prepareTrack(index);
+  clearTransitionSettleTimer();
   isTransitioning.value = true;
+  const distance = Math.abs(index - currentTrackIndex.value);
+  const isMovingUp = direction < 0;
   lenisRef.value.scrollTo(index * windowHeight.value, {
-    duration: 1.0,
-    easing: (t: number) => 1 - Math.pow(1 - t, 4),
-    onComplete: () => { setTimeout(() => { isTransitioning.value = false; wheelAccumulator = 0; }, 400); },
+    duration: Math.min(1.08, (isMovingUp ? 0.76 : 0.86) + Math.max(0, distance - 1) * 0.1),
+    easing: isMovingUp ? easeOutCubic : easeOutQuart,
+    onComplete: () => { settleTrackTransition(isMovingUp ? 140 : 220); },
   });
   startLenisRaf();
 }
@@ -418,55 +451,99 @@ watch(
 // WAAPI 引擎：轨道容器进场/退场动画
 // 保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），
 // 用 motion animate() 替代 CSS transition 执行实际动画（获得 WAAPI 硬件加速）
+type MotionControl = { stop: () => void };
 let trackAnimationGeneration = 0;
+let trackAnimationControls: MotionControl[] = [];
+
+function stopTrackAnimations() {
+  trackAnimationControls.forEach(control => control.stop());
+  trackAnimationControls = [];
+}
+
 watch(currentTrackIndex, async (newIndex, oldIndex) => {
   if (newIndex < 2 && oldIndex < 2) return;
   const generation = ++trackAnimationGeneration;
+  stopTrackAnimations();
   const { animate, stagger, spring } = await loadMotion();
   await nextTick();
   if (generation !== trackAnimationGeneration) return;
 
-  const enter = { opacity: [0, 1], y: [80, 0], scale: [0.95, 1] };
-  const exit = { opacity: 0, y: 80, scale: 0.95 };
-  const springEnter = { type: spring, stiffness: 200, damping: 26 };
-  const quickExit = { duration: 0.3 };
+  const direction = newIndex > oldIndex ? 1 : -1;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
+  const enterY = reducedMotion ? 0 : direction * 56;
+  const exitY = reducedMotion ? 0 : direction * -34;
+  const enter = { opacity: [0, 1], y: [enterY, 0], scale: [0.97, 1] };
+  const exit = { opacity: 0, y: exitY, scale: 0.985 };
+  const springEnter = reducedMotion
+    ? { duration: 0 }
+    : { type: spring, stiffness: direction < 0 ? 250 : 220, damping: 28 };
+  const quickExit = { duration: reducedMotion ? 0 : 0.24, ease: [0.4, 0, 1, 1] as const };
+  const keep = (control: MotionControl) => {
+    trackAnimationControls.push(control);
+  };
 
   // === 进场：新轨道容器 ===
   if (newIndex === 2 && blogWrapperEl.value) {
-    animate(blogWrapperEl.value, enter, springEnter);
+    keep(animate(blogWrapperEl.value, enter, springEnter));
   } else if (newIndex === 3 && friendsWrapperEl.value) {
-    animate(friendsWrapperEl.value, enter, springEnter);
+    keep(animate(friendsWrapperEl.value, enter, springEnter));
   } else if (newIndex === 4 && bentoMatrixEl.value) {
     // Bento Matrix：容器淡入 + 卡片交错弹簧进场
-    animate(bentoMatrixEl.value, { opacity: [0, 1] }, { duration: 0.3 });
+    keep(animate(bentoMatrixEl.value, { opacity: [0, 1] }, { duration: reducedMotion ? 0 : 0.26 }));
     const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
-    animate(
+    keep(animate(
       cards,
-      { opacity: [0, 1], y: [60, 0], scale: [0.95, 1] },
-      { delay: stagger(0.1), type: spring, stiffness: 300, damping: 20 }
-    );
+      { opacity: [0, 1], y: [reducedMotion ? 0 : direction * 46, 0], scale: [0.97, 1] },
+      reducedMotion
+        ? { duration: 0 }
+        : { delay: stagger(0.07), type: spring, stiffness: 300, damping: 22 }
+    ));
   }
 
   // === 退场：旧轨道容器 ===
   if (oldIndex === 2 && blogWrapperEl.value) {
-    animate(blogWrapperEl.value, exit, quickExit);
+    keep(animate(blogWrapperEl.value, exit, quickExit));
   } else if (oldIndex === 3 && friendsWrapperEl.value) {
-    animate(friendsWrapperEl.value, exit, quickExit);
+    keep(animate(friendsWrapperEl.value, exit, quickExit));
   } else if (oldIndex === 4 && bentoMatrixEl.value) {
-    animate(bentoMatrixEl.value, { opacity: 0 }, quickExit);
-    // 重置卡片状态，以便下次进场时交错动画重新播放
+    keep(animate(bentoMatrixEl.value, { opacity: 0 }, quickExit));
     const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
-    animate(cards, { opacity: 0, y: 60, scale: 0.95 }, { duration: 0 });
+    keep(animate(
+      cards,
+      { opacity: 0, y: reducedMotion ? 0 : exitY, scale: 0.97 },
+      { duration: reducedMotion ? 0 : 0.2 }
+    ));
   }
 });
 
-onBeforeRouteLeave(() => {});
-onBeforeUnmount(() => {
+function releaseHomeAnimationResources() {
+  trackAnimationGeneration += 1;
+  stopTrackAnimations();
   flyingTitleCleanup?.();
   flyingTextCleanup?.();
   flyingBgCleanup?.();
-  if (globalUiPrewarmTimer) clearTimeout(globalUiPrewarmTimer);
+  flyingTitleCleanup = undefined;
+  flyingTextCleanup = undefined;
+  flyingBgCleanup = undefined;
+  clearTransitionSettleTimer();
+  if (scrollTimer !== undefined) {
+    window.clearTimeout(scrollTimer);
+    scrollTimer = undefined;
+  }
+  if (globalUiPrewarmTimer !== undefined) {
+    window.clearTimeout(globalUiPrewarmTimer);
+    globalUiPrewarmTimer = undefined;
+  }
+  isTransitioning.value = false;
+  isBouncing.value = false;
+  wheelAccumulator = 0;
   warmedImages.clear();
+}
+
+onBeforeRouteLeave(releaseHomeAnimationResources);
+onBeforeUnmount(() => {
+  releaseHomeAnimationResources();
 });
 
 // config 异步加载后 heroTitle 变为可用，重建飞行标题滚动绑定
@@ -531,6 +608,7 @@ watch(heroTitle, () => {
           :signatures="heroSignatures"
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"
+          :intro-active="splashEnabled && showSplash && !splashRevealing"
         />
       </section>
 
@@ -672,6 +750,13 @@ watch(heroTitle, () => {
 .home-layout--splash.home-layout--revealing {
   opacity: 1;
   transition: opacity 0.72s var(--ease-out-expo);
+}
+
+/* 欢迎幕完全覆盖时暂停主页的循环动画；揭幕开始即恢复，避免双层 GPU 合成。 */
+.home-layout--splash:not(.home-layout--revealing) *,
+.home-layout--splash:not(.home-layout--revealing) *::before,
+.home-layout--splash:not(.home-layout--revealing) *::after {
+  animation-play-state: paused !important;
 }
 
 .home-skeleton {

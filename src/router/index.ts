@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { getAdminToken } from '../services/adminToken';
+import { TRACKS } from '../data/tracks';
+
+const HOME_TRACK_HASHES = new Set(TRACKS.map(track => `#${track.slug}`));
 
 const router = createRouter({
   history: createWebHistory(),
@@ -64,6 +67,8 @@ const router = createRouter({
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition;
+    // 首页 hash 表示唱片轨道，不是 DOM 锚点；实际位置由 useVinylScroll + Lenis 管理。
+    if (to.path === '/' && HOME_TRACK_HASHES.has(to.hash)) return false;
     if (to.hash) return { el: to.hash, behavior: 'smooth' };
     // 跨页面转场由快照负责连续感，立即归顶避免新页面在快照中继续滑动。
     return { top: 0 };

@@ -11,7 +11,11 @@ const props = withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <div class="feather-logo" :style="{ width: `${size}px`, height: `${size}px` }">
+  <div
+    class="feather-logo"
+    :class="{ 'feather-logo--animated': props.animated }"
+    :style="{ width: `${size}px`, height: `${size}px` }"
+  >
     <svg
       ref="featherRef"
       viewBox="0 0 200 200"
@@ -171,7 +175,7 @@ const props = withDefaults(defineProps<Props>(), {
 }
 
 /* 悬浮动画（替代 gsap timeline）*/
-.feather-logo svg {
+.feather-logo--animated svg {
   transform-origin: 50% 50%;
   animation: feather-float 7.5s ease-in-out infinite;
 }
@@ -188,5 +192,11 @@ const props = withDefaults(defineProps<Props>(), {
 /* 深色模式适配 */
 :global(.dark) .feather-logo {
   filter: drop-shadow(0 5px 15px rgba(255, 179, 105, 0.15));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feather-logo--animated svg {
+    animation: none;
+  }
 }
 </style>

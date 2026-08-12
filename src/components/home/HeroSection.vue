@@ -13,9 +13,12 @@ interface Props {
   signatures?: string[];
   isTransitioning?: boolean;
   isOnFirstTrack?: boolean;
+  introActive?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  introActive: false,
+});
 const emit = defineEmits<{ (event: 'explore'): void }>();
 
 const heroRef = ref<HTMLElement | null>(null);
@@ -85,6 +88,10 @@ const greeting = computed(() => {
 
 let signatureTicker: number | undefined;
 let signatureStartTimer: number | undefined;
+let signatureTypingTimer: number | undefined;
+let signatureTypingGeneration = 0;
+let signatureTypingResolve: (() => void) | undefined;
+let signatureAnimationStarted = false;
 let animatedTitle = '';
 const cleanupListeners: Array<() => void> = [];
 
@@ -110,21 +117,32 @@ function isMobileViewport() {
 
 // 纯 JS 打字动画（替代 GSAP TextPlugin）
 function typeText(element: HTMLElement, text: string, speed = 25): Promise<void> {
+  const generation = ++signatureTypingGeneration;
   return new Promise((resolve) => {
+    signatureTypingResolve = resolve;
+    const finish = () => {
+      if (signatureTypingResolve === resolve) signatureTypingResolve = undefined;
+      resolve();
+    };
     if (prefersReducedMotion() || isMobileViewport()) {
       element.textContent = text;
-      resolve();
+      finish();
       return;
     }
     element.textContent = '';
     let i = 0;
     function typeNext() {
+      if (generation !== signatureTypingGeneration) {
+        finish();
+        return;
+      }
       if (i < text.length) {
         element.textContent += text[i];
         i++;
-        setTimeout(typeNext, speed);
+        signatureTypingTimer = window.setTimeout(typeNext, speed);
       } else {
-        resolve();
+        signatureTypingTimer = undefined;
+        finish();
       }
     }
     typeNext();
@@ -145,6 +163,34 @@ function setupTitleAnimation() {
 function stopSignatureRotation() {
   if (signatureTicker) { window.clearInterval(signatureTicker); signatureTicker = undefined; }
   if (signatureStartTimer) { window.clearTimeout(signatureStartTimer); signatureStartTimer = undefined; }
+  if (signatureTypingTimer) { window.clearTimeout(signatureTypingTimer); signatureTypingTimer = undefined; }
+  signatureTypingGeneration += 1;
+  signatureTypingResolve?.();
+  signatureTypingResolve = undefined;
+}
+
+function startSignatureAnimation() {
+  if (signatureAnimationStarted || !heroRef.value) return;
+  const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement | null;
+  const signatureTextElement = heroRef.value.querySelector('.hero__signature-text') as HTMLElement | null;
+  if (!signatureElement || !signatureTextElement) return;
+
+  signatureAnimationStarted = true;
+  const originalText = signatureTextElement.textContent || '';
+  if (prefersReducedMotion() || isMobileViewport()) {
+    signatureElement.style.opacity = '1';
+    signatureElement.style.transform = '';
+    signatureTextElement.textContent = originalText;
+    signatureTextElement.classList.add('typing-complete');
+    return;
+  }
+
+  signatureTextElement.textContent = '';
+  signatureStartTimer = window.setTimeout(async () => {
+    signatureStartTimer = undefined;
+    await typeText(signatureTextElement, originalText, 25);
+    if (heroRef.value) signatureTextElement.classList.add('typing-complete');
+  }, 620);
 }
 
 onMounted(() => {
@@ -152,25 +198,7 @@ onMounted(() => {
   const reducedMotion = prefersReducedMotion();
   const isMobile = isMobileViewport();
   setupTitleAnimation();
-
-  // 签名区域打字机效果
-  const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement;
-  const signatureTextElement = heroRef.value.querySelector('.hero__signature-text') as HTMLElement;
-  if (signatureElement && signatureTextElement) {
-    const originalText = signatureTextElement.textContent || '';
-    if (reducedMotion || isMobile) {
-      signatureElement.style.opacity = '1';
-      signatureElement.style.transform = '';
-      signatureTextElement.textContent = originalText;
-      signatureTextElement.classList.add('typing-complete');
-    } else {
-      signatureTextElement.textContent = '';
-      setTimeout(async () => {
-        await typeText(signatureTextElement, originalText, 25);
-        signatureTextElement.classList.add('typing-complete');
-      }, 850);
-    }
-  }
+  if (!props.introActive) startSignatureAnimation();
 
   // 鼠标跟随效果（桌面端）
   if (!isMobile && !reducedMotion) {
@@ -225,12 +253,18 @@ watch(() => props.title, async () => {
   setupTitleAnimation();
 });
 
+watch(() => props.introActive, async (active) => {
+  if (active) return;
+  await nextTick();
+  startSignatureAnimation();
+});
+
 function handleExplore() { emit('explore'); }
 </script>
 
 <template>
   <div class="hero-wrapper">
-    <section ref="heroRef" class="hero">
+    <section ref="heroRef" class="hero" :class="{ 'hero--revealed': !props.introActive }">
       <!-- 背景装饰元素 -->
       <div class="hero__background">
         <div class="hero__glow hero__glow--1"></div>
