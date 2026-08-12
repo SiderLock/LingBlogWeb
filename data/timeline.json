@@ -1,5 +1,45 @@
 [
   {
+    "id": "107",
+    "date": "2026-08-12",
+    "title": "主题切换与欢迎幕布升级：圆形扩散转场 + 连续页面导航",
+    "description": "对应提交 f9ac2be。重做 SplashScreen 欢迎幕布：Teleport 到 body，加入欢迎内容、轨道背景、可跳过与 reduced-motion 降级，并用揭幕事件和统一定时器清理保证首页状态稳定；新增主题切换的 View Transitions 圆形扩散动画，统一页面导航与博客详情返回的转场降级；主题状态同步 color-scheme，Mermaid 图表随明暗主题重新渲染；顶栏改用带回差阈值的磁吸胶囊布局，避免临界滚动抖动。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
+    "id": "108",
+    "date": "2026-08-12",
+    "title": "聚焦模式与顶栏统一：状态管理 + 页面交互重构",
+    "description": "对应提交 05e71d0。统一 FocusModeToggle、useFocusMode 与 Pinia store 的状态边界，完善聚焦模式对自定义光标、背景、毛玻璃和页面控件的联动；重构 SiteTopBar 的导航、滚动吸附和移动端菜单交互，收敛主题、静音、返回等入口，并同步调整 design tokens 与首页接线。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "109",
+    "date": "2026-08-12",
+    "title": "首页导航与博客阅读平滑化：动画状态收拢 + 滚动性能优化",
+    "description": "对应提交 65b90ef。收拢首页 Lenis、轨道切换、标题飞行和 FloatingNavPod 的过渡状态，减少切轨时的布局争抢与无效动画，并为定时器补齐清理；首页延迟预热全局 UI，博客详情移除常驻 Lenis 与 CSS scroll-driven 动效，改用缓存滚动指标、ResizeObserver 和单帧更新；顶栏、阅读舱和文章表面在滚动密集页面使用稳定的低开销样式。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
+    "id": "110",
+    "date": "2026-08-11",
+    "title": "博客详情页渲染链路优化：按需高亮 + 事件驱动滚动效果",
+    "description": "对应提交 d431d95。将博客详情页改为单一被动 scroll 管线，滚动时才申请 rAF，并用 CSS 合成层驱动阅读进度与目录指示器，静止时不再保留 JS 帧循环；代码高亮语言、KaTeX 与 RoughNotation 改为按内容动态加载，加入异步代际校验和标注计时器清理；图片启用 lazy/async 策略，Mermaid 限定在文章区域渲染，博客详情加载、骨架屏和 Lenis 锚点滚动同步收敛。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
+    "id": "111",
+    "date": "2026-08-11",
+    "title": "首页性能优化：延迟挂载内容 + 停止空闲动画循环",
+    "description": "对应提交 617fe68。首页按轨道延迟挂载组件，并按需加载 Motion、SiteTopBar、博客面板和其他非首屏模块，首次切轨时预热后续内容；Lenis rAF 仅在程序化滚动进行时运行，动画结束后停止空转；useVinylScroll 改用原生 resize 与 rAF，并修复深链接 hash 恢复；移除手写 manualChunks，交给 Vite 8/Rolldown 按动态 import 边界自动分包，同时清理首屏不必要的重依赖和启动音效预加载。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
     "id": "106",
     "date": "2026-07-09",
     "title": "v4.28.0 - 废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
