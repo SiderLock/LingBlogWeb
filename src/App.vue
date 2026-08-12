@@ -103,6 +103,46 @@ html[data-theme-transition]::view-transition-new(root) {
 html[data-theme-transition]::view-transition-old(root) { z-index: 1; }
 html[data-theme-transition]::view-transition-new(root) { z-index: 2; }
 
+/* 顶栏脱离整页圆形裁切，独立做均匀的玻璃明暗溶解，避免被切成两半。 */
+html[data-theme-transition] .glass-pill-nav,
+html[data-theme-transition] .mobile-actions {
+  view-transition-name: site-topbar-theme;
+}
+
+html[data-theme-transition]::view-transition-group(site-topbar-theme) {
+  z-index: 4;
+  animation: none;
+}
+
+html[data-theme-transition]::view-transition-old(site-topbar-theme),
+html[data-theme-transition]::view-transition-new(site-topbar-theme) {
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(site-topbar-theme) {
+  animation: topbar-theme-out 0.3s var(--ease-standard) both;
+}
+
+html[data-theme-transition]::view-transition-new(site-topbar-theme) {
+  animation: topbar-theme-in 0.52s var(--ease-out-expo) both;
+}
+
+@keyframes topbar-theme-out {
+  to { opacity: 0; filter: saturate(0.82) blur(1.5px); }
+}
+
+@keyframes topbar-theme-in {
+  from { opacity: 0.18; filter: saturate(0.74) blur(2.5px); }
+  to { opacity: 1; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-transition]::view-transition-old(site-topbar-theme),
+  html[data-theme-transition]::view-transition-new(site-topbar-theme) {
+    animation: none;
+  }
+}
+
 /* 滑动过渡 */
 .page-slide-enter-active {
   animation: page-slide-in 0.45s var(--ease-standard);

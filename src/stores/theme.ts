@@ -138,12 +138,13 @@ export const useThemeStore = defineStore('theme', () => {
     html.style.setProperty('--theme-transition-x', `${x}px`);
     html.style.setProperty('--theme-transition-y', `${y}px`);
 
+    let revealAnimation: Animation | undefined;
     const transition = document.startViewTransition(() => {
       setTheme(nextTheme);
     });
 
     void transition.ready.then(() => {
-      html.animate(
+      revealAnimation = html.animate(
         {
           clipPath: [
             `circle(0px at ${x}px ${y}px)`,
@@ -151,7 +152,7 @@ export const useThemeStore = defineStore('theme', () => {
           ],
         },
         {
-          duration: 560,
+          duration: 620,
           easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
           fill: 'both',
           pseudoElement: '::view-transition-new(root)',
@@ -162,6 +163,8 @@ export const useThemeStore = defineStore('theme', () => {
     });
 
     const cleanup = () => {
+      revealAnimation?.cancel();
+      revealAnimation = undefined;
       isThemeTransitioning.value = false;
       html.removeAttribute('data-theme-transition');
       html.style.removeProperty('--theme-transition-x');

@@ -47,168 +47,161 @@ const handleToggle = () => {
 </template>
 
 <style scoped>
-/* Theme Switch Container */
 .theme-switch {
-  font-size: 17px;
+  --switch-width: 58px;
+  --switch-height: 32px;
+  --switch-inset: 3px;
+  --switch-thumb: 26px;
   position: relative;
   display: inline-block;
-  width: 4em;
-  height: 2.2em;
-  border-radius: 30px;
-  box-shadow: 
-    0 2px 8px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  width: var(--switch-width);
+  height: var(--switch-height);
+  border-radius: 999px;
   cursor: pointer;
-  transition: transform 0.2s;
+  isolation: isolate;
+  transition: transform 0.24s var(--ease-spring), filter 0.32s ease;
 }
 
 .theme-switch:hover {
-  transform: scale(1.05);
+  transform: translateY(-1px) scale(1.025);
 }
 
 .theme-switch:active {
-  transform: scale(0.98);
+  transform: scale(0.965);
 }
 
 .theme-switch--busy {
   pointer-events: none;
+  transform: none;
 }
 
 .theme-switch--busy .slider {
-  filter: saturate(1.12);
+  filter: saturate(1.08) brightness(1.03);
 }
 
-/* Hide default checkbox */
 .theme-switch input {
   opacity: 0;
-  width: 0;
-  height: 0;
+  width: 1px;
+  height: 1px;
   position: absolute;
+  inset: 50% auto auto 50%;
 }
 
-/* The slider background */
 .slider {
   position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, #87ceeb 0%, #4a9fd8 100%);
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 30px;
+  inset: 0;
+  border: 1px solid rgba(65, 139, 176, 0.24);
+  border-radius: inherit;
   overflow: hidden;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+  background:
+    radial-gradient(circle at 78% 24%, rgba(255, 255, 255, 0.88), transparent 24%),
+    linear-gradient(135deg, #9edcf1 0%, #6ebce2 52%, #f7d19a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -8px 16px rgba(44, 128, 174, 0.12),
+    0 5px 14px rgba(58, 130, 164, 0.2);
+  transition:
+    background 0.48s var(--ease-standard),
+    border-color 0.42s ease,
+    box-shadow 0.42s ease,
+    filter 0.3s ease;
 }
 
-/* Sun/Moon toggle ball */
 .slider:before {
   position: absolute;
-  content: "";
-  height: 1.2em;
-  width: 1.2em;
+  content: '';
+  left: var(--switch-inset);
+  top: var(--switch-inset);
+  width: var(--switch-thumb);
+  height: var(--switch-thumb);
   border-radius: 50%;
-  left: 0.5em;
-  bottom: 0.5em;
-  background: #fff;
-  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  box-shadow: 
-    inset -8px -4px 0px 0px #ffcf48,
-    0 2px 8px rgba(255, 207, 72, 0.4);
+  z-index: 2;
+  background: linear-gradient(145deg, #fff8c7, #ffd45f 68%, #f6a93a);
+  box-shadow:
+    inset -3px -4px 7px rgba(224, 132, 28, 0.2),
+    0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 3px 10px rgba(221, 139, 38, 0.42);
+  transition:
+    transform 0.48s var(--ease-spring),
+    background 0.42s ease,
+    box-shadow 0.42s ease;
 }
 
-/* Night sky background */
 .theme-switch input:checked + .slider {
-  background: linear-gradient(180deg, #1a1a2e 0%, #0f0f1e 100%);
+  border-color: rgba(137, 148, 223, 0.24);
+  background:
+    radial-gradient(circle at 20% 78%, rgba(109, 86, 177, 0.26), transparent 33%),
+    linear-gradient(145deg, #272846 0%, #17192f 58%, #0d1022 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -10px 18px rgba(3, 5, 16, 0.34),
+    0 5px 16px rgba(8, 10, 28, 0.34);
 }
 
-/* Moon with craters */
 .theme-switch input:checked + .slider:before {
-  transform: translateX(1.8em);
-  background: #f5f5f5;
-  box-shadow: 
-    inset -6px -2px 0px 0px #e0e0e0,
-    inset -10px 5px 0px 0px #d0d0d0,
-    0 0 20px rgba(245, 245, 245, 0.5),
-    0 2px 8px rgba(0, 0, 0, 0.3);
+  transform: translateX(calc(var(--switch-width) - var(--switch-thumb) - var(--switch-inset) * 2));
+  background: radial-gradient(circle at 36% 34%, #fffdf3 0 20%, #e8e7df 58%, #c9cad4 100%);
+  box-shadow:
+    inset -5px -3px 7px rgba(90, 91, 116, 0.2),
+    0 0 0 1px rgba(255, 255, 255, 0.64),
+    0 0 14px rgba(232, 229, 255, 0.42);
 }
 
-/* Stars */
 .star {
-  background-color: #fff;
-  border-radius: 50%;
   position: absolute;
-  width: 3px;
-  height: 3px;
-  transition: all 0.4s;
-  opacity: 0;
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
-}
-
-.star_1 {
-  left: 2.3em;
-  top: 0.5em;
-  width: 4px;
-  height: 4px;
-  transition-delay: 0.1s;
-}
-
-.star_2 {
-  left: 2em;
-  top: 1.3em;
-  width: 3px;
-  height: 3px;
-  transition-delay: 0.15s;
-}
-
-.star_3 {
-  left: 3em;
-  top: 0.8em;
-  width: 3px;
-  height: 3px;
-  transition-delay: 0.2s;
-}
-
-.star_4 {
-  left: 2.6em;
-  top: 1.5em;
   width: 2px;
   height: 2px;
-  transition-delay: 0.25s;
+  border-radius: 50%;
+  background: #fff9d9;
+  opacity: 0;
+  transform: scale(0.4);
+  box-shadow: 0 0 5px rgba(245, 240, 255, 0.9);
+  transition: opacity 0.32s ease, transform 0.42s var(--ease-spring);
 }
+
+.star_1 { left: 11px; top: 8px; width: 3px; height: 3px; transition-delay: 0.08s; }
+.star_2 { left: 20px; top: 19px; transition-delay: 0.13s; }
+.star_3 { left: 27px; top: 7px; transition-delay: 0.18s; }
+.star_4 { left: 8px; top: 22px; transition-delay: 0.23s; }
 
 .theme-switch input:checked + .slider .star {
   opacity: 1;
+  transform: scale(1);
 }
 
-/* Cloud */
 .cloud {
-  width: 3.5em;
-  height: auto;
   position: absolute;
-  bottom: 0.3em;
-  left: 0.3em;
-  opacity: 1;
-  transition: all 0.4s ease-out;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  right: 1px;
+  bottom: 2px;
+  width: 31px;
+  height: auto;
+  opacity: 0.74;
+  transform: translate3d(0, 0, 0) scale(0.86);
+  filter: drop-shadow(0 1px 2px rgba(48, 105, 134, 0.12));
+  transition: opacity 0.3s ease, transform 0.46s var(--ease-out-expo);
 }
 
 .theme-switch input:checked + .slider .cloud {
   opacity: 0;
-  transform: translateY(10px) scale(0.8);
+  transform: translate3d(7px, 7px, 0) scale(0.68);
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .theme-switch {
-    font-size: 15px;
+.theme-switch:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--accent) 68%, white);
+  outline-offset: 3px;
+}
+
+:global([data-theme="dark"] .theme-switch) {
+  filter: drop-shadow(0 4px 10px rgba(4, 5, 16, 0.2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch,
+  .slider,
+  .slider::before,
+  .star,
+  .cloud {
+    transition-duration: 0.01ms !important;
   }
-}
-
-/* Dark theme adaptation */
-:global([data-theme="dark"]) .theme-switch {
-  box-shadow: 
-    0 2px 8px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 </style>

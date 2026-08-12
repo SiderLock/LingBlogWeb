@@ -254,23 +254,44 @@ onUnmounted(() => {
 
 <style scoped>
 .steam-terminal {
+  --steam-surface: rgba(239, 248, 252, 0.82);
+  --steam-overlay-start: rgba(253, 255, 255, 0.94);
+  --steam-overlay-end: rgba(229, 242, 248, 0.88);
+  --steam-border: rgba(43, 111, 143, 0.2);
+  --steam-text: #233943;
+  --steam-muted: rgba(35, 57, 67, 0.66);
+  --steam-faint: rgba(35, 57, 67, 0.44);
+  --steam-playing: #16753d;
+  --steam-online: #006f9e;
+  --steam-offline: rgba(35, 57, 67, 0.7);
+  --steam-loading: #9b5b00;
+  --steam-detail-overlay-start: rgba(248, 253, 255, 0.95);
+  --steam-detail-overlay-end: rgba(229, 241, 246, 0.89);
   position: relative;
   border-radius: 10px;
   overflow: hidden;
   font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
   font-size: 0.75rem;
   letter-spacing: 0.2px;
-  background: rgba(20, 24, 30, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--steam-text);
+  background: var(--steam-surface);
+  border: 1px solid var(--steam-border);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 18px rgba(48, 96, 116, 0.13);
+  transition:
+    background 0.44s var(--ease-standard),
+    border-color 0.4s ease,
+    box-shadow 0.44s ease,
+    color 0.4s ease;
   display: flex;
   align-items: stretch;
 }
 
 .is-expanded {
-  border-color: rgba(92, 255, 92, 0.15);
+  border-color: color-mix(in srgb, var(--steam-playing) 32%, transparent);
 }
 
 /* === 动态背景 === */
@@ -286,8 +307,11 @@ onUnmounted(() => {
 .terminal-glass-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(20, 24, 30, 0.88), rgba(28, 32, 40, 0.78));
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--steam-overlay-start), var(--steam-overlay-end));
   z-index: 1;
+  pointer-events: none;
+  transition: background 0.44s var(--ease-standard);
 }
 
 .terminal-scanline {
@@ -324,15 +348,15 @@ onUnmounted(() => {
   opacity: 0.5;
   animation: glow-bar-slide 3s ease-in-out infinite;
 }
-.is-offline .terminal-glow-bar { background: rgba(255, 255, 255, 0.1); opacity: 0.3; }
-.is-loading .terminal-glow-bar { background: rgba(255, 200, 100, 0.2); opacity: 0.4; }
+.is-offline .terminal-glow-bar { background: var(--steam-faint); opacity: 0.25; }
+.is-loading .terminal-glow-bar { background: var(--steam-loading); opacity: 0.28; }
 @keyframes glow-bar-slide {
   0%, 100% { transform: translateX(-30%); }
   50% { transform: translateX(30%); }
 }
 
-.is-playing { box-shadow: 0 0 20px rgba(92, 255, 92, 0.05); }
-.is-online { box-shadow: 0 0 20px rgba(0, 174, 255, 0.04); }
+.is-playing { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 18px rgba(22, 117, 61, 0.12); }
+.is-online { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 18px rgba(0, 111, 158, 0.12); }
 
 /* === 左侧主信息区（双行） === */
 .terminal-main {
@@ -348,7 +372,7 @@ onUnmounted(() => {
 }
 
 .terminal-main.clickable { cursor: pointer; }
-.terminal-main.clickable:hover { background: rgba(255, 255, 255, 0.03); }
+.terminal-main.clickable:hover { background: color-mix(in srgb, var(--steam-online) 7%, transparent); }
 
 .terminal-row {
   display: flex;
@@ -368,38 +392,42 @@ onUnmounted(() => {
 .terminal-status {
   font-weight: 700;
   flex-shrink: 0;
-  transition: color 0.4s ease;
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  transition: color 0.4s ease, border-color 0.4s ease, background 0.4s ease;
 }
-.status-playing { color: #5cff5c; }
-.status-online { color: #00aeff; }
-.status-offline { color: rgba(255, 255, 255, 0.35); }
-.status-loading { color: rgba(255, 200, 100, 0.7); animation: loading-pulse 1.5s ease-in-out infinite; }
+.status-playing { color: var(--steam-playing); }
+.status-online { color: var(--steam-online); }
+.status-offline { color: var(--steam-offline); }
+.status-loading { color: var(--steam-loading); animation: loading-pulse 1.5s ease-in-out infinite; }
 @keyframes loading-pulse {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
 }
 
 .info-game {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--steam-text);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .info-idle { color: rgba(0, 174, 255, 0.7); }
 .info-kaomoji {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--steam-muted);
   font-size: 0.7rem;
 }
 .info-online-msg {
-  color: rgba(0, 174, 255, 0.5);
+  color: color-mix(in srgb, var(--steam-online) 72%, transparent);
   font-size: 0.65rem;
 }
-.info-offline-detail { color: rgba(255, 255, 255, 0.3); font-size: 0.65rem; }
-.info-loading { color: rgba(255, 200, 100, 0.5); }
-.info-playtime { color: rgba(92, 255, 92, 0.6); }
-.info-achievements { color: rgba(255, 200, 100, 0.6); }
-.info-genre { color: rgba(129, 212, 250, 0.5); }
-.info-dev { color: rgba(206, 147, 216, 0.5); }
+.info-offline-detail { color: var(--steam-faint); font-size: 0.65rem; }
+.info-loading { color: color-mix(in srgb, var(--steam-loading) 72%, transparent); }
+.info-playtime { color: color-mix(in srgb, var(--steam-playing) 78%, transparent); }
+.info-achievements { color: #9a6500; }
+.info-genre { color: color-mix(in srgb, var(--steam-online) 72%, transparent); }
+.info-dev { color: #85519c; }
 
 .terminal-time--inline {
   margin-left: auto;
@@ -413,7 +441,7 @@ onUnmounted(() => {
 }
 
 .terminal-time {
-  color: rgba(255, 255, 255, 0.2);
+  color: var(--steam-faint);
   font-size: 0.6rem;
   font-variant-numeric: tabular-nums;
 }
@@ -446,12 +474,11 @@ onUnmounted(() => {
   inset: 0;
   z-index: 1;
   background:
-    radial-gradient(ellipse at 30% 50%, rgba(0, 0, 0, 0.3), transparent 70%),
+    radial-gradient(ellipse at 30% 50%, rgba(255, 255, 255, 0.2), transparent 70%),
     linear-gradient(
       135deg,
-      rgba(10, 14, 20, 0.94) 0%,
-      rgba(10, 14, 20, 0.82) 50%,
-      rgba(10, 14, 20, 0.78) 100%
+      var(--steam-detail-overlay-start) 0%,
+      var(--steam-detail-overlay-end) 100%
     );
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -487,13 +514,13 @@ onUnmounted(() => {
 }
 
 .detail-key {
-  color: rgba(92, 255, 92, 0.6);
+  color: var(--steam-playing);
   font-weight: 700;
   flex-shrink: 0;
 }
 
 .detail-val {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--steam-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -503,7 +530,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 0.58rem;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--steam-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -561,8 +588,41 @@ onUnmounted(() => {
 }
 
 /* === 深色模式 === */
-:global([data-theme="dark"]) .steam-terminal {
-  background: rgba(15, 18, 24, 0.8);
-  border-color: rgba(255, 255, 255, 0.06);
+:global([data-theme="dark"] .steam-terminal) {
+  --steam-surface: rgba(15, 18, 24, 0.8);
+  --steam-overlay-start: rgba(20, 24, 30, 0.9);
+  --steam-overlay-end: rgba(28, 32, 40, 0.82);
+  --steam-border: rgba(255, 255, 255, 0.07);
+  --steam-text: rgba(255, 255, 255, 0.9);
+  --steam-muted: rgba(255, 255, 255, 0.7);
+  --steam-faint: rgba(255, 255, 255, 0.32);
+  --steam-playing: #5cff5c;
+  --steam-online: #26b8ff;
+  --steam-offline: rgba(255, 255, 255, 0.42);
+  --steam-loading: rgba(255, 200, 100, 0.78);
+  --steam-detail-overlay-start: rgba(10, 14, 20, 0.94);
+  --steam-detail-overlay-end: rgba(10, 14, 20, 0.8);
+  box-shadow: 0 0 20px rgba(0, 174, 255, 0.04);
+}
+
+:global([data-theme="dark"] .detail-bg-overlay) {
+  background:
+    radial-gradient(ellipse at 30% 50%, rgba(0, 0, 0, 0.3), transparent 70%),
+    linear-gradient(135deg, var(--steam-detail-overlay-start), var(--steam-detail-overlay-end));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steam-terminal,
+  .terminal-glass-overlay,
+  .terminal-status,
+  .terminal-glow-bar {
+    transition-duration: 0.01ms !important;
+  }
+
+  .terminal-scanline,
+  .terminal-glow-bar,
+  .status-loading {
+    animation: none !important;
+  }
 }
 </style>
