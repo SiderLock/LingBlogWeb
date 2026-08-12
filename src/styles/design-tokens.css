@@ -955,11 +955,14 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   animation-play-state: paused !important;
 }
 
-/* ============ 聚焦模式 ============ */
-.focus-mode .site-topbar,
-.focus-mode .page-decorations {
-  opacity: 0.15;
-  transition: opacity 0.5s ease;
+/* ============ 沉浸模式 ============ */
+.page-decorations {
+  transition: opacity 0.42s var(--ease-standard);
+}
+
+[data-focus-mode="true"] .page-decorations,
+[data-focus-mode="true"][data-deep-night] .page-decorations {
+  opacity: 0.08;
 }
 
 /* ============ 深夜星光效果 ============ */

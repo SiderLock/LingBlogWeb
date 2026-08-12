@@ -90,7 +90,12 @@ onUnmounted(() => {
   z-index: 10000;
   /* transform 由 JS 通过 rAF 直接写入，初始移出屏幕 */
   transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-  transition: width 0.2s ease, height 0.2s ease, border-width 0.2s ease, background 0.2s ease;
+  transition:
+    width 0.2s ease,
+    height 0.2s ease,
+    border-width 0.2s ease,
+    background 0.2s ease,
+    opacity 0.22s ease;
   display: none;
   /* 微弱白色光晕，确保在复杂背景下可见（box-shadow 性能远高于 filter:drop-shadow） */
   box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);

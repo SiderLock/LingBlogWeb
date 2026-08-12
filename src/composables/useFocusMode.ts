@@ -1,4 +1,6 @@
-import { onUnmounted, ref, type Ref } from 'vue';
+import { onUnmounted, type Ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useFocusModeStore } from '../stores/focusMode';
 
 /**
  * 聚焦模式 — 鼠标停留在内容区 3 秒后触发，
@@ -10,7 +12,8 @@ export function useFocusMode(): {
   isFocused: Ref<boolean>;
   rebind: (selector: string) => void;
 } {
-  const isFocused = ref(false);
+  const focusModeStore = useFocusModeStore();
+  const { isFocusMode: isFocused } = storeToRefs(focusModeStore);
   let enterTimer: ReturnType<typeof setTimeout> | undefined;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let currentEl: HTMLElement | null = null;
@@ -33,17 +36,15 @@ export function useFocusMode(): {
     clearLeave();
     if (isFocused.value) return;
     enterTimer = setTimeout(() => {
-      isFocused.value = true;
-      document.body.classList.add('focus-mode');
+      focusModeStore.setReadingFocusMode(true);
     }, 3000);
   };
 
   const handleMouseLeave = () => {
     clearEnter();
-    if (!isFocused.value) return;
+    if (!focusModeStore.isReadingFocusMode) return;
     leaveTimer = setTimeout(() => {
-      isFocused.value = false;
-      document.body.classList.remove('focus-mode');
+      focusModeStore.setReadingFocusMode(false);
     }, 1000);
   };
 
@@ -72,7 +73,7 @@ export function useFocusMode(): {
       currentEl.removeEventListener('mouseleave', handleMouseLeave);
       currentEl = null;
     }
-    document.body.classList.remove('focus-mode');
+    focusModeStore.setReadingFocusMode(false);
   });
 
   return { isFocused, rebind };

@@ -345,13 +345,30 @@ h3,
   }
 }
 
-/* ============ 专注模式：极光/毛玻璃/自定义光标 全局降级 ============ */
-[data-focus-mode="true"] .aurora-bg {
-  display: none !important;
+/* ============ 沉浸模式：保留动画时间线，仅暂停并淡出装饰 ============ */
+.aurora-bg,
+.noise-overlay {
+  visibility: visible;
+  transition:
+    opacity 0.38s var(--ease-standard),
+    visibility 0s;
 }
 
+[data-focus-mode="true"] .aurora-bg,
 [data-focus-mode="true"] .noise-overlay {
-  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden;
+  transition:
+    opacity 0.32s var(--ease-standard),
+    visibility 0s 0.32s;
+}
+
+[data-focus-mode="true"] .aurora-orb {
+  animation-play-state: paused !important;
+}
+
+[data-focus-mode="false"] .aurora-orb {
+  animation-play-state: running;
 }
 
 /* 禁用所有 backdrop-filter 毛玻璃效果，用不透明背景替代 */
@@ -368,5 +385,6 @@ h3,
 }
 
 [data-focus-mode="true"] .cursor {
-  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden;
 }

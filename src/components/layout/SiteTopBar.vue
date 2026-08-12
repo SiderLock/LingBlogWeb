@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import ArrowLeft from 'lucide-vue-next/dist/esm/icons/arrow-left.js';
 import Home from 'lucide-vue-next/dist/esm/icons/house.js';
@@ -9,12 +9,14 @@ import Menu from 'lucide-vue-next/dist/esm/icons/menu.js';
 import X from 'lucide-vue-next/dist/esm/icons/x.js';
 import Volume2 from 'lucide-vue-next/dist/esm/icons/volume-2.js';
 import VolumeX from 'lucide-vue-next/dist/esm/icons/volume-x.js';
+import EyeOff from 'lucide-vue-next/dist/esm/icons/eye-off.js';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
 import { useAppStore } from '../../stores/app';
 import { useSound } from '../../composables/useSound';
 import { useThemeStore } from '../../stores/theme';
+import { useFocusModeStore } from '../../stores/focusMode';
 
 const props = defineProps<{
   showBack?: boolean;
@@ -29,17 +31,18 @@ const router = useRouter();
 const route = useRoute();
 const store = useAppStore();
 const themeStore = useThemeStore();
+const focusModeStore = useFocusModeStore();
 const { isMuted, toggleMute } = useSound();
 const isScrolled = ref(false);
-const hoveredItem = ref<string | null>(null);
 const isMobileMenuOpen = ref(false);
 
 const isDark = computed(() => themeStore.isDark);
 
 // 博客详情页 + 深色模式时显示 mermaid 提示
-const isBlogDetail = computed(() => {
+const showMermaidHint = computed(() => {
   return isDark.value && route.name === 'BlogDetail';
 });
+const isFocusMode = computed(() => focusModeStore.isFocusMode);
 
 function toggleTheme() {
   themeStore.toggleTheme();
@@ -48,143 +51,190 @@ function toggleTheme() {
 // 当前路由高亮
 const activeRoute = computed(() => {
   if (route.path === '/') return 'home';
-  if (route.path === '/blog') return 'blog';
-  if (route.path === '/timeline') return 'timeline';
+  if (route.path.startsWith('/blog')) return 'blog';
+  if (route.path.startsWith('/timeline')) return 'timeline';
   return '';
 });
 
-let ticking = false;
+let scrollRafId: number | undefined;
 const handleScroll = () => {
-  if (!ticking) {
-    requestAnimationFrame(() => {
-      isScrolled.value = window.scrollY > 50;
-      ticking = false;
-    });
-    ticking = true;
-  }
+  if (scrollRafId !== undefined) return;
+  scrollRafId = requestAnimationFrame(() => {
+    isScrolled.value = window.scrollY > 50;
+    scrollRafId = undefined;
+  });
 };
 
-onMounted(() => window.addEventListener('scroll', handleScroll, { passive: true }));
-onUnmounted(() => window.removeEventListener('scroll', handleScroll));
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && isFocusMode.value) {
+    focusModeStore.exitFocusMode();
+  }
+}
+
+watch(isFocusMode, (active) => {
+  if (active) isMobileMenuOpen.value = false;
+});
+
+onMounted(() => {
+  handleScroll();
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll);
+  window.removeEventListener('keydown', handleKeydown);
+  if (scrollRafId !== undefined) cancelAnimationFrame(scrollRafId);
+});
 </script>
 
 <template>
-  <div
-    class="site-topbar-wrapper"
-    :class="{ 'site-topbar-wrapper--reduced-effects': props.reducedEffects }"
+  <header
+    class="site-topbar"
+    :class="{
+      'site-topbar--focused': isFocusMode,
+      'site-topbar--reduced-effects': props.reducedEffects,
+    }"
   >
-    <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }">
+    <div class="site-topbar-wrapper">
+      <nav class="glass-pill-nav" :class="{ 'is-scrolled': isScrolled }" aria-label="主导航">
+        <div class="nav-leading">
+          <button
+            v-if="props.showBack"
+            type="button"
+            class="nav-back"
+            aria-label="返回博客列表"
+            @click="emit('back')"
+          >
+            <ArrowLeft :size="18" />
+            <span class="nav-back__label">返回</span>
+          </button>
 
+          <button type="button" class="nav-brand" aria-label="返回首页" @click="router.push('/')">
+            <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}</span>
+          </button>
+        </div>
+
+        <div class="nav-links" aria-label="页面导航">
+          <a
+            href="/"
+            class="nav-item"
+            :class="{ 'nav-item--active': activeRoute === 'home' }"
+            @click.prevent="router.push('/')"
+          >首页</a>
+          <a
+            href="/blog"
+            class="nav-item"
+            :class="{ 'nav-item--active': activeRoute === 'blog' }"
+            @click.prevent="router.push('/blog')"
+          >博客</a>
+          <a
+            href="/timeline"
+            class="nav-item"
+            :class="{ 'nav-item--active': activeRoute === 'timeline' }"
+            @click.prevent="router.push('/timeline')"
+          >编年史</a>
+        </div>
+
+        <div class="nav-trailing">
+          <div class="topbar-steam" aria-label="Steam 状态">
+            <SteamBento />
+          </div>
+          <div class="nav-tool-group" aria-label="阅读与显示设置">
+            <FocusModeToggle />
+            <button
+              type="button"
+              class="sound-toggle"
+              :class="{ 'sound-toggle--muted': isMuted }"
+              :title="isMuted ? '开启音效' : '静音'"
+              :aria-label="isMuted ? '开启音效' : '静音'"
+              @click="toggleMute"
+            >
+              <VolumeX v-if="isMuted" :size="18" />
+              <Volume2 v-else :size="18" />
+            </button>
+            <div class="theme-wrap">
+              <ThemeToggle />
+              <div v-if="showMermaidHint" class="mermaid-hint" role="tooltip">
+                图表采用浅色配色，可切换浅色主题查看
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </div>
+
+    <Transition name="focus-peek">
       <button
-        v-if="props.showBack"
-        class="nav-back"
-        aria-label="返回"
-        @click="emit('back')"
+        v-if="isFocusMode"
+        type="button"
+        class="focus-mode-peek"
+        aria-label="退出沉浸阅读"
+        title="退出沉浸阅读（Esc）"
+        @click="focusModeStore.exitFocusMode()"
       >
-        <ArrowLeft :size="18" />
-        <span class="nav-back__label">返回</span>
+        <span class="focus-mode-peek__dot" aria-hidden="true"></span>
+        <EyeOff :size="15" />
+        <span>沉浸阅读中</span>
+        <kbd>Esc</kbd>
+        <span class="focus-mode-peek__exit">退出</span>
       </button>
+    </Transition>
 
-      <div class="nav-brand" @click="router.push('/')">
-        <span class="brand-text">{{ store.config?.siteTitle ?? '翎巡' }}</span>
-      </div>
+    <!-- 移动端浮动操作按钮组 -->
+    <div class="mobile-actions">
+      <button v-if="props.showBack" type="button" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
+        <ArrowLeft :size="22" />
+      </button>
+      <button type="button" class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
+        <Home :size="22" />
+      </button>
+      <FocusModeToggle compact />
+      <button type="button" class="mobile-actions__btn" aria-label="切换主题" @click="toggleTheme">
+        <Sun v-if="isDark" :size="22" />
+        <Moon v-else :size="22" />
+      </button>
+      <button
+        type="button"
+        class="mobile-actions__btn"
+        :class="{ 'mobile-actions__btn--active': isMobileMenuOpen }"
+        :aria-label="isMobileMenuOpen ? '关闭菜单' : '打开菜单'"
+        @click="isMobileMenuOpen = !isMobileMenuOpen"
+      >
+        <Menu v-if="!isMobileMenuOpen" :size="22" />
+        <X v-else :size="22" />
+      </button>
+    </div>
 
-      <div class="nav-links">
+    <!-- 移动端导航抽屉 -->
+    <Transition name="slide-up">
+      <nav v-if="isMobileMenuOpen" class="mobile-nav-drawer" aria-label="移动端导航">
         <a
-          @click.prevent="router.push('/')"
-          class="nav-item"
-          :class="{ 'nav-item--active': activeRoute === 'home' }"
-          @mouseenter="hoveredItem = 'home'"
-          @mouseleave="hoveredItem = null"
-        >首页</a>
-        <a
-          @click.prevent="router.push('/blog')"
-          class="nav-item"
-          :class="{ 'nav-item--active': activeRoute === 'blog' }"
-          @mouseenter="hoveredItem = 'blog'"
-          @mouseleave="hoveredItem = null"
+          href="/blog"
+          class="mobile-nav-item"
+          :class="{ 'mobile-nav-item--active': activeRoute === 'blog' }"
+          @click.prevent="router.push('/blog'); isMobileMenuOpen = false"
         >博客</a>
         <a
-          @click.prevent="router.push('/timeline')"
-          class="nav-item"
-          :class="{ 'nav-item--active': activeRoute === 'timeline' }"
-          @mouseenter="hoveredItem = 'timeline'"
-          @mouseleave="hoveredItem = null"
+          href="/timeline"
+          class="mobile-nav-item"
+          :class="{ 'mobile-nav-item--active': activeRoute === 'timeline' }"
+          @click.prevent="router.push('/timeline'); isMobileMenuOpen = false"
         >编年史</a>
-      </div>
-
-      <div class="nav-actions">
-        <div class="topbar-steam">
-          <SteamBento />
-        </div>
-        <FocusModeToggle />
-        <button 
-          @click="toggleMute" 
-          class="sound-toggle" 
-          :class="{ 'sound-toggle--muted': isMuted }"
-          :title="isMuted ? '开启音效' : '静音'"
-        >
-          <VolumeX v-if="isMuted" :size="18" />
-          <Volume2 v-else :size="18" />
+        <button type="button" class="mobile-nav-item" @click="toggleMute">
+          {{ isMuted ? '开启音效' : '静音' }}
         </button>
-        <div class="theme-wrap">
-          <ThemeToggle />
-          <Transition name="mermaid-hint">
-            <div v-if="isDark && isBlogDetail" class="mermaid-hint">
-              Mermaid 渲染建议使用浅色模式查看
-            </div>
-          </Transition>
-        </div>
-      </div>
-
-    </nav>
-  </div>
-
-  <!-- 移动端浮动操作按钮组 -->
-  <div class="mobile-actions">
-    <button v-if="props.showBack" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
-      <ArrowLeft :size="22" />
-    </button>
-    <button class="mobile-actions__btn" aria-label="首页" @click="router.push('/')">
-      <Home :size="22" />
-    </button>
-    <button class="mobile-actions__btn" aria-label="切换主题" @click="toggleTheme">
-      <Sun v-if="isDark" :size="22" />
-      <Moon v-else :size="22" />
-    </button>
-    <button
-      class="mobile-actions__btn"
-      :class="{ 'mobile-actions__btn--active': isMobileMenuOpen }"
-      :aria-label="isMobileMenuOpen ? '关闭菜单' : '打开菜单'"
-      @click="isMobileMenuOpen = !isMobileMenuOpen"
-    >
-      <Menu v-if="!isMobileMenuOpen" :size="22" />
-      <X v-else :size="22" />
-    </button>
-  </div>
-
-  <!-- 移动端导航抽屉 -->
-  <Transition name="slide-up">
-    <div v-if="isMobileMenuOpen" class="mobile-nav-drawer">
-      <a
-        class="mobile-nav-item"
-        :class="{ 'mobile-nav-item--active': activeRoute === 'blog' }"
-        @click="router.push('/blog'); isMobileMenuOpen = false"
-      >博客</a>
-      <a
-        class="mobile-nav-item"
-        :class="{ 'mobile-nav-item--active': activeRoute === 'timeline' }"
-        @click="router.push('/timeline'); isMobileMenuOpen = false"
-      >编年史</a>
-      <a
-        class="mobile-nav-item"
-        @click="toggleMute"
-      >{{ isMuted ? '开启音效' : '静音' }}</a>
-    </div>
-  </Transition>
+      </nav>
+    </Transition>
+  </header>
 </template>
 
 <style scoped>
+.site-topbar {
+  position: relative;
+  z-index: var(--z-fixed);
+}
+
 .site-topbar-wrapper {
   position: fixed;
   top: 24px;
@@ -194,7 +244,14 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   justify-content: center;
   z-index: var(--z-fixed);
   pointer-events: none;
-  transition: top 0.4s var(--ease-out-expo);
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  transition:
+    top 0.4s var(--ease-out-expo),
+    opacity 0.34s var(--ease-standard),
+    transform 0.4s var(--ease-out-expo),
+    visibility 0s;
 }
 
 /* 滚动后：吸附到屏幕顶部 */
@@ -205,10 +262,10 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 /* 核心：毛玻璃灵动胶囊 */
 .glass-pill-nav {
   pointer-events: auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 32px;
+  gap: 24px;
   padding: 10px 24px;
   max-width: 1200px;
   width: 100%;
@@ -225,12 +282,16 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   border-radius: 100px;
   box-shadow: var(--liquid-shadow), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
 
-  /* 果冻过渡曲线 */
-  transition: all 0.5s var(--ease-jelly);
+  transition:
+    padding 0.5s var(--ease-jelly),
+    max-width 0.5s var(--ease-jelly),
+    border-radius 0.5s var(--ease-jelly),
+    box-shadow 0.5s var(--ease-jelly),
+    background-color 0.35s ease;
 }
 
 /* 滚动密集页面使用稳定表面，避免背景每帧穿过液态折射滤镜。 */
-.site-topbar-wrapper--reduced-effects .glass-pill-nav {
+.site-topbar--reduced-effects .glass-pill-nav {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background-image:
@@ -242,8 +303,16 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
     box-shadow 0.3s ease;
 }
 
-.site-topbar-wrapper--reduced-effects {
-  transition: none;
+.site-topbar--focused .site-topbar-wrapper {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-14px) scale(0.985);
+  pointer-events: none;
+  transition:
+    top 0.4s var(--ease-out-expo),
+    opacity 0.28s var(--ease-standard),
+    transform 0.34s var(--ease-out-expo),
+    visibility 0s 0.34s;
 }
 
 /* 滚动后：全宽吸附 bar（水滴脱落感 - 阴影下沉体现脱离） */
@@ -259,6 +328,33 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   box-shadow:
     inset 0 1px 2px rgba(255, 255, 255, 0.5),
     0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+.nav-leading,
+.nav-trailing,
+.nav-tool-group {
+  display: flex;
+  align-items: center;
+}
+
+.nav-leading {
+  justify-self: start;
+  min-width: 0;
+  gap: 12px;
+}
+
+.nav-trailing {
+  justify-self: end;
+  min-width: 0;
+  gap: 12px;
+}
+
+.nav-tool-group {
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-full, 9999px);
+  background: color-mix(in srgb, var(--bg-glass-strong) 72%, transparent);
 }
 
 /* 返回按钮 */
@@ -294,6 +390,9 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   cursor: pointer;
   display: flex;
   align-items: center;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
 }
 
 .brand-text {
@@ -303,10 +402,6 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   color: var(--text-main);
   letter-spacing: -0.3px;
   transition: color 0.3s ease;
-}
-
-.nav-brand:hover .brand-text {
-  color: #ffc44d;
 }
 
 .nav-brand:hover .brand-text {
@@ -357,13 +452,6 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
 
 .nav-item--active::after {
   width: 100%;
-}
-
-/* 操作按钮 */
-.nav-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
 }
 
 /* Steam 胶囊：顶栏紧凑模式 */
@@ -449,77 +537,26 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   top: calc(100% + 8px);
   right: 0;
   white-space: nowrap;
-  padding: 8px 14px;
+  padding: 7px 12px;
   background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid var(--border-glass);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   font-size: 0.75rem;
   font-family: var(--font-family-mono);
-  color: var(--text-main);
-  z-index: var(--z-popover);
-  pointer-events: none;
-}
-
-.mermaid-hint::before {
-  content: '';
-  position: absolute;
-  top: -5px;
-  right: 20px;
-  width: 8px;
-  height: 8px;
-  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
-  border-left: 1px solid var(--border-glass);
-  border-top: 1px solid var(--border-glass);
-  transform: rotate(45deg);
-}
-
-/* 提示框过渡 */
-.mermaid-hint-enter-active {
-  transition: opacity 0.25s ease, transform 0.25s var(--ease-jelly);
-}
-
-.mermaid-hint-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.mermaid-hint-enter-from {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.92);
-}
-
-.mermaid-hint-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.95);
-}
-
-/* 主题切换包裹 + mermaid 提示 */
-.theme-wrap {
-  position: relative;
-}
-
-.mermaid-hint {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  white-space: nowrap;
-  padding: 6px 12px;
-  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid var(--border-glass);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  font-size: 0.75rem;
   color: var(--text-muted);
-  font-family: var(--font-family-mono);
   z-index: var(--z-popover);
   pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-5px) scale(0.97);
+  transform-origin: top right;
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s var(--ease-out-expo),
+    visibility 0s 0.25s;
 }
 
-/* 提示框小箭头 */
 .mermaid-hint::before {
   content: '';
   position: absolute;
@@ -533,16 +570,82 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   transform: rotate(45deg);
 }
 
-/* 过渡动画 */
-.mermaid-hint-enter-active,
-.mermaid-hint-leave-active {
-  transition: all 0.3s var(--ease-out-expo);
+.theme-wrap:hover .mermaid-hint,
+.theme-wrap:focus-within .mermaid-hint {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  transition-delay: 0.15s, 0.15s, 0s;
 }
 
-.mermaid-hint-enter-from,
-.mermaid-hint-leave-to {
+.focus-mode-peek {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: calc(var(--z-fixed) + 2);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 9px 7px 11px;
+  border: 1px solid rgba(255, 196, 77, 0.3);
+  border-radius: var(--radius-full, 9999px);
+  background: color-mix(in srgb, var(--bg-glass-strong) 94%, #ffc44d 6%);
+  color: var(--text-main);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  font: 600 0.74rem/1 var(--font-family-mono);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.focus-mode-peek:hover,
+.focus-mode-peek:focus-visible {
+  border-color: rgba(255, 196, 77, 0.6);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(255, 196, 77, 0.12);
+}
+
+.focus-mode-peek__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffc44d;
+  box-shadow: 0 0 0 4px rgba(255, 196, 77, 0.13);
+}
+
+.focus-mode-peek kbd {
+  padding: 3px 5px;
+  border: 1px solid var(--border-glass);
+  border-radius: 5px;
+  background: var(--bg-glass);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.66rem;
+}
+
+.focus-mode-peek__exit {
+  color: #d48a00;
+}
+
+.focus-peek-enter-active,
+.focus-peek-leave-active {
+  transition: opacity 0.25s ease, transform 0.34s var(--ease-out-expo);
+}
+
+.focus-peek-enter-from,
+.focus-peek-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate(-50%, -10px) scale(0.94);
+}
+
+@media (max-width: 1080px) {
+  .glass-pill-nav {
+    gap: 16px;
+    padding-inline: 18px;
+  }
+
+  .topbar-steam {
+    display: none;
+  }
 }
 
 /* 移动端适配 */
@@ -577,6 +680,24 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-full, 9999px);
     box-shadow: var(--shadow-glass);
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition:
+      opacity 0.28s var(--ease-standard),
+      transform 0.34s var(--ease-out-expo),
+      visibility 0s;
+  }
+
+  .site-topbar--focused .mobile-actions {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    pointer-events: none;
+    transition:
+      opacity 0.24s var(--ease-standard),
+      transform 0.3s var(--ease-out-expo),
+      visibility 0s 0.3s;
   }
 
   .mobile-actions__btn {
@@ -633,9 +754,14 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   }
 
   .mobile-nav-item {
+    display: block;
+    width: 100%;
     padding: 12px 24px;
+    border: 0;
+    background: transparent;
     font-family: var(--font-family-mono);
     font-size: 0.9rem;
+    text-decoration: none;
     color: var(--text-main);
     text-align: center;
     border-radius: var(--radius-md);
@@ -651,6 +777,16 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll));
   .mobile-nav-item--active {
     color: #ffc44d;
     background: rgba(255, 196, 77, 0.1);
+  }
+
+  .focus-mode-peek {
+    top: 10px;
+    min-height: 34px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .focus-mode-peek kbd {
+    display: none;
   }
 }
 

@@ -450,13 +450,12 @@ watch(heroTitle, () => {
       :is-bouncing="isBouncing"
     />
 
-    <div
+    <SiteTopBar
       v-if="topBarMounted"
       class="global-topbar"
       :class="{ 'global-topbar--visible': showTopBar }"
-    >
-      <SiteTopBar reduced-effects />
-    </div>
+      reduced-effects
+    />
 
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
     <div v-if="heroTitle" class="flying-hero-wrapper">
@@ -1051,10 +1050,19 @@ watch(heroTitle, () => {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transition: opacity 0.3s var(--ease-standard), visibility 0s 0.3s;
 }
 .global-topbar--visible {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+  transition-delay: 0s;
+}
+
+:global([data-focus-mode="true"] .global-topbar) {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
 }
 </style>
