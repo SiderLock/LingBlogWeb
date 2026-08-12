@@ -38,7 +38,8 @@ const themeStore = useThemeStore();
 themeStore.loadTheme();
 themeStore.watchSystemTheme();
 
-app.mount('#app');
-
+// 在挂载前即发出并行数据请求，让头像和相邻轨道图片更早进入浏览器加载队列。
 const appStore = useAppStore();
 void appStore.bootstrap();
+
+app.mount('#app');

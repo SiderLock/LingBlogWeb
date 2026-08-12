@@ -69,7 +69,7 @@ onMounted(() => {
   margin-bottom: var(--spacing-lg);
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
 }
 
 .terminal-prompt {
@@ -77,7 +77,7 @@ onMounted(() => {
 }
 
 .terminal-text {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
 }
 
 .terminal-cursor {

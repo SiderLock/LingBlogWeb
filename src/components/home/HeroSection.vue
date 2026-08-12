@@ -321,13 +321,11 @@ function handleExplore() { emit('explore'); }
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: clamp(20px, 3vw, 36px);
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04) 58%, rgba(255, 244, 230, 0.06)),
-    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.08) 0%, rgba(var(--color-mint-rgb), 0.04) 34%, transparent 56%);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.09) 0%, transparent 54%),
+    var(--home-liquid-surface);
+  -webkit-backdrop-filter: var(--home-liquid-filter, blur(22px) saturate(158%));
+  backdrop-filter: var(--home-liquid-filter, blur(22px) saturate(158%));
+  box-shadow: var(--home-liquid-shadow);
 }
 
 .hero::before {
@@ -719,8 +717,8 @@ function handleExplore() { emit('explore'); }
   color: var(--hero-foreground, var(--color-text-primary));
   font-weight: 500;
   background: var(--hero-glass-bg, linear-gradient(135deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.34)));
-  backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
   -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
+  backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
   border: 1px solid var(--hero-glass-border, rgba(255, 255, 255, 0.18));
   border-radius: clamp(18px, 5vw, 28px);
   text-align: left;
@@ -1210,8 +1208,8 @@ function handleExplore() { emit('explore'); }
     max-width: 100%;
     gap: 0.7rem;
     border-radius: 22px;
-    backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
     -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
+    backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
     box-shadow: 
       0 10px 24px rgba(61, 47, 40, 0.10),
       inset 0 1px 0 rgba(255, 255, 255, 0.52);

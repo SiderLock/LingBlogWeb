@@ -2,14 +2,10 @@
 import { ref } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import { useSpotlight } from '../../composables/useSpotlight';
-
-const githubUsername = 'SiderLock'; 
-// 使用主题色
-const themeColor = 'f59e42';
-const heatmapUrl = `https://ghchart.rshah.org/${themeColor}/${githubUsername}`;
+import { GITHUB_HEATMAP_URL, GITHUB_PROFILE_URL, GITHUB_USERNAME } from '../../data/homeMedia';
 
 const isLoaded = ref(false);
-const githubUrl = `https://github.com/${githubUsername}`;
+const hasError = ref(false);
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
@@ -24,12 +20,12 @@ function handleMouseMove(e: MouseEvent) {
 
 <template>
   <a 
-    :href="githubUrl" 
+    :href="GITHUB_PROFILE_URL"
     target="_blank" 
     rel="noopener noreferrer"
     class="heatmap-glass-card spotlight-card"
     :class="{ 'is-loaded': isLoaded }"
-    :title="`查看 ${githubUsername} 的 GitHub 主页`"
+    :title="`查看 ${GITHUB_USERNAME} 的 GitHub 主页`"
     @mousemove="handleMouseMove"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
@@ -46,12 +42,21 @@ function handleMouseMove(e: MouseEvent) {
     </div>
     
     <div class="heatmap-body">
-      <div v-show="!isLoaded" class="loading-skeleton">Loading GitHub Data...</div>
-      <img 
-        :src="heatmapUrl" 
+      <div v-show="!isLoaded && !hasError" class="loading-skeleton">Loading GitHub Data...</div>
+      <div v-if="hasError" class="loading-skeleton loading-skeleton--error">GitHub 数据暂时不可用</div>
+      <img
+        v-show="!hasError"
+        :src="GITHUB_HEATMAP_URL"
         alt="GitHub Contributions Heatmap" 
         class="heatmap-svg"
+        width="663"
+        height="104"
+        loading="eager"
+        decoding="async"
+        fetchpriority="low"
+        referrerpolicy="no-referrer"
         @load="isLoaded = true"
+        @error="hasError = true"
         :style="{ opacity: isLoaded ? 1 : 0 }"
         draggable="false"
       />
@@ -68,8 +73,8 @@ function handleMouseMove(e: MouseEvent) {
 .heatmap-glass-card {
   width: 100%;
   background: var(--bg-glass);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   border: 1px solid var(--border-glass);
   border-radius: 20px;
   padding: 24px;
@@ -134,6 +139,10 @@ function handleMouseMove(e: MouseEvent) {
   font-family: monospace;
   color: var(--text-dim);
   animation: blink 1.5s infinite;
+}
+
+.loading-skeleton--error {
+  color: rgba(245, 158, 66, 0.76);
 }
 
 @keyframes blink { 50% { opacity: 0.3; } }

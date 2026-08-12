@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 
 interface Props {
@@ -15,6 +15,16 @@ const emit = defineEmits<{
 const isMobile = ref(false);
 const featured = computed(() => props.posts[0] ?? null);
 const stack = computed(() => props.posts.slice(1, isMobile.value ? 2 : 4));
+const coverLoaded = ref(false);
+const coverFailed = ref(false);
+
+watch(
+  () => featured.value?.cover,
+  () => {
+    coverLoaded.value = false;
+    coverFailed.value = false;
+  },
+);
 
 /** 精选卡片点击：提取封面元素后 emit */
 function handleFeaturedClick(e: MouseEvent) {
@@ -38,14 +48,26 @@ onMounted(() => {
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
+      :class="{ 'is-cover-loaded': coverLoaded, 'has-cover': featured.cover && !coverFailed }"
       @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
       @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
       @click="handleFeaturedClick"
     >
-      <div
+      <div class="blog-featured__cover-placeholder" aria-hidden="true"></div>
+      <img
+        v-if="featured.cover && !coverFailed"
         class="blog-featured__cover"
-        :style="featured.cover ? { backgroundImage: `url(${featured.cover})` } : undefined"
-      ></div>
+        :src="featured.cover"
+        alt=""
+        width="960"
+        height="540"
+        loading="eager"
+        decoding="async"
+        fetchpriority="high"
+        draggable="false"
+        @load="coverLoaded = true"
+        @error="coverFailed = true"
+      />
       <div class="blog-featured__overlay"></div>
       <div class="blog-featured__content">
         <span class="blog-featured__badge">LATEST POST</span>
@@ -127,18 +149,42 @@ onMounted(() => {
 .blog-featured__cover {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   border-radius: inherit;
   z-index: 0;
+  opacity: 0;
+  transform: scale(1.025);
+  transition:
+    opacity 0.42s var(--ease-standard),
+    transform 0.72s var(--ease-out-expo);
 }
 
-.blog-featured:not(:has(.blog-featured__cover[style])) {
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.15), rgba(206, 147, 216, 0.1));
+.blog-featured.is-cover-loaded .blog-featured__cover {
+  opacity: 1;
+  transform: scale(1);
 }
 
-.blog-featured:not(:has(.blog-featured__cover[style])) .blog-featured__overlay {
-  background: transparent;
+.blog-featured__cover-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.13) 45%, transparent 60%) 100% 0 / 220% 100%,
+    linear-gradient(135deg, rgba(245, 158, 66, 0.18), rgba(206, 147, 216, 0.12));
+  animation: blog-cover-shimmer 1.6s ease-in-out infinite;
+  transition: opacity 0.32s ease;
+}
+
+.blog-featured.is-cover-loaded .blog-featured__cover-placeholder {
+  opacity: 0;
+  animation: none;
+}
+
+@keyframes blog-cover-shimmer {
+  from { background-position: 100% 0, 0 0; }
+  to { background-position: -120% 0, 0 0; }
 }
 
 .blog-featured__content {
@@ -193,6 +239,24 @@ onMounted(() => {
   font-size: 0.75rem;
   color: var(--text-dim);
   font-family: var(--font-family-mono);
+}
+
+/* 封面图上的文字始终保持高对比度，不受页面明暗主题影响。 */
+.blog-featured.has-cover .blog-featured__title {
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.58);
+}
+
+.blog-featured.has-cover .blog-featured__summary,
+.blog-featured.has-cover .blog-featured__date {
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+.blog-featured.has-cover .blog-tag {
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(18, 14, 12, 0.44);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 /* ===== 右侧堆叠 ===== */

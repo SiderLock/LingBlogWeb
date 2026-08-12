@@ -14,6 +14,7 @@ import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
 import type Lenis from 'lenis';
+import { GITHUB_HEATMAP_URL } from '../data/homeMedia';
 
 const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.vue');
 const loadHomeHighlights = () => import('../components/home/HomeHighlights.vue');
@@ -75,6 +76,16 @@ const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScroll
 const mountedTracks = ref([true, true, false, false, false]);
 const topBarMounted = ref(currentTrackIndex.value > 0);
 let globalUiPrewarmTimer: number | undefined;
+const warmedImages = new Map<string, HTMLImageElement>();
+
+function warmImage(url: string | undefined, priority: 'high' | 'low' = 'low') {
+  if (!url || typeof Image === 'undefined' || warmedImages.has(url)) return;
+  const image = new Image();
+  image.decoding = 'async';
+  image.fetchPriority = priority;
+  image.src = url;
+  warmedImages.set(url, image);
+}
 
 function prepareTrack(index: number) {
   if (index < 0 || index > 4) return;
@@ -370,6 +381,17 @@ watch(currentTrackIndex, () => {
 
 watch(currentTrackIndex, (index) => prepareTrack(index));
 
+// 利用 1s 切轨时间预热下一轨道图片，减少第三方握手和解码造成的空白等待。
+watch(
+  [currentTrackIndex, () => store.profile, () => store.publishedPosts[0]?.cover],
+  ([index, profile, featuredCover]) => {
+    warmImage(profile?.avatar, 'high');
+    if (index >= 1) warmImage(featuredCover, 'high');
+    if (index >= 3) warmImage(GITHUB_HEATMAP_URL);
+  },
+  { immediate: true },
+);
+
 // WAAPI 引擎：轨道容器进场/退场动画
 // 保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），
 // 用 motion animate() 替代 CSS transition 执行实际动画（获得 WAAPI 硬件加速）
@@ -421,6 +443,7 @@ onBeforeUnmount(() => {
   flyingTextCleanup?.();
   flyingBgCleanup?.();
   if (globalUiPrewarmTimer) clearTimeout(globalUiPrewarmTimer);
+  warmedImages.clear();
 });
 
 // config 异步加载后 heroTitle 变为可用，重建飞行标题滚动绑定
@@ -588,6 +611,29 @@ watch(heroTitle, () => {
   height: 100dvh; /* 现代移动端完美适配地址栏 */
   overflow: hidden;
   position: relative;
+  --home-liquid-filter: blur(22px) saturate(158%) contrast(1.02);
+  --home-liquid-surface:
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.34), transparent 34%),
+    linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(255, 252, 248, 0.09) 48%, rgba(245, 158, 66, 0.07));
+  --home-liquid-border: rgba(255, 255, 255, 0.42);
+  --home-liquid-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.64),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 48px rgba(68, 48, 32, 0.14),
+    0 3px 12px rgba(68, 48, 32, 0.08);
+}
+
+:global([data-theme="dark"] .home-layout) {
+  --home-liquid-filter: blur(22px) saturate(145%) contrast(1.04);
+  --home-liquid-surface:
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.12), transparent 34%),
+    linear-gradient(138deg, rgba(44, 37, 31, 0.68), rgba(25, 21, 18, 0.54) 52%, rgba(245, 158, 66, 0.06));
+  --home-liquid-border: rgba(255, 231, 207, 0.16);
+  --home-liquid-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 20px 52px rgba(0, 0, 0, 0.34),
+    0 3px 12px rgba(0, 0, 0, 0.2);
 }
 
 .home-layout--splash {
@@ -789,12 +835,11 @@ watch(heroTitle, () => {
   border: 1px solid transparent;
   border-radius: 24px;
   padding: 2.5rem;
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow: var(--liquid-shadow);
-  background-image: var(--liquid-bg), var(--liquid-border);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
+  -webkit-backdrop-filter: var(--home-liquid-filter);
+  backdrop-filter: var(--home-liquid-filter);
+  box-shadow: var(--home-liquid-shadow);
+  background: var(--home-liquid-surface);
+  border-color: var(--home-liquid-border);
   opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
 }
 
@@ -836,16 +881,18 @@ watch(heroTitle, () => {
 
 /* 基础卡片样式 */
 .bento-card {
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow: var(--liquid-shadow);
+  -webkit-backdrop-filter: var(--home-liquid-filter);
+  backdrop-filter: var(--home-liquid-filter);
+  box-shadow: var(--home-liquid-shadow);
   border: 1px solid transparent;
-  background-image: var(--liquid-bg), var(--liquid-border);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
+  background: var(--home-liquid-surface);
+  border-color: var(--home-liquid-border);
   border-radius: 24px;
   padding: 24px;
-  transition: all 0.4s var(--ease-jelly);
+  transition:
+    transform 0.4s var(--ease-jelly),
+    border-color 0.3s ease,
+    box-shadow 0.4s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -853,8 +900,8 @@ watch(heroTitle, () => {
     /* 玻璃远离表面，折射率改变 */
     transform: translateY(-4px) scale(1.01);
     box-shadow:
-      inset 0 2px 4px rgba(255, 255, 255, 0.5),
-      0 24px 60px rgba(0, 0, 0, 0.6);
+      inset 0 2px 4px rgba(255, 255, 255, 0.3),
+      0 24px 56px rgba(0, 0, 0, 0.32);
   }
   /* 同级卡片互斥降噪：hover 一张时暗化其余 */
   .bento-matrix:has(.bento-card:hover) .bento-card:not(:hover) {
@@ -889,7 +936,9 @@ watch(heroTitle, () => {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  background: linear-gradient(135deg, var(--bg-glass), rgba(245, 158, 66, 0.08));
+  background:
+    radial-gradient(circle at 82% 88%, rgba(245, 158, 66, 0.16), transparent 58%),
+    var(--home-liquid-surface);
   border: 1px solid rgba(245, 158, 66, 0.15);
   position: relative;
   overflow: hidden;
@@ -1010,22 +1059,20 @@ watch(heroTitle, () => {
     max-width: none;
     padding: 1.25rem;
     border-radius: 20px;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background-image: none;
-    background: var(--bg-glass-strong);
-    border: 1px solid var(--border-glass);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+    background: var(--home-liquid-surface);
+    border: 1px solid var(--home-liquid-border);
+    box-shadow: var(--home-liquid-shadow);
   }
 
   /* 移动端关闭 bento-card 液态滤镜，避免 SVG 折射 GPU 压力 */
   .bento-card {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background-image: none;
-    background: var(--bg-glass-strong);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+    background: var(--home-liquid-surface);
+    border: 1px solid var(--home-liquid-border);
+    box-shadow: var(--home-liquid-shadow);
   }
 
   /* 编年史 Bento Matrix：单列堆叠，紧凑间距 */

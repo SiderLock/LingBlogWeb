@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import { useSpotlight } from '../../composables/useSpotlight';
 
 interface Props {
@@ -9,6 +10,13 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const avatarLoaded = ref(false);
+const avatarFailed = ref(false);
+
+watch(() => props.avatar, () => {
+  avatarLoaded.value = false;
+  avatarFailed.value = false;
+});
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
@@ -34,8 +42,21 @@ function handleMouseMove(e: MouseEvent) {
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">
-        <img v-if="avatar" :src="avatar" :alt="name" />
-        <span v-else class="capsule__avatar-fallback">{{ getInitial(name) }}</span>
+        <span class="capsule__avatar-fallback">{{ getInitial(name) }}</span>
+        <img
+          v-if="avatar && !avatarFailed"
+          :src="avatar"
+          :alt="name"
+          width="40"
+          height="40"
+          loading="eager"
+          decoding="async"
+          fetchpriority="low"
+          referrerpolicy="no-referrer"
+          :class="{ 'is-loaded': avatarLoaded }"
+          @load="avatarLoaded = true"
+          @error="avatarFailed = true"
+        />
       </div>
     </div>
 
@@ -63,8 +84,8 @@ function handleMouseMove(e: MouseEvent) {
 
   /* 光学玻璃底座 */
   background: var(--bg-glass);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border-glass);
   border-radius: 999px;
 
@@ -102,18 +123,27 @@ function handleMouseMove(e: MouseEvent) {
   align-items: center;
   justify-content: center;
   background: var(--bg-glass);
+  position: relative;
 }
 
 .capsule__avatar img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.capsule__avatar img.is-loaded {
+  opacity: 1;
 }
 
 .capsule__avatar-fallback {
   font-size: 16px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-main);
 }
 
 /* 信息中枢 */

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import type { ProfileInfo } from '../../types/models';
 import { useSpotlight } from '../../composables/useSpotlight';
 
@@ -7,6 +8,16 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const avatarLoaded = ref(false);
+const avatarFailed = ref(false);
+
+watch(
+  () => props.profile?.avatar,
+  () => {
+    avatarLoaded.value = false;
+    avatarFailed.value = false;
+  },
+);
 
 const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
@@ -23,8 +34,23 @@ function handleTagSpotlight(e: MouseEvent) {
   <div class="profile-panel" v-if="props.profile">
 
     <!-- 头像 -->
-    <div class="profile-panel__avatar">
-      <img v-if="props.profile.avatar" :src="props.profile.avatar" :alt="props.profile.displayName" />
+    <div
+      class="profile-panel__avatar"
+      :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }"
+    >
+      <img
+        v-if="props.profile.avatar && !avatarFailed"
+        :src="props.profile.avatar"
+        :alt="props.profile.displayName"
+        width="96"
+        height="96"
+        loading="eager"
+        decoding="async"
+        fetchpriority="high"
+        referrerpolicy="no-referrer"
+        @load="avatarLoaded = true"
+        @error="avatarFailed = true"
+      />
       <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
     </div>
 
@@ -78,6 +104,13 @@ function handleTagSpotlight(e: MouseEvent) {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  padding: clamp(24px, 3vw, 36px);
+  border: 1px solid var(--home-liquid-border);
+  border-radius: 28px;
+  background: var(--home-liquid-surface);
+  -webkit-backdrop-filter: var(--home-liquid-filter);
+  backdrop-filter: var(--home-liquid-filter);
+  box-shadow: var(--home-liquid-shadow);
 }
 
 /* 头像 */
@@ -89,6 +122,21 @@ function handleTagSpotlight(e: MouseEvent) {
   flex-shrink: 0;
   border: 3px solid var(--border-glass);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  position: relative;
+  background: linear-gradient(135deg, rgba(245, 158, 66, 0.22), rgba(206, 147, 216, 0.14));
+}
+
+.profile-panel__avatar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.32) 48%, transparent 70%);
+  transform: translateX(-110%);
+  animation: avatar-shimmer 1.35s ease-in-out infinite;
+}
+
+.profile-panel__avatar.is-loaded::before {
+  display: none;
 }
 
 .profile-panel__avatar img {
@@ -96,6 +144,18 @@ function handleTagSpotlight(e: MouseEvent) {
   height: 100%;
   object-fit: cover;
   display: block;
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.profile-panel__avatar.is-loaded img {
+  opacity: 1;
+}
+
+@keyframes avatar-shimmer {
+  to { transform: translateX(110%); }
 }
 
 .avatar-fallback {
@@ -107,7 +167,7 @@ function handleTagSpotlight(e: MouseEvent) {
   background: rgba(255, 255, 255, 0.08);
   font-size: 32px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-main);
 }
 
 /* 名称信息 */
@@ -176,7 +236,7 @@ function handleTagSpotlight(e: MouseEvent) {
   justify-content: center;
   font-size: 13px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-muted);
   flex-shrink: 0;
   font-family: 'JetBrains Mono', monospace;
 }
@@ -236,7 +296,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .tech-label {
   font-size: 13px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
 }
 
 .tech-tags {
@@ -268,6 +328,10 @@ function handleTagSpotlight(e: MouseEvent) {
   .profile-panel {
     max-width: 100%;
     gap: 16px;
+    padding: 18px;
+    border-radius: 22px;
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
   }
 
   .profile-panel__avatar {

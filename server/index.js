@@ -25,6 +25,7 @@ const ROOT_DIR = join(__dirname, '..');
 const DATA_DIR = join(ROOT_DIR, 'data');
 const CONTENT_DIR = join(ROOT_DIR, 'content');
 const UPLOAD_DIR = join(ROOT_DIR, 'public', 'uploads'); // 图片上传目录
+const DIST_DIR = join(ROOT_DIR, 'dist');
 
 const CONFIG_PATH = join(DATA_DIR, 'config.json');
 const PROFILE_PATH = join(DATA_DIR, 'profile.json');
@@ -424,9 +425,20 @@ if (process.env.TRUST_PROXY === 'true') {
   app.set('trust proxy', 1);
 }
 
-// 静态文件托管放在 CORS 前面，JS/CSS 直接返回不受跨域限制
-app.use(express.static(join(ROOT_DIR, 'dist')));
-app.use('/uploads', express.static(UPLOAD_DIR));
+// 静态文件托管放在 CORS 前面：入口不缓存，带 hash 的构建资源与唯一命名上传图片长缓存。
+app.use(express.static(DIST_DIR, {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
+app.use('/uploads', express.static(UPLOAD_DIR, {
+  maxAge: '1y',
+  immutable: true,
+}));
 
 // 简化跨域配置，允许所有来源访问公开 API（管理后台有 Token 保护）
 app.use(cors());
@@ -1110,19 +1122,6 @@ app.use((error, _req, res, next) => {
 });
 
 // ========== 前端静态文件托管 + Vue History 路由兜底 ==========
-const DIST_DIR = join(ROOT_DIR, 'dist');
-
-// 静态资源：带 hash 的文件长缓存，index.html 不缓存
-app.use(express.static(DIST_DIR, {
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
-  },
-}));
-
 // History 路由兜底：非 /api 和非 /uploads 的请求返回 index.html
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
