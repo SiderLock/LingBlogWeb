@@ -9,6 +9,7 @@
     "server": "nodemon --watch server --ext js,json --exec node ./server/index.js",
     "dev:full": "concurrently \"npm:server\" \"npm:dev:client\"",
     "build": "vue-tsc -b && vite build",
+    "image-cache:refresh": "node ./server/refresh-image-cache.js",
     "preview": "vite preview"
   },
   "dependencies": {

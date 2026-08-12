@@ -19,6 +19,20 @@ const {
 } = fs;
 import { nanoid } from 'nanoid';
 import { initAnalytics, getStats, getVisitors, analyticsMiddleware } from './analytics.js';
+import {
+  GITHUB_HEATMAP_SOURCE,
+  IMAGE_CACHE_FILES_DIR,
+  initializeImageCache,
+  refreshImageCache,
+  resolveCachedImageUrl,
+  restoreConfigImageSources,
+  restorePostImageSource,
+  restoreProfileImageSources,
+  rewriteConfigImages,
+  rewritePostImage,
+  rewriteProfileImages,
+  startImageCacheScheduler,
+} from './image-cache.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -421,6 +435,17 @@ function asyncHandler(handler) {
 const app = express();
 const PORT = process.env.PORT ?? 4000;
 
+function queueImageCacheRefresh(context, ensureLatestSources = false) {
+  let task = refreshImageCache();
+  if (ensureLatestSources) {
+    // 管理端写入可能与正在执行的扫描重叠；完成后再扫一次，确保新链接不会等到下个周期。
+    task = task.then(() => refreshImageCache());
+  }
+  void task.catch((error) => {
+    console.warn(`[image-cache] ${context}刷新失败:`, error.message);
+  });
+}
+
 if (process.env.TRUST_PROXY === 'true') {
   app.set('trust proxy', 1);
 }
@@ -438,6 +463,15 @@ app.use(express.static(DIST_DIR, {
 app.use('/uploads', express.static(UPLOAD_DIR, {
   maxAge: '1y',
   immutable: true,
+}));
+app.use('/media-cache', express.static(IMAGE_CACHE_FILES_DIR, {
+  maxAge: '1y',
+  immutable: true,
+  setHeaders: (res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  },
 }));
 
 // 简化跨域配置，允许所有来源访问公开 API（管理后台有 Token 保护）
@@ -458,6 +492,15 @@ app.use(analyticsMiddleware);
 
 app.get('/api/status', (_req, res) => {
   res.json({ ok: true, version: '1.0.0' });
+});
+
+app.get('/api/media/github-heatmap', (_req, res) => {
+  const cachedUrl = resolveCachedImageUrl(GITHUB_HEATMAP_SOURCE);
+  res.setHeader('Cache-Control', 'no-store');
+  if (cachedUrl === GITHUB_HEATMAP_SOURCE) {
+    queueImageCacheRefresh('热力图即时');
+  }
+  res.redirect(302, cachedUrl);
 });
 
 app.post('/api/auth/login', loginRateLimit, asyncHandler(async (req, res) => {
@@ -491,7 +534,7 @@ app.post('/api/auth/logout', (req, res) => {
 
 app.get('/api/config', asyncHandler(async (_req, res) => {
   const config = await readConfig();
-  res.json(config);
+  res.json(rewriteConfigImages(config));
 }));
 
 app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
@@ -499,19 +542,22 @@ app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
   if (!payload || !Array.isArray(payload.backgroundImages)) {
     return res.status(400).json({ message: '配置格式不正确' });
   }
-  await writeConfig(payload);
-  res.json(payload);
+  const sourcePayload = restoreConfigImageSources(payload);
+  await writeConfig(sourcePayload);
+  queueImageCacheRefresh('站点配置更新后', true);
+  res.json(rewriteConfigImages(sourcePayload));
 }));
 
 app.get('/api/profile', asyncHandler(async (_req, res) => {
   const profile = await readProfile();
-  res.json(profile);
+  res.json(rewriteProfileImages(profile));
 }));
 
 app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
-  const payload = req.body;
+  const payload = restoreProfileImageSources(req.body);
   await writeProfile(payload);
-  res.json(payload);
+  queueImageCacheRefresh('个人资料更新后', true);
+  res.json(rewriteProfileImages(payload));
 }));
 
 app.get('/api/posts', asyncHandler(async (req, res) => {
@@ -542,7 +588,7 @@ app.get('/api/posts', asyncHandler(async (req, res) => {
     );
   }
 
-  res.json(posts);
+  res.json(posts.map(rewritePostImage));
 }));
 
 app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
@@ -554,7 +600,7 @@ app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
   }
   const content = await readPostContent(slug);
   const enriched = await enrichPostMeta(post);
-  res.json({ ...enriched, content });
+  res.json({ ...rewritePostImage(enriched), content });
 }));
 
 app.get('/api/timeline', asyncHandler(async (_req, res) => {
@@ -615,7 +661,7 @@ app.get('/rss.xml', asyncHandler(async (_req, res) => {
 }));
 
 app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
-  const payload = req.body;
+  const payload = restorePostImageSource(req.body);
   if (!payload?.title) {
     return res.status(400).json({ message: '标题不能为空' });
   }
@@ -651,12 +697,13 @@ app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
   posts.push(meta);
   await writePosts(posts);
   await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), content, 'utf-8');
-  res.status(201).json(meta);
+  queueImageCacheRefresh('博客创建后', true);
+  res.status(201).json(rewritePostImage(meta));
 }));
 
 app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   const { slug } = req.params;
-  const payload = req.body;
+  const payload = restorePostImageSource(req.body);
   const posts = await readPosts();
   const index = posts.findIndex((post) => post.slug === slug);
   if (index === -1) {
@@ -697,7 +744,8 @@ app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   if (newSlug !== slug && (await pathExists(oldPath))) {
     await remove(oldPath);
   }
-  res.json(updated);
+  queueImageCacheRefresh('博客更新后', true);
+  res.json(rewritePostImage(updated));
 }));
 
 // ========== 图片上传 API（Magic Number 检测） ==========
@@ -1122,17 +1170,23 @@ app.use((error, _req, res, next) => {
 });
 
 // ========== 前端静态文件托管 + Vue History 路由兜底 ==========
-// History 路由兜底：非 /api 和非 /uploads 的请求返回 index.html
+// History 路由兜底：API 与静态媒体缺失时不返回 HTML，避免浏览器把错误页当图片。
 app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+  if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/media-cache')) {
     return next();
   }
   res.sendFile(join(DIST_DIR, 'index.html'));
 });
 
+// 图片缓存属于性能增强，初始化失败时回退远程地址，不能阻断主站启动。
+const imageCacheInitialization = initializeImageCache().catch((error) => {
+  console.warn('[image-cache] 初始化失败，暂时使用远程图片:', error.message);
+});
+
 // 初始化并启动服务器
-Promise.all([bootstrapStorage(), initAnalytics()]).then(() => {
+Promise.all([bootstrapStorage(), initAnalytics(), imageCacheInitialization]).then(() => {
   app.listen(PORT, () => {
     console.log(`🚀 API server running at http://localhost:${PORT}`);
+    startImageCacheScheduler();
   });
 });

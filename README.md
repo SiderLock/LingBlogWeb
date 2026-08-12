@@ -25,6 +25,7 @@
 - **草稿自动保存**：编辑器 15 秒防抖自动保存到 localStorage，不怕丢失。
 - **Git-Branch 编年史**：时间线采用 Git 风格可视化，自动生成 commit hash、智能分支标签（hotfix/refactor/design/main），按年份分组展示，配合 GitHub 贡献热力图。
 - **管理后台**：提供主页配置、个人资料、友链与博客的文件式 CRUD 操作，附带访问分析看板。
+- **远程图片缓存**：后台校验并缓存首页背景、头像、博客封面与 GitHub 热力图，失败保留原图，按内容哈希提供长期浏览器缓存。
 - **实时时钟**：顶栏显示联网获取的北京时间。
 
 ## 🧱 技术栈
@@ -50,6 +51,8 @@ npm run dev:client   # 仅启动 Vite 开发服务器
 
 npm run build        # TypeScript + 生产构建
 npm run preview      # 查看生产构建预览
+npm run image-cache:refresh           # 仅刷新已过期图片
+npm run image-cache:refresh -- --force # 强制检查全部远程图片
 ```
 
 管理后台账号不会提交到仓库。首次本地运行前，请创建 `data/admin.json`，或设置 `ADMIN_USERNAME` 与 `ADMIN_PASSWORD` 环境变量后启动服务。
@@ -61,6 +64,10 @@ npm run preview      # 查看生产构建预览
 - `ADMIN_TOKEN_TTL_MS`：后台登录 Token 有效期，默认 8 小时。
 - `TRUST_PROXY=true`：部署在反向代理后方时开启。
 - `ENABLE_GEO_LOOKUP=true`：开启外部 IP 地理位置查询；默认关闭。
+- `IMAGE_CACHE_ENABLED=false`：关闭服务进程内的图片缓存定时扫描；默认开启。
+- `IMAGE_CACHE_SCAN_INTERVAL_MS`：缓存清单扫描间隔，默认 6 小时；不同图片仍按各自 TTL 判断是否回源。
+- `IMAGE_CACHE_REQUEST_TIMEOUT_MS`：单张远程图片请求超时，默认 20 秒。
+- `IMAGE_CACHE_MAX_BYTES`：单张缓存图片大小上限，默认 8MB。
 
 ## 📂 目录概览
 
@@ -71,7 +78,7 @@ npm run preview      # 查看生产构建预览
     - `ProfileBanner.vue`：个人简介横幅
     - `BlogPreviewPanel.vue`：博客预览卡片
     - `FriendCapsule.vue`：友链胶囊
-    - `GithubHeatmap.vue`：GitHub 贡献热力图（实时同步）
+    - `GithubHeatmap.vue`：GitHub 贡献热力图（12 小时缓存同步）
     - `KaomojiPop.vue`：颜文字弹出动画
     - `TrackIndicator.vue`：轨道指示器
     - `SplashScreen.vue`：开屏动画（打字 + 粒子）
@@ -126,8 +133,10 @@ npm run preview      # 查看生产构建预览
     - `admin/AdminBlogEditorView.vue`：博客编辑
     - `admin/AdminAnalyticsView.vue`：访问分析
 - `server/`
-  - `index.js`：Express 文件存储 API（1139 行）
+  - `index.js`：Express 文件存储 API 与静态资源入口
   - `analytics.js`：访客统计服务
+  - `image-cache.js`：远程图片校验、条件请求、原子落盘与缓存地址改写
+  - `refresh-image-cache.js`：手动刷新缓存的命令入口
 - `data/`：站点配置、个人信息、友链、文章元数据
 - `content/`：Markdown 文章正文
 
@@ -155,6 +164,7 @@ npm run preview      # 查看生产构建预览
 - `content/<slug>.md`：对应文章正文 Markdown。
 - `data/admin.json`：管理后台账号信息，本地私有文件，不提交到仓库。
 - `data/analytics/*.json`：访客统计运行数据，本地私有文件，不提交到仓库。
+- `data/cache/image-cache/`：远程图片缓存文件与清单，运行时生成且不提交到仓库。
 
 所有写入操作均通过后台接口完成，前端管理面板会自动刷新 Pinia 状态并更新视图。
 
@@ -192,7 +202,7 @@ npm run preview      # 查看生产构建预览
   - `design`（紫色）：包含"设计"、"ui"、"视觉"
   - `main`（绿色）：默认分支（新功能）
 - **年份分组**：按年份倒序排列，每年独立展示
-- **GitHub 热力图**：实时同步 GitHub 贡献数据（ghchart.rshah.org）
+- **GitHub 热力图**：每 12 小时同步 GitHub 贡献数据（ghchart.rshah.org）
 
 **视觉设计**：
 - 左侧轴线 + 彩色节点（悬停缩放 + 发光）

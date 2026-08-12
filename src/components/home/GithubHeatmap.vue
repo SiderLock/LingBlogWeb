@@ -37,7 +37,7 @@ function handleMouseMove(e: MouseEvent) {
       </div>
       <div class="header-status">
         <div class="live-pulse"></div>
-        <span>Real-time Sync</span>
+        <span>12H Cache Sync</span>
       </div>
     </div>
     
@@ -47,7 +47,7 @@ function handleMouseMove(e: MouseEvent) {
       <img
         v-show="!hasError"
         :src="GITHUB_HEATMAP_URL"
-        alt="GitHub Contributions Heatmap" 
+        alt="GitHub Contributions Heatmap"
         class="heatmap-svg"
         width="663"
         height="104"
