@@ -1,5 +1,29 @@
 [
   {
+    "id": "115",
+    "date": "2026-08-12",
+    "title": "前端依赖迁移：PrimeVue 主题与 Lucide 图标升级",
+    "description": "对应提交 4cbce0a。将已废弃的 @primevue/themes 迁移到 @primeuix/themes，将 lucide-vue-next 迁移到 @lucide/vue，并统一更新 PrimeVue Aura 配置与全部图标导入；删除旧版 Lucide 子路径类型声明，同时为新图标包不提供的社交品牌字标保留兼容名称并提供通用图标回退。",
+    "type": "refactor",
+    "icon": "wrench"
+  },
+  {
+    "id": "116",
+    "date": "2026-08-12",
+    "title": "部署依赖安装修复：统一官方 npm registry 地址",
+    "description": "对应提交 3f373bc。将 package-lock.json 中的依赖 tarball 地址从 registry.npmmirror.com 统一改为 registry.npmjs.org，修复服务器启用 npm allow-remote=none 时把镜像地址识别为远程依赖而拒绝安装的问题；锁定依赖版本与完整性校验保持不变。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "117",
+    "date": "2026-08-12",
+    "title": "首页转场与欢迎幕生命周期优化",
+    "description": "对应提交 1a2962e。重做 SplashScreen 的自动退出、跳过、animationend 完成和 reduced-motion 时序，补齐定时器与重复完成保护；Hero 签名打字动画增加代际取消与延迟启动，首页轨道切换按方向使用不同缓动并停止旧 WAAPI 动画，路由离开时统一释放滚动与预热资源，同时在欢迎幕覆盖期间暂停首页循环动画。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
     "id": "112",
     "date": "2026-08-12",
     "title": "自定义光标稳定化 + 首页预加载 + Timeline 动效减负",
