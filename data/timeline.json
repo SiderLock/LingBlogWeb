@@ -1,5 +1,21 @@
 [
   {
+    "id": "118",
+    "date": "2026-08-12",
+    "title": "顶栏主题转场与 Steam 浅色模式细化",
+    "description": "对应提交 d96fc74。为顶栏玻璃导航和移动端操作区增加独立的 View Transitions 明暗溶解层，避免被整页圆形裁切；重做 ThemeToggle 的日夜胶囊视觉、焦点状态与 reduced-motion 降级；Steam 状态舱补齐浅色主题的表面、文字、状态色和详情遮罩变量，使在线、游玩、离线与加载状态在浅色界面中保持清晰层次。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
+    "id": "119",
+    "date": "2026-08-12",
+    "title": "首页灵动导航舱：触屏交互与展开动画重构",
+    "description": "对应提交 b3c95f7。为 FloatingNavPod 增加触屏设备的 hover 事件保护，避免合成 mouseenter 干扰点击收起；将折叠胶囊改为语义化按钮并补齐 aria-expanded、aria-controls、焦点样式和当前轨道标识；重构展开菜单的向上生长动画、逐项入场、明暗主题 Tokens、毛玻璃表面与移动端视觉层次，同时保留颜文字状态和切轨反馈。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
     "id": "115",
     "date": "2026-08-12",
     "title": "前端依赖迁移：PrimeVue 主题与 Lucide 图标升级",
