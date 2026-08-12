@@ -1,71 +1,149 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
+
+type CursorState = 'default' | 'hover' | 'click' | 'text' | 'spotlight';
 
 const cursorEl = ref<HTMLElement | null>(null);
-const state = ref<'default' | 'hover' | 'click' | 'spotlight'>('default');
+const state = ref<CursorState>('default');
+const isVisible = ref(false);
 
-// 高频坐标用普通变量存储，绕过 Vue 响应式，避免每帧触发 patch
-let mouseX = -100;
-let mouseY = -100;
+const INTERACTIVE_SELECTOR = [
+  'a[href]',
+  'button:not(:disabled)',
+  'select:not(:disabled)',
+  'summary',
+  '[role="button"]',
+  '[role="link"]',
+  '[tabindex]:not([tabindex="-1"])',
+  'label',
+  '.bento-card',
+  '.capsule',
+  '.hero__cta',
+  '.sound-toggle',
+].join(',');
+
+const TEXT_SELECTOR = [
+  'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])',
+  'textarea',
+  '[contenteditable="true"]',
+  '.ProseMirror',
+  'p',
+  'li',
+  'blockquote',
+  'pre',
+  'code',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+].join(',');
+
+let pointerX = -100;
+let pointerY = -100;
 let rafId: number | null = null;
+let mediaQuery: MediaQueryList | undefined;
+let listenersBound = false;
 
-function applyTransform() {
+function classifyTarget(target: Element | null): CursorState {
+  if (!target) return 'default';
+  if (target.closest('[disabled], [aria-disabled="true"]')) return 'default';
+  if (target.closest(INTERACTIVE_SELECTOR)) return 'hover';
+  if (target.closest('.spotlight-card')) return 'spotlight';
+  if (target.closest(TEXT_SELECTOR)) return 'text';
+  return 'default';
+}
+
+function applyPointerFrame() {
   rafId = null;
-  if (cursorEl.value) {
-    // translate3d 触发 GPU 合成层，避免 layout / paint
-    cursorEl.value.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
-  }
+  const element = cursorEl.value;
+  if (!element) return;
+  element.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
 }
 
-function onMouseMove(e: MouseEvent) {
-  mouseX = e.clientX;
-  mouseY = e.clientY;
-
-  // rAF 合并：一帧内多次 mousemove 只写一次 DOM
-  if (rafId === null) {
-    rafId = requestAnimationFrame(applyTransform);
-  }
-
-  // 状态检测 — 同步执行但仅在变化时写 ref，避免无谓的 re-render
-  const target = e.target as HTMLElement;
-  let newState: typeof state.value = 'default';
-  if (target.closest('.spotlight-card')) {
-    newState = 'spotlight';
-  } else if (target.closest('a, button, [role="button"], .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
-    newState = 'hover';
-  }
-  if (newState !== state.value) {
-    state.value = newState;
-  }
+function schedulePointerFrame() {
+  if (rafId === null) rafId = requestAnimationFrame(applyPointerFrame);
 }
 
-function onMouseDown() {
-  state.value = 'click';
+function refreshStateAtPointer() {
+  if (!isVisible.value) return;
+  const target = document.elementFromPoint(pointerX, pointerY);
+  const nextState = classifyTarget(target);
+  if (state.value !== nextState) state.value = nextState;
 }
 
-function onMouseUp(e: MouseEvent) {
-  const target = e.target as HTMLElement;
-  if (target.closest('.spotlight-card')) {
-    state.value = 'spotlight';
-  } else if (target.closest('a, button, [role="button"], .bento-card, .capsule, .hero__cta, .sound-toggle, input, textarea')) {
-    state.value = 'hover';
-  } else {
-    state.value = 'default';
-  }
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType && event.pointerType !== 'mouse') return;
+  pointerX = event.clientX;
+  pointerY = event.clientY;
+  if (!isVisible.value) isVisible.value = true;
+  schedulePointerFrame();
+
+  const nextState = classifyTarget(event.target instanceof Element ? event.target : null);
+  if (state.value !== nextState) state.value = nextState;
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (event.pointerType && event.pointerType !== 'mouse') return;
+  if (event.button === 0) state.value = 'click';
+}
+
+function onPointerUp(event: PointerEvent) {
+  if (event.pointerType && event.pointerType !== 'mouse') return;
+  refreshStateAtPointer();
+}
+
+function hideCursor() {
+  isVisible.value = false;
+  state.value = 'default';
+}
+
+function onVisibilityChange() {
+  if (document.hidden) hideCursor();
+}
+
+function bindListeners() {
+  if (listenersBound) return;
+  listenersBound = true;
+  document.documentElement.classList.add('custom-cursor-active');
+  document.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.addEventListener('pointerdown', onPointerDown, { passive: true });
+  document.addEventListener('pointerup', onPointerUp, { passive: true });
+  document.addEventListener('pointercancel', hideCursor, { passive: true });
+  document.addEventListener('scroll', refreshStateAtPointer, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  document.documentElement.addEventListener('mouseleave', hideCursor);
+  window.addEventListener('blur', hideCursor);
+}
+
+function unbindListeners() {
+  if (!listenersBound) return;
+  listenersBound = false;
+  document.documentElement.classList.remove('custom-cursor-active');
+  document.removeEventListener('pointermove', onPointerMove);
+  document.removeEventListener('pointerdown', onPointerDown);
+  document.removeEventListener('pointerup', onPointerUp);
+  document.removeEventListener('pointercancel', hideCursor);
+  document.removeEventListener('scroll', refreshStateAtPointer, true);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  document.documentElement.removeEventListener('mouseleave', hideCursor);
+  window.removeEventListener('blur', hideCursor);
+  hideCursor();
+}
+
+function handleCapabilityChange(event: MediaQueryListEvent | MediaQueryList) {
+  if (event.matches) bindListeners();
+  else unbindListeners();
 }
 
 onMounted(() => {
-  // 移动端（无 hover 能力）彻底静默：跳过所有事件绑定，避免不必要的内存开销
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  document.addEventListener('mousemove', onMouseMove, { passive: true });
-  document.addEventListener('mousedown', onMouseDown);
-  document.addEventListener('mouseup', onMouseUp);
+  mediaQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+  handleCapabilityChange(mediaQuery);
+  mediaQuery.addEventListener('change', handleCapabilityChange);
 });
 
 onUnmounted(() => {
-  document.removeEventListener('mousemove', onMouseMove);
-  document.removeEventListener('mousedown', onMouseDown);
-  document.removeEventListener('mouseup', onMouseUp);
+  mediaQuery?.removeEventListener('change', handleCapabilityChange);
+  unbindListeners();
   if (rafId !== null) cancelAnimationFrame(rafId);
 });
 </script>
@@ -74,8 +152,11 @@ onUnmounted(() => {
   <div
     ref="cursorEl"
     class="cursor"
-    :class="`cursor--${state}`"
-  ></div>
+    :class="[`cursor--${state}`, { 'cursor--visible': isVisible }]"
+    aria-hidden="true"
+  >
+    <span class="cursor__shape"></span>
+  </div>
 </template>
 
 <style scoped>
@@ -83,71 +164,97 @@ onUnmounted(() => {
   position: fixed;
   left: 0;
   top: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 1px;
+  height: 1px;
   pointer-events: none;
-  z-index: 10000;
-  /* transform 由 JS 通过 rAF 直接写入，初始移出屏幕 */
-  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-  transition:
-    width 0.2s ease,
-    height 0.2s ease,
-    border-width 0.2s ease,
-    background 0.2s ease,
-    opacity 0.22s ease;
+  z-index: 2147483646;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0);
+  transition: opacity 0.1s ease;
   display: none;
-  /* 微弱白色光晕，确保在复杂背景下可见（box-shadow 性能远高于 filter:drop-shadow） */
-  box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
-/* 默认态：实心小点 */
-.cursor--default {
+.cursor--visible {
+  opacity: 1;
+}
+
+.cursor__shape {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 8px;
   height: 8px;
-  background: var(--accent);
   border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.46);
+  transform: translate(-50%, -50%);
+  transition:
+    width 0.11s var(--ease-standard),
+    height 0.11s var(--ease-standard),
+    border-color 0.1s ease,
+    border-radius 0.1s ease,
+    background-color 0.1s ease,
+    box-shadow 0.12s ease,
+    transform 0.08s ease;
+  will-change: width, height, transform;
 }
 
-/* 悬浮态：放大为光环 */
-.cursor--hover {
-  width: 36px;
-  height: 36px;
-  background: transparent;
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 12px var(--accent-glow);
+.cursor--hover .cursor__shape {
+  width: 30px;
+  height: 30px;
+  background: rgba(245, 158, 66, 0.08);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.16) inset,
+    0 0 14px var(--accent-glow);
 }
 
-/* 点击态：收缩 */
-.cursor--click {
+.cursor--click .cursor__shape {
+  transform: translate(-50%, -50%) scale(0.62);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.cursor--text .cursor__shape {
+  width: 2px;
+  height: 22px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 7px var(--accent-glow);
+}
+
+.cursor--spotlight .cursor__shape {
   width: 5px;
   height: 5px;
-  background: var(--accent);
-  border: 1.5px solid transparent;
+  border: 0;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.34);
 }
 
-/* Spotlight 融合态：缩成极小点，让位于卡片光晕 */
-.cursor--spotlight {
-  width: 4px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.5);
-  border: none;
-  box-shadow: none;
-}
-
-/* 桌面端 */
 @media (hover: hover) and (pointer: fine) {
   .cursor {
     display: block;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  .cursor__shape {
+    transition-duration: 0.01ms;
+  }
+}
 </style>
 
 <style>
-/* 全局：桌面端隐藏默认光标 */
 @media (hover: hover) and (pointer: fine) {
-  *, *::before, *::after {
+  html.custom-cursor-active,
+  html.custom-cursor-active body,
+  html.custom-cursor-active *,
+  html.custom-cursor-active *::before,
+  html.custom-cursor-active *::after {
     cursor: none !important;
   }
 }

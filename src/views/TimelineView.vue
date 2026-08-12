@@ -48,18 +48,28 @@ onMounted(() => {
   });
   window.scrollTo(0, 0);
 
-  // --- 原生滚动揭示 + 引力聚焦 + 连续线生长 + 首屏交错 ---
+  // --- 原生滚动揭示 + 连续线生长 + 首屏交错 ---
   nextTick(() => {
+    const motionTargets = document.querySelectorAll<HTMLElement>('.year-label, .commit-node, .glass-card, .year-continuous-line');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      motionTargets.forEach(element => {
+        element.style.opacity = '1';
+        element.style.transform = 'none';
+      });
+      return;
+    }
+
     // 1. 年份标题：从左侧滑入
-    document.querySelectorAll('.year-label').forEach(el => {
-      const stop = inView(el, (element) => {
+    const yearLabels = document.querySelectorAll('.year-label');
+    if (yearLabels.length) {
+      const stop = inView(yearLabels, (element) => {
         animate(element,
           { opacity: [0, 1], x: [-30, 0] },
           { duration: 0.6, ease: [0.16, 1, 0.3, 1] }
         );
       }, { margin: '-50px' });
       cleanups.push(stop);
-    });
+    }
 
     // 2. 连续线生长：每条 .year-continuous-line 随滚动从上往下"画"出来
     document.querySelectorAll('.year-continuous-line').forEach(line => {
@@ -72,7 +82,7 @@ onMounted(() => {
       cleanups.push(stop);
     });
 
-    // 3. Commit 卡片：首屏交错入场 + 非首屏 inView 入场 + 引力聚焦
+    // 3. Commit 卡片：首屏交错入场 + 非首屏批量 inView 入场
     const allItems = Array.from(document.querySelectorAll('.commit-item'));
     const firstScreenItems = allItems.filter(item => {
       const rect = item.getBoundingClientRect();
@@ -100,35 +110,13 @@ onMounted(() => {
     }
 
     // 3b. 非首屏卡片：inView 触发入场
-    belowFoldItems.forEach(item => {
-      const stop = inView(item, (element) => {
+    if (belowFoldItems.length) {
+      const stop = inView(belowFoldItems, (element) => {
         const node = element.querySelector<HTMLElement>('.commit-node');
         const card = element.querySelector<HTMLElement>('.glass-card');
         if (node) animate(node, { opacity: [0, 1], scale: [0.5, 1] }, { type: spring, stiffness: 300, damping: 20 });
         if (card) animate(card, { opacity: [0, 1], x: [40, 0] }, { duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.1 });
       }, { margin: '-80px' });
-      cleanups.push(stop);
-    });
-
-    // 3c. 引力聚焦：所有卡片的透明度随滚动位置变化（中央高亮，边缘暗淡）
-    allItems.forEach(item => {
-      const stop = scroll(
-        animate(item, { opacity: [0.35, 1, 0.35] }),
-        { target: item as Element, offset: ['end 15%', 'center center', 'start 85%'] },
-      );
-      cleanups.push(stop);
-    });
-
-    // 4. 头部 & 热力图滚动视差消散
-    const headerEl = document.querySelector<HTMLElement>('.timeline-header');
-    const heatmapEl = document.querySelector<HTMLElement>('.heatmap-section');
-
-    if (headerEl) {
-      const stop = scroll(animate(headerEl, { opacity: [1, 0], y: [0, 80] }), { offset: ['0px', '300px'] });
-      cleanups.push(stop);
-    }
-    if (heatmapEl) {
-      const stop = scroll(animate(heatmapEl, { opacity: [1, 0], scale: [1, 0.95] }), { offset: ['0px', '400px'] });
       cleanups.push(stop);
     }
   });
@@ -217,14 +205,18 @@ const stats = computed(() => {
     <div class="timeline-view__container">
       
       <header class="timeline-header">
+        <div class="timeline-kicker">
+          <AppIcon name="git-branch" :size="15" />
+          <span>repository / changelog</span>
+        </div>
         <h1 class="glitch-title">Life & Code Commits_</h1>
         <p class="subtitle">记录这个空间的每一次迭代与进化</p>
-        <div class="header-stats">
-          <span class="stat-item">
+        <div class="header-stats" role="list" aria-label="提交分类统计">
+          <span class="stat-item" role="listitem">
             <span class="stat-value">{{ stats.total }}</span>
             <span class="stat-label">commits</span>
           </span>
-          <span v-for="(count, type) in stats.types" :key="type" class="stat-item">
+          <span v-for="(count, type) in stats.types" :key="type" class="stat-item" role="listitem">
             <span class="stat-value">{{ count }}</span>
             <span class="stat-label">{{ type }}</span>
           </span>
@@ -238,11 +230,19 @@ const stats = computed(() => {
       <div class="git-timeline-wrapper">
         <div v-for="group in groupedTimeline" :key="group.year" class="year-group">
           
-          <h2 class="year-label">{{ group.year }}</h2>
+          <h2 class="year-label">
+            <span>{{ group.year }}</span>
+            <span class="year-count">{{ group.commits.length }} commits</span>
+          </h2>
 
           <div class="commit-list">
             <div class="year-continuous-line"></div>
-            <div v-for="commit in group.commits" :key="commit.id" class="commit-item">
+            <div
+              v-for="commit in group.commits"
+              :key="commit.id"
+              class="commit-item"
+              :style="{ '--commit-color': commit.gitInfo.color, '--commit-bg': commit.gitInfo.bg }"
+            >
               
               <div class="git-axis">
                 <div class="commit-node" :style="{ borderColor: commit.gitInfo.color }">
@@ -283,144 +283,236 @@ const stats = computed(() => {
 
 <style scoped>
 .timeline-view {
+  --timeline-surface: rgba(255, 255, 255, 0.7);
+  --timeline-surface-strong: rgba(255, 255, 255, 0.86);
+  --timeline-border: rgba(83, 63, 48, 0.1);
+  --timeline-line: rgba(83, 63, 48, 0.13);
+  --timeline-secondary: rgba(29, 29, 31, 0.68);
+  --timeline-tertiary: rgba(29, 29, 31, 0.48);
+  position: relative;
   min-height: 100vh;
-  background: var(--bg-base);
-  padding: 100px 24px 80px;
+  overflow: clip;
+  padding: 112px 24px 80px;
+  color: var(--text-main);
+  background:
+    radial-gradient(circle at 12% 7%, rgba(245, 158, 66, 0.12), transparent 30rem),
+    radial-gradient(circle at 88% 32%, rgba(206, 147, 216, 0.08), transparent 34rem),
+    var(--bg-base);
   view-transition-name: timeline-space-expansion;
 }
 
+:global([data-theme="dark"] .timeline-view) {
+  --timeline-surface: rgba(27, 22, 31, 0.72);
+  --timeline-surface-strong: rgba(39, 31, 43, 0.84);
+  --timeline-border: rgba(255, 238, 223, 0.11);
+  --timeline-line: rgba(255, 238, 223, 0.12);
+  --timeline-secondary: rgba(255, 255, 255, 0.7);
+  --timeline-tertiary: rgba(255, 255, 255, 0.48);
+}
+
+.timeline-view::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image:
+    linear-gradient(var(--timeline-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--timeline-line) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(to bottom, black, transparent 78%);
+}
+
 .timeline-view__container {
-  max-width: 860px;
+  position: relative;
+  z-index: 1;
+  width: min(100%, 960px);
   margin: 0 auto;
 }
 
-/* === 头部 === */
 .timeline-header {
-  margin-bottom: 40px;
+  margin-bottom: 28px;
+  padding: clamp(24px, 4vw, 38px);
+  border: 1px solid var(--timeline-border);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(245, 158, 66, 0.16), transparent 36%),
+    var(--timeline-surface);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 20px 56px rgba(55, 38, 26, 0.09);
+}
+
+.timeline-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #f59e42;
+  font: 700 0.75rem/1 'JetBrains Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .glitch-title {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  font-weight: 900;
+  margin: 0 0 10px;
   color: var(--text-main);
-  margin: 0 0 12px;
-  letter-spacing: -1px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(2.1rem, 5vw, 3.65rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
 }
 
 .subtitle {
-  color: var(--text-muted);
-  font-size: 1.1rem;
-  margin: 0 0 20px;
+  margin: 0 0 24px;
+  color: var(--timeline-secondary);
+  font-size: 1.04rem;
 }
 
-/* 统计栏 */
 .header-stats {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 9px;
   font-family: 'JetBrains Mono', monospace;
 }
 
 .stat-item {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 6px;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid var(--timeline-border);
+  border-radius: 11px;
+  background: var(--timeline-surface-strong);
+}
+
+.stat-item:first-child {
+  border-color: rgba(245, 158, 66, 0.28);
+  background: rgba(245, 158, 66, 0.1);
 }
 
 .stat-value {
-  font-size: 1.4rem;
-  font-weight: 700;
   color: var(--text-main);
+  font-size: 1.08rem;
+  font-weight: 800;
 }
 
 .stat-label {
-  font-size: 0.75rem;
-  color: var(--text-dim);
+  color: var(--timeline-tertiary);
+  font-size: 0.68rem;
   text-transform: uppercase;
 }
 
-/* === 热力图 === */
 .heatmap-section {
-  margin-bottom: 60px;
+  margin-bottom: 56px;
 }
 
-/* === 初始隐藏状态：由 motion inView / scroll GPU 驱动入场 === */
-.year-label, .commit-node, .glass-card, .year-continuous-line {
+.heatmap-section :deep(.heatmap-glass-card) {
+  box-sizing: border-box;
+  border-color: var(--timeline-border);
+  border-radius: 24px;
+  background: var(--timeline-surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 18px 42px rgba(44, 31, 25, 0.08);
+}
+
+.heatmap-section :deep(.heatmap-header),
+.heatmap-section :deep(.heatmap-footer) {
+  border-color: var(--timeline-border);
+}
+
+.year-label,
+.commit-node,
+.glass-card,
+.year-continuous-line {
   opacity: 0;
   will-change: transform, opacity;
 }
 
-/* === Git 时间线 === */
 .git-timeline-wrapper {
   display: flex;
   flex-direction: column;
 }
 
 .year-group {
-  margin-bottom: 48px;
+  margin-bottom: 52px;
 }
 
 .year-label {
-  font-size: 2.8rem;
-  font-weight: 900;
-  color: var(--text-dim);
-  margin: 0 0 24px;
-  font-family: 'JetBrains Mono', monospace;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding-bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 22px;
+  padding: 0 2px 12px;
+  border-bottom: 1px solid var(--timeline-line);
+  color: var(--timeline-tertiary);
+  font: 900 2.7rem/1 'JetBrains Mono', monospace;
+  letter-spacing: -0.05em;
+}
+
+.year-count {
+  color: var(--timeline-tertiary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .commit-list {
+  position: relative;
   display: flex;
   flex-direction: column;
-  position: relative;
 }
 
-/* 连续轴线：贯穿整个年份组，由 scroll() 驱动从上往下生长 */
 .year-continuous-line {
   position: absolute;
-  left: 11px; /* .git-axis 宽 24px 的中心 - 1px */
+  z-index: 0;
   top: 0;
   bottom: 0;
+  left: 12px;
   width: 2px;
-  background: rgba(255, 255, 255, 0.06);
+  background: linear-gradient(to bottom, rgba(245, 158, 66, 0.5), var(--timeline-line) 14%, var(--timeline-line) 88%, transparent);
   transform-origin: top;
-  z-index: 0;
 }
 
-/* 入场动画已移除，由 motion inView GPU 驱动 */
 .commit-item {
-  display: flex;
-  gap: 24px;
   position: relative;
-  margin-bottom: 24px;
+  display: flex;
+  gap: 22px;
+  margin-bottom: 20px;
 }
 
-/* --- 极客轴线 --- */
 .git-axis {
   position: relative;
   display: flex;
+  flex: 0 0 26px;
   flex-direction: column;
   align-items: center;
-  width: 24px;
-  flex-shrink: 0;
+  width: 26px;
 }
 
-/* per-item .branch-line 已被 .year-continuous-line 替代 */
-
 .commit-node {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #0d0914;
-  border: 2px solid;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2;
-  margin-top: 6px;
-  /* 排除 transform：WAAPI 独享 transform 矩阵，hover 用独立 scale 属性 */
-  transition: box-shadow 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  width: 18px;
+  height: 18px;
+  margin-top: 9px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: var(--bg-base);
+  box-shadow: 0 0 0 5px var(--bg-base);
+  transition:
+    box-shadow 0.25s ease,
+    scale 0.25s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .node-inner {
@@ -428,65 +520,120 @@ const stats = computed(() => {
   height: 6px;
   border-radius: 50%;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
-.commit-item:hover .commit-node {
-  /* 使用独立 scale 属性，不与 WAAPI 的 transform 冲突 */
-  scale: 1.4;
-  box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+.commit-item:hover .commit-node,
+.commit-item:focus-within .commit-node {
+  scale: 1.22;
+  box-shadow:
+    0 0 0 5px var(--bg-base),
+    0 0 18px var(--commit-bg);
 }
-.commit-item:hover .node-inner { opacity: 1; }
 
-/* --- 右侧毛玻璃卡片 --- */
+.commit-item:hover .node-inner,
+.commit-item:focus-within .node-inner {
+  opacity: 1;
+}
+
 .glass-card {
+  position: relative;
   flex: 1;
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  /* 排除 transform：WAAPI 独享 transform 矩阵，hover 用独立 translate 属性 */
-  transition: background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, translate 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  overflow: hidden;
+  padding: 22px 24px;
+  border: 1px solid var(--timeline-border);
+  border-radius: 19px;
+  background:
+    linear-gradient(135deg, var(--commit-bg), transparent 34%),
+    var(--timeline-surface);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 30px rgba(40, 28, 22, 0.06);
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.3s ease,
+    translate 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
-.commit-item:hover .glass-card {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(245, 158, 66, 0.15);
-  /* 使用独立 translate 属性，不与 WAAPI 的 transform 冲突 */
-  translate: 6px 0;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+.glass-card::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--commit-color);
+  opacity: 0.54;
+}
+
+.commit-item:hover .glass-card,
+.commit-item:focus-within .glass-card {
+  translate: 4px 0;
+  border-color: var(--commit-color);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 18px 42px rgba(38, 25, 19, 0.12);
 }
 
 .commit-meta {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
-.commit-hash { color: #f59e42; font-weight: 600; }
-.commit-branch { 
-  display: flex; align-items: center; gap: 4px; 
-  padding: 2px 8px; border-radius: 6px; font-weight: 600;
+.commit-hash {
+  color: var(--commit-color);
+  font-weight: 800;
 }
-.commit-date { color: rgba(255, 255, 255, 0.4); margin-left: auto; }
 
-.commit-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 8px; color: var(--text-main); }
-.commit-desc { margin: 0; color: var(--text-muted); line-height: 1.6; font-size: 0.95rem; }
+.commit-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
 
-/* === 底部终端光标 === */
+.commit-date {
+  margin-left: auto;
+  color: var(--timeline-tertiary);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.commit-title {
+  margin: 0 0 8px;
+  color: var(--text-main);
+  font-size: 1.16rem;
+  font-weight: 750;
+  line-height: 1.42;
+}
+
+.commit-desc {
+  margin: 0;
+  color: var(--timeline-secondary);
+  font-size: 0.92rem;
+  line-height: 1.72;
+}
+
 .timeline-footer {
-  margin-top: 60px;
-  padding: 20px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.85rem;
-  color: var(--text-dim);
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 56px;
+  padding: 20px 4px;
+  border-top: 1px solid var(--timeline-line);
+  color: var(--timeline-tertiary);
+  font: 0.82rem/1.5 'JetBrains Mono', monospace;
 }
 
 .footer-cursor {
@@ -500,58 +647,161 @@ const stats = computed(() => {
   50% { opacity: 0; }
 }
 
-/* === 移动端响应式 === */
 @media (max-width: 768px) {
-  .timeline-view { 
-    padding: 80px 16px 40px; 
+  .timeline-view {
+    padding: 84px 12px 40px;
+  }
+
+  .timeline-view::before {
+    background-size: 48px 48px;
+  }
+
+  .timeline-header {
+    margin-bottom: 18px;
+    padding: 21px 18px;
+    border-radius: 22px;
+  }
+
+  .timeline-kicker {
+    margin-bottom: 13px;
+    font-size: 0.66rem;
   }
 
   .glitch-title {
-    font-size: 1.8rem;
+    font-size: clamp(1.65rem, 8.2vw, 2.2rem);
+    letter-spacing: -0.06em;
   }
 
   .subtitle {
-    font-size: 0.95rem;
+    margin-bottom: 18px;
+    font-size: 0.91rem;
+    line-height: 1.6;
   }
 
   .header-stats {
-    gap: 16px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
 
-  .stat-value {
-    font-size: 1.1rem;
+  .stat-item {
+    justify-content: center;
+    min-width: 0;
+    padding: 6px 8px;
   }
 
-  .year-label {
-    font-size: 2rem;
+  .stat-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
-
-  .commit-item { 
-    gap: 12px; 
-    margin-bottom: 16px;
-  }
-
-  .git-axis { display: none; }
-  .year-continuous-line { display: none; }
-
-  .glass-card {
-    padding: 16px;
-    border-radius: 12px;
-  }
-
-  .commit-date { margin-left: 0; }
-  .commit-meta { flex-wrap: wrap; gap: 8px; }
-  .commit-title { font-size: 1.1rem; }
-  .commit-desc { font-size: 0.85rem; }
 
   .heatmap-section {
+    margin-bottom: 38px;
+  }
+
+  .heatmap-section :deep(.heatmap-glass-card) {
+    padding: 17px;
+    border-radius: 20px;
+  }
+
+  .heatmap-section :deep(.heatmap-header) {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .heatmap-section :deep(.header-status) {
+    font-size: 0.68rem;
+  }
+
+  .year-group {
     margin-bottom: 40px;
   }
 
+  .year-label {
+    margin-bottom: 16px;
+    padding-bottom: 9px;
+    font-size: 2rem;
+  }
+
+  .year-count {
+    font-size: 0.62rem;
+  }
+
+  .year-continuous-line {
+    left: 7px;
+  }
+
+  .commit-item {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .git-axis {
+    flex-basis: 16px;
+    width: 16px;
+  }
+
+  .commit-node {
+    width: 12px;
+    height: 12px;
+    margin-top: 12px;
+    box-shadow: 0 0 0 3px var(--bg-base);
+  }
+
+  .node-inner {
+    width: 4px;
+    height: 4px;
+  }
+
+  .glass-card {
+    min-width: 0;
+    padding: 16px 15px;
+    border-radius: 16px;
+  }
+
+  .glass-card::before {
+    top: 14px;
+    bottom: 14px;
+    width: 2px;
+  }
+
+  .commit-meta {
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .commit-date {
+    margin-left: auto;
+  }
+
+  .commit-title {
+    font-size: 1rem;
+  }
+
+  .commit-desc {
+    font-size: 0.83rem;
+    line-height: 1.67;
+  }
+
   .timeline-footer {
-    margin-top: 40px;
-    font-size: 0.75rem;
+    margin-top: 38px;
+    padding-inline: 2px;
+    font-size: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .year-label,
+  .commit-node,
+  .glass-card,
+  .year-continuous-line {
+    opacity: 1;
+    transform: none !important;
+    transition: none;
+  }
+
+  .footer-cursor {
+    animation: none;
   }
 }
 </style>

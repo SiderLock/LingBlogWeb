@@ -87,16 +87,9 @@ function warmImage(url: string | undefined, priority: 'high' | 'low' = 'low') {
   warmedImages.set(url, image);
 }
 
-function prepareTrack(index: number) {
-  if (index < 0 || index > 4) return;
+function activateTrack(index: number) {
+  if (mountedTracks.value[index]) return;
   mountedTracks.value[index] = true;
-
-  if (index > 0) {
-    topBarMounted.value = true;
-    void loadSiteTopBar();
-    // 第一次离开 Hero 时利用 1s 切轨窗口预热后续 WAAPI 引擎。
-    void loadMotion();
-  }
   if (index === 2) void loadBlogPreviewPanel();
   if (index === 3) void loadHomeHighlights();
   if (index === 4) {
@@ -105,11 +98,41 @@ function prepareTrack(index: number) {
   }
 }
 
+function prefetchTrack(index: number) {
+  if (index === 2) void loadBlogPreviewPanel();
+  if (index === 3) void loadHomeHighlights();
+  if (index === 4) {
+    void loadMiniChangelog();
+    void loadGithubHeatmap();
+  }
+}
+
+function prepareTrack(index: number) {
+  if (index < 0 || index > 4) return;
+
+  // 向下跳轨时必须补齐所有前序轨道，避免直达友链后博客仍是空容器。
+  for (let trackIndex = 0; trackIndex <= index; trackIndex += 1) {
+    activateTrack(trackIndex);
+  }
+
+  if (index > 0) {
+    topBarMounted.value = true;
+    void loadSiteTopBar();
+    // 第一次离开 Hero 时利用 1s 切轨窗口预热后续 WAAPI 引擎。
+    void loadMotion();
+  }
+
+  // 仅预取下一轨代码，不提前挂载更远的 DOM。
+  prefetchTrack(index + 1);
+}
+
 function prewarmGlobalUi() {
   void loadMotion();
   void loadSiteTopBar().then(() => {
     topBarMounted.value = true;
   });
+  // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
+  prepareTrack(2);
 }
 
 prepareTrack(currentTrackIndex.value);
@@ -521,13 +544,17 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
         <div ref="blogWrapperEl" class="modern-wrapper">
-          <div v-if="store.loading" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
-          <BlogPreviewPanel
-            v-else-if="mountedTracks[2]"
-            :posts="store.publishedPosts"
-            @open="handleOpenPost"
-            @view-all="navigateWithTransition('/blog')"
-          />
+          <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+          <Suspense v-else>
+            <BlogPreviewPanel
+              :posts="store.publishedPosts"
+              @open="handleOpenPost"
+              @view-all="navigateWithTransition('/blog')"
+            />
+            <template #fallback>
+              <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+            </template>
+          </Suspense>
         </div>
       </section>
 
@@ -535,11 +562,13 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
         <div ref="friendsWrapperEl" class="modern-wrapper">
-          <div v-if="store.loading" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
-          <HomeHighlights
-            v-else-if="mountedTracks[3]"
-            :profile="store.profile"
-          />
+          <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+          <Suspense v-else>
+            <HomeHighlights :profile="store.profile" />
+            <template #fallback>
+              <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+            </template>
+          </Suspense>
         </div>
       </section>
 

@@ -71,7 +71,11 @@ function handleMouseMove(e: MouseEvent) {
 
 <style scoped>
 .heatmap-glass-card {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
+  color: inherit;
+  text-decoration: none;
   background: var(--bg-glass);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
