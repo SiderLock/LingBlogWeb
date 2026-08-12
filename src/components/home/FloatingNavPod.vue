@@ -79,12 +79,15 @@ const trackLabel = computed(() => {
 
 // 悬浮展开
 function onMouseEnter() {
+  // 触屏浏览器会合成 mouseenter，若直接响应会让点击收起失效。
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   isHovering.value = true;
   kaomojiState.value = 'awake';
   displayKaomoji.value = awakeKaomoji.value;
 }
 
 function onMouseLeave() {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   isHovering.value = false;
   // 切轨期间不重置颜文字，等过渡完成后再恢复
   if (!props.isScrolling && !props.isTransitioning && !isMobileExpanded.value) {
@@ -213,35 +216,62 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
 
+    <!-- 展开态：菜单向上生长，折叠胶囊始终锚定在右下角 -->
+    <Transition name="menu-expand" :duration="{ enter: 420, leave: 300 }">
+      <div v-if="isExpanded" class="nav-pod__menu-shell">
+        <nav id="home-track-menu" class="nav-pod__menu" aria-label="主页轨道">
+          <button
+            v-for="(track, index) in TRACKS"
+            :key="track.id"
+            class="nav-pod__item"
+            :class="{ 'nav-pod__item--active': currentTrack === index }"
+            :aria-current="currentTrack === index ? 'page' : undefined"
+            :aria-label="`跳转到第${index + 1}轨：${track.title}`"
+            @click="navigateToTrack(index)"
+          >
+            <span class="nav-pod__item-num">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="nav-pod__item-title">{{ track.title }}</span>
+          </button>
+        </nav>
+      </div>
+    </Transition>
+
     <!-- 折叠态：轨道序号 + 颜文字 -->
-    <div class="nav-pod__collapsed" :class="{ 'nav-pod__collapsed--faded': props.isTransitioning }" @click="onCapsuleClick">
+    <button
+      type="button"
+      class="nav-pod__collapsed"
+      :class="{ 'nav-pod__collapsed--faded': props.isTransitioning }"
+      :aria-expanded="isExpanded"
+      aria-controls="home-track-menu"
+      :aria-label="isExpanded ? '收起主页轨道菜单' : '展开主页轨道菜单'"
+      @click="onCapsuleClick"
+    >
       <span class="nav-pod__track-num">{{ trackLabel }}</span>
       <span class="nav-pod__kaomoji" :class="`nav-pod__kaomoji--${kaomojiState}`">
         {{ displayKaomoji }}
       </span>
-    </div>
-
-    <!-- 展开态：轨道菜单 -->
-    <Transition name="menu-expand">
-      <div v-if="isExpanded" class="nav-pod__menu">
-        <button
-          v-for="(track, index) in TRACKS"
-          :key="track.id"
-          class="nav-pod__item"
-          :class="{ 'nav-pod__item--active': currentTrack === index }"
-          :aria-label="`跳转到第${index + 1}轨：${track.title}`"
-          @click="navigateToTrack(index)"
-        >
-          <span class="nav-pod__item-num">{{ String(index + 1).padStart(2, '0') }}</span>
-          <span class="nav-pod__item-title">{{ track.title }}</span>
-        </button>
-      </div>
-    </Transition>
+    </button>
   </div>
 </template>
 
 <style scoped>
 .nav-pod {
+  --pod-surface: rgba(255, 252, 248, 0.84);
+  --pod-surface-strong: rgba(255, 253, 250, 0.94);
+  --pod-border: rgba(117, 83, 58, 0.18);
+  --pod-border-active: rgba(184, 102, 28, 0.34);
+  --pod-highlight: rgba(255, 255, 255, 0.72);
+  --pod-text: rgba(61, 47, 40, 0.88);
+  --pod-text-muted: rgba(107, 84, 71, 0.7);
+  --pod-accent: #a95c18;
+  --pod-accent-muted: rgba(169, 92, 24, 0.7);
+  --pod-accent-soft: rgba(201, 113, 32, 0.11);
+  --pod-accent-strong: rgba(201, 113, 32, 0.17);
+  --pod-danger: #c85c55;
+  --pod-cool: #327fa6;
+  --pod-shadow: 0 12px 34px rgba(78, 51, 31, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  --pod-shadow-expanded: 0 18px 48px rgba(78, 51, 31, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+
   position: fixed;
   right: 32px;
   bottom: 32px;
@@ -250,46 +280,78 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  transition: gap 0.36s var(--ease-out-expo);
+}
+
+:global([data-theme="dark"] .nav-pod) {
+  --pod-surface: rgba(22, 20, 19, 0.84);
+  --pod-surface-strong: rgba(24, 22, 21, 0.95);
+  --pod-border: rgba(255, 230, 205, 0.15);
+  --pod-border-active: rgba(255, 196, 111, 0.3);
+  --pod-highlight: rgba(255, 255, 255, 0.07);
+  --pod-text: rgba(255, 249, 242, 0.84);
+  --pod-text-muted: rgba(238, 218, 201, 0.62);
+  --pod-accent: #f1b65f;
+  --pod-accent-muted: rgba(255, 215, 150, 0.72);
+  --pod-accent-soft: rgba(255, 180, 50, 0.1);
+  --pod-accent-strong: rgba(255, 180, 50, 0.16);
+  --pod-danger: #f08a82;
+  --pod-cool: #75c9ee;
+  --pod-shadow: 0 12px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --pod-shadow-expanded: 0 18px 54px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* ===== 折叠态胶囊 ===== */
 .nav-pod__collapsed {
+  appearance: none;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12px;
   padding: 10px 20px;
   min-width: 100px;
   height: 44px;
-  background: rgba(10, 10, 15, 0.94);
-  border: 1px solid rgba(255, 215, 150, 0.2);
+  color: var(--pod-text);
+  background:
+    linear-gradient(145deg, var(--pod-highlight), transparent 46%),
+    var(--pod-surface);
+  border: 1px solid var(--pod-border);
   border-radius: 22px;
   cursor: pointer;
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
   transition:
-    border-radius 0.24s var(--ease-jelly),
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.24s ease;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    border-color 0.28s ease,
+    background 0.35s ease,
+    box-shadow 0.36s var(--ease-out-expo),
+    transform 0.36s var(--ease-out-expo),
+    opacity 0.2s ease;
+  box-shadow: var(--pod-shadow);
 }
 
 .nav-pod--expanded .nav-pod__collapsed {
-  border-radius: 16px 16px 0 0;
-  border-bottom-color: transparent;
-  box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.3);
+  border-color: var(--pod-border-active);
+  box-shadow: var(--pod-shadow-expanded);
+  transform: translateY(-1px) scale(0.985);
+}
+
+.nav-pod__collapsed:focus-visible {
+  outline: 2px solid var(--pod-accent);
+  outline-offset: 3px;
 }
 
 .nav-pod__track-num {
   font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
   font-size: 13px;
   font-weight: 600;
-  color: rgba(255, 215, 150, 0.7);
+  color: var(--pod-accent-muted);
   letter-spacing: 0.05em;
 }
 
 /* ===== 颜文字生命体 ===== */
 .nav-pod__kaomoji {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--pod-text);
   transition: color 0.2s ease, transform 0.3s var(--ease-jelly);
   white-space: nowrap;
 }
@@ -306,13 +368,13 @@ onBeforeUnmount(() => {
 
 /* 苏醒态 */
 .nav-pod__kaomoji--awake {
-  color: rgba(255, 220, 150, 0.95);
+  color: var(--pod-accent);
   animation: none;
 }
 
 /* 兴奋态 */
 .nav-pod__kaomoji--thrilled {
-  color: rgba(255, 180, 50, 0.95);
+  color: var(--pod-accent);
   animation: kaomoji-thrill 0.5s var(--ease-jelly);
 }
 
@@ -324,7 +386,7 @@ onBeforeUnmount(() => {
 
 /* 下坠态 */
 .nav-pod__kaomoji--falling {
-  color: rgba(255, 100, 100, 0.9);
+  color: var(--pod-danger);
   animation: kaomoji-fall 0.4s ease-in;
 }
 
@@ -335,7 +397,7 @@ onBeforeUnmount(() => {
 
 /* 火箭态 */
 .nav-pod__kaomoji--rocket {
-  color: rgba(100, 200, 255, 0.9);
+  color: var(--pod-cool);
   animation: kaomoji-rocket 0.4s ease-out;
 }
 
@@ -346,7 +408,7 @@ onBeforeUnmount(() => {
 
 /* 点击晃动态 */
 .nav-pod__kaomoji--wobble {
-  color: rgba(255, 180, 50, 0.95);
+  color: var(--pod-accent);
   animation: kaomoji-wobble 0.5s var(--ease-jelly);
 }
 
@@ -359,32 +421,74 @@ onBeforeUnmount(() => {
 }
 
 /* ===== 展开态菜单 ===== */
+.nav-pod__menu-shell {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+  transform-origin: bottom right;
+}
+
 .nav-pod__menu {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 8px;
-  background: rgba(10, 10, 15, 0.96);
-  border: 1px solid rgba(255, 215, 150, 0.15);
-  border-radius: 16px 16px 16px 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  min-height: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(145deg, var(--pod-highlight), transparent 42%),
+    var(--pod-surface-strong);
+  border: 1px solid var(--pod-border);
+  border-radius: 18px;
+  box-shadow: var(--pod-shadow-expanded);
   min-width: 140px;
-  transform-origin: bottom right;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
 }
 
-.menu-expand-enter-active,
+.menu-expand-enter-active {
+  transition:
+    grid-template-rows 0.42s var(--ease-out-expo),
+    opacity 0.26s ease-out,
+    transform 0.42s var(--ease-out-expo),
+    filter 0.28s ease-out;
+  will-change: grid-template-rows, opacity, transform, filter;
+}
+
 .menu-expand-leave-active {
-  transition: opacity 0.2s ease, transform 0.24s var(--ease-jelly);
-  will-change: opacity, transform;
+  transition:
+    grid-template-rows 0.3s var(--ease-standard),
+    opacity 0.2s ease-in,
+    transform 0.3s var(--ease-standard),
+    filter 0.22s ease-in;
+  will-change: grid-template-rows, opacity, transform, filter;
 }
 
 .menu-expand-enter-from,
 .menu-expand-leave-to {
+  grid-template-rows: 0fr;
   opacity: 0;
-  transform: translate3d(0, 8px, 0) scale(0.97);
+  transform: translate3d(0, 10px, 0) scale(0.94);
+  filter: blur(5px);
+}
+
+.menu-expand-enter-active .nav-pod__item {
+  animation: nav-pod-item-in 0.36s var(--ease-out-expo) both;
+}
+
+.menu-expand-enter-active .nav-pod__item:nth-child(1) { animation-delay: 0.04s; }
+.menu-expand-enter-active .nav-pod__item:nth-child(2) { animation-delay: 0.07s; }
+.menu-expand-enter-active .nav-pod__item:nth-child(3) { animation-delay: 0.1s; }
+.menu-expand-enter-active .nav-pod__item:nth-child(4) { animation-delay: 0.13s; }
+.menu-expand-enter-active .nav-pod__item:nth-child(5) { animation-delay: 0.16s; }
+
+@keyframes nav-pod-item-in {
+  from { opacity: 0; transform: translate3d(10px, 5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .nav-pod__item {
+  appearance: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -393,15 +497,22 @@ onBeforeUnmount(() => {
   background: transparent;
   border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  color: var(--pod-text);
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.2s var(--ease-out-expo);
 }
 
 .nav-pod__item:hover {
-  background: rgba(255, 180, 50, 0.1);
+  background: var(--pod-accent-soft);
+  transform: translateX(-2px);
 }
 
 .nav-pod__item--active {
-  background: rgba(255, 180, 50, 0.15);
+  background: var(--pod-accent-strong);
+}
+
+.nav-pod__item:focus-visible {
+  outline: 2px solid var(--pod-accent);
+  outline-offset: -2px;
 }
 
 .nav-pod__item-num {
@@ -410,19 +521,19 @@ onBeforeUnmount(() => {
   font-weight: 600;
   width: 24px;
   text-align: center;
-  color: rgba(255, 215, 150, 0.5);
+  color: var(--pod-accent-muted);
   flex-shrink: 0;
 }
 
 .nav-pod__item-title {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--pod-text-muted);
   letter-spacing: 0.05em;
 }
 
 .nav-pod__item--active .nav-pod__item-title {
-  color: rgba(255, 180, 50, 0.9);
+  color: var(--pod-accent);
 }
 
 /* ===== 到达气泡 ===== */
@@ -432,13 +543,16 @@ onBeforeUnmount(() => {
   right: 0;
   margin-bottom: 8px;
   padding: 6px 12px;
-  background: rgba(10, 10, 15, 0.95);
-  border: 1px solid rgba(255, 215, 150, 0.15);
+  background: var(--pod-surface-strong);
+  border: 1px solid var(--pod-border);
   border-radius: 12px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  color: rgba(255, 180, 50, 0.8);
+  color: var(--pod-accent);
   white-space: nowrap;
+  box-shadow: var(--pod-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 
 .bubble-enter-active {
@@ -468,7 +582,8 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 12px;
   z-index: 10;
-  background: rgba(10, 10, 15, 0.96);
+  background: var(--pod-surface-strong);
+  border: 1px solid var(--pod-border);
   border-radius: 22px;
 }
 
@@ -476,8 +591,8 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.1);
-  border-top-color: rgba(255, 215, 150, 0.9);
+  border: 3px solid var(--pod-accent-soft);
+  border-top-color: var(--pod-accent);
   animation: spin-vinyl 0.8s cubic-bezier(0.68, -0.55, 0.26, 1.55) infinite;
 }
 
@@ -491,7 +606,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: rgba(255, 215, 150, 0.9);
+  color: var(--pod-accent);
 }
 
 /* 切轨时内容虚化 */
@@ -538,6 +653,10 @@ onBeforeUnmount(() => {
   .fade-scale-enter-active,
   .fade-scale-leave-active {
     transition-duration: 0.01ms;
+  }
+
+  .menu-expand-enter-active .nav-pod__item {
+    animation: none;
   }
 }
 </style>
