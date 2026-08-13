@@ -2,7 +2,7 @@
   {
     "id": "122",
     "date": "2026-08-13",
-    "title": "移动端适配提示接入液态玻璃设计主题",
+    "title": "移动端适配提示接入主题设计",
     "description": "对应提交 ac8857a。为 MobileWarningDialog 接入全站液态玻璃渲染体系：卡片改用暖色渐变玻璃表面、液态折射渐变边框与景深阴影，叠加顶部高光层，并补齐深色模式变体，与首页卡片的质感语言保持一致。",
     "type": "optimization",
     "icon": "palette"
@@ -10,8 +10,8 @@
   {
     "id": "121",
     "date": "2026-08-13",
-    "title": "移动端适配提示重构 + 移除失效按钮与旧品牌文案",
-    "description": "对应提交 a5973f9。重构 MobileWarningDialog：检测逻辑与全站约定一致（≤768px 且无精细指针），提醒冷却从 1 小时改为 24 小时；弹窗 Teleport 到 body 并改为底部弹层，补齐 role=dialog、aria-modal、Esc 关闭、按钮聚焦与遮罩点击关闭，文案更新为「移动端适配仍在持续完善中」并新增「今日不再提醒」提示；移除 Hero 失效的「展开更多」按钮及其配置链路，并将默认站点标题、欢迎幕与示例文章中的旧品牌文案 Nebula Nexus 更新为 FlyWill/翎巡の避风港。",
+    "title": "移动端适配提示重构 + 移除失效按钮",
+    "description": "对应提交 a5973f9。重构 MobileWarningDialog：检测逻辑与全站约定一致（≤768px 且无精细指针），提醒冷却从 1 小时改为 24 小时；弹窗 Teleport 到 body 并改为底部弹层，补齐 role=dialog、aria-modal、Esc 关闭、按钮聚焦与遮罩点击关闭，文案更新为「移动端适配仍在持续完善中」并新增「今日不再提醒」提示；移除 Hero 失效的「展开更多」按钮及其配置链路。",
     "type": "refactor",
     "icon": "smartphone"
   },
