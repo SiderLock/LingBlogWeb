@@ -5,6 +5,10 @@ export type Theme = 'light' | 'dark' | 'auto';
 export type DayPeriod = 'morning' | 'day' | 'evening' | 'night';
 export type ThemeTransitionOrigin = { x: number; y: number };
 
+// View Transition 会把整页截成一张快照。长页面（如博客长文）快照体积大，
+// 切换主题时会明显掉帧，超过该倍率后改为瞬时切换。
+const MAX_THEME_TRANSITION_PAGE_RATIO = 2.5;
+
 export const useThemeStore = defineStore('theme', () => {
   const currentTheme = ref<Theme>('auto');
   const isDark = ref(false);
@@ -118,6 +122,7 @@ export const useThemeStore = defineStore('theme', () => {
       && !reducedMotion
       && !document.hidden
       && !document.documentElement.hasAttribute('data-route-transition')
+      && document.documentElement.scrollHeight <= window.innerHeight * MAX_THEME_TRANSITION_PAGE_RATIO
     );
 
     if (!canAnimate) {

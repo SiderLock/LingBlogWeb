@@ -77,6 +77,9 @@ let pageResizeObserver: ResizeObserver | undefined;
 let scrollRange = 0;
 let postLoadGeneration = 0;
 let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
+let mermaidRenderGeneration = 0;
+let mermaidThemeRerenderTimer: number | undefined;
+let mermaidVisibilityObserver: IntersectionObserver | undefined;
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -261,28 +264,48 @@ async function loadPost() {
 }
 
 /**
- * 动态加载 mermaid 并渲染所有未处理的 .mermaid divs
+ * 动态加载 mermaid 并渲染 .mermaid 容器。
+ * - 首次渲染：处理文章里所有未处理的图。
+ * - 主题切换重绘：只重绘当前视口内的图，其余滚动接近时再画，图表之间让出主线程。
  */
-async function renderMermaidDiagrams(force = false) {
-  const selector = force
-    ? '.mermaid[data-mermaid-source], .mermaid:not([data-processed])'
+async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
+  const rerenderOnly = options.rerenderOnly ?? false;
+  const selector = rerenderOnly
+    ? '.mermaid[data-mermaid-source]'
     : '.mermaid:not([data-processed])';
   const candidates = articleRef.value?.querySelectorAll<HTMLElement>(selector);
   if (!candidates?.length) return;
+
+  const generation = ++mermaidRenderGeneration;
+  mermaidVisibilityObserver?.disconnect();
+  mermaidVisibilityObserver = undefined;
 
   const elements = [...candidates];
   elements.forEach((element) => {
     const source = element.dataset.mermaidSource || element.textContent?.trim() || '';
     element.dataset.mermaidSource = source;
-    element.dataset.mermaidTheme = isDark.value ? 'dark' : 'light';
-    if (force) {
-      element.removeAttribute('data-processed');
-      element.textContent = source;
-    }
   });
+
+  let renderQueue = elements;
+  if (rerenderOnly) {
+    // 视口中心最近的图优先；只立即重绘当前视口内的图，
+    // 其余交给 IntersectionObserver 在接近视口时再画，避免切换瞬间重绘整篇文章。
+    const viewportMiddle = window.innerHeight / 2;
+    elements.sort((a, b) => {
+      const rectA = a.getBoundingClientRect();
+      const rectB = b.getBoundingClientRect();
+      return Math.abs(rectA.top + rectA.height / 2 - viewportMiddle)
+        - Math.abs(rectB.top + rectB.height / 2 - viewportMiddle);
+    });
+    renderQueue = elements.filter((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.bottom >= 0 && rect.top <= window.innerHeight;
+    });
+  }
 
   mermaidModulePromise ??= import('mermaid');
   const { default: mermaid } = await mermaidModulePromise;
+  if (generation !== mermaidRenderGeneration) return;
   const dark = isDark.value;
 
   mermaid.initialize({
@@ -323,16 +346,76 @@ async function renderMermaidDiagrams(force = false) {
     },
   });
 
+  for (const element of renderQueue) {
+    if (generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
+    element.dataset.mermaidTheme = dark ? 'dark' : 'light';
+    if (rerenderOnly) {
+      element.removeAttribute('data-processed');
+      element.textContent = element.dataset.mermaidSource || '';
+    }
+    try {
+      await mermaid.run({ nodes: [element], suppressErrors: true });
+      element.setAttribute('data-processed', 'true');
+    } catch (err) {
+      console.error('[blog] mermaid render failed', err);
+    }
+    // 图表之间插入一帧，避免连续重绘多个图表时长时间阻塞主线程
+    if (renderQueue.length > 1) await nextFrame();
+  }
+
+  if (rerenderOnly) {
+    const deferred = elements.filter((element) => !renderQueue.includes(element));
+    if (deferred.length) {
+      mermaidVisibilityObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const target = entry.target as HTMLElement;
+            mermaidVisibilityObserver?.unobserve(target);
+            void renderSingleMermaid(target, dark, mermaid, generation);
+          }
+        },
+        { rootMargin: '120% 0px 120% 0px' },
+      );
+      deferred.forEach((element) => mermaidVisibilityObserver?.observe(element));
+    }
+  }
+  refreshScrollMetrics();
+}
+
+async function renderSingleMermaid(
+  element: HTMLElement,
+  dark: boolean,
+  mermaid: typeof import('mermaid').default,
+  generation: number,
+) {
+  if (generation !== mermaidRenderGeneration) return;
+  element.dataset.mermaidTheme = dark ? 'dark' : 'light';
+  element.removeAttribute('data-processed');
+  element.textContent = element.dataset.mermaidSource || '';
   try {
-    await mermaid.run({
-      nodes: [...elements],
-      suppressErrors: true,
-    });
-    elements.forEach((el) => el.setAttribute('data-processed', 'true'));
+    await mermaid.run({ nodes: [element], suppressErrors: true });
+    if (generation !== mermaidRenderGeneration) return;
+    element.setAttribute('data-processed', 'true');
     refreshScrollMetrics();
   } catch (err) {
     console.error('[blog] mermaid render failed', err);
   }
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+}
+
+// 主题切换时延后重绘：等待主题转场结束再渲染，且用防抖合并连续切换。
+function scheduleMermaidThemeRerender() {
+  if (mermaidThemeRerenderTimer !== undefined) {
+    window.clearTimeout(mermaidThemeRerenderTimer);
+  }
+  mermaidThemeRerenderTimer = window.setTimeout(() => {
+    mermaidThemeRerenderTimer = undefined;
+    void renderMermaidDiagrams({ rerenderOnly: true });
+  }, 120);
 }
 
 function scrollToHeading(id: string) {
@@ -524,6 +607,13 @@ onUnmounted(() => {
   copyButtonCleanup?.();
   activeSectionObserver?.disconnect();
   cleanupRoughNotation();
+  if (mermaidThemeRerenderTimer !== undefined) {
+    window.clearTimeout(mermaidThemeRerenderTimer);
+    mermaidThemeRerenderTimer = undefined;
+  }
+  mermaidVisibilityObserver?.disconnect();
+  mermaidVisibilityObserver = undefined;
+  mermaidRenderGeneration += 1;
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
   pageResizeObserver?.disconnect();
@@ -540,10 +630,14 @@ watch(activeSectionId, () => {
   nextTick(updateTocIndicator);
 });
 
-watch(isDark, async () => {
-  await nextTick();
-  await renderMermaidDiagrams(true);
-});
+// 主题切换：等转场结束后再重绘 mermaid；无转场（长页面瞬时切换）时立即调度。
+watch(
+  [isDark, () => themeStore.isThemeTransitioning],
+  ([, transitioning]) => {
+    if (transitioning) return;
+    scheduleMermaidThemeRerender();
+  },
+);
 </script>
 
 <template>
