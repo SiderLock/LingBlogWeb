@@ -18,7 +18,6 @@ const INTERACTIVE_SELECTOR = [
   'label',
   '.bento-card',
   '.capsule',
-  '.hero__cta',
   '.sound-toggle',
 ].join(',');
 

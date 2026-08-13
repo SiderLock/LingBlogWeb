@@ -2,7 +2,6 @@ export interface BackgroundConfig {
   backgroundImages: string[];
   heroTitle: string;
   heroSubtitle: string;
-  heroButtonLabel: string;
   splashTagline: string;
   splashEnabled: boolean;
   homeSignature?: string; // 兼容旧版

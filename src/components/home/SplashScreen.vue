@@ -127,7 +127,7 @@ onUnmounted(clearTimers);
       </div>
 
       <div class="splash-content">
-        <p class="splash-eyebrow"><span></span> NEBULA NEXUS / WELCOME</p>
+        <p class="splash-eyebrow"><span></span> FLYWILL / WELCOME</p>
 
         <div class="splash-logo-stage" aria-hidden="true">
           <div class="splash-orbit splash-orbit--outer"></div>

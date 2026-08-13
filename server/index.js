@@ -57,10 +57,9 @@ const loginAttempts = new Map();
 const writeLocks = new Map();
 
 const defaultConfig = {
-  siteTitle: 'Nebula Nexus',
+  siteTitle: '翎巡の避风港',
   heroTitle: '未来之名的 Blog',
   heroSubtitle: '记录灵感、产品思考与技术探索',
-  heroButtonLabel: '展开更多',
   splashTagline: 'Interactive Web Odyssey',
   splashEnabled: true,
   homeSignature: '保持热爱，奔赴山海。',
@@ -93,8 +92,8 @@ const defaultProfile = {
 
 const defaultPosts = [
   {
-    slug: 'welcome-to-nebula',
-    title: '欢迎来到星云日志',
+    slug: 'welcome',
+    title: '欢迎来到我的博客',
     summary: '这是一篇示例文章，展示自动生成的博客版式。',
     tags: ['intro', 'design'],
     cover: 'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80',
@@ -252,7 +251,7 @@ async function bootstrapStorage() {
     await ensureFile(join(CONTENT_DIR, `${defaultPosts[0].slug}.md`));
     await writeFileAtomic(
       join(CONTENT_DIR, `${defaultPosts[0].slug}.md`),
-      `# 欢迎来到星云日志\n\n这是一个示例博客，用于展示自动生成的页面布局。你可以在管理后台更新这篇文章或删除它。`,
+      `# 欢迎来到我的博客\n\n这是一个示例博客，用于展示自动生成的页面布局。你可以在管理后台更新这篇文章或删除它。`,
       'utf-8',
     );
   }

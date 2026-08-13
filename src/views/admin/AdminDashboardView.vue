@@ -38,10 +38,9 @@ function deepClone<T>(value: T): T {
 }
 
 const configDraft = reactive<SiteConfig>({
-  siteTitle: 'Nebula Nexus',
+  siteTitle: '翎巡の避风港',
   heroTitle: '星际创作者的 Blog',
   heroSubtitle: '沉浸式交互设计与前端探索记录站',
-  heroButtonLabel: '展开更多',
   splashTagline: 'Interactive Web Odyssey',
   splashEnabled: true,
   homeSignature: '保持热爱，奔赴山海。',
@@ -341,10 +340,6 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
               <label class="form-field full-width">
                 <span class="field-label">Hero 副标题</span>
                 <Textarea v-model="configDraft.heroSubtitle" auto-resize rows="2" placeholder="输入 Hero 副标题" />
-              </label>
-              <label class="form-field">
-                <span class="field-label">按钮文案</span>
-                <InputText v-model="configDraft.heroButtonLabel" placeholder="展开更多" />
               </label>
               <label class="form-field full-width">
                 <span class="field-label">底部签名（单条，兼容旧版）</span>

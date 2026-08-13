@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ChevronDown, Feather, Sparkles } from '@lucide/vue';
+import { Feather, Sparkles } from '@lucide/vue';
 import { useThemeStore } from '../../stores/theme';
 
 const themeStore = useThemeStore();
@@ -8,7 +8,6 @@ const themeStore = useThemeStore();
 interface Props {
   title: string;
   subtitle: string;
-  buttonLabel: string;
   signature?: string;
   signatures?: string[];
   isTransitioning?: boolean;
@@ -19,7 +18,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   introActive: false,
 });
-const emit = defineEmits<{ (event: 'explore'): void }>();
 
 const heroRef = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
@@ -258,8 +256,6 @@ watch(() => props.introActive, async (active) => {
   await nextTick();
   startSignatureAnimation();
 });
-
-function handleExplore() { emit('explore'); }
 </script>
 
 <template>
@@ -306,15 +302,6 @@ function handleExplore() { emit('explore'); }
           <span class="hero__signature-text">{{ currentSignature }}</span>
         </div>
         
-        <button
-          type="button"
-          class="hero__cta"
-          @click="handleExplore"
-        >
-          <ChevronDown :size="20" class="hero__cta-icon" />
-          <span class="hero__cta-label">{{ buttonLabel }}</span>
-        </button>
-
       </div>
     </section>
 
@@ -950,72 +937,6 @@ function handleExplore() { emit('explore'); }
   50% { opacity: 0; }
 }
 
-.hero__cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  appearance: none;
-  cursor: pointer;
-  font-family: var(--font-family-subtitle) !important;
-  margin-top: 0.45rem;
-  min-height: 42px;
-  padding: 0.75rem 1.5rem !important;
-  font-size: 0.95rem !important;
-  font-weight: 600 !important;
-  background: linear-gradient(135deg, #f59e42, #e67e22) !important;
-  border: none !important;
-  border-radius: 50px !important;
-  color: white !important;
-  box-shadow: 0 10px 24px rgba(245, 158, 66, 0.24);
-  transition: transform 180ms ease, box-shadow 220ms ease, background 220ms ease !important;
-  position: relative;
-  overflow: hidden;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-@keyframes btn-pulse {
-  0%, 100% {
-    box-shadow: 0 4px 20px rgba(245, 158, 66, 0.35),
-                0 2px 10px rgba(0, 0, 0, 0.15),
-                0 0 0 0 rgba(245, 158, 66, 0.3);
-  }
-  50% {
-    box-shadow: 0 4px 20px rgba(245, 158, 66, 0.45),
-                0 2px 10px rgba(0, 0, 0, 0.15),
-                0 0 0 8px rgba(245, 158, 66, 0.1);
-  }
-}
-
-.hero__cta::before {
-  display: none;
-}
-
-.hero__cta:hover::before {
-  width: 300px;
-  height: 300px;
-}
-
-.hero__cta:hover {
-  transform: translateY(-1px) !important;
-  box-shadow: 0 14px 30px rgba(245, 158, 66, 0.30) !important;
-  animation: none;
-}
-
-.hero__cta:active {
-  transform: translateY(-1px) !important;
-}
-
-.hero__cta-icon {
-  font-size: 1.1rem;
-  transition: transform 0.3s ease;
-}
-
-.hero__cta:hover .hero__cta-icon {
-  animation: none;
-  transform: translateY(3px);
-}
-
 /* === 底部无限滚动技术栈磁带 === */
 .hero-marquee {
   position: absolute;
@@ -1073,23 +994,6 @@ function handleExplore() { emit('explore'); }
 /* 深色模式描边增亮 */
 :global([data-theme="dark"] .marquee-track span) {
   -webkit-text-stroke: 1px rgba(255, 255, 255, 0.18);
-}
-
-@keyframes bounce-arrow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(4px); }
-}
-
-.hero__cta-label {
-  position: relative;
-  z-index: 1;
-  color: white !important;
-}
-
-.hero__cta-icon {
-  position: relative;
-  z-index: 1;
-  color: white !important;
 }
 
 /* 响应式 */
@@ -1229,11 +1133,6 @@ function handleExplore() { emit('explore'); }
     display: none;
   }
   
-  /* 移动端简化按钮脉冲动画 */
-  .hero__cta {
-    animation: none !important;
-  }
-
   .hero__subtitle::before,
   .hero__subtitle::after {
     display: none;
@@ -1292,12 +1191,6 @@ function handleExplore() { emit('explore'); }
   .hero__signature-mark {
     width: 32px;
     height: 32px;
-  }
-
-  .hero__cta {
-    padding: 0.7rem 1.5rem !important;
-    font-size: 0.9rem !important;
-    min-height: 40px;
   }
 
   .hero__subtitle {
@@ -1418,8 +1311,7 @@ function handleExplore() { emit('explore'); }
 .hero__badge,
 .hero__welcome,
 .hero__subtitle,
-.hero__signature,
-.hero__cta {
+.hero__signature {
   opacity: 0;
   will-change: opacity, transform;
 }
@@ -1440,11 +1332,6 @@ function handleExplore() { emit('explore'); }
   --stagger-distance: 14px;
   animation: hero-in 0.50s var(--ease-out-expo) 0.30s both;
 }
-.hero--revealed .hero__cta {
-  --stagger-distance: 12px;
-  animation: hero-in 0.45s var(--ease-out-expo) 0.42s both;
-}
-
 @keyframes hero-in {
   from {
     opacity: 0;
@@ -1460,8 +1347,7 @@ function handleExplore() { emit('explore'); }
   .hero--revealed .hero__badge,
   .hero--revealed .hero__welcome,
   .hero--revealed .hero__subtitle,
-  .hero--revealed .hero__signature,
-  .hero--revealed .hero__cta {
+  .hero--revealed .hero__signature {
     animation-duration: 0.01ms !important;
   }
 }

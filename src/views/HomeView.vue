@@ -60,7 +60,6 @@ const splashRevealing = ref(false);
 
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
-const heroButton = computed(() => store.config?.heroButtonLabel ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
@@ -604,7 +603,6 @@ watch(heroTitle, () => {
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
-          :button-label="heroButton"
           :signature="heroSignature"
           :signatures="heroSignatures"
           :is-transitioning="isTransitioning"
