@@ -100,6 +100,10 @@ onUnmounted(() => {
 }
 
 .mobile-warn-card {
+  /* 接入设计主题「渲染系统」：液态玻璃渐变折射边框 + 景深阴影 + 暖色玻璃表面 */
+  --mobile-warn-surface: linear-gradient(138deg, rgba(255, 252, 248, 0.9), rgba(255, 246, 236, 0.78) 48%, rgba(245, 158, 66, 0.12));
+  --mobile-warn-highlight: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.36), transparent 36%);
+
   position: relative;
   width: min(100%, 420px);
   display: flex;
@@ -107,13 +111,26 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--spacing-sm);
   padding: var(--spacing-xl) var(--spacing-lg) var(--spacing-lg);
-  border: 1px solid var(--border-glass);
+  isolation: isolate;
+  border: 1px solid transparent;
   border-radius: var(--radius-xl);
-  background: var(--bg-glass-strong, rgba(255, 255, 255, 0.92));
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  box-shadow: var(--shadow-xl);
+  background-image: var(--mobile-warn-surface), var(--liquid-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: var(--liquid-shadow);
   text-align: center;
+}
+
+.mobile-warn-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--mobile-warn-highlight);
+  pointer-events: none;
 }
 
 .mobile-warn__icon {
@@ -175,8 +192,8 @@ onUnmounted(() => {
 
 /* 深色模式 */
 :global([data-theme="dark"]) .mobile-warn-card {
-  background: rgba(36, 31, 26, 0.92);
-  border-color: rgba(255, 179, 105, 0.15);
+  --mobile-warn-surface: linear-gradient(138deg, rgba(44, 37, 31, 0.9), rgba(25, 21, 18, 0.84) 52%, rgba(245, 158, 66, 0.1));
+  --mobile-warn-highlight: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.1), transparent 36%);
 }
 
 :global([data-theme="dark"]) .mobile-warn__icon {
