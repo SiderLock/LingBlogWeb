@@ -1,97 +1,73 @@
 [
   {
-    "id": "118",
+    "id": "120",
     "date": "2026-08-12",
-    "title": "顶栏主题转场与 Steam 浅色模式细化",
-    "description": "对应提交 d96fc74。为顶栏玻璃导航和移动端操作区增加独立的 View Transitions 明暗溶解层，避免被整页圆形裁切；重做 ThemeToggle 的日夜胶囊视觉、焦点状态与 reduced-motion 降级；Steam 状态舱补齐浅色主题的表面、文字、状态色和详情遮罩变量，使在线、游玩、离线与加载状态在浅色界面中保持清晰层次。",
-    "type": "feature",
+    "title": "首页 Hero 布局重平衡：移动端玻璃卡片 + 导航舱双列菜单",
+    "description": "对应提交 ea9639e。重排首页 Hero 布局：飞行标题按容器高度计算行程，并以右侧内容区几何中心为锚点，字体、间距与移动端断点同步调整；移动端 Hero 从无边框流式排版改为轻量玻璃卡片，补齐暗色模式与 380px 小屏适配；FloatingNavPod 移动端菜单改为双列网格与 40px 触控热区，长标题省略显示，末项通栏。",
+    "type": "optimization",
     "icon": "sparkles"
   },
   {
     "id": "119",
     "date": "2026-08-12",
     "title": "首页灵动导航舱：触屏交互与展开动画重构",
-    "description": "对应提交 b3c95f7。为 FloatingNavPod 增加触屏设备的 hover 事件保护，避免合成 mouseenter 干扰点击收起；将折叠胶囊改为语义化按钮并补齐 aria-expanded、aria-controls、焦点样式和当前轨道标识；重构展开菜单的向上生长动画、逐项入场、明暗主题 Tokens、毛玻璃表面与移动端视觉层次，同时保留颜文字状态和切轨反馈。",
+    "description": "对应提交 b3c95f7。为 FloatingNavPod 增加触屏设备的 hover 事件保护，避免合成 mouseenter 干扰点击收起；折叠胶囊改为语义化按钮，补齐 aria-expanded、aria-controls、焦点样式与当前轨道标识；重构展开菜单的向上生长动画、逐项入场、明暗主题 Tokens 与毛玻璃表面，保留颜文字状态和切轨反馈。",
     "type": "feature",
     "icon": "sparkles"
   },
   {
-    "id": "115",
+    "id": "118",
     "date": "2026-08-12",
-    "title": "前端依赖迁移：PrimeVue 主题与 Lucide 图标升级",
-    "description": "对应提交 4cbce0a。将已废弃的 @primevue/themes 迁移到 @primeuix/themes，将 lucide-vue-next 迁移到 @lucide/vue，并统一更新 PrimeVue Aura 配置与全部图标导入；删除旧版 Lucide 子路径类型声明，同时为新图标包不提供的社交品牌字标保留兼容名称并提供通用图标回退。",
-    "type": "refactor",
-    "icon": "wrench"
-  },
-  {
-    "id": "116",
-    "date": "2026-08-12",
-    "title": "部署依赖安装修复：统一官方 npm registry 地址",
-    "description": "对应提交 3f373bc。将 package-lock.json 中的依赖 tarball 地址从 registry.npmmirror.com 统一改为 registry.npmjs.org，修复服务器启用 npm allow-remote=none 时把镜像地址识别为远程依赖而拒绝安装的问题；锁定依赖版本与完整性校验保持不变。",
-    "type": "fix",
-    "icon": "wrench"
+    "title": "顶栏主题转场与 Steam 浅色模式细化",
+    "description": "对应提交 d96fc74。为顶栏玻璃导航与移动端操作区增加独立的 View Transitions 明暗溶解层，避免被整页圆形裁切；重做 ThemeToggle 的日夜胶囊视觉、焦点状态与 reduced-motion 降级；Steam 状态舱补齐浅色主题的表面、文字、状态色与详情遮罩变量，让在线、游玩、离线与加载状态在浅色界面中层次清晰。",
+    "type": "feature",
+    "icon": "sparkles"
   },
   {
     "id": "117",
     "date": "2026-08-12",
     "title": "首页转场与欢迎幕生命周期优化",
-    "description": "对应提交 1a2962e。重做 SplashScreen 的自动退出、跳过、animationend 完成和 reduced-motion 时序，补齐定时器与重复完成保护；Hero 签名打字动画增加代际取消与延迟启动，首页轨道切换按方向使用不同缓动并停止旧 WAAPI 动画，路由离开时统一释放滚动与预热资源，同时在欢迎幕覆盖期间暂停首页循环动画。",
+    "description": "对应提交 1a2962e。重做 SplashScreen 的自动退出、跳过、animationend 完成与 reduced-motion 时序，补齐定时器与重复完成保护；Hero 签名打字动画增加代际取消与延迟启动；轨道切换按方向使用不同缓动并停止旧 WAAPI 动画；路由离开时统一释放滚动与预热资源，欢迎幕覆盖期间暂停首页循环动画。",
     "type": "perf",
     "icon": "zap"
   },
   {
-    "id": "112",
+    "id": "116",
     "date": "2026-08-12",
-    "title": "自定义光标稳定化 + 首页预加载 + Timeline 动效减负",
-    "description": "对应提交 7ea40cf。CustomCursor 改用 Pointer Events 与统一目标分类，支持文本、交互控件、聚光灯等状态，并在设备能力变化、页面隐藏和窗口失焦时正确绑定/释放监听；首页补齐轨道激活与下一轨预取，使用 Suspense 骨架避免异步组件切换空白；Timeline 移除每张卡片的滚动驱动循环，改为批量 inView 入场并完善 reduced-motion 降级，同时重做统计区、年份标题、轴线和暗色玻璃视觉。",
-    "type": "perf",
-    "icon": "zap"
+    "title": "部署依赖安装修复：统一官方 npm registry 地址",
+    "description": "对应提交 3f373bc。将 package-lock.json 中的依赖 tarball 地址从 npmmirror 镜像统一改为官方 registry.npmjs.org，修复服务器启用 npm allow-remote=none 时镜像地址被识别为远程依赖而拒绝安装的问题；依赖版本与完整性校验保持不变。",
+    "type": "fix",
+    "icon": "wrench"
   },
   {
-    "id": "113",
+    "id": "115",
     "date": "2026-08-12",
-    "title": "远程图片缓存链路：安全校验 + TTL 刷新 + 稳定回退",
-    "description": "对应提交 e643746。新增 server/image-cache.js 与手动刷新入口，为首页背景、头像、博客封面和 GitHub 热力图建立带清单的本地缓存；加入 HTTPS、DNS/IP、响应大小、真实 MIME 与 SVG 内容校验，使用原子落盘、并发限制、失败重试和按资源类型 TTL 刷新；Express API 自动改写缓存地址，缓存不可用时回退原始远程地址，新增 /media-cache 静态资源安全响应头和 GitHub 热力图代理。",
-    "type": "feature",
-    "icon": "shield"
+    "title": "前端依赖迁移：PrimeVue 主题与 Lucide 图标升级",
+    "description": "对应提交 4cbce0a。将已废弃的 @primevue/themes 迁移到 @primeuix/themes，lucide-vue-next 迁移到 @lucide/vue，统一更新 PrimeVue Aura 配置与全部图标导入；删除旧版 Lucide 子路径类型声明，并为新图标包不提供的社交品牌字标保留兼容名称与通用图标回退。",
+    "type": "refactor",
+    "icon": "wrench"
   },
   {
     "id": "114",
     "date": "2026-08-12",
     "title": "首页玻璃质感与图片加载优化",
-    "description": "对应提交 ee35c2c。统一首页液态玻璃的表面、边框、阴影和明暗主题变量，应用到 Hero、个人资料、博客预览与高亮卡片；远程图片改为显式 img 加载，补充尺寸、async 解码、优先级、加载占位、失败回退与平滑显现，覆盖博客封面、头像和 GitHub 热力图；首页在挂载前并行启动数据请求，并通过静态资源长缓存降低重复加载开销。",
+    "description": "对应提交 ee35c2c。统一首页液态玻璃的表面、边框、阴影与明暗主题变量，覆盖 Hero、个人资料、博客预览与高亮卡片；远程图片改为显式 img 加载，补齐尺寸、async 解码、优先级、加载占位、失败回退与平滑显现；首页挂载前并行启动数据请求，并利用静态资源长缓存降低重复加载开销。",
     "type": "perf",
     "icon": "sparkles"
   },
   {
-    "id": "107",
+    "id": "113",
     "date": "2026-08-12",
-    "title": "主题切换与欢迎幕布升级：圆形扩散转场 + 连续页面导航",
-    "description": "对应提交 f9ac2be。重做 SplashScreen 欢迎幕布：Teleport 到 body，加入欢迎内容、轨道背景、可跳过与 reduced-motion 降级，并用揭幕事件和统一定时器清理保证首页状态稳定；新增主题切换的 View Transitions 圆形扩散动画，统一页面导航与博客详情返回的转场降级；主题状态同步 color-scheme，Mermaid 图表随明暗主题重新渲染；顶栏改用带回差阈值的磁吸胶囊布局，避免临界滚动抖动。",
+    "title": "远程图片缓存链路：安全校验 + TTL 刷新 + 稳定回退",
+    "description": "对应提交 e643746。新增 server/image-cache.js 与手动刷新入口，为首页背景、头像、博客封面与 GitHub 热力图建立带清单的本地缓存；加入 HTTPS、DNS/IP、响应大小、真实 MIME 与 SVG 内容校验，配合原子落盘、并发限制、失败重试与按资源类型 TTL 刷新；Express 自动改写缓存地址，不可用时回退原始远程地址，并新增 /media-cache 安全响应头与热力图代理。",
     "type": "feature",
-    "icon": "sparkles"
+    "icon": "shield"
   },
   {
-    "id": "108",
+    "id": "112",
     "date": "2026-08-12",
-    "title": "聚焦模式与顶栏统一：状态管理 + 页面交互重构",
-    "description": "对应提交 05e71d0。统一 FocusModeToggle、useFocusMode 与 Pinia store 的状态边界，完善聚焦模式对自定义光标、背景、毛玻璃和页面控件的联动；重构 SiteTopBar 的导航、滚动吸附和移动端菜单交互，收敛主题、静音、返回等入口，并同步调整 design tokens 与首页接线。",
-    "type": "fix",
-    "icon": "wrench"
-  },
-  {
-    "id": "109",
-    "date": "2026-08-12",
-    "title": "首页导航与博客阅读平滑化：动画状态收拢 + 滚动性能优化",
-    "description": "对应提交 65b90ef。收拢首页 Lenis、轨道切换、标题飞行和 FloatingNavPod 的过渡状态，减少切轨时的布局争抢与无效动画，并为定时器补齐清理；首页延迟预热全局 UI，博客详情移除常驻 Lenis 与 CSS scroll-driven 动效，改用缓存滚动指标、ResizeObserver 和单帧更新；顶栏、阅读舱和文章表面在滚动密集页面使用稳定的低开销样式。",
-    "type": "perf",
-    "icon": "zap"
-  },
-  {
-    "id": "110",
-    "date": "2026-08-11",
-    "title": "博客详情页渲染链路优化：按需高亮 + 事件驱动滚动效果",
-    "description": "对应提交 d431d95。将博客详情页改为单一被动 scroll 管线，滚动时才申请 rAF，并用 CSS 合成层驱动阅读进度与目录指示器，静止时不再保留 JS 帧循环；代码高亮语言、KaTeX 与 RoughNotation 改为按内容动态加载，加入异步代际校验和标注计时器清理；图片启用 lazy/async 策略，Mermaid 限定在文章区域渲染，博客详情加载、骨架屏和 Lenis 锚点滚动同步收敛。",
+    "title": "自定义光标稳定化 + 首页预加载 + Timeline 动效减负",
+    "description": "对应提交 7ea40cf。CustomCursor 改用 Pointer Events 与统一目标分类，支持文本、交互控件、聚光灯等状态，并在设备能力变化、页面隐藏与窗口失焦时正确绑定或释放监听；首页补齐轨道激活与下一轨预取，用 Suspense 骨架避免异步组件切换空白；Timeline 移除逐卡滚动循环，改为批量 inView 入场并完善 reduced-motion 降级，重做统计区、年份标题、轴线与暗色玻璃视觉。",
     "type": "perf",
     "icon": "zap"
   },
@@ -99,22 +75,55 @@
     "id": "111",
     "date": "2026-08-11",
     "title": "首页性能优化：延迟挂载内容 + 停止空闲动画循环",
-    "description": "对应提交 617fe68。首页按轨道延迟挂载组件，并按需加载 Motion、SiteTopBar、博客面板和其他非首屏模块，首次切轨时预热后续内容；Lenis rAF 仅在程序化滚动进行时运行，动画结束后停止空转；useVinylScroll 改用原生 resize 与 rAF，并修复深链接 hash 恢复；移除手写 manualChunks，交给 Vite 8/Rolldown 按动态 import 边界自动分包，同时清理首屏不必要的重依赖和启动音效预加载。",
+    "description": "对应提交 617fe68。首页按轨道延迟挂载组件，按需加载 Motion、SiteTopBar、博客面板等非首屏模块，首次切轨时预热后续内容；Lenis rAF 仅在程序化滚动时运行，动画结束即停止空转；useVinylScroll 改用原生 resize 与 rAF，并修复深链接 hash 恢复；移除手写 manualChunks，交由 Vite 8/Rolldown 按动态 import 边界自动分包，同时清理首屏重依赖与启动音效预加载。",
     "type": "perf",
     "icon": "zap"
+  },
+  {
+    "id": "110",
+    "date": "2026-08-11",
+    "title": "博客详情页渲染链路优化：按需高亮 + 事件驱动滚动效果",
+    "description": "对应提交 d431d95。博客详情页改为单一被动 scroll 管线，滚动时才申请 rAF，阅读进度与目录指示器由 CSS 合成层驱动，静止时不再保留 JS 帧循环；代码高亮、KaTeX 与 RoughNotation 按内容动态加载，加入异步代际校验与标注计时器清理；图片启用 lazy/async 策略，Mermaid 限定在文章区域渲染，并收敛加载、骨架屏与 Lenis 锚点滚动。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
+    "id": "109",
+    "date": "2026-08-12",
+    "title": "首页导航与博客阅读平滑化：动画状态收拢 + 滚动性能优化",
+    "description": "对应提交 65b90ef。收拢首页 Lenis、轨道切换、标题飞行与 FloatingNavPod 的过渡状态，减少切轨时的布局争抢与无效动画，并为定时器补齐清理；首页延迟预热全局 UI，博客详情移除常驻 Lenis 与 CSS scroll-driven 动效，改用缓存滚动指标、ResizeObserver 与单帧更新；顶栏、阅读舱与文章表面在滚动密集页面使用低开销样式。",
+    "type": "perf",
+    "icon": "zap"
+  },
+  {
+    "id": "108",
+    "date": "2026-08-12",
+    "title": "聚焦模式与顶栏统一：状态管理 + 页面交互重构",
+    "description": "对应提交 05e71d0。统一 FocusModeToggle、useFocusMode 与 Pinia store 的状态边界，完善聚焦模式对自定义光标、背景、毛玻璃与页面控件的联动；重构 SiteTopBar 的导航、滚动吸附与移动端菜单交互，收敛主题、静音、返回等入口，并同步调整 design tokens 与首页接线。",
+    "type": "fix",
+    "icon": "wrench"
+  },
+  {
+    "id": "107",
+    "date": "2026-08-12",
+    "title": "主题切换与欢迎幕布升级：圆形扩散转场 + 连续页面导航",
+    "description": "对应提交 f9ac2be。重做 SplashScreen 欢迎幕布：Teleport 到 body，加入欢迎内容、轨道背景、可跳过与 reduced-motion 降级，用揭幕事件与统一定时器清理保证首页状态稳定；新增主题切换的 View Transitions 圆形扩散动画，统一页面导航与博客详情返回的转场降级；主题状态同步 color-scheme，Mermaid 随明暗主题重新渲染；顶栏改用带回差阈值的磁吸胶囊布局，避免临界滚动抖动。",
+    "type": "feature",
+    "icon": "sparkles"
   },
   {
     "id": "106",
     "date": "2026-07-09",
     "title": "v4.28.0 - 废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
-    "description": "解决右下角新老两代指示器视觉重叠与移动端交互断层问题。原架构：TrackIndicator（z-index:100, bottom:24px, right:24px）与 FloatingNavPod（z-index:200, bottom:32px, right:32px）在桌面端严重重叠，移动端 FloatingNavPod 被 display:none 隐藏导致高级交互完全失效。重构方案：(1) HomeView 移除 TrackIndicator 导入与模板挂载，右下角清爽统一；(2) FloatingNavPod 新增 isMobileExpanded 受控展开状态，isExpanded 计算属性纳入移动端点击展开（isHovering || isTransitioning || isMobileExpanded），移动端无 hover 能力时点击胶囊切换菜单展开/收起；(3) 模板 v-if=isHovering 改为 v-if=isExpanded，这是移动端菜单可见的关键修改；(4) onCapsuleClick 移动端点击切换 isMobileExpanded，navigateToTrack 跳转后自动收起，onMouseLeave/onCapsuleClick/scroll watch 均加入 isMobileExpanded 条件防止状态冲突；(5) scroll watch 新增 100ms 防抖（scrollRecoveryTimer），避免连续猛烈切轨时颜文字在 falling/rocket 与 sleeping 间瞬间闪烁；(6) CSS 移动端 display:none 改为适配样式（right:16px, bottom:calc(16px+safe-area-inset-bottom), 胶囊高度 40px, 菜单项 padding 12px 16px 便于手指点击）。TrackIndicator 组件文件保留但不再被任何视图引用，零残留。",
+    "description": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicator 组件文件保留但已无引用。",
     "type": "fix",
     "icon": "wrench"
   },
   {
+    "id": "105",
     "date": "2026-07-09",
-    "title": "回退：聚光灯全局化重构 + WebGL 星云流体背景引擎（经评估后回退至 v4.27.0）",
-    "description": "本轮尝试了两项性能与视觉优化，均通过 vue-tsc 类型检查，经整体评估后决定全部回退，恢复原始架构。(1) 聚光灯系统全局化重构：将 useSpotlight 从 per-component composable 重写为全局单例引擎（单一 document mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写绕过 Vue 响应式），移除 4 个独立 useSpotlight() 实例和 2 个手写 inline 处理器，涉及 9 文件净减 38 行；(2) WebGL 星云流体背景引擎：OffscreenCanvas + Web Worker + GLSL Simplex Noise 着色器，transferControlToOffscreen 将渲染完全丢入 Worker 主线程零开销，日照金山调色板双模式（亮色水彩底噪 / 暗色宇宙星云），鼠标坐标 + 滚动速度 + 主题切换通过 postMessage 实时传入着色器，含完整降级链（移动端 / reduced-motion / 不支持 OffscreenCanvas -> CSS 极光球兜底），涉及 8 文件新增 512 行。回退原因：经评估认为当前架构已满足性能需求，WebGL 背景引入的复杂度与维护成本在当前阶段不匹配，聚光灯全局化重构的收益不足以支撑架构变更风险。所有代码已恢复至 v4.27.0 (c8ba7bb) 状态。",
+    "title": "回退：聚光灯全局化重构与 WebGL 星云流体背景引擎（恢复 v4.27.0）",
+    "description": "两项方案均通过 vue-tsc 类型检查，经整体评估后决定回退，恢复 v4.27.0 架构：(1) 聚光灯全局化重构——单一 mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写，替换 4 个独立 useSpotlight 实例，9 个文件净减 38 行；(2) WebGL 星云流体背景引擎——OffscreenCanvas + Web Worker + GLSL 着色器，含移动端与 reduced-motion 降级链，8 个文件新增 512 行。回退原因：现有架构已满足性能需求，新增复杂度与维护成本在当前阶段不匹配，重构收益不足以支撑架构变更风险。",
     "type": "fix",
     "icon": "rotate-ccw"
   },
@@ -122,7 +131,7 @@
     "id": "104",
     "date": "2026-07-08",
     "title": "v4.27.0 - 博客阅读流滚动驱动微动效（CSS animation-timeline + TOC 弹簧指示器）",
-    "description": "完全移除博客详情页 JS 滚动揭示动画（motion inView），改用现代 CSS animation-timeline: view() 实现纯 CSS 滚动驱动动效，零 JS 滚动监听开销。三层动效体系：(1) 非段落元素（h2/h3/h4/blockquote/pre/img/.mermaid/.math-block）使用 @keyframes scroll-reveal 入场动画，animation-range: cover 0% cover 35%，opacity + transform 合成器线程友好；(2) 段落 <p> 使用 @keyframes paragraph-spotlight 聚光灯效果，animation-range: cover 0% cover 100% 全程跟随，入场时 opacity 0 + blur(2px)，视口中央 15%-70% 区域满对比度无模糊，退出时 opacity 0.5 + blur(1px) 边缘弱化，引导视觉焦点；(3) 桌面端 TOC 侧边栏新增弹簧物理指示器 .toc-indicator，使用 motion spring（stiffness 250, damping 22）驱动 translateY + height 动画，替代原有 .toc-link--active border-left 硬切换。渐进增强：@supports (animation-timeline: view()) + @media (prefers-reduced-motion: no-preference) 双重守卫，不支持浏览器（Firefox）直接显示静态内容，prefers-reduced-motion 用户无动画。Lenis smoothWheel 原生滚动模式与 view() 完全兼容。移除 setupScrollReveal 函数及 scrollRevealCleanup 变量，inView 从 motion 导入移除，新增 spring 导入用于 TOC 指示器。窗口 resize 事件监听器确保指示器位置响应式更新。",
+    "description": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 resize 时指示器位置响应式更新。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -130,7 +139,7 @@
     "id": "103",
     "date": "2026-07-08",
     "title": "v4.26.0 - View Transitions API 博客封面跨路由形变动画",
-    "description": "引入 View Transitions API 实现博客卡片封面 -> 详情页头图的空间连贯形变，消除传统 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：模块级共享状态（isCoverTransitionActive / isVtActive），单例命名策略确保同一时刻只有一个元素携带 view-transition-name。startCoverTransition 在点击时命令式设置 view-transition-name 于卡片封面元素，document.startViewTransition 回调内 await router.push + nextTick 确保 Vue DOM 刷新后浏览器截取新快照。三层优雅降级：浏览器不支持 startViewTransition / prefers-reduced-motion / document.hidden 均回退为普通 router.push。App.vue 路由级 <Transition mode=\"out-in\"> 在 VT 激活时自动抑制（name 置 'none'、mode 置 undefined），避免 out-in 延迟新组件挂载与 VT 冲突。BlogPreviewPanel 封面从 article 元素提取为独立 div.blog-featured__cover（absolute 定位），支持精准 VT 定位。BlogListView / HomeView / BlogDetailView 三端接线：卡片点击提取 cover 元素传入 composable，详情页 hero bg 通过 isCoverTransitionActive 响应式绑定 view-transition-name。CSS 方面：::view-transition-old(blog-cover) display:none 隐藏旧快照实现纯 morph 效果，::view-transition-new object-fit:cover 防止形变失真，prefers-reduced-motion 媒体查询禁用所有 VT 动画。",
+    "description": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、博客列表与详情页三端接线，旧快照隐藏、新快照 object-fit:cover 保证形变不失真。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -138,7 +147,7 @@
     "id": "102",
     "date": "2026-07-08",
     "title": "v4.25.0 - 博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
-    "description": "引入 RoughNotation 库实现博客长文的手绘风动态标注。新建 useRoughNotation composable：动态 import 按需加载，IntersectionObserver 驱动标注绘制，元素进入视口后延迟 400ms 触发（等 motion scroll-reveal 淡入完成），rootMargin -15% 比 scroll-reveal 的 -10% 更晚触发确保顺序。支持 7 种标注类型（highlight/underline/box/circle/bracket/strike-through/crossed-off），日照金山色板 + 暗色模式适配，multiline 模式支持多行标注。用法：Markdown 中写 mark data-rn=highlight 包裹文本，DOMPurify 放行 data-rn 属性。同时为博客详情页接入 Lenis window 级别平滑滚动（lerp 0.08 与首页一致），与 motion scroll 和 IntersectionObserver 完全兼容。",
+    "description": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注，DOMPurify 放行该属性。博客详情页同时接入 Lenis 平滑滚动，与 motion scroll 和 IntersectionObserver 兼容。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -146,7 +155,7 @@
     "id": "101",
     "date": "2026-07-08",
     "title": "v4.24.0 - iOS 液态玻璃原生升维：SVG 折射 + 液态 Tokens + 渐变边框",
-    "description": "窃取 React 顶级生态的光学滤镜原理，注入 Vue 3 原生架构。阶段一：App.vue 植入隐形 SVG filter（feTurbulence fractalNoise + feDisplacementMap scale=5），全局可引用 url(#liquid-refraction) 实现折射变形。阶段二：design-tokens.css 新增 --liquid-bg/filter/shadow/border 四组变量，--liquid-filter 组合 blur(24px)+saturate(180%)+url(#liquid-refraction)，--liquid-shadow 四级景深（顶部液膜高光+底部内反射+漫反射+闭塞阴影），暗色模式覆写。阶段三：SiteTopBar .glass-pill-nav 和 HomeView .bento-card/.modern-wrapper 升级为液态质感，background-clip:padding-box,border-box 实现渐变透明边框，hover 增强 translateY+scale+深度阴影。阶段四：移动端 @media(max-width:768px) 彻底关闭 SVG 折射+高斯模糊，退化为实色卡片。",
+    "description": "将 React 生态常见的光学滤镜思路落地到 Vue 原生架构：App.vue 植入隐形 SVG 折射滤镜；design-tokens.css 新增 --liquid-bg/filter/shadow/border 四组变量，组合 blur、saturate 与折射变形实现四级景深；SiteTopBar 与首页卡片升级为液态质感，通过双 background-clip 实现渐变透明边框，hover 增强位移与阴影；移动端关闭 SVG 折射与高斯模糊，退化为实色卡片保证性能。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -154,7 +163,7 @@
     "id": "100",
     "date": "2026-07-08",
     "title": "v4.23.1 - 代码精炼：移动端静默 + 滚动防抖 + A11y + 响应式微优化",
-    "description": "CustomCursor.vue：onMounted 阶段加 matchMedia('(hover: hover) and (pointer: fine)') 判断，触屏设备直接 return 跳过 mousemove/mousedown/mouseup 事件绑定，消除不必要的内存开销。FloatingNavPod.vue：scrollDirection watch 加 50ms 防抖，避免快速往返滚动时颜文字在 falling/rocket 间频繁闪烁；外层容器添加 aria-label=\"快捷导航菜单\"，轨道按钮添加 :aria-label=\"跳转到第N轨：标题\"，提升屏幕阅读器可访问性。useSpotlight.ts：onMouseMove 中 isHovering.value = true 改为 if (!isHovering.value) isHovering.value = true，彻底掐断重复的响应式 Setter 触发。",
+    "description": "CustomCursor 在触屏设备上直接跳过事件绑定，消除不必要开销；FloatingNavPod 滚动方向监听加 50ms 防抖，避免颜文字在 falling/rocket 间频繁闪烁，并为胶囊与轨道按钮补充 aria-label；useSpotlight 仅在状态变化时触发响应式更新，掐断重复 Setter。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -162,7 +171,7 @@
     "id": "99",
     "date": "2026-07-08",
     "title": "v4.23.0 - UI/UX 五方向扩展：首屏聚光 + Steam 胶囊化 + 轨道反馈 + 便当盒暗化 + 专注模式",
-    "description": "方向一 HeroSection 视觉聚焦：hero-marquee 透明度压低 50%，离开第一轨道时渐变浮现；3D 倾斜在 isTransitioning 期间禁用防止与飞出动效叠加。方向二 SteamBento 胶囊化：从 HeroSection 绝对定位移至 SiteTopBar 顶栏，胶囊模式仅显示状态+游戏名，点击展开下拉浮层；detail-bg-overlay 遮罩增强（0.55->0.78 + 径向渐变 + blur）。方向三 轨道滚动反馈：TrackIndicator 新增高亮滑块跟随当前轨道 + 冷却期 jelly-squish 果冻动画；修复 TrackIndicator 未 import 的 bug。方向四 BentoMatrix 聚光灯协同：同级卡片 hover 暗化（:has 选择器 + opacity 0.7 + brightness 0.85）；bento-portal 箭头残影拉伸 scaleX(1.2) + hover 音效。方向五 专注模式：新建 Pinia store + FocusModeToggle 组件，一键关闭极光/毛玻璃/自定义光标，localStorage 持久化。",
+    "description": "五个方向同步升级：Hero 跑马灯压低透明度并在离开首轨后渐变浮现，切轨期间禁用 3D 倾斜；SteamBento 移入顶栏胶囊，点击展开详情浮层；TrackIndicator 增加跟随滑块与冷却期果冻动画，并修复组件未导入的 Bug；BentoMatrix 同级卡片 hover 暗化、箭头残影拉伸并播放音效；新增专注模式 Pinia store 与开关，一键关闭极光、毛玻璃与自定义光标，localStorage 持久化。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -170,7 +179,7 @@
     "id": "98",
     "date": "2026-07-08",
     "title": "v4.22.0 - 滚动状态机解耦 + 移除 content-visibility 卡顿源",
-    "description": "维度三（滚动状态机解耦）：@vueuse/core 的 useScroll 每帧触发 Vue 响应式更新，在复杂 DOM 树中开销沉重。优化：useVinylScroll 移除 useScroll，改用 ref(0) + onScrollUpdate 回调；useLenis 新增 onRaf 参数，在 rAF 循环中调用 onScrollUpdate(instance.scroll) 统一收拢滚动数据源；currentTrackIndex 仅在跨越轨道时触发响应式（替代每帧 watch(y)）；删除死代码 scrollProgress（导出但无消费者）；优化方向追踪 watch，仅在值变化时赋值 ref。维度四（移除 content-visibility）：.snap-section 的 content-visibility:auto 在仅 5 轨道的翻页网站中成为卡顿制造机——JIT 渲染发生在 lenis.scrollTo 动画期间导致必然掉帧。优化：删除 .snap-section 和 .dummy-loop-section 的 content-visibility + contain-intrinsic-size，保留 .blog-card 和 .blog-detail__article（列表/长文场景仍适用）。",
+    "description": "滚动状态机解耦：useVinylScroll 移除逐帧触发响应式的 useScroll，改为 ref + onScrollUpdate 回调统一收拢滚动数据源，currentTrackIndex 仅在跨轨时触发更新，并清理死代码；移除 .snap-section 的 content-visibility，避免 Lenis 滚动期间 JIT 渲染导致掉帧，保留博客列表与长文场景的适用项。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -178,7 +187,7 @@
     "id": "97",
     "date": "2026-07-08",
     "title": "v4.21.0 - 首页性能优化：消除 Reflow 刺客 + 降低 GPU Overdraw",
-    "description": "维度一（飞行标题 Reflow 消除）：applyFlyingStyles 逐帧修改 width/height/borderRadius/letterSpacing 触发主线程 Layout Reflow，在 Lenis 60fps 滚动时导致掉帧。优化：transform: scale() 替代 width/height（GPU 合成层加速），CSS 固定初始尺寸 500x80px + border-radius 36px，移除 letterSpacing 逐帧修改（CSS 固定 0.1em），添加 rAF 节流（rafId 模式匹配 ScrollProgress/ReadingToolbar 约定），cleanup 增加 cancelAnimationFrame。维度二（极光背景 GPU Overdraw）：4 个 aurora-orb 各自 filter:blur(30px) 产生 4 个 GPU 模糊层 + 持续动画导致像素填充率过载。优化：blur 提升至 aurora-bg 容器（4 层->1 层），blur 半径 30px->20px，orb 尺寸缩小 ~25%（50/60/40/45vw->40/45/35/38vw），添加 contain:layout style paint，移动端 blur 40px->15px（之前反而更重），noise-overlay 添加显式 background-size。",
+    "description": "飞行标题停止逐帧修改 width、height 与 letterSpacing，改用 transform: scale() 与固定初始尺寸，加入 rAF 节流与动画取消，消除主线程 Layout Reflow；极光背景将 4 个独立模糊层合并为容器单层，缩小 orb 尺寸并添加 contain 提示，移动端模糊半径同步下调，降低 GPU 像素填充过载。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -186,7 +195,7 @@
     "id": "96",
     "date": "2026-07-07",
     "title": "v4.20.5 - CSS 独立属性隔离：translate/scale 替代 transform 解除 WAAPI 冲突",
-    "description": ".commit-node 和 .glass-card 的 hover 效果原使用 transform 属性，与 WAAPI 的 x/scale 动画争夺 transform 矩阵控制权，导致掉帧和粘滞感。修复：使用现代 CSS 独立属性替代 transform — .commit-node hover 从 transform:scale(1.4) 改为 scale:1.4，.glass-card hover 从 transform:translateX(6px) 改为 translate:6px 0，transition 中的 transform 替换为 translate/scale。WAAPI 独享 transform 矩阵，CSS 独立属性 hover 互不干扰。",
+    "description": "编年史卡片 hover 原使用 transform，与 WAAPI 的 x/scale 动画争夺矩阵控制权，造成掉帧与粘滞。改用现代 CSS 独立属性 translate/scale 承载 hover，WAAPI 独享 transform，两者互不干扰。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -194,7 +203,7 @@
     "id": "95",
     "date": "2026-07-07",
     "title": "v4.20.4 - 飞行标题改用 scrollTop 直接控制，修复 scroll() 与 Lenis 兼容问题",
-    "description": "根因：motion scroll() 依赖浏览器 ScrollTimeline 或 scroll 事件，但 Lenis 的 scrollTo({ behavior: 'instant' }) 可能不触发 motion 期望的事件链，导致飞行标题的 opacity/transform 绑定失效，标题在所有轨道都保持可见。修复：删除 motion scroll() 绑定，改用 scrollContainer 的原生 scroll 事件 + 直接 DOM 操作控制。Lenis 的 scrollTo() 会触发原生 scroll 事件，因此 applyFlyingStyles 在每次滚动时都会执行。实现：applyFlyingStyles() 计算 progress=scrollTop/containerHeight，easeInOutQuart 缓动，三轨独立样式（容器 translateY+opacity，文本 scale+letterSpacing，底座 width/height/borderRadius/rotate+opacity）。scroll 事件监听 { passive: true }，cleanup 时 removeEventListener。",
+    "description": "motion scroll() 依赖 ScrollTimeline 或 scroll 事件，与 Lenis 的程序化 scrollTo 存在事件链缺失，导致飞行标题绑定失效。改为监听容器原生 scroll 事件，按 scrollTop 直接计算并写入 DOM 样式；滚动监听保持 passive，卸载时正确清理。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -202,7 +211,7 @@
     "id": "94",
     "date": "2026-07-07",
     "title": "v4.20.3 - Lenis prevent 禁用 wheel/touch 监听，离散轨道引擎生效",
-    "description": "根因：Lenis 内部有自己的 wheel 事件监听器，即使 @wheel.prevent 阻止了浏览器默认滚动，Lenis 的平滑插值仍在执行，导致用户看到连续滑动而非离散轨道切换。修复：在 Lenis 初始化时添加 prevent: () => true，禁止 Lenis 监听任何 wheel/touch 事件。Lenis 仅作为程序化 scrollTo() 的物理执行器（lerp 阻尼插值），滚轮/触摸由 HomeView 的离散轨道引擎 handleDiscreteWheel 劫持。",
+    "description": "Lenis 内部监听 wheel 会与首页离散轨道引擎竞争，即使阻止默认滚动仍产生连续平滑插值。初始化时通过 prevent: () => true 禁止 Lenis 监听 wheel/touch，只保留其作为程序化 scrollTo 的物理执行器，滚轮与触摸全部交由 HomeView 的离散轨道引擎劫持。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -210,7 +219,7 @@
     "id": "93",
     "date": "2026-07-07",
     "title": "v4.20.2 - FloatingNavPod 切轨黑胶动效：isTransitioning 状态联动",
-    "description": "将 isTransitioning 从 let 变量改为 ref(false)，传递给 FloatingNavPod 驱动切轨时的视觉反馈。(1) HomeView：isTransitioning 响应式化，所有赋值改为 .value，新增 :is-transitioning prop 传递给 FloatingNavPod。(2) FloatingNavPod：新增 isTransitioning prop，新增 isExpanded computed(isHovering || isTransitioning) 实现主动 Hover 或切轨都会强制展开，切轨时胶囊自动膨胀展开 + 原有内容虚化(opacity 0.15 pointer-events:none) + 新增黑胶唱片旋转指示器(spin-vinyl 0.8s cubic-bezier) + SWITCHING 脉动文字(pulse-text 1s)，Vue Transition fade-scale 控制覆盖层出入场。(3) onMouseLeave / isScrolling watcher 中增加 isTransitioning 检查，防止切轨期间颜文字被重置为 sleeping 态。",
+    "description": "将 isTransitioning 响应式化并传入 FloatingNavPod：切轨时胶囊自动展开、原内容虚化，新增黑胶唱片旋转指示器与 SWITCHING 脉动文字；切轨期间禁止 hover 与滚动状态把颜文字重置为 sleeping，过渡结束通过 Vue Transition 淡出覆盖层。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -218,7 +227,7 @@
     "id": "92",
     "date": "2026-07-07",
     "title": "v4.20.1 - 离散轨道引擎三重防抖：触摸板惯性冷却 + 飞行标题性能保护 + 触摸防抖",
-    "description": "针对离散轨道引擎的三重微调优化。(1) 触摸板惯性冷却：新增 lastWheelTime 时间戳，handleDiscreteWheel 强制 800ms 硬性冷却期，期间累积的 wheelAccumulator 全部清空丢弃，彻底斩断 Mac 触摸板长惯性连续触发。(2) 飞行标题性能保护：容器轨道 opacity 从 [1,1,0] 改为 [1,1,0,0] 四关键帧，淡出完成后保持 opacity:0 终点状态，防止浏览器在后续滚动中仍计算元素时间线进度。(3) 触摸防抖：handleTouchMove 复用 lastWheelTime 800ms 冷却期，防止移动端高频 touchmove 事件在动画冷却期间误触发切轨。",
+    "description": "为离散轨道引擎增加三重保护：wheel 与 touch 统一 800ms 冷却期并清空累积量，斩断触摸板长惯性连触；飞行标题淡出增加终点关键帧，防止滚动时间线残留计算；移动端高频 touchmove 复用同一冷却期，避免误切轨。",
     "type": "perf",
     "icon": "zap"
   },
@@ -226,7 +235,7 @@
     "id": "91",
     "date": "2026-07-07",
     "title": "v4.20.0 - 离散轨道引擎：Lenis 全屏阻尼劫持 + 飞行标题三轨解耦",
-    "description": "根本性架构升级：从 Lenis 平滑滚动 + JS 吸附转变为离散轨道引擎 + Lenis 物理执行器。(1) 离散轨道引擎：@wheel.prevent 彻底封死原生连续滚动，handleDiscreteWheel 累计 deltaY 超过 40px 阈值触发 executeTrackSwitch，Lenis.scrollTo() 以 easeOutQuart 1.0s 执行精准轨道跳跃，动画期间 isTransitioning 锁死输入防止快速连击，移动端 @touchmove.prevent 劫持触摸同样 40px 阈值触发，果冻回弹集成到 executeTrackSwitch(nextTrack>4 分支)。(2) 飞行标题三轨解耦：容器轨道只负责 translateY+opacity，文本轨道独立 scale+letterSpacing，毛玻璃底座轨道独立 width/height/borderRadius/transform/opacity，新增 flyingTextEl ref 解决嵌套缩放微缩 Bug，.flying-hero-wrapper 解耦初始入场动画(hero-fade-in 1.2s)与滚动驱动。(3) 清理：删除旧 JS 吸附逻辑(snapTimer+isProgrammaticScroll+lenis.on('scroll') 回调)和旧果冻回弹 watcher，保留滚动方向追踪供 FloatingNavPod 使用。",
+    "description": "架构升级为「离散轨道引擎 + Lenis 物理执行器」：@wheel.prevent 与 @touchmove.prevent 封死连续滚动，累计 deltaY 超过 40px 阈值触发一次轨道跳跃，动画期间锁死输入防止连击；飞行标题拆分为容器、文本、毛玻璃底座三条独立轨道，分别驱动 translateY、scale 与尺寸，修复嵌套缩放微缩问题并清理旧吸附逻辑。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -234,7 +243,7 @@
     "id": "90",
     "date": "2026-07-07",
     "title": "v4.19.0 - 编年史四大升维：引力聚焦 + 连续线生长 + 首屏交错 + View Transitions",
-    "description": "以 Linear.app / Apple / Vercel 级别的动效标准，为编年史页面注入四大升维。(1) 引力聚焦：scroll() 绑定每个 .commit-item 的 opacity 到滚动位置，中央高亮 opacity:1，边缘暗淡 opacity:0.35，offset:['end 15%','center center','start 85%'] 三点映射，视觉焦点自动吸附到正在阅读的卡片。(2) View Transitions API：将 view-transition-name 从无效 HTML 属性移至 CSS，.bento-portal 和 .timeline-view 共享 timeline-space-expansion 名称，点击时光机卡片 GPU 形变膨胀为编年史页面（Hero Element Morphing）。(3) 连续线生长：移除 per-item .branch-line，改为 per-year .year-continuous-line 贯穿整个年份组，scroll() 绑定 scaleY:[0,1] + offset:['start center','end center']，用户滚动过程如同实时作画。(4) 首屏交错：区分首屏可见卡片（getBoundingClientRect < innerHeight）和非首屏，首屏用 stagger(0.08) 交错入场，非首屏用 inView 触发，消灭首屏卡片同时弹出的生硬感。同时修正引力聚焦 opacity 作用于容器、入场动画 opacity 作用于子元素的分层策略，CSS opacity 乘法叠加不冲突。",
+    "description": "以 Linear、Apple、Vercel 级别的动效标准升级编年史：卡片随滚动位置中央高亮、边缘暗淡，形成引力聚焦；时间线改为按年份整组生长的连续线，滚动过程如同实时作画；首屏卡片交错入场、非首屏 inView 触发，消灭同时弹出的生硬感；View Transitions 让时光机卡片 GPU 形变膨胀为编年史页面。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -242,15 +251,15 @@
     "id": "89",
     "date": "2026-07-07",
     "title": "v4.18.3 - 编年史页面改用 motion inView + scroll GPU 驱动",
-    "description": "将 TimelineView 编年史页面的入场动画从 CSS @keyframes 一次性触发（animationDelay 0.06s 交错）改为 motion inView 视口触发 + scroll 滚动视差。100+ Commit 卡片不再在页面加载时全部渲染动画，而是按需在进入视口时才触发 GPU 合成层动画，彻底消灭长列表页面的初始加载卡顿。(1) 年份标题：inView 触发从左侧滑入（opacity [0,1] + x [-30,0] + easeOutExpo 0.6s）。(2) Commit 卡片三元素交错入场：节点 spring 物理弹簧弹出（scale 0.5→1 stiffness:300 damping:20）、卡片从右侧滑入（x 40→0 延迟 0.1s easeOutExpo 0.7s）、连接线 scaleY 0→1 从顶部向下生长（transform-origin:top easeIn 0.4s）。(3) 头部 & 热力图：scroll() 驱动滚动视差消散（header opacity+y 0-300px，heatmap opacity+scale 0-400px）。(4) 删除 CSS @keyframes commit-slide-in + animationDelay 内联 :style 绑定，新增初始 opacity:0 + will-change GPU 分层提示。(5) 修正 API 误用：easing→ease 属性名、easing:'spring'→type:spring 工厂函数、ease-in→easeIn 驼峰命名。",
+    "description": "编年史入场动画从 CSS 一次性触发改为 motion inView + scroll：100+ 卡片按需在进入视口时触发 GPU 合成层动画，消除长列表初始卡顿；年份标题滑入、节点弹簧弹出、卡片右侧滑入、连接线自上而下生长；头部与热力图随滚动视差消散，并修正 motion 的 easing/spring API 用法。",
     "type": "refactor",
     "icon": "zap"
   },
   {
     "id": "88",
     "date": "2026-07-07",
-    "title": "v4.18.2 - 首页飞行标题改用 motion scroll() GPU 驱动，彻底消灭主线程滚动计算",
-    "description": "彻底消灭首页最后一处主线程滚动计算。删除 40 行手写 applyFlyingStyles 函数（easeInOutQuart 贝塞尔数学 + 每帧 DOM 读写 width/height/scale/translateY/opacity/letterSpacing/borderRadius/rotate）和 useScrollDrivenStyle composable（useScroll + flush:sync 封装），改用 motion scroll() 将滚动进度直接绑定为 GPU 合成层动画时间轴。(1) 飞行标题：scroll(animate(flyingTitleEl, { transform: ['translate(-50%,-50%) translate(0,0vh) scale(1)', '...scale(0.18)'], letterSpacing: ['0.1em','0.04em'], opacity: [1,1,0] }), { container, offset: ['0px', clientHeight+'px'] }) + easeInOutQuart 贝塞尔 [0.76,0,0.24,1]。(2) 毛玻璃底座：scroll(animate(flyingBgEl, { width: ['600px','200px'], height: ['80px','44px'], borderRadius: ['36px','20px'], transform: [...rotate(-8deg)], opacity: [0,1,0] })) — 5 属性同时 GPU 插值。(3) 新增 setupFlyingScroll() 函数 + flyingTitleCleanup/flyingBgCleanup 清理函数，watch(heroTitle) 处理 config 异步加载时重建绑定，onBeforeUnmount 调用 cleanup。(4) 删除 useScrollDrivenStyle.ts 文件（17 行 composable，已无任何引用）。至此首页 + 博客详情页的所有滚动驱动动画 100% 由 GPU 合成层执行，Performance 面板 Scripting 时间趋近 0。",
+    "title": "v4.18.2 - 首页飞行标题改用 motion scroll() GPU 驱动，消灭主线程滚动计算",
+    "description": "删除手写 applyFlyingStyles 与 useScrollDrivenStyle，改用 motion scroll() 将滚动进度直接绑定为 GPU 合成层动画时间轴：标题、文本与毛玻璃底座多属性同步插值，实现零主线程滚动计算；新增清理函数，config 异步加载时自动重建绑定。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -258,7 +267,7 @@
     "id": "87",
     "date": "2026-07-07",
     "title": "v4.18.1 - BlogDetailView 视差头图改用 motion scroll() GPU 驱动",
-    "description": "彻底消灭 BlogDetailView 主线程的滚动计算。删除 handleScroll rAF 轮询函数 + window scroll 事件监听 + scrollRafId 手动取消，改用 motion 的 scroll() API 将滚动进度直接绑定为动画时间轴。(1) 视差头图：scroll(animate(heroEl, { y: [0, 120], opacity: [1, 0] }), { offset: ['0px', '400px'] }) — 滚动 0-400px 区间直接驱动 GPU 合成层动画，Scripting 时间趋近 0。(2) 阅读进度条：scroll((progress) => scrollProgress.value = progress) — 替代 rAF + scrollY / (scrollHeight - clientHeight) 手算，motion 底层优化回调。(3) 清理：删除 handleScroll 函数（20 行）、window addEventListener/removeEventListener、scrollRafId 变量；新增 parallaxCleanup + progressCleanup 清理函数在 onUnmounted 中调用。(4) 时序：视差绑定在 loadPost() 的 prepareArticleContent() 之后设置，确保 heroEl 已渲染到 DOM。",
+    "description": "博客详情页视差头图与阅读进度条从 rAF 轮询改由 motion scroll() 驱动：滚动 0-400px 区间直接驱动 GPU 合成层动画，Scripting 时间趋近 0；删除手写 scroll 监听与 rAF 取消逻辑，绑定时机后置到文章渲染完成后。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -266,7 +275,7 @@
     "id": "86",
     "date": "2026-07-07",
     "title": "v4.18.0 - 滚动物理引擎跃迁：Lenis 接管原生滚动",
-    "description": "引入 Lenis 1.3 滚动物理引擎，替代手写 jellyScrollTo + requestAnimationFrame 果冻回弹和原生 scrollTo 平滑跳转。Lenis 使用原生 scrollTop（非 transform），因此 useScroll from @vueuse/core 和 useScrollDrivenStyle 的 flush:sync 回调完全不受影响。(1) 创建 useLenis.ts composable 统一管理 Lenis 生命周期 + rAF 循环，lerp 0.08 漂浮阻尼，wheelMultiplier 1.2 灵敏度，syncTouch: true 移动端统一阻尼。(2) HomeView 重构：删除 30 行手写 jellyScrollTo + easeOutBack rAF 循环，改用 lenis.scrollTo(0, { duration: 1.2, easing: easeOutBackFn, onComplete })；scrollToTrack 改用 lenis.scrollTo(index * windowHeight, { easing: easeOutQuart })。(3) JS 轨道吸附：移除 CSS scroll-snap-type: y mandatory/proximity 和 scroll-snap-align，在 Lenis scroll 事件中实现 150ms 防抖吸附（滚动停止后自动 snap 到最近轨道，easeOutQuart 0.4s 过渡）。(4) useVinylScroll 适配：restoreFromHash 改用 lenis.scrollTo(target, { immediate: true }) 同步引擎内部状态；isRestoring 改为 ref 暴露给 HomeView 吸附逻辑判断。(5) 排查并修正方案中 overflow: hidden 致命坑（Lenis 源码检测到 overflow:hidden 会自动 internalStop）和多余的 .lenis-content DOM 包裹层（Lenis 用原生滚动不需要）。vite.config.ts 添加 lenis 独立分包（5.3KB gzip）。",
+    "description": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷阱，并单独分包。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -274,7 +283,7 @@
     "id": "85",
     "date": "2026-07-07",
     "title": "v4.17.0 - 动画引擎换代：motion (WAAPI) 替代 CSS Transition + 手写 Observer",
-    "description": "将首页 Bento Matrix + Modern Wrapper 进场动画和博客详情页滚动揭示从 CSS transition + 手写 IntersectionObserver 全面迁移至 motion 库的 animate() + inView()。动画直接编译为浏览器原生 Web Animations API (Element.animate())，由 GPU 合成线程执行，即使 Vue 主线程疯狂渲染数千节点也能保持 120fps。(1) 依赖更替：卸载死依赖 @vueuse/motion（package.json 声明但零 import），安装 motion@12.42.2（Matt Perry 的 WAAPI 库），vite.config.ts 添加 motion 独立分包（19.8KB gzip）。(2) HomeView 重构：保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），watch 回调中用 animate() 替代 CSS transition 执行实际动画；bento-matrix 卡片交错弹簧进场（stagger 0.1s + spring physics stiffness:300 damping:20）；modern-wrapper 轨道2/3 同步迁移保持引擎一致性。(3) BlogDetailView 重构：setupScrollReveal() 用 motion inView + animate 替代手写 IntersectionObserver，选择器补全 h4 + .math-block，ease 属性名修正。(4) 死代码清理：删除 useScrollReveal.ts、scroll-reveal.css、.changelog-wrapper CSS（均为零引用死代码）。(5) API 修正：spring 用作 type 而非 easing（easing: spring(...) → type: spring, stiffness, damping），easing → ease 属性名修正。",
+    "description": "将首页与博客详情页动画从 CSS transition + 手写 IntersectionObserver 迁移到 motion：animate() 直接编译为 Web Animations API，由 GPU 合成线程执行；卸载零引用的 @vueuse/motion，安装 motion 并独立分包；轨道切换用 spring 弹簧交错入场，滚动揭示改用 inView，删除死代码并修正 API 属性名。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -282,7 +291,7 @@
     "id": "84",
     "date": "2026-07-07",
     "title": "v4.16.1 - GPU 合成层降负三连击",
-    "description": "针对 GPU 占用过高问题实施三项合成层优化。(1) 极光球体模糊降负：HomeView 4 个 aurora-orb 的 filter:blur(80px) 降至 blur(30px)，GPU 高斯卷积运算量降至约 14%，同时径向渐变 transparent 60% 扩至 85% 补偿边缘柔和度。(2) 博客视差绕过 Vue 响应式：BlogDetailView 移除 scrollY ref + heroParallaxStyle computed，改为 heroEl ref + handleScroll 内直接写 style.transform=translate3d() + style.opacity，避免每帧滚动触发 Virtual DOM Diff，与 CustomCursor 的 rAF 直写 DOM 模式对齐。(3) 自定义光标滤镜替换：CustomCursor 的 filter:drop-shadow(0 0 1.5px) 改为 box-shadow:0 0 3px，box-shadow 在合成阶段处理不随鼠标移动逐帧重算卷积，添加 will-change:transform,width,height 提示浏览器提前分层，清理 .cursor--spotlight 的 filter:none 死代码。",
+    "description": "三项合成层优化：极光球体模糊从逐球独立改为容器统一模糊，GPU 高斯卷积运算量降至约 14%；博客视差头图改为 rAF 直写 translate3d，绕过 Vue 响应式与 Virtual DOM Diff；自定义光标阴影从 filter 改为 box-shadow，避免鼠标移动时逐帧重算卷积。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -290,7 +299,7 @@
     "id": "83",
     "date": "2026-07-03",
     "title": "v4.16.0 - 全链路性能优化：构建产物 + 依赖治理 + 运行时渲染",
-    "description": "三轮性能优化覆盖构建、依赖、运行时三个层面。(1) Vite 构建产物：manualChunks 将 tiptap/primevue/mermaid/highlight.js/markdown 等重型依赖拆为 7 个独立 chunk，首页不再加载编辑器代码（gzip 首屏 ~279KB）；vite-plugin-compression2 构建时生成 .br + .gz 预压缩文件；Terser drop_console + drop_debugger 生产构建剔除调试代码。(2) 依赖治理：移除 primeicons（~690KB CSS+字体），唯一引用 pi pi-times 替换为 Lucide AppIcon；移除 primeflex（无任何工具类使用），修复 cssLayer order 移除不存在的 Tailwind 层；KaTeX 改为动态 import，检测到 $...$ 定界符才加载插件+CSS（260KB→仅公式文章加载）。(3) 运行时渲染：CustomCursor mousemove 改为 requestAnimationFrame 合并 + translate3d 直接写 DOM，绕过 Vue 响应式消除 Layout Thrashing；BlogDetailView 文章区添加 v-memo 跳过 vnode diff；.snap-section / .blog-card / .blog-detail__article 添加 content-visibility: auto + contain-intrinsic-size，浏览器跳过视口外元素的 Layout/Paint/Composite 三阶段。",
+    "description": "构建层：manualChunks 将重型依赖拆为 7 个 chunk，首页不再加载编辑器代码，构建生成 .br/.gz 预压缩文件，生产环境剔除 console 与 debugger；依赖层：移除 primeicons 与 primeflex，KaTeX 改为检测到公式才动态加载；运行时：光标 rAF 合并直写 DOM、文章区 v-memo、视口外元素 content-visibility 跳过布局与绘制。",
     "type": "refactor",
     "icon": "zap"
   },
@@ -298,47 +307,47 @@
     "id": "82",
     "date": "2026-07-02",
     "title": "v4.15.1 - 时间光影轻量级方案 + 随机问候颜文字",
-    "description": "基于 dayPeriod 的环境光微调：傍晚 floating-shape 降低亮度（opacity 0.25），深夜压暗（opacity 0.15），清晨增透（opacity 0.45）。HeroSection 新增时段问候文案系统：每个时段 5-7 条随机文案，融入颜文字（(｡･ω･｡)、(´・ω・)、(＾▽＾) 等），每次刷新随机选择增加趣味性。theme.ts 新增 DayPeriod 类型和 getDayPeriod() 函数，applyTheme() 设置 data-period 属性驱动 CSS 变量。",
+    "description": "按时段微调环境光：傍晚压暗、深夜更暗、清晨增透；HeroSection 新增时段问候系统，每个时段 5-7 条随机文案并融入颜文字，每次刷新随机选择；theme.ts 增加 DayPeriod 类型与 getDayPeriod()，通过 data-period 属性驱动 CSS 变量。",
     "type": "feature",
     "icon": "sun"
-  },
-  {
-    "id": "78",
-    "date": "2026-07-02",
-    "title": "v4.15.0 - Tiptap 编辑器三步迁移",
-    "description": "用 Tiptap 完全替换 Vditor 编辑器，实现三步蜕变：(1) Headless 基础替换 — 新建 EditorToolbar + EditorBubbleMenu，跑通加粗/斜体/标题/列表/引用/代码块/链接/图片，Markdown 双向序列化（tiptap-markdown），图片上传复用 /api/upload；(2) Slash 命令菜单 — 基于 @tiptap/suggestion 实现 / 触发浮动菜单，支持 9 种命令（标题1-3、列表、引用、代码块、分割线、图片），键盘导航 + 模糊搜索 + 毛玻璃 UI；(3) Vue Component Nodes — 创建 CalloutBlock.vue 提示块（5 种变体：info/warning/error/success/tip），通过 VueNodeViewRenderer 注册为编辑器 Node，支持 Markdown 序列化。",
-    "type": "feature",
-    "icon": "pen-tool"
-  },
-  {
-    "id": "79",
-    "date": "2026-07-02",
-    "title": "v4.14.6 - 管理后台 Command Palette + 深夜星光",
-    "description": "管理后台新增全局指令面板（Cmd/Ctrl+K 唤出），支持模糊搜索文章标题、管理路由、快捷操作，键盘导航 + 毛玻璃 UI。深夜时段（19:00-06:00）自动应用星光效果：15 个随机分布微光点 + 8s 呼吸动画模拟星光闪烁，顶部栏深夜色调微调。",
-    "type": "feature",
-    "icon": "command"
-  },
-  {
-    "id": "80",
-    "date": "2026-07-02",
-    "title": "v4.14.7 - 视觉层级与微交互全面优化",
-    "description": "四项视觉优化：(1) Hero 3D 倾斜添加弹性阻尼（--ease-spring）；(2) 自定义光标增加白色投影确保复杂背景下可见；(3) 移动端跑马灯从隐藏改为极细纹理条（opacity 0.08）保留极客氛围；(4) Spotlight 光晕从 200px 改为 25vmax 响应式适配。博客阅读界面沉浸感提升：文章顶部渐变边框移除动画 + 降低透明度，导航/相关文章 hover 移除 accent-glow，深色代码块移除光晕。ReadingToolbar 改为呼吸式显隐（向下滚动隐藏，向上滚动浮现）。GPU 硬件加速：floating-shape 添加 will-change + translateZ(0)。CustomCursor 新增 spotlight 状态（hover 卡片时缩成极小点让位光晕）。",
-    "type": "feature",
-    "icon": "palette"
   },
   {
     "id": "81",
     "date": "2026-07-02",
     "title": "v4.14.8 - useIntersection 视口优化",
-    "description": "新增 useIntersection composable，响应式检测元素视口可见性。HeroSection 鼠标跟随 3D 倾斜监听器改为动态挂载/移除，组件不在视口时自动移除 mousemove 监听器，减少无效计算。后续因 TypeScript 编译问题回退为直接绑定方式。",
+    "description": "新增 useIntersection composable 响应式检测视口可见性，Hero 3D 倾斜监听在组件离开视口时自动移除，减少无效计算；后续因 TypeScript 编译问题回退为直接绑定方式。",
     "type": "refactor",
     "icon": "eye"
+  },
+  {
+    "id": "80",
+    "date": "2026-07-02",
+    "title": "v4.14.7 - 视觉层级与微交互全面优化",
+    "description": "Hero 3D 倾斜增加弹性阻尼，光标补充白色投影与聚光灯让位状态，移动端跑马灯退化为极细纹理条，Spotlight 光晕改为 25vmax 响应式；博客阅读界面收敛顶部渐变边框、导航光晕与代码块光效，ReadingToolbar 改为向下滚动隐藏、向上滚动浮现；floating-shape 添加 will-change 与 translateZ(0) 硬件加速。",
+    "type": "feature",
+    "icon": "palette"
+  },
+  {
+    "id": "79",
+    "date": "2026-07-02",
+    "title": "v4.14.6 - 管理后台 Command Palette + 深夜星光",
+    "description": "管理后台新增全局指令面板（Cmd/Ctrl+K 唤出），支持模糊搜索文章标题与管理路由、键盘导航与毛玻璃 UI；深夜时段（19:00-06:00）自动叠加 15 个随机微光点呼吸闪烁，顶栏深夜色调微调。",
+    "type": "feature",
+    "icon": "command"
+  },
+  {
+    "id": "78",
+    "date": "2026-07-02",
+    "title": "v4.15.0 - Tiptap 编辑器三步迁移",
+    "description": "用 Tiptap 完全替换 Vditor：headless 基础迁移跑通常用格式与图片上传，Markdown 双向序列化；基于 suggestion 实现 / 斜杠命令菜单，支持 9 种命令、键盘导航与模糊搜索；创建 CalloutBlock 提示块（info/warning/error/success/tip 五种变体），通过 VueNodeViewRenderer 注册并支持 Markdown 序列化。",
+    "type": "feature",
+    "icon": "pen-tool"
   },
   {
     "id": "77",
     "date": "2026-06-30",
     "title": "v4.14.5 - 编年史页面全面优化",
-    "description": "TimelineView 新增返回按钮（PC + 移动端均可返回首页）、头部统计栏（commits 总数 + FFeat/Fix/Refactor/Design/Docs 各类型计数）、卡片入场动画（从左侧滑入逐条延迟 0.06s）、底部终端光标效果（$ end of history）。标签识别新增 docs 类型，移动端标题/卡片/间距/热力图全面缩小适配。",
+    "description": "TimelineView 新增返回按钮、头部统计栏（commits 总数与 Feat/Fix/Refactor/Design/Docs 计数）、逐条延迟入场动画与底部终端光标；标签识别新增 docs 类型，移动端标题、卡片、间距与热力图全面缩放适配。",
     "type": "feature",
     "icon": "git-branch"
   },
@@ -346,7 +355,7 @@
     "id": "76",
     "date": "2026-06-30",
     "title": "v4.14.4 - 首页回弹机制迭代修复",
-    "description": "首页触底回弹经历多轮迭代：先恢复果冻回弹（easeOutBack 缓动 + 琴弦振动拉满），再尝试无限循环（末尾衔接首轨），因鬼畜跳转回退到果冻回弹。最终方案：到达最后一轨后继续滑触发弹性回顶（PC 一屏 / 移动端 1/3 屏），回弹触发区改为 1px 不占满一屏，开屏时飞行标题初始隐藏避免提前显示。",
+    "description": "首页触底回弹历经多轮迭代：恢复果冻回弹后尝试无限循环衔接首轨，因跳转鬼畜回退到果冻方案；最终方案为到达末轨后继续滚动触发弹性回顶（PC 一屏 / 移动端 1/3 屏），触发区收窄为 1px，开屏时飞行标题初始隐藏避免提前显示。",
     "type": "fix",
     "icon": "refresh-cw"
   },
@@ -354,7 +363,7 @@
     "id": "75",
     "date": "2026-06-30",
     "title": "v4.14.3 - 移动端汉堡菜单 + View Transition 修复",
-    "description": "移动端底栏改为汉堡菜单+抽屉导航（博客/编年史/静音），触控热区扩大到 44px。修复 View Transition API 截断问题（await router.push + nextTick 替代错误的 router.isReady），hover 媒体查询增加 pointer:file 条件防 iPad 误判，滚动监听增加 rAF 节流。",
+    "description": "移动端底栏改为汉堡菜单 + 抽屉导航（博客/编年史/静音），触控热区扩大到 44px；修复 View Transition 截断问题（await router.push + nextTick 替代错误的 router.isReady），hover 媒体查询增加 pointer:fine 防 iPad 误判，滚动监听增加 rAF 节流。",
     "type": "fix",
     "icon": "menu"
   },
@@ -362,7 +371,7 @@
     "id": "74",
     "date": "2026-06-30",
     "title": "v4.14.2 - 移动端汉堡菜单导航 + CSS 权重重构",
-    "description": "移动端底栏从扩展按钮改为汉堡菜单+抽屉模式（Menu/X 图标切换，博客/编年史/静音三项），抽屉采用 slide-up 过渡动画 + 毛玻璃背景。CSS 架构将 main.css 和 design-tokens.css 中的 !important 全部替换为 body #app 选择器权重提升，彻底消除级联毒害。",
+    "description": "移动端底栏从扩展按钮改为汉堡菜单 + 抽屉模式（Menu/X 图标切换，slide-up 过渡 + 毛玻璃背景）；将 main.css 与 design-tokens.css 中的 !important 全部替换为 body #app 选择器权重提升，彻底消除级联毒害。",
     "type": "fix",
     "icon": "menu"
   },
@@ -370,7 +379,7 @@
     "id": "73",
     "date": "2026-06-30",
     "title": "v4.14.1 - 移动端/性能/CSS 全面审计修复",
-    "description": "5 类 13+ 问题全面修复：(1) 移动端导航恢复 + 44px 触控热区 + rAF 滚动节流；(2) scroll-snap 改 proximity 移除强制回滚 + 骨架屏响应式高度 + hover 查询增加 pointer:fine；(3) 新建 useScrollDrivenStyle 组合式函数，飞行标题动画绕过 Vue 响应式直接操作原生 DOM + 移动端 bento-card 禁用 backdrop-filter；(4) z-index 全部替换为设计令牌 + 缓动曲线统一为 4 条标准曲线；(5) View Transition API 修复 await router.push + nextTick + LocalStorage 解析 Number.isFinite 健壮化。",
+    "description": "一次审计修复 5 类 13+ 问题：移动端导航恢复与 44px 触控热区、rAF 滚动节流；scroll-snap 改 proximity 并修复骨架屏高度，hover 查询增加 pointer:fine；新建 useScrollDrivenStyle 绕过 Vue 响应式直写 DOM，移动端禁用 backdrop-filter；z-index 全部收敛为设计令牌，缓动统一为 4 条标准曲线；View Transition 与 LocalStorage 解析健壮化。",
     "type": "refactor",
     "icon": "shield-check"
   },
@@ -378,7 +387,7 @@
     "id": "72",
     "date": "2026-06-30",
     "title": "v4.14.0 - Steam 终端沉浸条重设计 + 文章编辑器优化",
-    "description": "Steam 面板从 280px 小卡片重新设计为全宽终端风沉浸条（JetBrains Mono 等宽字体 + 深色背景），新增 loading 初始态（[...] CONNECTING）避免首屏闪烁 Offline，右侧实时 CST 时间戳每秒刷新。后端移除暴露 API Key 的 /api/steam-debug 调试端点，新增 GetOwnedGames 接口获取真实游戏时长（5 分钟缓存），修复 playtime 永远为 0 的 Bug。文章编辑器工具栏从浮动隐藏改为 sticky 始终可见，移除 devtools 按钮，新增底部字数/字符统计状态栏，Header 改为 sticky + 玻璃拟态，新增 Ctrl/Cmd+S 快捷键保存。",
+    "description": "Steam 面板从 280px 小卡片重设计为全宽终端风沉浸条，新增 CONNECTING 初始态与每秒刷新的实时 CST 时间戳；后端移除暴露 API Key 的调试端点，新增 GetOwnedGames 接口获取真实游戏时长（5 分钟缓存），修复 playtime 恒为 0；编辑器工具栏改为 sticky 常驻，新增底部字数统计与 Ctrl/Cmd+S 保存。",
     "type": "feature",
     "icon": "terminal"
   },
@@ -386,7 +395,7 @@
     "id": "71",
     "date": "2026-06-30",
     "title": "v4.13.11 - Vditor 工具栏浮动样式 + 修复",
-    "description": "Vditor 编辑器工具栏改为浮动隐藏式（focus 时淡入显示，blur 延迟隐藏），移除工具栏按钮的激活高亮状态（消除默认选中干扰），修复编辑器工具栏默认选中和标签添加问题。工具栏配置增加 Mermaid 图表和 KaTeX 数学公式自定义按钮。",
+    "description": "Vditor 工具栏改为聚焦淡入、失焦延迟隐藏的浮动样式，移除按钮默认选中高亮，修复工具栏选中与标签添加问题；工具栏补充 Mermaid 与 KaTeX 自定义按钮。",
     "type": "optimization",
     "icon": "edit"
   },
@@ -394,7 +403,7 @@
     "id": "70",
     "date": "2026-06-30",
     "title": "v4.13.10 - Mermaid 深色模式修复",
-    "description": "Mermaid 图表在深色模式下保持浅色不变（由 CSS invert 统一反色），修复深色模式文字强制恢复深色的问题，PC 深色模式博客详情页显示 Mermaid 浅色查看提示。",
+    "description": "Mermaid 图表在深色模式下保持浅色渲染，由 CSS 统一反色，修复深色文字被强制恢复深色的问题；PC 深色模式博客详情页显示浅色查看提示。",
     "type": "fix",
     "icon": "sun-moon"
   },
@@ -402,7 +411,7 @@
     "id": "69",
     "date": "2026-06-28",
     "title": "v4.13.9 - 小终端构建后加载失败修复",
-    "description": "MiniChangelog 组件从运行时 fetch('/data/timeline.json') 改为构建时 import JSON。原因：data/timeline.json 在项目根目录而非 public/，Vite 构建时不会复制到产物，导致生产环境 fetch 404 显示「加载失败」。改为直接 import 后 Vite 将 JSON 打包进 JS 产物，dev 和 prod 均正常显示。",
+    "description": "MiniChangelog 从运行时 fetch 改为构建时 import JSON：data/timeline.json 位于项目根目录而非 public/，生产构建后 fetch 404 显示加载失败；直接 import 后 JSON 随 JS 产物打包，dev 与 prod 均正常。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -410,7 +419,7 @@
     "id": "68",
     "date": "2026-06-28",
     "title": "v4.13.8 - 移动端首次访问弹窗提醒",
-    "description": "新建 MobileWarningDialog 组件挂载到 App.vue 全局生效。检测移动端（User Agent + max-width:768px 双重判断），首次访问弹窗提醒「本网站移动端适配尚未完成，可能存在布局问题，敬请谅解！」，用户点击确认后 localStorage 记录 1 小时冷却，冷却期内跨页面不再弹窗。弹窗采用毛玻璃卡片 + 渐变按钮 + 果冻入场动画，适配深色模式。",
+    "description": "新建 MobileWarningDialog 全局组件，通过 User Agent 与 max-width:768px 双重判断识别移动端，首次访问弹出适配提醒，确认后 localStorage 记录 1 小时冷却；弹窗采用毛玻璃卡片、渐变按钮与果冻入场动画，适配深色模式。",
     "type": "feature",
     "icon": "smartphone"
   },
@@ -418,7 +427,7 @@
     "id": "67",
     "date": "2026-06-28",
     "title": "v4.13.7 - 修复返回路由名 + mermaid 反色文字 + PC 布局空间",
-    "description": "博客详情页返回按钮 goBack() 路由名从 'Blog' 修正为 'BlogList'（与 router 定义一致），修复点击返回无效的 Bug。mermaid 深色模式反色从 invert(0.92)+hue-rotate(180deg) 改为 invert(1)+brightness(0.9)，黑白文字完美反转不偏色，去掉 hue-rotate 避免彩色元素偏移。PC 布局 max-width 从 1180px 扩至 1400px，padding 从 32px 减至 24px，减少两侧留白浪费。",
+    "description": "修复博客详情页返回路由名错误（Blog → BlogList）导致返回无效的问题；Mermaid 反色从 invert + hue-rotate 改为纯亮度反色，避免彩色元素偏色；PC 内容区 max-width 从 1180px 扩至 1400px，减少两侧留白。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -426,7 +435,7 @@
     "id": "66",
     "date": "2026-06-28",
     "title": "v4.13.6 - Mermaid 深色模式 CSS 反色统一",
-    "description": "Mermaid initialize 从根据主题切换 dark/default 改为始终使用 default（浅色）主题渲染，深色模式下由 CSS invert(0.92) hue-rotate(180deg) 统一反色，与图片反色逻辑一致。hover 恢复原始颜色方便查看细节。移除 img 选择器中多余的 .mermaid svg 排除。",
+    "description": "Mermaid 始终以浅色主题渲染，深色模式下由 CSS invert 统一反色，与图片反色逻辑一致；hover 恢复原始颜色方便查看细节，并移除多余的选择器排除项。",
     "type": "fix",
     "icon": "sun-moon"
   },
@@ -434,7 +443,7 @@
     "id": "65",
     "date": "2026-06-28",
     "title": "v4.13.5 - 深色模式图片反色 + 博客布局空间优化",
-    "description": "深色模式下博客正文图片选择性反色（invert(0.92)+hue-rotate(180deg)），排除 data-no-invert 标记和 mermaid SVG（已有暗色主题），hover 恢复原始颜色方便查看细节。行内 code 背景改为半透明金色提升对比度，blockquote 加微背景。布局优化：移除文章 max-width:760px 限制让内容填满剩余空间，TOC sidebar 从 200px 缩至 180px，flex gap 从 32px 缩至 24px，sticky top 从 100px 降至 80px。",
+    "description": "深色模式下博客正文图片选择性反色，排除 data-no-invert 标记与 Mermaid SVG，hover 恢复原色；行内代码与引用块补充半透明金色背景提升对比度；文章区移除宽度上限，TOC 收窄、间距压缩、sticky top 下调，让内容填满剩余空间。",
     "type": "optimization",
     "icon": "sun-moon"
   },
@@ -442,7 +451,7 @@
     "id": "64",
     "date": "2026-06-28",
     "title": "v4.13.4 - 移动端顶栏改为浮动按钮组",
-    "description": "移动端（≤768px）隐藏整个胶囊顶栏，右上角显示紧凑浮动按钮组（毛玻璃胶囊）：返回（条件显示）+ 首页 + 主题切换（Sun/Moon 图标）+ 音效开关（Volume2/VolumeX 图标）。所有使用 SiteTopBar 的页面自动生效。桌面端完全不变。",
+    "description": "移动端隐藏整条胶囊顶栏，右上角改为紧凑浮动按钮组（返回、首页、主题切换、音效开关），所有使用 SiteTopBar 的页面自动生效，桌面端保持不变。",
     "type": "feature",
     "icon": "smartphone"
   },
@@ -450,7 +459,7 @@
     "id": "63",
     "date": "2026-06-28",
     "title": "v4.13.3 - 博客返回绑定 /blog 路由 + 编年史终端 fetch 改相对路径",
-    "description": "BlogDetailView 返回按钮从 router.back()（依赖浏览器历史，直接进入详情页时无效）改为 router.push({ name: 'Blog' })，始终跳转到博客列表。MiniChangelog 组件 fetch('/data/timeline.json') 绝对路径改为 fetch(`${import.meta.env.BASE_URL}data/timeline.json`)，部署到子路径时也能正确加载编年史数据。",
+    "description": "博客详情页返回按钮从 router.back() 改为固定跳转博客列表，避免直接进入详情页时返回失效；MiniChangelog 的编年史数据改用 BASE_URL 相对路径请求，部署到子路径时也能正常加载。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -458,7 +467,7 @@
     "id": "62",
     "date": "2026-06-28",
     "title": "v4.13.2 - 顶栏滚动吸附 + 返回集成 + 文章宽度响应式",
-    "description": "SiteTopBar 滚动时从浮动胶囊（top:24px）平滑过渡到全宽吸附 bar（top:0 + border-radius:0 + 底部边框），新增 showBack prop + back emit，博客详情页返回按钮集成到顶栏左侧。文章宽度从固定 720px 改为 min(760px, 100%) 响应式自适应，移除 justify-content:center。TOC 侧边栏断点从 1024px 降至 900px，中间尺寸不再断档。",
+    "description": "SiteTopBar 滚动时从浮动胶囊平滑过渡为全宽吸附栏，新增 showBack 属性并把博客返回按钮集成到顶栏；文章宽度从固定 720px 改为 min(760px, 100%)，TOC 侧边栏断点从 1024px 降至 900px。",
     "type": "fix",
     "icon": "layout"
   },
@@ -466,7 +475,7 @@
     "id": "61",
     "date": "2026-06-28",
     "title": "v4.13.1 - 博客列表页全面优化",
-    "description": "搜索逻辑修复（tag 过滤在 search+tag 同时存在时执行两次 → 合并为单次 filter 链 + slugSet 交集），Fuse 实例从 computed 改为 watch+ref 复用，搜索输入 200ms debounce。CSS columns 瀑布流改为 CSS Grid auto-fill。卡片新增封面图区域 + meta bar（Lucide Calendar/Clock 图标）+ 结果计数 + 空状态 SearchX 图标 + 清除筛选按钮。IntersectionObserver 卡片入场 reveal（stagger 延迟）+ spotlight hover 鼠标跟随光晕。无障碍：tabindex + keydown.enter + aria-label + aria-pressed + 视觉隐藏 h1。加载状态显示 6 个骨架卡片。",
+    "description": "修复搜索与标签同时存在时过滤执行两次的问题，Fuse 实例改为 watch + ref 复用并加 200ms 防抖；瀑布流从 CSS columns 改为 Grid auto-fill；卡片新增封面区、Meta 栏、结果计数、空状态与清除筛选按钮；入场动画与聚光灯 hover 补全无障碍属性，加载时显示 6 个骨架卡片。",
     "type": "feature",
     "icon": "layout"
   },
@@ -474,7 +483,7 @@
     "id": "60",
     "date": "2026-06-28",
     "title": "v4.13.0 - 博客详情页 Mermaid 修复 + 全面优化",
-    "description": "修复 Mermaid 图表在浏览页不渲染的时序 Bug（loading 在 finally 中关闭导致 article 尚未进入 DOM 时 prepareArticleContent 查不到 .article-content，renderMermaidDiagrams 永不触发，将 loading=false 提前到 nextTick 前）。修复 readingProgress computed 非响应式（直接读 DOM 属性无 scroll 监听 → rAF 节流 scrollProgress ref）。修复 useFocusMode onMounted 时 article 不在 DOM（改为 rebind() 延迟绑定）。桌面端左侧 200px sticky TOC sidebar + 居中文章内容。Hero 区改为 cover 背景图 + 渐变遮罩。Meta bar 使用 Lucide 图标。IntersectionObserver 内容滚动 reveal 淡入 + 活跃章节高亮（sidebar + ReadingPod 同步）。rAF 节流 scroll handler + 文章图片 loading=lazy + observer 正确清理。",
+    "description": "修复 Mermaid 不渲染的时序 Bug（loading 关闭早于文章 DOM 就绪）、阅读进度非响应式与聚焦模式绑定过早等问题；桌面端新增 200px sticky TOC 侧边栏与 cover 头图；内容滚动 reveal 与活跃章节同步高亮，rAF 节流滚动处理、图片懒加载与观察器正确清理。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -482,7 +491,7 @@
     "id": "59",
     "date": "2026-06-26",
     "title": "v4.12.2 - 管理界面 Profile 字段补全",
-    "description": "个人信息管理补充用户名、邮箱、标签卡片（标题+副标题，可增删）、技术栈（Chips 组件）、社交媒体（名称+图标+链接，可增删），ProfileInfo 类型新增 socials 字段。",
+    "description": "个人信息管理补充用户名、邮箱、标签卡片（标题+副标题，可增删）、技术栈 Chips 与社交账号（名称+图标+链接，可增删），ProfileInfo 类型新增 socials 字段。",
     "type": "feature",
     "icon": "settings"
   },
@@ -490,7 +499,7 @@
     "id": "58",
     "date": "2026-06-26",
     "title": "v4.12.1 - 移动端 Hero 首屏布局重设计",
-    "description": "移动端 Hero 卡片边框/背景/阴影移除（内容直接流式排列），标题去掉「的」字并在移动端换行显示（翎巡 / 个人主页），签名移至标题与 SteamBento 之间，Steam 舱在 hero 下方流式显示，snap-section 允许内容超出时滚动，各轨道按内容量选择置顶或居中对齐。",
+    "description": "移动端 Hero 去除卡片边框与背景，内容直接流式排列；标题改为两行换行展示，签名移至标题与 Steam 舱之间，Steam 舱在 Hero 下方流式显示；轨道允许内容超出时滚动，各轨道按内容量选择置顶或居中。",
     "type": "optimization",
     "icon": "smartphone"
   },
@@ -498,7 +507,7 @@
     "id": "57",
     "date": "2026-06-26",
     "title": "v4.12.0 - 移动端全面优化",
-    "description": "hover 效果包裹在 @media (hover: hover) 中防止移动端粘滞，极光背景降级（blur 减半、隐藏 orb 3/4、关闭毛玻璃），视口高度从 var(--vh-unit) 改为 100dvh 修复 Safari 地址栏跳动，深色模式移动端失效修复（硬编码 rgba 白色改为 var(--bg-glass-strong)），走马灯移动端隐藏，各轨显示数量减少（终端3条/博客2篇/友链3个），博客轨道新增「查看全部博客」入口按钮。",
+    "description": "hover 效果统一包裹在 (hover: hover) 媒体查询中防止粘滞；极光背景降级（模糊减半、隐藏部分球体、关闭毛玻璃）；视口高度改用 100dvh 修复 Safari 地址栏跳动；修复移动端深色模式失效；跑马灯移动端隐藏，各轨显示数量精简，并新增「查看全部博客」入口。",
     "type": "optimization",
     "icon": "smartphone"
   },
@@ -506,7 +515,7 @@
     "id": "56",
     "date": "2026-06-26",
     "title": "v4.11.3 - Admin 界面浅色主题 + RichEditor 运行时修复",
-    "description": "Admin 路由进入时强制浅色主题（Vditor 深色模式渲染异常），离开时恢复用户原有主题偏好。RichEditor 修复三个运行时问题：缺少 Vditor CSS 导入、v-model emit HTML 与 Markdown 混用导致 watch 错配、after 回调空实现导致初始内容无法加载。",
+    "description": "管理后台强制浅色主题以避免 Vditor 深色渲染异常，离开时恢复用户偏好；RichEditor 修复缺失 CSS 导入、HTML/Markdown 混用导致 watch 错配、after 回调空实现导致初始内容无法加载三个运行时问题。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -514,7 +523,7 @@
     "id": "55",
     "date": "2026-06-26",
     "title": "v4.11.2 - 文章列表接口零文件读取 + Mermaid/KaTeX 渲染",
-    "description": "GET /api/posts 列表接口完全不读 .md 文件，wordCount/readingMinutes 在创建/更新时预计算存入 posts.json，启动时自动迁移现有文章。博客详情页 Markdown 渲染管线新增 Mermaid 图表支持（mermaid 代码块自动渲染 SVG）和 KaTeX 数学公式支持（行内 $...$、块级 $$...$$、矩阵语法），Mermaid 动态 import 按需加载，主题切换自动重渲染。",
+    "description": "GET /api/posts 不再读取 .md 文件，字数与阅读时长在创建/更新时预计算存入 posts.json 并自动迁移存量文章；博客详情 Markdown 管线新增 Mermaid 图表与 KaTeX 公式渲染，按需动态加载，主题切换自动重渲染。",
     "type": "feature",
     "icon": "zap"
   },
@@ -522,7 +531,7 @@
     "id": "54",
     "date": "2026-06-26",
     "title": "v4.11.1 - 博客编辑器独立页面 + 标签下拉选择",
-    "description": "博客编辑器从 Dialog 弹窗改为独立路由页面（/admin-guanli/blog/new 和 /admin-guanli/blog/:slug/edit），标签输入从 Chips 替换为 AutoComplete（支持下拉选择已有标签 + 自由输入新标签）。",
+    "description": "博客编辑器从弹窗改为独立路由页面（/admin-guanli/blog/new 与 /admin-guanli/blog/:slug/edit），标签输入从 Chips 替换为 AutoComplete，支持下拉选择已有标签与自由输入新标签。",
     "type": "optimization",
     "icon": "layout"
   },
@@ -530,7 +539,7 @@
     "id": "53",
     "date": "2026-06-26",
     "title": "v4.11.0 - 博客编辑器改造 + 安全加固",
-    "description": "QuillEditor 替换为 Vditor Markdown 编辑器（所见即所得+即时渲染+分屏预览三模式，内置 Mermaid/KaTeX 工具栏），新增 localStorage 自动保存草稿（15 秒 debounce + 恢复检查 + 清理），文件上传改为 memoryStorage + file-type Magic Number 检测（防伪造 MIME），删除文章时级联清理关联图片，新增 /api/media/orphans 孤儿图片检测接口。",
+    "description": "Quill 替换为 Vditor Markdown 编辑器（所见即所得/即时渲染/分屏预览三模式，内置 Mermaid 与 KaTeX）；新增 localStorage 草稿自动保存（15 秒防抖 + 恢复检查 + 清理）；上传改用 memoryStorage 与 Magic Number 文件类型检测，删除文章时级联清理图片，并新增孤儿图片检测接口。",
     "type": "feature",
     "icon": "edit"
   },
@@ -538,7 +547,7 @@
     "id": "52",
     "date": "2026-06-26",
     "title": "v4.10.0 - 博客渲染增强 — Mermaid 图表 + KaTeX 数学公式",
-    "description": "博客详情页 Markdown 渲染管线新增 Mermaid 图表支持（流程图/时序图/甘特图等，mermaid 代码块自动渲染为 SVG）和 KaTeX 数学公式支持（$...$ 行内公式、$$...$$ 块级公式、matrix 矩阵语法等）。Mermaid 采用动态 import 按需加载，主题切换时自动重渲染适配深色/浅色。DOMPurify 白名单同步更新。",
+    "description": "博客详情页 Markdown 渲染新增 Mermaid 图表（流程/时序/甘特图等自动渲染 SVG）与 KaTeX 公式（行内 $...$、块级 $$...$$、矩阵语法）支持；Mermaid 动态 import 按需加载，主题切换自动重渲染，DOMPurify 白名单同步更新。",
     "type": "feature",
     "icon": "file-text"
   },
@@ -546,7 +555,7 @@
     "id": "51",
     "date": "2026-06-25",
     "title": "v4.5.2 - 字体系统重建 + URL Hash 同步 + 安全加固",
-    "description": "全站字体优化为数字英文 Inter + 中文鸿蒙字体 + 等宽 JetBrains Mono 三栈体系。轨道 URL hash 同步（滚动时地址栏显示 #welcome #profile #blog #friends #chronicle）， debounce + isRestoring 防循环干扰。Profile 轨道重排版（头像+名称+标签卡片+简介+技术栈，去掉终端外壳）。GitHub 热力图卡片可点击跳转主页。管理后台路由改为 /admin-guanli 防止被扫描攻击。跑马灯布局与起始高度优化。",
+    "description": "全站字体重建为 Inter（数字英文）+ 鸿蒙（中文）+ JetBrains Mono（等宽）三栈体系；轨道滚动时同步 URL hash（#welcome/#profile/#blog/#friends/#chronicle），防抖与恢复标志避免循环干扰；Profile 轨道重排版，GitHub 热力图可点击跳转，管理后台路由改为 /admin-guanli 防扫描，跑马灯布局优化。",
     "type": "feature",
     "icon": "type"
   },
@@ -554,7 +563,7 @@
     "id": "50",
     "date": "2026-06-24",
     "title": "v4.4.1 - 飞行标题动画精修 + 琴弦动效打磨",
-    "description": "Hero 标题 FLIP 飞行动画全面打磨：缓动曲线改为 easeInOutQuart + 交叉淡入淡出自然过渡 + 透明度对称回弹 + 字距收紧。飞行底座从竖向框渐变为横向胶囊毛玻璃，联动顶栏。琴弦字体加大两号 + 动效精修 + 快速跳转 title bug 修复。",
+    "description": "Hero 标题 FLIP 飞行动画全面打磨：缓动改为 easeInOutQuart、交叉淡入淡出、透明度对称回弹与字距收紧；飞行底座从竖向框渐变为横向毛玻璃胶囊并联动顶栏；琴弦字体加大、动效精修，修复快速跳转时的标题 Bug。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -562,7 +571,7 @@
     "id": "49",
     "date": "2026-06-26",
     "title": "v4.9.3 - Timeline 页面顶栏修复",
-    "description": "TimelineView 添加 SiteTopBar 顶栏，修复编年史页面缺少导航的 Bug。",
+    "description": "TimelineView 接入 SiteTopBar，修复编年史页面缺少导航的问题。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -570,7 +579,7 @@
     "id": "48",
     "date": "2026-06-26",
     "title": "v4.9.2 - ReadingToolbar 移除 + 阅读模式修复",
-    "description": "移除冗余的 ReadingToolbar 组件（字体大小/行间距控件），阅读模式按钮集成到 ReadingPod；修复阅读模式导致页面空白的 Bug。",
+    "description": "移除冗余的字体大小与行间距工具栏，阅读模式入口并入 ReadingPod；修复阅读模式导致页面空白的问题。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -578,7 +587,7 @@
     "id": "47",
     "date": "2026-06-26",
     "title": "v4.9.1 - 顶栏博客入口 + 按钮标签样式优化",
-    "description": "SiteTopBar 新增博客导航入口；博客详情页标签改为日照金色主题（PrimeVue severity=info 蓝色 → 半透明金色），复制按钮和代码块头部颜色统一使用 --accent / --bg-glass Token，导航按钮适配毛玻璃新 Token。",
+    "description": "SiteTopBar 新增博客导航入口；博客详情页标签改为日照金色半透明主题，复制按钮与代码块头部统一使用 --accent/--bg-glass Token，导航按钮适配毛玻璃新 Token。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -586,7 +595,7 @@
     "id": "46",
     "date": "2026-06-26",
     "title": "v4.9.0 - 博客模块四维度升维",
-    "description": "首页博客预览重写为 Bento Grid 布局（左侧巨幕 + 右侧磁吸堆叠）；新建 /blog 终端检索页（CMD Finder 搜索 + 全息标签 + 瀑布流）；BlogDetailView 增强（视差头图 + ReadingPod 浮动仪盘 + 终端级代码块 + 聚焦模式）。",
+    "description": "首页博客预览重写为 Bento Grid 布局（左侧巨幕 + 右侧磁吸堆叠）；新建 /blog 终端检索页（CMD Finder 搜索 + 全息标签 + 瀑布流）；博客详情页增强视差头图、ReadingPod 浮动仪盘、终端级代码块与聚焦模式。",
     "type": "feature",
     "icon": "file-text"
   },
@@ -594,7 +603,7 @@
     "id": "45",
     "date": "2026-06-26",
     "title": "v4.8.0 - 晨曦云海 + 极光流动 + 自定义光标适配",
-    "description": "CSS 变量化重构：建立晨曦云海色彩 Token 体系（--bg-glass / --text-main / --aurora-1/2/3/4），清洗全部 11 个组件的硬编码颜色，白天模式自动切换为通透浅色。极光背景 4 球体独立多关键帧流动动画。自定义光标重写为单层 + CSS 变量适配日夜模式。",
+    "description": "建立「晨曦云海」色彩 Token 体系并清洗 11 个组件的硬编码颜色，白天模式自动切换为通透浅色；极光背景改为 4 球体独立多关键帧流动动画；自定义光标重写为单层结构并适配日夜模式。",
     "type": "milestone",
     "icon": "sunrise"
   },
@@ -602,7 +611,7 @@
     "id": "44",
     "date": "2026-06-26",
     "title": "v4.7.0 - 性能优化 + 音效系统 + 自定义光标",
-    "description": "useAnimationObserver 视口外动画自动暂停（极光、频谱、跑马灯），安装 howler.js 音效库，useSound 音效管理器（启动/轨道切换/卡片悬浮），顶栏静音按钮，自定义光标组件（桌面端专用，3 态切换）。",
+    "description": "useAnimationObserver 让视口外动画自动暂停（极光、频谱、跑马灯）；引入 howler.js 与 useSound 音效管理器（启动/切轨/悬浮），顶栏新增静音按钮；新增桌面端专用自定义光标，支持三种状态切换。",
     "type": "feature",
     "icon": "zap"
   },
@@ -610,7 +619,7 @@
     "id": "43",
     "date": "2026-06-26",
     "title": "v4.6.0 - Spotlight Hover + 100dvh + 移动端改造",
-    "description": "useSpotlight 鼠标追踪聚光灯（5 个组件集成 + 滚动保持），100dvh 动态视口单位解决移动端跳变，琴弦组件移动端转为顶部水平进度条。",
+    "description": "useSpotlight 鼠标聚光灯集成到 5 个组件并保持滚动跟随；全面改用 100dvh 动态视口单位解决移动端高度跳变；琴弦组件移动端转为顶部水平进度条。",
     "type": "feature",
     "icon": "sparkles"
   },
@@ -618,7 +627,7 @@
     "id": "42",
     "date": "2026-06-25",
     "title": "v4.5.0 - 编年史 Bento Matrix + Steam 状态舱 + 全轨水印",
-    "description": "首页第5轨升级为便当盒三卡布局（终端日志 + GitHub热力图 + 时光机入口），新增 SteamBento 实时状态监测舱（三状态切换 + 扫描线 + 涟漪光环），后端新增 /api/steam-status 代理接口（data/steam.json 配置 + undici 代理），Hero 底部个性签名无限跑马灯，全轨道巨型水印背景填充，MiniChangelog 撑满父容器。",
+    "description": "首页第五轨升级为便当盒三卡布局（终端日志 + GitHub 热力图 + 时光机入口）；新增 SteamBento 实时状态舱（三状态切换 + 扫描线 + 涟漪光环）与 /api/steam-status 代理接口；Hero 底部增加无限跑马灯，全轨道铺巨型水印背景。",
     "type": "feature",
     "icon": "layout"
   },
@@ -626,15 +635,15 @@
     "id": "41",
     "date": "2026-06-24",
     "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
-    "description": "SiteTopBar 改为悬浮毛玻璃胶囊（居中 + blur(24px) + 果冻回弹），TimelineView 改为 Git-Branch 风格时间线（琥珀金节点 + 轴线 + 毛玻璃卡片 + 阶梯入场）。",
+    "description": "SiteTopBar 改为悬浮毛玻璃胶囊（居中 + blur(24px) + 果冻回弹）；TimelineView 改为 Git-Branch 风格时间线（琥珀金节点 + 轴线 + 毛玻璃卡片 + 阶梯入场）。",
     "type": "feature",
     "icon": "git-branch"
   },
   {
     "id": "40",
-    "date": "2026-06-24 ",
+    "date": "2026-06-24",
     "title": "v4.3.0 - 灵动快捷舱 + 琴弦中枢",
-    "description": "右下角毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应），琴弦中枢磁吸锚点（字符蜕变 + 流光碰撞点亮），ProfileBanner 改为终端风格个人资料卡。",
+    "description": "右下角新增毛玻璃胶囊导航（颜文字生命体 + 果冻展开 + 聚光灯效应）；琴弦中枢磁吸锚点支持字符蜕变与流光碰撞点亮；ProfileBanner 改为终端风格个人资料卡。",
     "type": "feature",
     "icon": "compass"
   },
@@ -642,7 +651,7 @@
     "id": "39",
     "date": "2026-06-24",
     "title": "v4.2.0 - 首页现代化重构",
-    "description": "动态琴弦（1px 基准线 + 120px 流光 + 颜文字伴随），极光背景（4 层 vw 光晕 + 20s 呼吸动画 + 噪点叠加），微缩日志卡片（终极毛玻璃 + Mac 终端控制台 + 阶梯式错落入场），View Transitions API 沉浸式转场。",
+    "description": "动态琴弦（1px 基准线 + 120px 流光 + 颜文字伴随）、极光背景（4 层 vw 光晕 + 20s 呼吸动画 + 噪点叠加）、微缩日志卡片（毛玻璃 + Mac 终端控制台 + 错落入场）与 View Transitions 沉浸式转场。",
     "type": "milestone",
     "icon": "zap"
   },
@@ -650,7 +659,7 @@
     "id": "38",
     "date": "2026-06-23",
     "title": "v4.1.0 - 友链微光胶囊",
-    "description": "终端式引导标识（> cd ~/friends_network），毛玻璃胶囊（blur(12px) + 1px 高光描边），双环引力头像，果冻悬浮 + 日照金山光影 + 箭头突进 + 聚光灯效应。",
+    "description": "终端式引导标识（> cd ~/friends_network）、毛玻璃胶囊与双环引力头像，配合果冻悬浮、日照金山光影、箭头突进与聚光灯效应。",
     "type": "feature",
     "icon": "link"
   },
@@ -658,7 +667,7 @@
     "id": "37",
     "date": "2026-06-23",
     "title": "v4.0.0 - 黑胶唱片轨道切换",
-    "description": "15:85 左右分栏布局 + CSS Scroll Snap 原生吸附 + 5 轨道（Hero/个人信息/博客/友链/时间线），滚轮驱动物理级联旋转，Hero 标题 FLIP 飞行到顶栏，颜文字弹出效果。",
+    "description": "左右分栏布局 + CSS Scroll Snap 原生吸附 + 5 轨道（Hero/个人信息/博客/友链/时间线）；滚轮驱动物理级联旋转，Hero 标题 FLIP 飞向顶栏，轨道切换弹出颜文字。",
     "type": "milestone",
     "icon": "disc"
   },
@@ -666,7 +675,7 @@
     "id": "36",
     "date": "2026-06-18",
     "title": "v3.4.0 - Pyisland 动效借鉴",
-    "description": "分析 Pyisland 网页动效设计，提取 5 项借鉴技巧：三曲线缓动哲学，Hero 阶梯入场（4 级延迟），卡片光泽扫过，错时 transition，clamp() 流体字号。",
+    "description": "分析 Pyisland 的动效设计，提取三曲线缓动哲学、Hero 阶梯入场（4 级延迟）、卡片光泽扫过、错时 transition 与 clamp() 流体字号五项技巧。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -674,7 +683,7 @@
     "id": "35",
     "date": "2026-06-17",
     "title": "v3.3.0 - Tab 导航重构",
-    "description": "底部 Tab 栏切换（Liquid Glass 效果），iOS 26 风格动态玻璃，卡片轮播器（CardCarousel），博客/友链改为轮播展示。",
+    "description": "底部 Tab 栏改用 Liquid Glass 效果，借鉴 iOS 26 动态玻璃风格；新增卡片轮播器，博客与友链改为轮播展示。",
     "type": "feature",
     "icon": "layout"
   },
@@ -682,7 +691,7 @@
     "id": "34",
     "date": "2026-06-15",
     "title": "v3.2.0 - 智能主题系统",
-    "description": "深色/浅色/自动三种模式，自动模式根据北京时间智能切换（18:00-次日 6:00 为深色），深色模式下所有卡片、组件自动适配。",
+    "description": "支持深色/浅色/自动三种模式，自动模式按北京时间 18:00-次日 6:00 切换深色，所有卡片与组件自动适配。",
     "type": "feature",
     "icon": "sun-moon"
   },
@@ -690,7 +699,7 @@
     "id": "33",
     "date": "2026-06-12",
     "title": "v3.1.0 - 博客系统完善",
-    "description": "列表页支持搜索与标签筛选，详情页渲染 Markdown 正文，代码块增强（行号、复制按钮），阅读模式、字体大小与行间距调节。",
+    "description": "列表页支持搜索与标签筛选；详情页渲染 Markdown 正文，代码块支持行号与复制；新增阅读模式与字号、行距调节。",
     "type": "feature",
     "icon": "file-text"
   },
@@ -698,7 +707,7 @@
     "id": "32",
     "date": "2026-06-10",
     "title": "v3.0.0 - 设计系统建立",
-    "description": "「日照金山」配色方案定稿，CSS 自定义属性系统（design-tokens.css），PrimeVue 4 Aura 主题集成，设计系统文档（DESIGN_SYSTEM.md）。",
+    "description": "定稿「日照金山」配色方案与 design-tokens.css 自定义属性系统，集成 PrimeVue 4 Aura 主题，并沉淀 DESIGN_SYSTEM.md 设计文档。",
     "type": "milestone",
     "icon": "palette"
   },
@@ -706,15 +715,15 @@
     "id": "31",
     "date": "2026-06-07",
     "title": "v2.11.0 - 视觉系统与时间线再优化",
-    "description": "根据复查意见继续打磨：重做主页背景切换为预加载双层过渡，改进暗色模式顶栏文字，建立 Claude 风格标题、鸿蒙副标题与 MiSans 正文字体栈，优化毛玻璃与背景联动、主标题流动渐变、图标线宽、时间线排序和标签圆角。",
+    "description": "主页背景改为预加载双层过渡；改进暗色模式顶栏文字；建立 Claude 风格标题、鸿蒙副标题与 MiSans 正文字体栈；优化毛玻璃与背景联动、主标题流动渐变、图标线宽、时间线排序与标签圆角。",
     "type": "optimization",
     "icon": "sparkles"
   },
   {
     "id": "30",
-    "date": "2026-06-06 16:20",
+    "date": "2026-06-06",
     "title": "v2.10.0 - 全站 UI/UX 诊断优化",
-    "description": "完成首轮全站视觉与体验诊断：精简主页、博客、阅读页和时间线动效，修复移动端导航抽屉定位，移除外部时间接口与友链头像网络失败，压缩博客移动端统计区高度，并通过浏览器截图和构建验证。",
+    "description": "完成首轮全站视觉与体验诊断：精简主页、博客、阅读页与时间线动效，修复移动端导航抽屉定位，移除失效的外部时间接口与友链头像，压缩博客移动端统计区高度，并经浏览器截图与构建验证。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -722,7 +731,7 @@
     "id": "29",
     "date": "2025-11-10",
     "title": "v2.9.0 - UI/UX 诊断修复",
-    "description": "根据前端全维度诊断完成体验修复：修正移动端导航按钮定位，TimeLine 接入全站顶栏并消除横向溢出，补齐设计令牌别名，优化暗色模式可读性、时钟回退、触控目标与博客统计日期展示。",
+    "description": "根据前端全维度诊断完成修复：修正移动端导航按钮定位，Timeline 接入全站顶栏并消除横向溢出，补齐设计令牌别名，优化暗色模式可读性、时钟回退、触控目标与博客统计日期展示。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -730,7 +739,7 @@
     "id": "28",
     "date": "2025-11-07",
     "title": "v2.8.0 - 主标题扫描线动画",
-    "description": "主页标题应用科技感扫描线特效，灵感源自 uiverse.io。红色渐变扫描线上下循环移动，配合模糊光晕和文字裁剪动画。Hover 时扫描速度加快，文字发光增强。流畅的 cubic-bezier 缓动和多层动画叠加，营造赛博朋克视觉风格。",
+    "description": "主页标题加入科技感扫描线特效：红色渐变扫描线上下循环移动，配合模糊光晕与文字裁剪动画；hover 时扫描加速、文字发光增强，多层动画叠加营造赛博朋克视觉。",
     "type": "optimization",
     "icon": "zap"
   },
@@ -738,7 +747,7 @@
     "id": "27",
     "date": "2025-11-07",
     "title": "v2.7.0 - 主题切换控件重构",
-    "description": "全新设计的主题切换开关，灵感来自 uiverse.io。白天模式展示蓝天白云与太阳，夜晚模式呈现星空与月亮。流畅的过渡动画、闪烁的星星、漂浮的云朵，配合弹性缓动函数。开关采用渐变背景和阴影效果，提供愉悦的切换体验。",
+    "description": "全新设计的主题开关：白天蓝天白云与太阳，夜晚星空与月亮，配合弹性缓动、闪烁星星与漂浮云朵，切换体验更具愉悦感。",
     "type": "optimization",
     "icon": "sun-moon"
   },
@@ -746,7 +755,7 @@
     "id": "26",
     "date": "2025-11-07",
     "title": "v2.6.0 - Modern UI 组件库上线",
-    "description": "参考 uiverse.io 设计理念，创建现代化 UI 组件库。包含 ModernButton、ModernCard、ModernInput、ModernBadge、ModernLoader、ModernAvatar、ModernTooltip 等 7 个核心组件。采用渐变、毛玻璃、圆角、阴影等现代设计元素，支持流畅动画和深色模式。完整的设计系统文档，提升用户界面的美观度和交互体验。",
+    "description": "参考 uiverse.io 设计理念，创建 ModernButton、ModernCard、ModernInput、ModernBadge、ModernLoader、ModernAvatar、ModernTooltip 等 7 个核心组件，统一渐变、毛玻璃、圆角与阴影语言，支持动画与深色模式，并输出设计系统文档。",
     "type": "feature",
     "icon": "layout"
   },
@@ -754,7 +763,7 @@
     "id": "25",
     "date": "2025-10-31",
     "title": "v2.5.0 - 写实羽毛Logo上线",
-    "description": "网站Logo全面升级为写实羽毛飘落效果。采用SVG贝塞尔曲线绘制超密集羽支，金色顶端与蓝色光晕渐变，羽干立体高光，整体35°倾斜。GSAP驱动羽毛缓慢漂浮与旋转动画，增强真实感。已集成于顶部栏与欢迎界面，视觉更具品牌辨识度与艺术美感。",
+    "description": "Logo 升级为写实羽毛飘落效果：SVG 贝塞尔曲线绘制超密集羽支，金色顶端与蓝色光晕渐变，羽干立体高光，整体 35° 倾斜，由 GSAP 驱动漂浮与旋转；已集成于顶部栏与欢迎界面。",
     "type": "optimization",
     "icon": "feather"
   },
@@ -762,7 +771,7 @@
     "id": "24",
     "date": "2025-10-31",
     "title": "v2.4.0 - 图标系统全面升级",
-    "description": "完成从 PrimeIcons 到 Lucide Vue Next 的完整迁移。替换全站 160+ 图标，包括时间线 23 个事件图标、管理后台所有操作按钮、博客详情页代码复制功能。创建 AppIcon 统一图标组件，支持 160+ 现代化 SVG 图标。新增 heading、tv、gamepad-2 等图标支持。提升图标清晰度和视觉一致性，优化深色模式显示效果。",
+    "description": "从 PrimeIcons 完整迁移到 Lucide Vue Next，替换全站 160+ 图标（时间线、管理后台、代码复制等）；创建 AppIcon 统一图标组件并新增 heading、tv、gamepad-2 等图标，优化深色模式显示。",
     "type": "optimization",
     "icon": "sparkles"
   },
@@ -770,7 +779,7 @@
     "id": "23",
     "date": "2025-10-31",
     "title": "v2.3.0 - 「日照金山」主题色上线",
-    "description": "全站主题色升级，代替原本莫奈花园的取色改为莫奈取色风格的「日照金山」配色方案。从冷色调转向暖色调。主色调改为温暖的金山橙（#f59e42），辅以晨曦粉、霞光紫和晨雾蓝。更新设计令牌系统，统一所有配色变量。升级欢迎界面、主页、按钮和交互元素的配色。打造温暖而富有层次感的视觉体验。",
+    "description": "全站主题色从冷色调转向温暖的「日照金山」方案：主色金山橙（#f59e42），辅以晨曦粉、霞光紫与晨雾蓝；更新设计令牌统一配色，升级欢迎界面、主页与交互元素。",
     "type": "milestone",
     "icon": "palette"
   },
@@ -778,7 +787,7 @@
     "id": "22",
     "date": "2025-10-31",
     "title": "v2.2.0 - 图片上传系统完整实现",
-    "description": "服务端集成 Multer 中间件，创建 /api/upload 接口，支持 10MB 以内图片上传。图片按年月自动分类存储，优化目录结构。富文本编辑器集成自定义图片上传处理器，支持拖拽和点击上传。实现内容创作工作流完整闭环，提升编辑效率。",
+    "description": "服务端集成 Multer 并创建 /api/upload 接口，支持 10MB 以内图片上传、按年月自动分类存储；富文本编辑器集成自定义上传处理器，支持拖拽与点击上传。",
     "type": "feature",
     "icon": "image"
   },
@@ -786,15 +795,15 @@
     "id": "21",
     "date": "2025-10-31",
     "title": "v2.1.0 - 后台控制面板全面升级",
-    "description": "重构管理后台界面布局，采用更宽松的间距设计和现代化卡片排列。统一操作按钮样式，所有按钮采用渐变配色和悬停效果。完善响应式布局，优化移动端显示效果。提升整体管理体验和视觉一致性。",
+    "description": "重构管理后台布局与间距，统一操作按钮的渐变配色与悬停效果，完善响应式与移动端显示，提升整体管理体验。",
     "type": "optimization",
     "icon": "monitor"
   },
   {
     "id": "20",
     "date": "2025-10-29",
-    "title": "v2.0 - 移动端适配",
-    "description": "为移动端适配，优化性能与稳定性，解决动画鬼畜的问题。",
+    "title": "v2.0.0 - 移动端适配",
+    "description": "完成移动端适配，优化性能与稳定性，解决动画卡顿问题。",
     "type": "milestone",
     "icon": "flag"
   },
@@ -802,7 +811,7 @@
     "id": "19",
     "date": "2025-10-29",
     "title": "v1.3.1 - 博客上传系统升级",
-    "description": "对文件存储路径及方式进行全面重构，优化了对图片上传的支持",
+    "description": "重构文件存储路径与方式，完善图片上传支持。",
     "type": "feature",
     "icon": "upload"
   },
@@ -810,7 +819,7 @@
     "id": "18",
     "date": "2025-10-29",
     "title": "v1.2.0 - 访客统计系统上线",
-    "description": "新增访客统计功能，记录网站访问数据。集成分析图表，展示访问量、独立访客等关键指标。优化数据存储与处理，提升统计准确性。",
+    "description": "新增访客统计功能并集成分析图表，展示访问量与独立访客等关键指标，优化数据存储与统计准确性。",
     "type": "feature",
     "icon": "bar-chart"
   },
@@ -818,7 +827,7 @@
     "id": "17",
     "date": "2025-10-29",
     "title": "v1.1.1 - 问题修复",
-    "description": "修复了鼠标移动到卡片上方可能导致Icon乱跑错位的问题",
+    "description": "修复鼠标悬停卡片时图标乱跑错位的问题。",
     "type": "fix",
     "icon": "wrench"
   },
@@ -826,7 +835,7 @@
     "id": "16",
     "date": "2025-10-29",
     "title": "v1.1.0 - 网页结构总体优化",
-    "description": "对网站卡片内的Icon进行优化建立统一标准，提升整体视觉一致性。优化文字的排布解决文字距离边界过近造成的视觉不适感。优化初始访问欢迎界面的显示效果。优化首页过渡效果。",
+    "description": "统一网站卡片图标标准，优化文字排布与边界间距，改进欢迎界面显示与首页过渡效果。",
     "type": "optimization",
     "icon": "globe"
   },
@@ -840,9 +849,9 @@
   },
   {
     "id": "14",
-    "date": "2025-10-29 1:30",
-    "title": "v1.0 - 性能与稳定性提升,网站正式上线",
-    "description": "网站正式挂载到云服务器",
+    "date": "2025-10-29",
+    "title": "v1.0.0 - 性能与稳定性提升，网站正式上线",
+    "description": "网站正式挂载到云服务器并上线运行。",
     "type": "launch",
     "icon": "rocket"
   },
@@ -850,7 +859,7 @@
     "id": "13",
     "date": "2025-10-28",
     "title": "v0.9.0 - 智能导航系统",
-    "description": "快捷导航支持标签搜索跳转，点击导航卡片自动跳转到博客列表并搜索对应标签。空状态优化，未找到内容时显示随机推荐。",
+    "description": "快捷导航支持标签搜索跳转，点击卡片自动进入博客列表并搜索对应标签；空状态优化，未找到内容时显示随机推荐。",
     "type": "feature",
     "icon": "compass"
   },
@@ -858,7 +867,7 @@
     "id": "12",
     "date": "2025-10-28",
     "title": "v0.8.3 - 富文本编辑器集成",
-    "description": "管理界面新建文章功能集成 Quill 富文本编辑器，支持图片、链接、格式化等高级编辑功能。移除博客详情页阅读工具栏，优化阅读体验。",
+    "description": "管理后台新建文章集成 Quill 富文本编辑器，支持图片、链接与格式化等高级编辑功能；移除博客详情页阅读工具栏，优化阅读体验。",
     "type": "feature",
     "icon": "edit"
   },
@@ -866,7 +875,7 @@
     "id": "11",
     "date": "2025-10-28",
     "title": "v0.8.1 - UI/UX 全面优化",
-    "description": "统一增大全站卡片内边距（提升 50-100%），优化文字与边框间距。统一圆角设计，提升视觉呼吸感。修复图标显示问题，完善深色模式适配。",
+    "description": "全站卡片内边距统一增大 50-100%，优化文字与边框间距；统一圆角设计，修复图标显示问题并完善深色模式适配。",
     "type": "update",
     "icon": "sparkles"
   },
@@ -874,7 +883,7 @@
     "id": "10",
     "date": "2025-10-28",
     "title": "v0.7.0 - 博客管理增强",
-    "description": "新增文章发布/下架、删除功能，显示修改时间记录。优化操作按钮组布局，增强文章状态管理能力。",
+    "description": "新增文章发布/下架与删除功能，记录修改时间；优化操作按钮布局与文章状态管理。",
     "type": "feature",
     "icon": "settings"
   },
@@ -882,7 +891,7 @@
     "id": "9",
     "date": "2025-10-28",
     "title": "v0.6.3 - 友情链接系统",
-    "description": "完善友链管理系统，支持动态布局和自适应卡片大小。提供管理界面 CRUD 操作，支持名称、链接、头像和描述字段编辑，优化展示效果。",
+    "description": "完善友链管理系统：支持动态布局与自适应卡片，管理界面提供名称、链接、头像与描述字段的增删改查。",
     "type": "update",
     "icon": "link"
   },
@@ -890,7 +899,7 @@
     "id": "8",
     "date": "2025-10-28",
     "title": "v0.6.0 - 联系页面",
-    "description": "新增联系我页面，提供多种联系方式展示和消息表单。集成 EmailJS 支持在线留言发送，采用卡片式布局，支持深色模式。",
+    "description": "新增联系页面，展示多种联系方式并提供留言表单，集成 EmailJS 实现在线留言发送；卡片式布局支持深色模式。",
     "type": "feature",
     "icon": "mail"
   },
@@ -898,7 +907,7 @@
     "id": "7",
     "date": "2025-10-28",
     "title": "v0.5.1 - 界面优化",
-    "description": "重构首页布局，移除侧边栏友链，统一底部展示。添加编年史入口卡片，优化导航体验。完善响应式设计，提升移动端显示效果。",
+    "description": "重构首页布局，移除侧边栏友链并统一底部展示；新增编年史入口卡片，完善响应式与移动端体验。",
     "type": "update",
     "icon": "palette"
   },
@@ -906,7 +915,7 @@
     "id": "6",
     "date": "2025-10-28",
     "title": "v0.4.0 - 社交链接扩展",
-    "description": "扩展社交平台支持，新增 B站、微博、QQ、Email 等多个平台链接。优化管理界面，提供 8 个常用平台预设和智能添加对话框，支持快速配置。",
+    "description": "扩展社交平台支持，新增 B站、微博、QQ、Email 等链接；管理界面提供 8 个常用平台预设与智能添加对话框。",
     "type": "feature",
     "icon": "share"
   },
@@ -914,7 +923,7 @@
     "id": "5",
     "date": "2025-10-28",
     "title": "v0.3.5 - 个性签名轮播",
-    "description": "实现多条签名自动切换功能，支持在管理界面录入多条签名。采用定时器（5秒间隔）配合 GSAP 淡入淡出动画，增加页面动态效果和个性化展示。",
+    "description": "支持管理界面录入多条签名，页面以 5 秒间隔配合 GSAP 淡入淡出自动轮播。",
     "type": "feature",
     "icon": "refresh-cw"
   },
@@ -922,7 +931,7 @@
     "id": "4",
     "date": "2025-10-28",
     "title": "v0.3.0 - 背景切换优化",
-    "description": "实现双层背景交叉淡入淡出系统，解决多图片切换闪烁问题。采用 GSAP Timeline 控制过渡动画，1.5秒平滑切换，支持自动轮播（10秒间隔）。",
+    "description": "实现双层背景交叉淡入淡出，解决多图切换闪烁；GSAP Timeline 控制 1.5 秒平滑过渡，支持 10 秒自动轮播。",
     "type": "update",
     "icon": "images"
   },
@@ -930,7 +939,7 @@
     "id": "3",
     "date": "2025-10-28",
     "title": "v0.2.0 - 网站编年史",
-    "description": "创建时间线页面，记录网站发展历程。采用 GSAP ScrollTrigger 实现滚动动画，支持里程碑、功能、更新和发布四种事件类型，响应式布局适配移动端。",
+    "description": "创建编年史页面记录网站发展历程：GSAP ScrollTrigger 滚动动画，支持里程碑、功能、更新与发布四种事件类型，响应式适配移动端。",
     "type": "feature",
     "icon": "history"
   },
@@ -938,7 +947,7 @@
     "id": "2",
     "date": "2025-10-28",
     "title": "v0.1.0 - 富文本编辑器",
-    "description": "集成 Quill 富文本编辑器，升级文章编辑系统，支持图片插入、格式设置、字体样式、颜色选择、链接和视频嵌入等高级功能，提升内容创作体验。",
+    "description": "集成 Quill 富文本编辑器升级文章编辑系统，支持图片插入、格式设置、字体样式、颜色、链接与视频嵌入。",
     "type": "feature",
     "icon": "file-text"
   },
@@ -946,7 +955,7 @@
     "id": "1",
     "date": "2025-10-28",
     "title": "v0.0.1 - 网站Demo试运行",
-    "description": "完成网站初版开发，集成 Vue 3 + TypeScript + PrimeVue + GSAP，实现交互式设计体验。采用文件存储架构，支持 Markdown 内容创作。",
+    "description": "完成初版开发：Vue 3 + TypeScript + PrimeVue + GSAP 交互式设计，文件存储架构 + Markdown 内容创作。",
     "type": "launch",
     "icon": "rocket"
   }
