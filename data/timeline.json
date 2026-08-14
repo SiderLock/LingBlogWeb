@@ -1,5 +1,29 @@
 [
   {
+    "id": "125",
+    "date": "2026-08-14",
+    "title": "公共卡片与页面切换动效统一",
+    "description": "对应提交 f0255a1。统一首页、博客列表、博客详情、Timeline、GitHub 热力图与个人资料卡片的表面、边框、阴影和悬浮反馈；新增按前进/返回方向区分的 View Transitions，并补齐 reduced-motion、重复导航、失败回退和清理逻辑；同时优化单篇博客卡片布局、时间线容器样式与卡片层级，减少页面切换和嵌套玻璃效果的割裂感。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
+    "id": "126",
+    "date": "2026-08-14",
+    "title": "混色玻璃卡片微光质感升级",
+    "description": "对应提交 d637f32。新增主题感知的 surface-sheen 设计 Tokens 与低对比长间隔微光动画，为个人资料、首页博客与友链面板、Timeline 标题、顶栏和移动端操作区增加统一的混色玻璃高光；滚动密集场景降低微光频率，移动端保留稳定表面并避免额外动画负担。",
+    "type": "feature",
+    "icon": "sparkles"
+  },
+  {
+    "id": "127",
+    "date": "2026-08-14",
+    "title": "移动端首页布局微调：安全区与单屏轨道优化",
+    "description": "对应提交 01d0ba3。压缩移动端 Hero 高度并调整小屏断点，收紧 GitHub 热力图、友链高亮和 MiniChangelog 的信息密度；为非首屏轨道加入顶部与底部安全区，重新排布 Chronicle 轨道，使 Bento Matrix 在单屏高度内完整展示并避免最后一张卡被右下快捷舱遮挡。",
+    "type": "optimization",
+    "icon": "zap"
+  },
+  {
     "id": "124",
     "date": "2026-08-13",
     "title": "博客详情页主题切换性能优化：长页跳过全页转场 + Mermaid 懒重绘",
