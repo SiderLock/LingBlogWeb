@@ -285,6 +285,73 @@ onMounted(() => {
   border-radius: 1px;
 }
 
+@media (max-width: 768px) {
+  .mini-changelog {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .mini-changelog__header {
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+  }
+
+  .mini-changelog__dots {
+    gap: 5px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+  }
+
+  .mini-changelog__path {
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .live-text {
+    font-size: 10px;
+  }
+
+  .mini-changelog__entries {
+    gap: 7px;
+    padding: 4px 0;
+  }
+
+  .log-entry {
+    gap: 7px;
+    padding: 3px 4px;
+  }
+
+  .log-entry__icon,
+  .log-entry__date {
+    font-size: 12px;
+  }
+
+  .log-entry__text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .mini-changelog__footer {
+    padding-top: 8px;
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 768px) and (max-height: 720px) {
+  .log-entry:nth-child(n + 3) {
+    display: none;
+  }
+}
+
 @keyframes cursor-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }

@@ -1166,6 +1166,7 @@ watch(heroTitle, () => {
   .scroll-container { width: 100%; }
 
   .flying-hero-title {
+    top: calc(50% - 1.65rem);
     left: 50%;
     width: calc(100vw - 48px);
   }
@@ -1183,6 +1184,14 @@ watch(heroTitle, () => {
     padding: 60px 16px 40px;
   }
 
+  /* 为移动顶栏和右下快捷舱预留稳定的安全区。 */
+  .snap-section:not(:first-child) {
+    padding:
+      calc(86px + env(safe-area-inset-top, 0px))
+      16px
+      calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
   /* 轨道 0 Hero：居中 */
   .snap-section:first-child {
     align-items: center;
@@ -1192,7 +1201,10 @@ watch(heroTitle, () => {
   /* 轨道 1 Profile：置顶 */
   .snap-section--profile {
     align-items: flex-start;
-    padding: 60px 16px 40px;
+    padding:
+      calc(86px + env(safe-area-inset-top, 0px))
+      16px
+      calc(72px + env(safe-area-inset-bottom, 0px));
     overflow: visible;
   }
 
@@ -1202,9 +1214,9 @@ watch(heroTitle, () => {
     align-items: center;
   }
 
-  /* 轨道 4 Chronicle：居中 */
+  /* 轨道 4 Chronicle：从顶栏安全区开始排布，完整露出三张卡。 */
   .history-section {
-    align-items: center;
+    align-items: flex-start;
   }
 
   /* 玻璃卡片容器：全宽 + 紧凑内边距 + 液态降级 */
@@ -1229,12 +1241,16 @@ watch(heroTitle, () => {
     box-shadow: var(--home-liquid-shadow);
   }
 
-  /* 编年史 Bento Matrix：单列堆叠，紧凑间距 */
+  /* 编年史 Bento Matrix：固定在单屏安全区内，避免最后一张卡被快捷舱遮住。 */
   .bento-matrix {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: minmax(0, 1.65fr) minmax(0, 1fr) 82px;
     width: 100%;
     max-width: none;
+    height: min(
+      620px,
+      calc(100dvh - 158px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+    );
     gap: 12px;
   }
 
@@ -1243,20 +1259,40 @@ watch(heroTitle, () => {
   .bento-portal {
     grid-row: auto;
     grid-column: auto;
-    min-height: 160px;
+    min-height: 0;
   }
 
   .bento-terminal {
-    min-height: 220px;
+    min-height: 0;
+  }
+
+  .bento-radar {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .bento-portal {
+    align-items: center;
+    padding: 14px 16px;
+  }
+
+  .portal-content h3 {
+    margin-bottom: 3px;
+    font-size: 1rem;
+  }
+
+  .portal-content p {
+    font-size: 0.78rem;
+  }
+
+  .portal-arrow {
+    font-size: 1.75rem;
   }
 
   .track-watermark {
     font-size: 18vw;
   }
 
-  .portal-content h3 {
-    font-size: 1.1rem;
-  }
 }
 
 .global-topbar {

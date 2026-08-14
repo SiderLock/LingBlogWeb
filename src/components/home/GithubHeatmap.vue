@@ -199,6 +199,37 @@ function handleMouseMove(e: MouseEvent) {
   cursor: pointer;
 }
 
+@media (max-width: 768px) {
+  .heatmap-header {
+    gap: 10px;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+  }
+
+  .header-title {
+    gap: 7px;
+    font-size: 0.78rem;
+  }
+
+  .header-status {
+    gap: 5px;
+    font-size: 0.66rem;
+  }
+
+  .heatmap-body {
+    min-height: 64px;
+  }
+
+  .heatmap-footer {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  .footer-text {
+    font-size: 0.68rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .heatmap-glass-card,
   .heatmap-svg,

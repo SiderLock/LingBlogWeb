@@ -110,4 +110,27 @@ onMounted(() => {
   color: var(--color-text-secondary);
   font-size: 0.95rem;
 }
+
+@media (max-width: 768px) {
+  .highlights {
+    gap: 0;
+    margin: 12px 0;
+  }
+
+  .friend-section {
+    padding: 10px 8px;
+  }
+
+  .friend-section__terminal {
+    margin-bottom: 14px;
+  }
+
+  .friend-matrix {
+    gap: 10px;
+  }
+
+  .friend-matrix :deep(.capsule) {
+    width: 100%;
+  }
+}
 </style>

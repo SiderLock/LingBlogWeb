@@ -1029,7 +1029,7 @@ watch(() => props.introActive, async (active) => {
   /* 移动端 Hero：用一块轻量玻璃面承载信息，和标题形成稳定的视觉分组。 */
   .hero {
     width: min(100%, 390px) !important;
-    min-height: clamp(430px, 54dvh, 520px) !important;
+    min-height: clamp(400px, 50dvh, 460px) !important;
     max-height: calc(100dvh - 128px) !important;
     margin: 0 auto !important;
     padding: 1.75rem 1.25rem !important;
@@ -1200,7 +1200,7 @@ watch(() => props.introActive, async (active) => {
 
 @media (max-width: 380px) {
   .hero {
-    min-height: clamp(420px, 56dvh, 460px) !important;
+    min-height: clamp(388px, 50dvh, 430px) !important;
     padding-inline: 1rem !important;
   }
 
