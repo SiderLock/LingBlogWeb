@@ -31,7 +31,7 @@ function handleTagSpotlight(e: MouseEvent) {
 </script>
 
 <template>
-  <div class="profile-panel" v-if="props.profile">
+  <div class="profile-panel surface-sheen" v-if="props.profile">
 
     <!-- 头像 -->
     <div

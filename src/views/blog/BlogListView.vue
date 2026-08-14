@@ -167,7 +167,7 @@ watch(filteredPosts, () => {
     <h1 class="sr-only">博客</h1>
 
     <div class="blog-list-container">
-      <div class="cmd-finder">
+      <div class="cmd-finder surface-sheen">
         <span class="cmd-finder__prompt">&gt;</span>
         <input
           v-model="searchText"

@@ -133,6 +133,11 @@
     0 6px 18px rgba(245, 158, 66, 0.08);
   --surface-card-blur: 18px;
   --surface-card-radius: 22px;
+  /* 材质内部微光：低对比、长间隔，仅用于少量混色玻璃容器。 */
+  --surface-sheen-color: rgba(255, 255, 255, 0.24);
+  --surface-sheen-warm: rgba(245, 158, 66, 0.09);
+  --surface-sheen-opacity: 0.42;
+  --surface-sheen-duration: 16s;
 
   /* 文字 */
   --text-main: #1d1d1f;
@@ -841,6 +846,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 24px 58px rgba(0, 0, 0, 0.42),
     0 6px 20px rgba(245, 158, 66, 0.1);
+  --surface-sheen-color: rgba(255, 255, 255, 0.11);
+  --surface-sheen-warm: rgba(255, 179, 105, 0.07);
+  --surface-sheen-opacity: 0.36;
 
   --text-main: #ffffff;
   --text-muted: rgba(255, 255, 255, 0.5);
@@ -944,6 +952,59 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
 
 [data-theme="dark"] .p-inputtext::placeholder, .dark-theme .p-inputtext::placeholder {
   color: var(--color-text-tertiary);
+}
+
+/* 少量大型玻璃容器使用的环境微光；transform 动画避免持续重绘模糊层。 */
+.surface-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.surface-sheen::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: -48%;
+  bottom: -48%;
+  left: -42%;
+  width: 30%;
+  pointer-events: none;
+  background: linear-gradient(
+    102deg,
+    transparent 8%,
+    var(--surface-sheen-warm) 36%,
+    var(--surface-sheen-color) 51%,
+    transparent 78%
+  );
+  filter: blur(9px);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transform: translate3d(-140%, 0, 0) rotate(9deg);
+  animation: surface-sheen-drift var(--surface-sheen-duration) var(--ease-standard) infinite;
+}
+
+.surface-sheen > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes surface-sheen-drift {
+  0%,
+  58% {
+    opacity: 0;
+    transform: translate3d(-140%, 0, 0) rotate(9deg);
+  }
+
+  66% {
+    opacity: var(--surface-sheen-opacity);
+  }
+
+  82%,
+  100% {
+    opacity: 0;
+    transform: translate3d(610%, 0, 0) rotate(9deg);
+  }
 }
 
 /* Spotlight Hover 效果 */

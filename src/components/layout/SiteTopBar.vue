@@ -186,7 +186,7 @@ onUnmounted(() => {
     </Transition>
 
     <!-- 移动端浮动操作按钮组 -->
-    <div class="mobile-actions">
+    <div class="mobile-actions surface-sheen">
       <button v-if="props.showBack" type="button" class="mobile-actions__btn" aria-label="返回" @click="emit('back')">
         <ArrowLeft :size="22" />
       </button>
@@ -239,6 +239,13 @@ onUnmounted(() => {
   z-index: var(--z-fixed);
   --topbar-surface: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent);
   --topbar-surface-scrolled: color-mix(in srgb, var(--bg-glass-strong) 92%, transparent);
+  --topbar-sheen: linear-gradient(
+    108deg,
+    transparent 39%,
+    var(--surface-sheen-warm) 47%,
+    var(--surface-sheen-color) 51%,
+    transparent 61%
+  );
   --topbar-blur: 20px;
   --topbar-saturation: 145%;
 }
@@ -286,11 +293,16 @@ onUnmounted(() => {
   border: 1px solid transparent;
   background-image:
     linear-gradient(var(--topbar-surface), var(--topbar-surface)),
+    var(--topbar-sheen),
     var(--liquid-border);
+  background-size: 100% 100%, 260% 100%, 100% 100%;
+  background-position: 0 0, 140% 0, 0 0;
+  background-repeat: no-repeat;
   background-origin: border-box;
-  background-clip: padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
   border-radius: 100px;
   box-shadow: var(--liquid-shadow), inset 0 0 0 1px rgba(255, 180, 50, 0.05);
+  animation: topbar-sheen-flow 17s var(--ease-standard) infinite;
 
   transition:
     padding 0.5s var(--ease-jelly),
@@ -300,13 +312,28 @@ onUnmounted(() => {
     background-color 0.35s ease;
 }
 
-/* 滚动密集页面使用稳定表面，避免背景每帧穿过液态折射滤镜。 */
+/* 滚动密集页面降低模糊与微光频率，保留稳定表面。 */
+.site-topbar--reduced-effects {
+  --topbar-sheen: linear-gradient(
+    108deg,
+    transparent 39%,
+    color-mix(in srgb, var(--surface-sheen-warm) 68%, transparent) 47%,
+    color-mix(in srgb, var(--surface-sheen-color) 68%, transparent) 51%,
+    transparent 61%
+  );
+}
+
 .site-topbar--reduced-effects .glass-pill-nav {
   -webkit-backdrop-filter: blur(14px) saturate(125%);
   backdrop-filter: blur(14px) saturate(125%);
   background-image:
     linear-gradient(var(--topbar-surface), var(--topbar-surface)),
+    var(--topbar-sheen),
     var(--liquid-border);
+  background-size: 100% 100%, 260% 100%, 100% 100%;
+  background-position: 0 0, 140% 0, 0 0;
+  background-clip: padding-box, padding-box, border-box;
+  animation-duration: 21s;
   transition:
     padding 0.3s var(--ease-jelly),
     max-width 0.38s var(--ease-out-expo),
@@ -334,13 +361,26 @@ onUnmounted(() => {
   border: 1px solid transparent;
   background-image:
     linear-gradient(var(--topbar-surface-scrolled), var(--topbar-surface-scrolled)),
+    var(--topbar-sheen),
     var(--liquid-border);
   background-origin: border-box;
-  background-clip: padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 10px 34px rgba(0, 0, 0, 0.14),
     0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes topbar-sheen-flow {
+  0%,
+  60% {
+    background-position: 0 0, 140% 0, 0 0;
+  }
+
+  82%,
+  100% {
+    background-position: 0 0, -140% 0, 0 0;
+  }
 }
 
 .nav-leading,
@@ -693,6 +733,8 @@ onUnmounted(() => {
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-full, 9999px);
     box-shadow: var(--shadow-glass);
+    --surface-sheen-duration: 18s;
+    --surface-sheen-opacity: 0.3;
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
@@ -812,6 +854,7 @@ onUnmounted(() => {
     background: var(--bg-glass-strong);
     border: 1px solid var(--border-glass);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    animation: none;
   }
 }
 </style>

@@ -620,7 +620,7 @@ watch(heroTitle, () => {
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
-        <div ref="blogWrapperEl" class="modern-wrapper">
+        <div ref="blogWrapperEl" class="modern-wrapper surface-sheen">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
           <Suspense v-else>
             <BlogPreviewPanel
@@ -638,7 +638,7 @@ watch(heroTitle, () => {
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
-        <div ref="friendsWrapperEl" class="modern-wrapper">
+        <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
           <Suspense v-else>
             <HomeHighlights :profile="store.profile" />

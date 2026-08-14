@@ -204,7 +204,7 @@ const stats = computed(() => {
     <SiteTopBar :show-back="true" @back="handleBack" />
     <div class="timeline-view__container">
       
-      <header class="timeline-header">
+      <header class="timeline-header surface-sheen">
         <div class="timeline-kicker">
           <AppIcon name="git-branch" :size="15" />
           <span>repository / changelog</span>
