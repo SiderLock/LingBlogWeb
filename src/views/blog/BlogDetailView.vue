@@ -701,7 +701,7 @@ watch(
           <!-- Article -->
           <Transition name="fade-slide" appear>
             <section
-              class="blog-detail__article card"
+              class="blog-detail__article"
               style="backdrop-filter: none; -webkit-backdrop-filter: none;"
             >
               <header class="blog-detail__header">
@@ -781,7 +781,7 @@ watch(
         </template>
 
         <!-- Error -->
-        <section v-else-if="error" class="blog-detail__error card">
+        <section v-else-if="error" class="blog-detail__error">
           <p>{{ error }}</p>
           <button type="button" class="blog-detail__back-button" @click="goBack">
             <List :size="16" />
@@ -834,9 +834,10 @@ watch(
   display: grid;
   gap: var(--spacing-xs);
   padding: var(--spacing-lg) var(--spacing-md);
-  background: var(--surface-primary);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
+  background: var(--surface-card-bg);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  box-shadow: var(--surface-card-shadow);
   max-height: calc(100vh - 140px);
   overflow-y: auto;
   position: relative;
@@ -978,6 +979,10 @@ watch(
   gap: var(--spacing-2xl);
   position: relative;
   overflow: hidden;
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  background: var(--surface-card-bg-strong);
+  box-shadow: var(--surface-card-shadow);
   /* 浏览器跳过视口外 DOM 节点的样式计算和布局，
      长文章滚动时减少 paint/layout 开销；
      auto 关键字在首次渲染后记住实际高度，避免滚动条跳动 */
@@ -1388,9 +1393,10 @@ watch(
   display: grid;
   gap: var(--spacing-xs);
   padding: var(--spacing-lg) var(--spacing-xl);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  background: var(--bg-glass);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  background: var(--surface-card-bg);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
@@ -1419,9 +1425,9 @@ watch(
 }
 
 .post-nav__item:hover {
-  border-color: rgba(var(--color-primary-rgb), 0.35);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-2px);
+  border-color: var(--surface-card-border-hover);
+  box-shadow: var(--surface-card-shadow-hover);
+  transform: translateY(-3px);
 }
 
 /* Related posts */
@@ -1442,9 +1448,10 @@ watch(
   align-items: flex-start;
   gap: var(--spacing-sm);
   padding: var(--spacing-lg);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  background: var(--bg-glass);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  background: var(--surface-card-bg);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
@@ -1482,9 +1489,9 @@ watch(
 }
 
 .related-posts__card:hover {
-  border-color: rgba(var(--color-primary-rgb), 0.35);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-2px);
+  border-color: var(--surface-card-border-hover);
+  box-shadow: var(--surface-card-shadow-hover);
+  transform: translateY(-3px);
 }
 
 .related-posts__card:hover .related-posts__arrow {
@@ -1499,6 +1506,10 @@ watch(
   gap: var(--spacing-lg);
   text-align: center;
   color: var(--color-text-secondary);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  background: var(--surface-card-bg-strong);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .blog-detail__back-button {

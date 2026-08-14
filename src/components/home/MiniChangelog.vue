@@ -34,7 +34,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mini-changelog" view-transition-name="timeline-space-expansion">
+  <div class="mini-changelog">
     <!-- 高光呼吸线 -->
     <div class="mini-changelog__accent-line"></div>
 
@@ -79,11 +79,11 @@ onMounted(() => {
 
 <style scoped>
 .mini-changelog {
-  background: var(--bg-glass);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--border-glass);
-  box-shadow: var(--shadow-glass);
+  background: var(--surface-card-bg);
+  backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  -webkit-backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  border: 1px solid var(--surface-card-border);
+  box-shadow: var(--surface-card-shadow);
   border-radius: 16px;
   padding: 28px;
   width: 100%;
@@ -207,7 +207,10 @@ onMounted(() => {
   opacity: 0;
   transform: translateX(-12px);
   animation: log-slide-in 0.5s var(--ease-jelly) forwards;
-  transition: all 0.3s var(--ease-jelly);
+  transition:
+    opacity 0.28s var(--ease-standard),
+    transform 0.32s var(--ease-out-expo),
+    background 0.28s var(--ease-standard);
   padding: 4px 8px;
   border-radius: 6px;
 }
@@ -219,9 +222,8 @@ onMounted(() => {
 
 /* 聚光灯效果：悬浮时其他条目变暗 */
 .mini-changelog__entries:hover .log-entry:not(:hover) {
-  opacity: 0.25 !important;
-  transform: scale(0.98);
-  filter: blur(1px);
+  opacity: 0.56 !important;
+  transform: translateX(-2px);
 }
 
 @keyframes log-slide-in {
@@ -291,7 +293,7 @@ onMounted(() => {
 /* View Transitions API 全局样式 */
 :global(::view-transition-old(timeline-space-expansion)),
 :global(::view-transition-new(timeline-space-expansion)) {
-  animation-duration: 0.8s;
-  animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation-duration: 0.56s;
+  animation-timing-function: var(--ease-out-expo);
 }
 </style>

@@ -1009,23 +1009,25 @@ watch(heroTitle, () => {
   border-radius: 24px;
   padding: 24px;
   transition:
-    transform 0.4s var(--ease-jelly),
-    border-color 0.3s ease,
-    box-shadow 0.4s ease;
+    transform 0.42s var(--ease-out-expo),
+    border-color 0.3s var(--ease-standard),
+    box-shadow 0.36s var(--ease-standard),
+    opacity 0.3s var(--ease-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bento-card:hover {
-    /* 玻璃远离表面，折射率改变 */
-    transform: translateY(-4px) scale(1.01);
+    transform: translateY(-5px) scale(1.008);
+    border-color: rgba(245, 158, 66, 0.32);
     box-shadow:
-      inset 0 2px 4px rgba(255, 255, 255, 0.3),
-      0 24px 56px rgba(0, 0, 0, 0.32);
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 24px 56px rgba(0, 0, 0, 0.24),
+      0 5px 18px rgba(245, 158, 66, 0.08);
   }
-  /* 同级卡片互斥降噪：hover 一张时暗化其余 */
+
+  /* 同级卡片只做轻微退后，避免突然变暗造成僵硬感。 */
   .bento-matrix:has(.bento-card:hover) .bento-card:not(:hover) {
-    opacity: 0.7;
-    filter: brightness(0.85);
+    opacity: 0.82;
   }
 }
 
@@ -1037,6 +1039,15 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
+.bento-terminal :deep(.mini-changelog) {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* 右上方：活跃度雷达 */
 .bento-radar {
   grid-row: 1 / 2;
@@ -1045,6 +1056,17 @@ watch(heroTitle, () => {
   align-items: center;
   gap: 16px;
   overflow: hidden;
+}
+
+.bento-radar :deep(.heatmap-glass-card) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  transform: none;
 }
 
 /* 右下方：时光机跃迁引擎 */
@@ -1076,8 +1098,10 @@ watch(heroTitle, () => {
 @media (hover: hover) and (pointer: fine) {
   .bento-portal:hover {
     border-color: rgba(245, 158, 66, 0.4);
-    transform: scale(1.02);
-    box-shadow: 0 15px 40px rgba(245, 158, 66, 0.15);
+    transform: translateY(-5px) scale(1.008);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.38),
+      0 22px 50px rgba(245, 158, 66, 0.16);
   }
 
   .bento-portal:hover::before {

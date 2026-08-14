@@ -290,7 +290,10 @@ watch(filteredPosts, () => {
 
 <style scoped>
 .blog-list-view {
-  background: var(--bg-base);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(245, 158, 66, 0.1), transparent 30rem),
+    radial-gradient(circle at 88% 36%, rgba(206, 147, 216, 0.07), transparent 34rem),
+    var(--bg-base);
   min-height: 100vh;
   padding: 120px 24px 80px;
 }
@@ -311,20 +314,20 @@ watch(filteredPosts, () => {
   width: 100%;
   margin: 0 auto;
   padding: 20px 28px;
-  background: var(--bg-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-glass);
-  border-radius: 20px;
-  box-shadow: var(--shadow-glass);
+  background: var(--surface-card-bg-strong);
+  backdrop-filter: blur(var(--surface-card-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--surface-card-blur)) saturate(140%);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  box-shadow: var(--surface-card-shadow);
   transition:
     border-color var(--transition-normal),
     box-shadow var(--transition-normal);
 }
 
 .cmd-finder:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-glow), var(--shadow-glass);
+  border-color: var(--surface-card-border-hover);
+  box-shadow: 0 0 0 4px var(--accent-glow), var(--surface-card-shadow-hover);
 }
 
 .cmd-finder__prompt {
@@ -383,9 +386,9 @@ watch(filteredPosts, () => {
 
 .holo-tag {
   padding: 6px 18px;
-  border: 1px solid var(--border-glass);
+  border: 1px solid var(--surface-card-border);
   border-radius: var(--radius-full);
-  background: var(--bg-glass);
+  background: var(--surface-card-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--text-muted);
@@ -419,58 +422,73 @@ watch(filteredPosts, () => {
 
 .blog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 368px));
+  justify-content: center;
   gap: 24px;
 }
 
 .blog-card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  background: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-glass);
+  min-width: 0;
+  background: var(--surface-card-bg);
+  backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  -webkit-backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  box-shadow: var(--surface-card-shadow);
   cursor: pointer;
   overflow: hidden;
   /* 视口外卡片跳过渲染/布局，auto 关键字在首次渲染后记住实际高度 */
   content-visibility: auto;
   contain-intrinsic-size: auto 420px;
   transition:
-    transform var(--transition-normal),
-    box-shadow var(--transition-normal),
-    border-color var(--transition-normal);
+    transform 0.42s var(--ease-out-expo),
+    box-shadow 0.36s var(--ease-standard),
+    border-color 0.3s var(--ease-standard);
 }
 
-.blog-card:hover,
+.blog-card::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 22px;
+  left: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--surface-card-highlight), transparent);
+  pointer-events: none;
+}
+
 .blog-card:focus-visible {
-  transform: translateY(-4px);
-  border-color: var(--border-glass-hover);
-  box-shadow: 0 16px 48px var(--accent-glow), var(--shadow-glass);
+  border-color: var(--surface-card-border-hover);
   outline: none;
-}
-
-.blog-card:focus-visible {
   box-shadow:
     0 0 0 3px var(--accent-glow),
-    0 16px 48px var(--accent-glow),
-    var(--shadow-glass);
+    var(--surface-card-shadow-hover);
 }
 
 .blog-card__cover {
-  height: 140px;
+  height: 176px;
   background-image: var(--gradient-sunrise);
   background-size: cover;
   background-position: center;
   position: relative;
   overflow: hidden;
+  transition: transform 0.7s var(--ease-out-expo);
+  transform-origin: center;
 }
 
 .blog-card__cover-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 40%, var(--bg-glass) 100%);
+  background: linear-gradient(180deg, transparent 34%, var(--surface-card-bg) 100%);
+}
+
+.blog-card:focus-visible .blog-card__cover {
+  transform: scale(1.035);
 }
 
 .blog-card__body {
@@ -541,10 +559,11 @@ watch(filteredPosts, () => {
 }
 
 .blog-card-skeleton {
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
   overflow: hidden;
-  background: var(--bg-glass);
+  background: var(--surface-card-bg);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .blog-card-skeleton__body {
@@ -561,6 +580,12 @@ watch(filteredPosts, () => {
   flex-direction: column;
   align-items: center;
   gap: var(--spacing-lg);
+  width: min(100%, 560px);
+  margin: 0 auto;
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
+  background: var(--surface-card-bg);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .blog-empty-state__icon {
@@ -619,6 +644,31 @@ watch(filteredPosts, () => {
 
   .blog-grid {
     grid-template-columns: 1fr;
+  }
+
+  .blog-card__cover {
+    height: 160px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .blog-card:hover {
+    transform: translateY(-6px) scale(1.006);
+    border-color: var(--surface-card-border-hover);
+    box-shadow: var(--surface-card-shadow-hover);
+  }
+
+  .blog-card:hover .blog-card__cover {
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-card,
+  .blog-card__cover,
+  .shuffle-enter-active,
+  .shuffle-leave-active {
+    transition: none;
   }
 }
 </style>

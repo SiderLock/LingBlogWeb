@@ -283,9 +283,9 @@ const stats = computed(() => {
 
 <style scoped>
 .timeline-view {
-  --timeline-surface: rgba(255, 255, 255, 0.7);
-  --timeline-surface-strong: rgba(255, 255, 255, 0.86);
-  --timeline-border: rgba(83, 63, 48, 0.1);
+  --timeline-surface: var(--surface-card-bg);
+  --timeline-surface-strong: var(--surface-card-bg-strong);
+  --timeline-border: var(--surface-card-border);
   --timeline-line: rgba(83, 63, 48, 0.13);
   --timeline-secondary: rgba(29, 29, 31, 0.68);
   --timeline-tertiary: rgba(29, 29, 31, 0.48);
@@ -302,9 +302,9 @@ const stats = computed(() => {
 }
 
 :global([data-theme="dark"] .timeline-view) {
-  --timeline-surface: rgba(27, 22, 31, 0.72);
-  --timeline-surface-strong: rgba(39, 31, 43, 0.84);
-  --timeline-border: rgba(255, 238, 223, 0.11);
+  --timeline-surface: var(--surface-card-bg);
+  --timeline-surface-strong: var(--surface-card-bg-strong);
+  --timeline-border: var(--surface-card-border);
   --timeline-line: rgba(255, 238, 223, 0.12);
   --timeline-secondary: rgba(255, 255, 255, 0.7);
   --timeline-tertiary: rgba(255, 255, 255, 0.48);
@@ -341,8 +341,7 @@ const stats = computed(() => {
   -webkit-backdrop-filter: blur(22px) saturate(145%);
   backdrop-filter: blur(22px) saturate(145%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 20px 56px rgba(55, 38, 26, 0.09);
+    var(--surface-card-shadow);
 }
 
 .timeline-kicker {
@@ -417,9 +416,7 @@ const stats = computed(() => {
   border-color: var(--timeline-border);
   border-radius: 24px;
   background: var(--timeline-surface);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 18px 42px rgba(44, 31, 25, 0.08);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .heatmap-section :deep(.heatmap-header),
@@ -546,11 +543,12 @@ const stats = computed(() => {
   background:
     linear-gradient(135deg, var(--commit-bg), transparent 34%),
     var(--timeline-surface);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  backdrop-filter: blur(18px) saturate(135%);
+  /* 124 条记录不再各自创建模糊层，保留玻璃色泽但显著减轻滚动合成压力。 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 30px rgba(40, 28, 22, 0.06);
+    0 10px 28px rgba(40, 28, 22, 0.07);
   transition:
     border-color 0.25s ease,
     box-shadow 0.3s ease,
@@ -569,13 +567,25 @@ const stats = computed(() => {
   opacity: 0.54;
 }
 
+.glass-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--surface-card-highlight), transparent);
+  pointer-events: none;
+}
+
 .commit-item:hover .glass-card,
 .commit-item:focus-within .glass-card {
   translate: 4px 0;
-  border-color: var(--commit-color);
+  border-color: color-mix(in srgb, var(--commit-color) 72%, var(--timeline-border));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 18px 42px rgba(38, 25, 19, 0.12);
+    0 18px 42px rgba(38, 25, 19, 0.12),
+    0 0 22px var(--commit-bg);
 }
 
 .commit-meta {

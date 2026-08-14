@@ -309,10 +309,16 @@ h3,
 }
 
 /* ============ View Transitions API 全局控制 ============ */
+/* Vue 离场节点可能短暂留在 DOM：快照采集后只保留目标侧的同名元素。 */
+html[data-route-updating][data-route-direction="forward"] .bento-portal,
+html[data-route-updating][data-route-direction="back"] .timeline-view {
+  view-transition-name: none;
+}
+
 ::view-transition-old(timeline-space-expansion),
 ::view-transition-new(timeline-space-expansion) {
-  animation-duration: 0.8s;
-  animation-timing-function: var(--ease-jelly);
+  animation-duration: 0.56s;
+  animation-timing-function: var(--ease-out-expo);
 }
 
 ::view-transition-group(timeline-space-expansion) {
@@ -322,7 +328,7 @@ h3,
 /* ============ 博客封面 View Transition ============ */
 /* 卡片封面 -> 详情页头图的跨路由形变动画 */
 ::view-transition-group(blog-cover) {
-  animation-duration: 0.4s;
+  animation-duration: 0.48s;
   animation-timing-function: var(--ease-out-expo);
 }
 
@@ -338,6 +344,9 @@ h3,
 
 /* 无障碍：减弱动效偏好时禁用 VT 动画 */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(timeline-space-expansion),
+  ::view-transition-old(timeline-space-expansion),
+  ::view-transition-new(timeline-space-expansion),
   ::view-transition-group(blog-cover),
   ::view-transition-old(blog-cover),
   ::view-transition-new(blog-cover) {

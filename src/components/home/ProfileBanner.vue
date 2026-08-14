@@ -213,17 +213,23 @@ function handleTagSpotlight(e: MouseEvent) {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  border-radius: 12px;
-  transition: all 0.3s var(--ease-jelly);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    transform 0.36s var(--ease-out-expo),
+    border-color 0.3s var(--ease-standard),
+    background 0.3s var(--ease-standard),
+    box-shadow 0.3s var(--ease-standard);
   cursor: default;
 }
 
 .tag-card:hover {
-  background: rgba(255, 180, 50, 0.06);
-  border-color: rgba(255, 180, 50, 0.15);
-  transform: translateY(-2px);
+  background: rgba(255, 180, 50, 0.08);
+  border-color: rgba(255, 180, 50, 0.28);
+  box-shadow: 0 10px 22px rgba(53, 38, 27, 0.1);
+  transform: translateY(-3px);
 }
 
 .tag-card__number {
@@ -274,7 +280,10 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__bio {
   padding: 16px 20px;
   border-left: 3px solid rgba(255, 180, 50, 0.35);
-  background: var(--bg-glass);
+  border-top: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border-right: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border-bottom: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  background: rgba(255, 255, 255, 0.055);
   border-radius: 0 8px 8px 0;
 }
 
@@ -308,9 +317,9 @@ function handleTagSpotlight(e: MouseEvent) {
 .tech-tag {
   display: inline-block;
   padding: 5px 14px;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
@@ -383,6 +392,13 @@ function handleTagSpotlight(e: MouseEvent) {
   .tech-tag {
     padding: 4px 12px;
     font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag-card,
+  .tech-tag {
+    transition: none;
   }
 }
 </style>

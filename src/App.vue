@@ -75,21 +75,60 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
   }
 }
 
-/* 原生 View Transition：普通路由连续衔接，避免 out-in 中间空白。 */
+/* 原生 View Transition：正文按页面层级决定前进/返回方向。 */
+html[data-route-transition]::view-transition-old(root),
+html[data-route-transition]::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
 html[data-route-transition]::view-transition-old(root) {
-  animation: route-snapshot-out 0.24s var(--ease-standard) both;
+  animation: route-snapshot-out 0.22s var(--ease-standard) both;
 }
 
 html[data-route-transition]::view-transition-new(root) {
-  animation: route-snapshot-in 0.46s var(--ease-out-expo) both;
+  animation: route-snapshot-in 0.42s var(--ease-out-expo) both;
+}
+
+html[data-route-direction="forward"]::view-transition-old(root) {
+  animation-name: route-snapshot-forward-out;
+}
+
+html[data-route-direction="forward"]::view-transition-new(root) {
+  animation-name: route-snapshot-forward-in;
+}
+
+html[data-route-direction="back"]::view-transition-old(root) {
+  animation-name: route-snapshot-back-out;
+}
+
+html[data-route-direction="back"]::view-transition-new(root) {
+  animation-name: route-snapshot-back-in;
 }
 
 @keyframes route-snapshot-out {
-  to { opacity: 0; transform: scale(1.008); }
+  to { opacity: 0; transform: translate3d(0, -4px, 0) scale(1.002); }
 }
 
 @keyframes route-snapshot-in {
-  from { opacity: 0; transform: translate3d(0, 9px, 0) scale(0.994); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.996); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes route-snapshot-forward-out {
+  to { opacity: 0; transform: translate3d(0, -8px, 0) scale(1.004); }
+}
+
+@keyframes route-snapshot-forward-in {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.992); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes route-snapshot-back-out {
+  to { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.994); }
+}
+
+@keyframes route-snapshot-back-in {
+  from { opacity: 0; transform: translate3d(0, -12px, 0) scale(1.004); }
   to { opacity: 1; transform: none; }
 }
 
@@ -137,9 +176,17 @@ html[data-theme-transition]::view-transition-new(site-topbar-theme) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .page-fade-enter-active,
+  .page-fade-leave-active,
+  .page-slide-enter-active,
+  .page-slide-leave-active,
+  .page-scale-enter-active,
+  .page-scale-leave-active,
+  html[data-route-transition]::view-transition-old(root),
+  html[data-route-transition]::view-transition-new(root),
   html[data-theme-transition]::view-transition-old(site-topbar-theme),
   html[data-theme-transition]::view-transition-new(site-topbar-theme) {
-    animation: none;
+    animation: none !important;
   }
 }
 
@@ -217,6 +264,14 @@ html[data-theme-transition]::view-transition-new(site-topbar-theme) {
   .page-slide-leave-active,
   .page-scale-leave-active {
     animation-duration: 0.25s;
+  }
+
+  html[data-route-transition]::view-transition-old(root) {
+    animation-duration: 0.18s;
+  }
+
+  html[data-route-transition]::view-transition-new(root) {
+    animation-duration: 0.34s;
   }
 }
 </style>

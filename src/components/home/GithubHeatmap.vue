@@ -76,19 +76,23 @@ function handleMouseMove(e: MouseEvent) {
   width: 100%;
   color: inherit;
   text-decoration: none;
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--border-glass);
-  border-radius: 20px;
+  background: var(--surface-card-bg);
+  -webkit-backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  border: 1px solid var(--surface-card-border);
+  border-radius: var(--surface-card-radius);
   padding: 24px;
-  box-shadow: var(--shadow-glass);
-  transition: transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  box-shadow: var(--surface-card-shadow);
+  transition:
+    transform 0.42s var(--ease-out-expo),
+    border-color 0.3s var(--ease-standard),
+    box-shadow 0.36s var(--ease-standard);
 }
 
 .heatmap-glass-card:hover {
   transform: translateY(-4px);
-  border-color: var(--border-glass-hover);
+  border-color: var(--surface-card-border-hover);
+  box-shadow: var(--surface-card-shadow-hover);
 }
 
 .heatmap-header {
@@ -193,5 +197,13 @@ function handleMouseMove(e: MouseEvent) {
 
 .heatmap-glass-card:hover {
   cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heatmap-glass-card,
+  .heatmap-svg,
+  .footer-icon {
+    transition: none;
+  }
 }
 </style>

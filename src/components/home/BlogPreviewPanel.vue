@@ -44,7 +44,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="blog-bento" v-if="featured">
+  <div
+    v-if="featured"
+    class="blog-bento"
+    :class="{ 'blog-bento--single': stack.length === 0 }"
+  >
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
@@ -112,6 +116,7 @@ onMounted(() => {
 
 <style scoped>
 .blog-bento {
+  position: relative;
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 16px;
@@ -120,22 +125,51 @@ onMounted(() => {
   min-height: 400px;
 }
 
+.blog-bento--single {
+  grid-template-columns: 1fr;
+}
+
+.blog-bento--single .blog-stack {
+  position: absolute;
+  z-index: 4;
+  top: 18px;
+  right: 18px;
+  width: min(220px, calc(100% - 36px));
+}
+
+.blog-bento--single .blog-view-all {
+  background: rgba(22, 17, 14, 0.48);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 10px 24px rgba(20, 14, 11, 0.16);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+
 /* ===== 左侧巨幕 ===== */
 .blog-featured {
   position: relative;
   border-radius: 20px;
+  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   overflow: hidden;
   cursor: pointer;
+  background: rgba(255, 255, 255, 0.06);
   background-size: cover;
   background-position: center;
   display: flex;
   align-items: flex-end;
-  transition: transform 0.4s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition:
+    transform 0.42s var(--ease-out-expo),
+    border-color 0.3s var(--ease-standard),
+    box-shadow 0.36s var(--ease-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .blog-featured:hover {
-    transform: scale(1.01);
+    transform: translateY(-3px) scale(1.006);
+    border-color: rgba(245, 158, 66, 0.38);
+    box-shadow: 0 16px 34px rgba(40, 28, 22, 0.16);
   }
 }
 
@@ -269,20 +303,28 @@ onMounted(() => {
 .blog-stack-item {
   flex: 1;
   border-radius: 16px;
+  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 6px;
-  transition: transform 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  transition:
+    transform 0.36s var(--ease-out-expo),
+    border-color 0.3s var(--ease-standard),
+    background 0.3s var(--ease-standard);
   overflow: hidden;
   position: relative;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .blog-stack-item:hover {
-    transform: translateX(-8px);
+    transform: translateY(-3px);
+    border-color: rgba(245, 158, 66, 0.32);
+    background: rgba(245, 158, 66, 0.07);
   }
 }
 
@@ -352,8 +394,8 @@ onMounted(() => {
   justify-content: space-between;
   padding: 14px 20px;
   border-radius: 16px;
-  border: 1px solid var(--border-glass);
-  background: var(--bg-glass);
+  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  background: rgba(255, 255, 255, 0.055);
   color: var(--text-muted);
   font-size: 0.85rem;
   font-weight: 600;
@@ -365,7 +407,7 @@ onMounted(() => {
   .blog-view-all:hover {
     border-color: rgba(245, 158, 66, 0.4);
     color: var(--text-main);
-    transform: translateX(-4px);
+    transform: translateY(-2px);
   }
 
   .blog-view-all:hover .blog-view-all__arrow {
@@ -395,6 +437,20 @@ onMounted(() => {
     grid-template-rows: auto auto;
     min-height: auto;
     gap: 10px;
+  }
+
+  .blog-bento--single .blog-stack {
+    position: static;
+    width: auto;
+  }
+
+  .blog-bento--single .blog-view-all {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: var(--home-liquid-border, var(--surface-card-border));
+    color: var(--text-muted);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .blog-featured {
