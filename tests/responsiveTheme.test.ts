@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (path: string) => readFileSync(`${root}/${path}`, 'utf8');
+
+const tokens = read('src/styles/design-tokens.css');
+const main = read('src/styles/main.css');
+const blogList = read('src/views/blog/BlogListView.vue');
+const blogDetail = read('src/views/blog/BlogDetailView.vue');
+const preview = read('src/components/home/BlogPreviewPanel.vue');
+const highlights = read('src/components/home/HomeHighlights.vue');
+const friendCapsule = read('src/components/home/FriendCapsule.vue');
+const scoreTimeline = read('src/components/chronicle/ScoreTimeline.vue');
+const timelineDetail = read('src/components/chronicle/TimelineEventDetail.vue');
+
+test('display typography is scoped to editorial content while body stays sans-serif', () => {
+  assert.match(tokens, /--font-family-display-serif:\s*Georgia,[^;]+serif;/);
+  assert.match(main, /h1,\s*\.page-title,\s*\.display-title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(blogList, /\.blog-card__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(blogDetail, /\.blog-hero__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(blogDetail, /\.blog-detail__body :deep\(blockquote\)[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(preview, /\.blog-bento__heading h2[\s\S]*var\(--font-family-display-serif\)/);
+  assert.match(highlights, /\.friend-section__heading h2[\s\S]*var\(--font-family-display-serif\)/);
+  assert.match(main, /body\s*\{[\s\S]*font-family:\s*var\(--font-family-body\)/);
+});
+
+test('public surfaces have paired warm light and dark tokens', () => {
+  for (const name of ['--public-page-bg', '--public-surface', '--public-border', '--public-link', '--public-link-hover', '--public-focus-ring']) {
+    assert.match(tokens, new RegExp(`${name}:`));
+    assert.match(tokens, new RegExp(`\\[data-theme="dark"\\], \\.dark-theme[\\s\\S]*${name}:`));
+  }
+  assert.match(tokens, /--public-page-bg:\s*var\(--scene-background-base/);
+  assert.match(tokens, /--public-page-bg:\s*linear-gradient\([^;]+#0b0807/);
+  assert.doesNotMatch(blogList, /color:\s*#fff\b/);
+  assert.doesNotMatch(blogDetail, /color:\s*#fff\b/);
+});
+
+test('public layouts close empty space at each supported viewport tier', () => {
+  assert.match(blogList, /\.blog-list-view[\s\S]*padding:\s*clamp\(/);
+  assert.match(blogList, /\.blog-grid[\s\S]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*320px\)/);
+  assert.match(blogList, /@media \(max-width: 768px\)[\s\S]*\.blog-grid[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(blogDetail, /\.blog-detail__layout[\s\S]*max-width:\s*min\(/);
+  assert.match(blogDetail, /@media \(max-width: 1023px\)/);
+  assert.match(blogDetail, /@media \(max-width: 768px\)/);
+});
+
+test('friends become a horizontally browsable relationship list on mobile', () => {
+  assert.match(highlights, /friend-network[\s\S]*overflow-x:\s*auto/);
+  assert.match(highlights, /@media \(max-width: 768px\)[\s\S]*friend-network[\s\S]*display:\s*flex/);
+  assert.match(highlights, /@media \(max-width: 768px\)[\s\S]*friend-network[\s\S]*scroll-snap-type:\s*x\s*mandatory/);
+  assert.match(friendCapsule, /\.capsule:focus-visible/);
+});
+
+test('chronicle month rails stay usable on narrow tablets and compact on phones', () => {
+  assert.match(scoreTimeline, /@media \(max-width: 1279px\)[\s\S]*score-timeline__stage[\s\S]*overflow-x:\s*auto/);
+  assert.match(scoreTimeline, /@media \(max-width: 1279px\)[\s\S]*grid-template-columns:\s*repeat\(5,\s*minmax\(/);
+  assert.match(scoreTimeline, /@media \(max-width: 768px\)[\s\S]*grid-template-columns:\s*repeat\(3,\s*minmax\(/);
+  assert.match(timelineDetail, /@media \(max-width: 1023px\)[\s\S]*overflow-x:\s*auto/);
+  assert.match(timelineDetail, /@media \(max-width: 768px\)[\s\S]*flex-basis:\s*calc\(/);
+});

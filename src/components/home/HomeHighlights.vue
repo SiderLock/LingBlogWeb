@@ -103,7 +103,7 @@ onMounted(() => {
 }
 
 .terminal-prompt {
-  color: rgba(255, 180, 50, 0.6);
+  color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .terminal-text {
@@ -112,7 +112,7 @@ onMounted(() => {
 
 .terminal-cursor {
   animation: cursor-blink 1s step-end infinite;
-  color: rgba(255, 180, 50, 0.7);
+  color: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 @keyframes cursor-blink {
@@ -181,5 +181,31 @@ onMounted(() => {
 .friend-network__hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid color-mix(in srgb, var(--color-primary) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent); color: var(--color-primary); font: 600 .64rem/1 var(--font-family-mono); letter-spacing: .12em; transform: translate(-50%, -50%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 6%, transparent); }
 .friend-network :deep(.friend-network__node) { position: absolute; left: var(--node-x); top: var(--node-y); width: min(210px, 29%); min-width: 150px; transform: translate(-50%, -50%); }
 .friend-network :deep(.friend-network__node:hover) { transform: translate(-50%, -54%) scale(1.02); }
-@media (max-width: 768px) { .friend-section__heading { align-items: flex-start; }.friend-section__node { transform: scale(.78); transform-origin: top right; }.friend-matrix { padding-top: 14px; } }
+@media (max-width: 768px) {
+  .friend-section__heading { align-items: flex-start; }
+  .friend-section__node { transform: scale(.78); transform-origin: top right; }
+  .friend-matrix { padding-top: 14px; }
+  .friend-matrix.friend-network {
+    display: flex;
+    min-height: 0;
+    margin-inline: -8px;
+    padding: 14px 8px 10px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .friend-matrix.friend-network::-webkit-scrollbar { display: none; }
+  .friend-network__lines, .friend-network__hub { display: none; }
+  .friend-network :deep(.friend-network__node) {
+    position: relative;
+    inset: auto;
+    flex: 0 0 min(82vw, 260px);
+    width: min(82vw, 260px);
+    min-width: min(82vw, 260px);
+    transform: none;
+    scroll-snap-align: start;
+  }
+  .friend-network :deep(.friend-network__node:hover) { transform: translateY(-2px); }
+}
 </style>

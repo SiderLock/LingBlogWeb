@@ -161,7 +161,20 @@ function monthStyle(month: TimelineMonth) {
 .score-timeline__empty button { min-height: 40px; margin-top: 8px; padding: 0 15px; border: 1px solid var(--surface-card-border); border-radius: 999px; color: var(--text-main); background: var(--surface-card-bg); cursor: pointer; font: inherit; }
 .score-timeline__hint kbd { display: inline-grid; width: 20px; height: 20px; margin: 0 2px; place-items: center; border: 1px solid var(--surface-card-border); border-radius: 4px; font-family: var(--font-family-ui); }
 @keyframes string-in { from { opacity: 0; transform: scaleX(.2); } to { opacity: .42; transform: scaleX(1); } }
-@media (max-width: 1279px) { .score-timeline__months { grid-template-columns: repeat(5, minmax(140px, 1fr)); } }
+@media (max-width: 1279px) {
+  /* 窄平板保留五个月份，但把可视窗口交给横向滚动，避免月份列被裁切。 */
+  .score-timeline__stage {
+    overflow-x: auto;
+    margin-inline: -8px;
+    padding-inline: 8px;
+    scrollbar-width: thin;
+  }
+  .score-timeline__months {
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: repeat(5, minmax(132px, 1fr));
+  }
+}
 @media (max-width: 768px) { .score-timeline { padding-top: 4px; } .score-timeline__header { align-items: flex-start; } .score-timeline__close span { display: none; } .score-timeline__close { width: 42px; padding: 0; justify-content: center; } .score-timeline__toolbar { align-items: flex-start; flex-direction: column; gap: 10px; } .score-timeline__controls { align-self: stretch; justify-content: space-between; } .score-timeline__months { grid-template-columns: repeat(3, minmax(170px, 1fr)); width: max-content; } .score-timeline__stage { overflow-x: auto; margin-inline: -8px; padding-inline: 8px; scrollbar-width: none; } .score-timeline__stage::-webkit-scrollbar { display: none; } .score-timeline__strings { width: 100%; min-width: 540px; } }
 @media (prefers-reduced-motion: reduce) { .score-timeline__string { animation: none; transition: none; } .score-month, .score-month__density span { transition: none; } .score-timeline--compressing .score-timeline__strings { transform: none; } }
 </style>

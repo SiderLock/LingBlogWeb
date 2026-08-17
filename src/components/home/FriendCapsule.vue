@@ -101,6 +101,12 @@ function handleMouseMove(e: MouseEvent) {
   box-shadow: var(--shadow-glass);
 }
 
+.capsule:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--color-primary));
+  outline-offset: 3px;
+  border-color: var(--public-border-hover, var(--border-glass-hover));
+}
+
 /* 双环引力头像 */
 .capsule__avatar-ring {
   flex-shrink: 0;
@@ -178,15 +184,35 @@ function handleMouseMove(e: MouseEvent) {
 .capsule__arrow {
   flex-shrink: 0;
   font-size: 14px;
-  color: rgba(255, 180, 50, 0);
+  color: color-mix(in srgb, var(--accent) 0%, transparent);
   transform: translate(-4px, 4px);
   transition: all 0.3s var(--ease-jelly);
 }
 
 /* 箭头突进 */
 .capsule:hover .capsule__arrow {
-  color: rgba(255, 180, 50, 0.9);
+  color: color-mix(in srgb, var(--accent) 90%, transparent);
   transform: translate(0, 0);
-  text-shadow: 0 0 8px rgba(255, 180, 50, 0.5);
+  text-shadow: 0 0 8px var(--accent-glow);
+}
+
+@media (max-width: 768px) {
+  .capsule {
+    min-height: 56px;
+    padding: 8px 14px;
+    scroll-snap-align: start;
+  }
+
+  .capsule:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .capsule__avatar img,
+  .capsule__arrow {
+    transition: none;
+  }
 }
 </style>

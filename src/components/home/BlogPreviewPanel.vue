@@ -145,10 +145,10 @@ onMounted(() => {
 }
 
 .blog-bento--single .blog-view-all {
-  background: rgba(22, 17, 14, 0.48);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 10px 24px rgba(20, 14, 11, 0.16);
+  background: var(--public-on-image-surface);
+  border-color: var(--public-on-image-border);
+  color: var(--public-on-image-text);
+  box-shadow: 0 10px 24px var(--public-on-image-shadow);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
 }
@@ -160,12 +160,12 @@ onMounted(() => {
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   overflow: hidden;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--public-surface) 88%, transparent);
   background-size: cover;
   background-position: center;
   display: flex;
   align-items: flex-end;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   transition:
     transform 0.42s var(--ease-out-expo),
     border-color 0.3s var(--ease-standard),
@@ -183,7 +183,7 @@ onMounted(() => {
 .blog-featured__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 30%, rgba(0, 0, 0, 0.7) 100%);
+  background: linear-gradient(180deg, transparent 30%, var(--public-on-image-shadow) 100%);
   z-index: 1;
 }
 
@@ -212,7 +212,7 @@ onMounted(() => {
   inset: 0;
   z-index: 0;
   background:
-    linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.13) 45%, transparent 60%) 100% 0 / 220% 100%,
+    linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--public-on-image-text) 13%, transparent) 45%, transparent 60%) 100% 0 / 220% 100%,
     linear-gradient(135deg, rgba(245, 158, 66, 0.18), rgba(206, 147, 216, 0.12));
   animation: blog-cover-shimmer 1.6s ease-in-out infinite;
   transition: opacity 0.32s ease;
@@ -255,6 +255,7 @@ onMounted(() => {
   font-size: 1.5rem;
   font-weight: 800;
   color: var(--text-main);
+  font-family: var(--font-family-display-serif);
   line-height: 1.3;
 }
 
@@ -279,25 +280,25 @@ onMounted(() => {
 .blog-featured__date {
   font-size: 0.75rem;
   color: var(--text-dim);
-  font-family: var(--font-family-mono);
+  font-family: var(--font-family-display-serif);
 }
 
 /* 封面图上的文字始终保持高对比度，不受页面明暗主题影响。 */
 .blog-featured.has-cover .blog-featured__title {
-  color: #fff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.58);
+  color: var(--public-on-image-text);
+  text-shadow: 0 2px 12px var(--public-on-image-shadow);
 }
 
 .blog-featured.has-cover .blog-featured__summary,
 .blog-featured.has-cover .blog-featured__date {
-  color: rgba(255, 255, 255, 0.78);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  color: var(--public-on-image-muted);
+  text-shadow: 0 1px 8px var(--public-on-image-shadow);
 }
 
 .blog-featured.has-cover .blog-tag {
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(18, 14, 12, 0.44);
-  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--public-on-image-text);
+  background: var(--public-on-image-surface);
+  border-color: var(--public-on-image-border);
 }
 
 /* ===== 右侧堆叠 ===== */
@@ -312,8 +313,8 @@ onMounted(() => {
   border-radius: 16px;
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--public-surface) 92%, transparent);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -340,6 +341,7 @@ onMounted(() => {
   font-size: 1rem;
   font-weight: 700;
   color: var(--text-main);
+  font-family: var(--font-family-display-serif);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -366,7 +368,7 @@ onMounted(() => {
 .blog-stack-item__date {
   font-size: 0.7rem;
   color: var(--text-dim);
-  font-family: var(--font-family-mono);
+  font-family: var(--font-family-display-serif);
 }
 
 /* ===== 通用标签 ===== */
@@ -402,7 +404,7 @@ onMounted(() => {
   padding: 14px 20px;
   border-radius: 16px;
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
-  background: rgba(255, 255, 255, 0.055);
+  background: color-mix(in srgb, var(--public-surface) 92%, transparent);
   color: var(--text-muted);
   font-size: 0.85rem;
   font-weight: 600;
@@ -452,7 +454,7 @@ onMounted(() => {
   }
 
   .blog-bento--single .blog-view-all {
-    background: rgba(255, 255, 255, 0.055);
+    background: color-mix(in srgb, var(--public-surface) 92%, transparent);
     border-color: var(--home-liquid-border, var(--surface-card-border));
     color: var(--text-muted);
     box-shadow: none;

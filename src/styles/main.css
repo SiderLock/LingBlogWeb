@@ -194,17 +194,17 @@ html[data-scene-phase='idle'] .scene-shell__content {
 
 /* ============ 链接样式 ============ */
 a {
-  color: var(--color-primary);
+  color: var(--public-link, var(--color-primary));
   text-decoration: none;
   transition: color var(--transition-base);
 }
 
 a:hover {
-  color: var(--color-primary-dark);
+  color: var(--public-link-hover, var(--color-primary-dark));
 }
 
-a:focus {
-  outline: 2px solid var(--color-primary);
+a:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--color-primary));
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -283,8 +283,8 @@ body #app .card {
   border: 1px solid var(--glass-border);
   box-shadow:
     0 4px 24px rgba(245, 158, 66, 0.1),
-    0 2px 8px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    0 2px 8px var(--color-shadow-light),
+    inset 0 1px 0 var(--surface-card-highlight);
 }
 
 /* 长文章卡片必须使用稳定表面，避免滚动时持续重绘整篇正文的毛玻璃。 */
@@ -298,7 +298,7 @@ body #app .blog-detail__article.card {
 h1,
 .page-title,
 .display-title {
-  font-family: var(--font-family-title);
+  font-family: var(--font-family-display-serif);
   font-weight: 650;
 }
 

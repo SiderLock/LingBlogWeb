@@ -825,9 +825,9 @@ watch(
 .blog-detail__layout {
   display: flex;
   gap: var(--spacing-lg);
-  max-width: 1400px;
   margin: 0 auto;
-  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-4xl);
+  max-width: min(1400px, 100%);
+  padding: clamp(72px, 7vw, 96px) max(16px, 4vw) var(--spacing-4xl);
 }
 
 /* Desktop TOC sidebar */
@@ -849,8 +849,8 @@ watch(
   display: grid;
   gap: var(--spacing-xs);
   padding: var(--spacing-lg) var(--spacing-md);
-  background: var(--surface-card-bg);
-  border: 1px solid var(--surface-card-border);
+  background: var(--public-surface, var(--surface-card-bg));
+  border: 1px solid var(--public-border, var(--surface-card-border));
   border-radius: var(--surface-card-radius);
   box-shadow: var(--surface-card-shadow);
   max-height: calc(100vh - 140px);
@@ -924,9 +924,9 @@ watch(
   border-radius: var(--radius-xl);
   background: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0.18) 20%,
-    rgba(255, 255, 255, 0.42) 38%,
-    rgba(255, 255, 255, 0.18) 56%
+    color-mix(in srgb, var(--public-on-image-text) 18%, transparent) 20%,
+    color-mix(in srgb, var(--public-on-image-text) 42%, transparent) 38%,
+    color-mix(in srgb, var(--public-on-image-text) 18%, transparent) 56%
   );
   background-size: 220% 100%;
   animation: detail-skeleton-shimmer 1.4s ease-in-out infinite;
@@ -959,7 +959,7 @@ watch(
 .blog-hero__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.55) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--public-on-image-shadow) 25%, transparent) 0%, var(--public-on-image-shadow) 100%);
 }
 
 .blog-hero__content {
@@ -975,13 +975,14 @@ watch(
   margin: 0 0 var(--spacing-sm);
   font-size: clamp(1.75rem, 4vw, 2.75rem);
   font-weight: var(--font-weight-bold);
-  color: #fff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  color: var(--public-on-image-text);
+  font-family: var(--font-family-display-serif);
+  text-shadow: 0 2px 12px var(--public-on-image-shadow);
   line-height: var(--line-height-tight);
 }
 
 .blog-hero__meta {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--public-on-image-muted);
   font-size: var(--font-size-sm);
   display: flex;
   gap: var(--spacing-md);
@@ -1122,7 +1123,7 @@ watch(
 }
 
 .blog-detail__body :deep(a) {
-  color: var(--accent);
+  color: var(--public-link, var(--accent));
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -1130,13 +1131,13 @@ watch(
 }
 
 .blog-detail__body :deep(a:hover) {
-  color: var(--color-primary);
+  color: var(--public-link-hover, var(--color-primary));
   text-decoration-thickness: 2px;
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .blog-detail__body :deep(a:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--public-focus-ring, var(--accent));
   outline-offset: 3px;
   border-radius: 2px;
   color: var(--color-text);
@@ -1163,6 +1164,7 @@ watch(
   margin-bottom: var(--spacing-md);
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
+  font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
 }
@@ -1224,6 +1226,7 @@ watch(
   margin: var(--spacing-xl) 0;
   color: var(--color-text-secondary);
   font-style: italic;
+  font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
 }
@@ -1336,12 +1339,13 @@ watch(
   font-family: var(--font-family-mono);
   font-size: 14px;
   line-height: 1.6;
-  color: #abb2bf;
-  background: #282c34;
+  color: var(--code-text, #d8c9bb);
+  background: var(--code-surface, #2c241e);
 }
 
 /* Dark theme code block — 纯净无光晕 */
-.dark-theme .blog-detail__body :deep(pre.hljs) {
+.dark-theme .blog-detail__body :deep(pre.hljs),
+:global([data-theme="dark"] .blog-detail__body pre.hljs) {
   box-shadow: var(--shadow-md);
 }
 
@@ -1361,7 +1365,7 @@ watch(
   border-radius: var(--radius-lg);
   overflow-x: auto;
   min-height: 80px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--shadow-sm);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
   transition:
     background-color 0.35s var(--ease-standard),
     border-color 0.35s var(--ease-standard),
@@ -1546,7 +1550,7 @@ watch(
   padding: 0 var(--spacing-lg);
   border: 0;
   border-radius: var(--radius-md);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--color-primary);
   font: inherit;
   font-weight: var(--font-weight-semibold);
@@ -1643,11 +1647,13 @@ watch(
 
 /* ============ Dark Mode: 博客内容反色优化 ============ */
 /* 深色模式下：白底图片反色（hue-rotate 保持彩色不失真），排除照片(data-no-invert) */
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert])) {
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert])),
+:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert])) {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
 }
 
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover) {
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover),
+:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert]):hover) {
   filter: none;
   transition: filter 0.3s ease;
 }
@@ -1658,10 +1664,10 @@ watch(
     radial-gradient(circle at 15% 10%, rgba(255, 179, 105, 0.1), transparent 36%),
     linear-gradient(145deg, #211a16, #17120f);
   border-color: rgba(255, 179, 105, 0.2);
-  color: #fff4e8;
+  color: var(--public-on-image-text);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 14px 34px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0 var(--surface-card-highlight),
+    0 14px 34px var(--public-on-image-shadow);
 }
 
 :global([data-theme="dark"] .blog-detail__body .mermaid svg) {
@@ -1673,18 +1679,21 @@ watch(
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
-.dark-theme .blog-detail__body :deep(pre:not(.hljs)) {
-  background: #1e1e2e;
+.dark-theme .blog-detail__body :deep(pre:not(.hljs)),
+:global([data-theme="dark"] .blog-detail__body pre:not(.hljs)) {
+  background: var(--color-surface-3);
 }
 
 /* 深色模式：行内 code 背景与文字对比度增强 */
-.dark-theme .blog-detail__body :deep(code:not(.hljs code)) {
+.dark-theme .blog-detail__body :deep(code:not(.hljs code)),
+:global([data-theme="dark"] .blog-detail__body code:not(.hljs code)) {
   background: rgba(255, 179, 105, 0.12);
   color: var(--color-primary-light);
 }
 
 /* 深色模式：blockquote 引用块微调 */
-.dark-theme .blog-detail__body :deep(blockquote) {
+.dark-theme .blog-detail__body :deep(blockquote),
+:global([data-theme="dark"] .blog-detail__body blockquote) {
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 </style>

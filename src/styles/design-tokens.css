@@ -194,6 +194,24 @@
   --font-family: var(--font-family-base);
   --font-family-display: var(--font-family-title);
   --font-family-display-serif: Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, SimSun, serif;
+
+  /* 公共页面表面：页面只消费这些语义令牌，亮暗主题成对覆盖。 */
+  --public-page-bg: var(--scene-background-base, var(--gradient-bg-main));
+  --public-surface: var(--surface-card-bg);
+  --public-surface-strong: var(--surface-card-bg-strong);
+  --public-border: var(--surface-card-border);
+  --public-border-hover: var(--surface-card-border-hover);
+  --public-link: var(--color-primary-dark);
+  --public-link-hover: var(--color-primary);
+  --public-focus-ring: rgba(var(--color-primary-rgb), 0.3);
+  --on-accent: #fff8ef;
+  --public-on-image-text: #fff8ef;
+  --public-on-image-muted: rgba(255, 248, 239, 0.78);
+  --public-on-image-surface: rgba(18, 14, 12, 0.44);
+  --public-on-image-border: rgba(255, 248, 239, 0.16);
+  --public-on-image-shadow: rgba(20, 14, 11, 0.58);
+  --code-surface: #2c241e;
+  --code-text: #eadbce;
   
   /* 字体大小 — 流体缩放 */
   --font-size-xs: 0.75rem;                                              /* 12px 固定 */
@@ -909,6 +927,23 @@
 
   --accent: #ffb369;
   --accent-glow: rgba(255, 179, 105, 0.4);
+
+  --public-page-bg: linear-gradient(145deg, #0b0807 0%, #17100d 54%, #241915 100%);
+  --public-surface: rgba(27, 22, 31, 0.78);
+  --public-surface-strong: rgba(39, 31, 43, 0.9);
+  --public-border: rgba(255, 238, 223, 0.14);
+  --public-border-hover: rgba(255, 179, 105, 0.38);
+  --public-link: #ffc896;
+  --public-link-hover: #ffdaaf;
+  --public-focus-ring: rgba(255, 179, 105, 0.34);
+  --on-accent: #24150d;
+  --public-on-image-text: #fff8ef;
+  --public-on-image-muted: rgba(255, 248, 239, 0.78);
+  --public-on-image-surface: rgba(18, 14, 12, 0.62);
+  --public-on-image-border: rgba(255, 248, 239, 0.18);
+  --public-on-image-shadow: rgba(10, 7, 5, 0.68);
+  --code-surface: #211a16;
+  --code-text: #f0dfd0;
 }
 
 /* 深色主题平滑过渡 */
