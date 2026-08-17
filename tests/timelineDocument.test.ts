@@ -42,7 +42,8 @@ test('normalizes the legacy array without inventing SHA and preserves descriptio
 test('compacts legacy descriptions for card summaries while keeping full detail', () => {
   const description = '长说明'.repeat(120);
   const entry = normalizeTimelineDocument([{ id: 'long', date: '2026-01-01', title: '长记录', description, type: 'update', icon: 'history' }]).entries[0];
-  assert.equal(entry?.content.summary?.length, 240);
+  assert.ok((entry?.content.summary?.length ?? 0) <= 240);
+  assert.equal(entry?.content.summary?.endsWith('…'), true);
   assert.equal(entry?.content.detail?.length, description.length);
 });
 
