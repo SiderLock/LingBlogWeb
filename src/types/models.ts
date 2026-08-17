@@ -129,6 +129,21 @@ export interface AppState {
   error?: string;
 }
 
+export type SceneMode = 'home' | 'public' | 'admin' | 'auth';
+
+export type SceneTransitionPhase = 'idle' | 'exiting' | 'swapping' | 'entering' | 'settling';
+
+export interface SceneState {
+  mode: SceneMode;
+  fromMode: SceneMode | null;
+  toMode: SceneMode | null;
+  targetRoute: string | null;
+  transitionPhase: SceneTransitionPhase;
+  generation: number;
+  documentVisible: boolean;
+  reducedMotion: boolean;
+}
+
 export interface BlogQueryOptions {
   search?: string;
   tags?: string[];
