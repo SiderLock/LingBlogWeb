@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import SiteTopBar from './SiteTopBar.vue';
 
 interface Props {
   title?: string;
   subtitle?: string;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  /** @deprecated Persistent site chrome is owned by SceneShell. */
   showTopBar?: boolean;
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
@@ -38,8 +38,6 @@ const containerClass = computed(() => {
 
 <template>
   <div class="page-layout">
-    <SiteTopBar v-if="showTopBar" />
-    
     <main class="page-layout__content">
       <div class="page-layout__container" :class="containerClass">
         <!-- 页面标题区域 -->
@@ -69,7 +67,7 @@ const containerClass = computed(() => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--gradient-bg-main);
+  background: transparent;
 }
 
 .page-layout__content {

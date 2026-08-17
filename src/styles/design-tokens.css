@@ -6,6 +6,8 @@
 :root {
   /* 视口高度单位 - 解决移动端 100vh 跳变问题 */
   --vh-unit: 100vh; /* fallback */
+  --scene-safe-area-top: env(safe-area-inset-top, 0px);
+  --scene-safe-area-bottom: env(safe-area-inset-bottom, 0px);
 
   /* ============ 颜色系统 - 日照金山配色 ============ */
   
@@ -55,6 +57,22 @@
   --gradient-accent: linear-gradient(135deg, #f59e42, #e67e22);
   --gradient-dreamy: linear-gradient(135deg, #ffb369 0%, #ff8a80 50%, #ce93d8 100%);
   --gradient-sunrise: linear-gradient(180deg, #fff8f0 0%, #ffe4cc 50%, #ffb369 100%);
+
+  /* ============ 持久化场景壳层 ============ */
+  --scene-mode: home;
+  --scene-background-base: var(--gradient-bg-main);
+  --scene-glow-gold: rgba(var(--color-primary-rgb), 0.26);
+  --scene-glow-pink: rgba(var(--color-secondary-rgb), 0.18);
+  --scene-glow-violet: rgba(var(--color-accent-rgb), 0.14);
+  --scene-noise-color: rgba(91, 63, 45, 0.16);
+  --scene-noise-opacity: 0.12;
+  --scene-transition-duration: 1.1s;
+  --scene-motion-distance: 18px;
+  --motion-reduced-duration: 0.01ms;
+  --scene-mode-home-intensity: 1;
+  --scene-mode-public-intensity: 0.62;
+  --scene-mode-admin-intensity: 0.28;
+  --scene-mode-auth-intensity: 0.52;
   
   /* 边框 - 温暖边框 */
   --color-border-light: rgba(245, 158, 66, 0.2);
@@ -133,6 +151,10 @@
     0 6px 18px rgba(245, 158, 66, 0.08);
   --surface-card-blur: 18px;
   --surface-card-radius: 22px;
+  --scene-shell-surface: var(--glass-bg);
+  --scene-shell-surface-strong: var(--glass-bg-strong);
+  --scene-shell-border: var(--glass-border);
+  --scene-shell-shadow: var(--glass-shadow);
   /* 材质内部微光：低对比、长间隔，仅用于少量混色玻璃容器。 */
   --surface-sheen-color: rgba(255, 255, 255, 0.24);
   --surface-sheen-warm: rgba(245, 158, 66, 0.09);
@@ -163,6 +185,7 @@
   --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', 'Cascadia Code', monospace;
   --font-family: var(--font-family-base);
   --font-family-display: var(--font-family-title);
+  --font-family-display-serif: Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, SimSun, serif;
   
   /* 字体大小 — 流体缩放 */
   --font-size-xs: 0.75rem;                                              /* 12px 固定 */
@@ -716,6 +739,11 @@
 
 /* 用户偏好：减少动画 */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --scene-transition-duration: var(--motion-reduced-duration);
+    --scene-motion-distance: 0px;
+  }
+
   *,
   *::before,
   *::after {
@@ -774,6 +802,14 @@
   --gradient-accent: linear-gradient(135deg, #ffb369, #f59e42);
   --gradient-dreamy: linear-gradient(135deg, #ffb369 0%, #ffb3a7 50%, #e1bee7 100%);
   --gradient-sunrise: linear-gradient(180deg, #241f1a 0%, #2e2822 50%, #3d342b 100%);
+
+  /* 持久场景背景：深暖棕黑为底，金粉紫只保留低亮环境光。 */
+  --scene-background-base: linear-gradient(145deg, #0b0807 0%, #17100d 54%, #241915 100%);
+  --scene-glow-gold: rgba(var(--color-primary-rgb), 0.16);
+  --scene-glow-pink: rgba(var(--color-secondary-rgb), 0.075);
+  --scene-glow-violet: rgba(var(--color-accent-rgb), 0.055);
+  --scene-noise-color: rgba(255, 226, 204, 0.12);
+  --scene-noise-opacity: 0.08;
   
   /* 边框 - 温暖边框（深色模式） */
   --color-border-light: rgba(255, 179, 105, 0.15);
@@ -795,6 +831,10 @@
   --glass-liquid-border: rgba(255, 255, 255, 0.1);
   --glass-liquid-shadow: 0 -1px 24px rgba(0, 0, 0, 0.2), 0 -2px 8px rgba(0, 0, 0, 0.15);
   --glass-liquid-highlight: rgba(255, 255, 255, 0.08);
+  --scene-shell-surface: var(--glass-bg);
+  --scene-shell-surface-strong: var(--glass-bg-strong);
+  --scene-shell-border: var(--glass-border);
+  --scene-shell-shadow: var(--glass-shadow);
   
   /* 液态玻璃 - 暗色模式覆写 */
   --liquid-bg: linear-gradient(

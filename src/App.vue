@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
+import SceneShell from './components/layout/SceneShell.vue';
 import { isVtActive } from './composables/useViewTransition';
 
 const Toast = defineAsyncComponent(() => import('primevue/toast'));
@@ -13,30 +14,37 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
 </script>
 
 <template>
-  <CustomCursor />
-  <MobileWarningDialog />
-  <RouterView v-slot="{ Component, route: r }">
-    <Transition
-      :name="isVtActive ? 'none' : (typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade')"
-      :mode="isVtActive ? undefined : 'out-in'"
-    >
-      <component :is="Component" :key="r.path" />
-    </Transition>
-  </RouterView>
+  <SceneShell>
+    <template #content>
+      <RouterView v-slot="{ Component, route: r }">
+        <Transition
+          :name="isVtActive ? 'none' : (typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade')"
+          :mode="isVtActive ? undefined : 'out-in'"
+        >
+          <component :is="Component" :key="r.path" />
+        </Transition>
+      </RouterView>
+    </template>
 
-  <Toast v-if="needsGlobalOverlays" position="top-right" />
-  <ConfirmDialog v-if="needsConfirmDialog" />
+    <!-- 顶栏插槽由后续模式化顶栏任务接入；此处避免创建第二个 SiteTopBar。 -->
+    <template #global-overlays>
+      <CustomCursor />
+      <MobileWarningDialog />
+      <Toast v-if="needsGlobalOverlays" position="top-right" />
+      <ConfirmDialog v-if="needsConfirmDialog" />
 
-  <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
-  <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
-    <filter id="liquid-refraction" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" result="noise" />
-      <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
-      <feComponentTransfer>
-        <feFuncA type="linear" slope="0.9" />
-      </feComponentTransfer>
-    </filter>
-  </svg>
+      <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
+      <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
+        <filter id="liquid-refraction" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.9" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
+    </template>
+  </SceneShell>
 </template>
 
 <style>
