@@ -15,9 +15,11 @@ import AppIcon from '../../components/common/AppIcon.vue';
 import RichEditor from '../../components/admin/RichEditor.vue';
 import { useDraft, type DraftData } from '../../composables/useDraft';
 import type { BlogPostPayload } from '../../types/models';
+import { useViewTransition } from '../../composables/useViewTransition';
 
 const route = useRoute();
 const router = useRouter();
+const { navigateWithTransition } = useViewTransition(router);
 const toast = useToast();
 const appStore = useAppStore();
 const { posts } = storeToRefs(appStore);
@@ -124,7 +126,7 @@ async function savePost() {
     clearDraft();
     cancelPendingSave();
     toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
-    router.push({ name: 'AdminDashboard' });
+    void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
   } catch (error: any) {
     console.error('[editor] save post failed', error);
     const detail = error?.response?.data?.message || error?.message || '请检查后端服务是否启动（npm run dev:full）';
@@ -138,7 +140,7 @@ async function savePost() {
 function cancelEdit() {
   cancelPendingSave();
   clearDraft();
-  router.push({ name: 'AdminDashboard' });
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
 }
 
 /** Ctrl+S 快捷键保存 */

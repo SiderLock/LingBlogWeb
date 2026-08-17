@@ -58,6 +58,12 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/admin-guanli/page-copy',
+      name: 'AdminPageCopy',
+      component: () => import('../views/admin/AdminPageCopyEditor.vue'),
+      meta: { requiresAuth: true, scene: 'admin' },
+    },
+    {
       path: '/admin-guanli/analytics',
       name: 'AdminAnalytics',
       component: () => import('../views/admin/AdminAnalyticsView.vue'),

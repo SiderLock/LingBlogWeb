@@ -1,22 +1,47 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ArrowLeft, BarChart3, ExternalLink, FileText, LayoutDashboard, RefreshCw, Save, X } from '@lucide/vue';
+import { ArrowLeft, BarChart3, ExternalLink, FileText, RefreshCw, Save, X } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { resolveAdminTopBarModel } from '../../utils/topBar';
 import { useSceneStore } from '../../stores/scene';
+import { ADMIN_WORKSPACE_NAV, type AdminWorkspaceNavItem } from '../../utils/adminWorkspace';
+import AppIcon from '../common/AppIcon.vue';
+import { useAuthStore } from '../../stores/auth';
+import { useViewTransition } from '../../composables/useViewTransition';
 
 const route = useRoute();
 const router = useRouter();
 const sceneStore = useSceneStore();
+const authStore = useAuthStore();
+const { navigateWithTransition } = useViewTransition(router);
 const model = computed(() => resolveAdminTopBarModel({ path: route.path, name: String(route.name ?? ''), meta: route.meta }));
 const scenePhase = computed(() => sceneStore.transitionPhase);
+const workspaceNav = ADMIN_WORKSPACE_NAV;
 
-function go(name: 'AdminDashboard' | 'AdminAnalytics') {
-  void router.push({ name });
+function isActive(item: AdminWorkspaceNavItem): boolean {
+  if (item.id === 'page-copy') return route.name === 'AdminPageCopy';
+  if (item.id === 'analytics') return route.name === 'AdminAnalytics';
+  if (item.id === 'home' || item.id === 'profile' || item.id === 'blog') {
+    return route.name === 'AdminDashboard' && (String(route.query.tab ?? 'home') === item.id);
+  }
+  return false;
+}
+
+function go(item: AdminWorkspaceNavItem) {
+  if (item.id === 'logout') {
+    void logout();
+    return;
+  }
+  if (item.to) void navigateWithTransition(item.to);
+}
+
+async function logout() {
+  await authStore.logout();
+  void navigateWithTransition({ name: 'AdminLogin' });
 }
 
 function back() {
-  void router.push({ name: 'AdminDashboard' });
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
 }
 
 function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-topbar-refresh') {
@@ -28,7 +53,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
   <header class="admin-topbar" data-scene-mode="admin" :data-scene-phase="scenePhase">
     <nav class="admin-topbar__surface" aria-label="内容工作台导航">
       <div class="admin-topbar__identity">
-        <button type="button" class="admin-topbar__brand" aria-label="返回内容工作台" @click="go('AdminDashboard')">
+        <button type="button" class="admin-topbar__brand" aria-label="返回内容工作台" @click="void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'home' } })">
           <span class="admin-topbar__mark" aria-hidden="true">✦</span>
           <span>内容工作台</span>
         </button>
@@ -40,9 +65,19 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
         </span>
       </div>
 
-      <div v-if="model.kind === 'dashboard'" class="admin-topbar__links">
-        <button type="button" class="admin-topbar__link" :class="{ 'is-active': route.name === 'AdminDashboard' }" @click="go('AdminDashboard')"><LayoutDashboard :size="15" aria-hidden="true" />概览</button>
-        <button type="button" class="admin-topbar__link" :class="{ 'is-active': route.name === 'AdminAnalytics' }" @click="go('AdminAnalytics')"><BarChart3 :size="15" aria-hidden="true" />分析</button>
+      <div v-if="model.kind === 'dashboard' || model.kind === 'copy'" class="admin-topbar__links">
+        <button
+          v-for="item in workspaceNav"
+          :key="item.id"
+          type="button"
+          class="admin-topbar__link"
+          :class="{ 'is-active': isActive(item) }"
+          :aria-current="isActive(item) ? 'page' : undefined"
+          @click="go(item)"
+        >
+          <AppIcon :name="item.icon" :size="15" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </button>
       </div>
 
       <div class="admin-topbar__context">
@@ -57,11 +92,11 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
           <span class="admin-topbar__title"><BarChart3 :size="15" aria-hidden="true" />{{ model.title }}</span>
           <span class="admin-topbar__autosave" role="status">数据实时读取</span>
           <button type="button" class="admin-topbar__action" aria-label="返回内容工作台" @click="back"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
-          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="刷新访客分析" @click="dispatch('admin-topbar-refresh')"><RefreshCw :size="15" aria-hidden="true" />刷新</button>
+          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="刷新访客统计" @click="dispatch('admin-topbar-refresh')"><RefreshCw :size="15" aria-hidden="true" />刷新</button>
         </template>
         <template v-else>
           <span class="admin-topbar__status" role="status">文件化内容管理</span>
-          <button type="button" class="admin-topbar__action" aria-label="查看公开网站" @click="void router.push('/')"><ExternalLink :size="15" aria-hidden="true" />查看网站</button>
+          <button type="button" class="admin-topbar__action" aria-label="查看公开网站" @click="void navigateWithTransition('/')"><ExternalLink :size="15" aria-hidden="true" />查看网站</button>
         </template>
       </div>
     </nav>

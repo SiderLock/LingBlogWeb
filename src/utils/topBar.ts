@@ -13,7 +13,7 @@ export type TopBarLayout =
   | { kind: 'single-island'; ariaLabel: '主导航'; columns: '1fr'; bridge: false }
   | { kind: 'admin'; ariaLabel: '内容工作台导航'; columns: '1fr'; bridge: false };
 
-export type AdminTopBarKind = 'dashboard' | 'editor' | 'analytics';
+export type AdminTopBarKind = 'dashboard' | 'editor' | 'copy' | 'analytics';
 export type AdminTopBarAction = 'cancel' | 'save' | 'refresh';
 
 export const TOP_BAR_DIMENSIONS = Object.freeze({
@@ -55,8 +55,8 @@ export function resolveAdminTopBarModel(route: TopBarRouteLike): AdminTopBarMode
   if (name === 'AdminAnalytics' || route.path.startsWith('/admin-guanli/analytics')) {
     return {
       kind: 'analytics',
-      title: '访客分析',
-      breadcrumb: ['后台', '分析'],
+      title: '访客统计',
+      breadcrumb: ['后台', '访客统计'],
       actions: ['refresh'],
     };
   }
@@ -74,6 +74,14 @@ export function resolveAdminTopBarModel(route: TopBarRouteLike): AdminTopBarMode
       title: '编辑文章',
       breadcrumb: ['后台', '博客', '编辑文章'],
       actions: ['cancel', 'save'],
+    };
+  }
+  if (name === 'AdminPageCopy' || route.path.endsWith('/page-copy')) {
+    return {
+      kind: 'copy',
+      title: '页面文案',
+      breadcrumb: ['后台', '页面文案'],
+      actions: [],
     };
   }
   return {

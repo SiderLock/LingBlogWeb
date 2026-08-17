@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import TabView from 'primevue/tabview';
 import TabPanel from 'primevue/tabpanel';
@@ -23,8 +23,13 @@ import { api } from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
 import CommandPalette from '../../components/admin/CommandPalette.vue';
 import type { BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../../types/models';
+import { resolveContactLinks } from '../../utils/contactLinks';
+import { CONTACT_ICON_OPTIONS, normalizeAdminContactIcon, validateAdminContactUrl } from '../../utils/adminWorkspace';
+import { useViewTransition } from '../../composables/useViewTransition';
 
+const route = useRoute();
 const router = useRouter();
+const { navigateWithTransition } = useViewTransition(router);
 const toast = useToast();
 const confirm = useConfirm();
 const appStore = useAppStore();
@@ -67,7 +72,12 @@ function hydrateDrafts() {
     Object.assign(configDraft, deepClone(config.value));
   }
   if (profile.value) {
-    Object.assign(profileDraft, deepClone(profile.value));
+    const nextProfile = deepClone(profile.value);
+    // contacts is the only visible/editable collection. Keep legacy socials
+    // as a read-only migration source for the first canonical save.
+    nextProfile.contacts = resolveContactLinks(profile.value);
+    Object.assign(profileDraft, nextProfile);
+    contactErrors.value = {};
   }
 }
 
@@ -99,18 +109,35 @@ function addTagCard() {
   profileDraft.tags.push({ title: '', subtitle: '' });
 }
 
-function addSocial() {
-  if (!profileDraft.socials) profileDraft.socials = [];
-  profileDraft.socials.push({ label: '', icon: '', url: '' });
+interface ContactFieldErrors {
+  label?: string;
+  url?: string;
 }
 
-function removeSocial(index: number) {
-  profileDraft.socials?.splice(index, 1);
+const contactErrors = ref<Record<number, ContactFieldErrors>>({});
+
+function validateContacts(): boolean {
+  const nextErrors: Record<number, ContactFieldErrors> = {};
+  profileDraft.contacts.forEach((contact, index) => {
+    const urlError = validateAdminContactUrl(contact.url);
+    const fieldErrors: ContactFieldErrors = {};
+    if (urlError) fieldErrors.url = urlError;
+    if (!contact.label.trim()) fieldErrors.label = '请输入联系人名称';
+    if (fieldErrors.url || fieldErrors.label) nextErrors[index] = fieldErrors;
+  });
+  contactErrors.value = nextErrors;
+  return Object.keys(nextErrors).length === 0;
 }
 
 async function saveProfile() {
   try {
-    await appStore.saveProfile(deepClone(profileDraft));
+    if (!validateContacts()) {
+      toast.add({ severity: 'warn', summary: '请检查联系方式', detail: '链接地址必须使用 http、https 或 mailto', life: 3200 });
+      return;
+    }
+    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
+    Object.assign(profileDraft, deepClone(savedProfile));
+    delete profileDraft.socials;
     toast.add({ severity: 'success', summary: '已保存', detail: '个人信息已更新', life: 3000 });
   } catch (error: any) {
     console.error('[admin] save profile failed', error);
@@ -176,19 +203,16 @@ function confirmAddFriendLink() {
   toast.add({ severity: 'success', summary: '已添加', detail: `友链「${newFriendLink.name}」已添加`, life: 2000 });
 }
 
-// 社交平台预设
-const socialPlatforms = [
-  { label: 'GitHub', icon: 'github', placeholder: 'https://github.com/username' },
-  { label: 'Bilibili', icon: 'tv', placeholder: 'https://space.bilibili.com/uid' },
-  { label: '微博', icon: 'message-circle', placeholder: 'https://weibo.com/u/uid' },
-  { label: 'QQ', icon: 'message-square', placeholder: 'https://qm.qq.com/q/your-qq-url' },
-  { label: 'Email', icon: 'mail', placeholder: 'mailto:your@email.com' },
-  { label: 'Twitter', icon: 'twitter', placeholder: 'https://twitter.com/username' },
-  { label: 'Steam', icon: 'gamepad-2', placeholder: 'https://store.steampowered.com/username' },
-  { label: '知乎', icon: 'book-open', placeholder: 'https://zhihu.com/people/username' },
-];
+// The selector is deliberately derived from the Lucide allowlist; legacy
+// PrimeIcons are normalized by the persistence adapter, never authored here.
+const socialPlatforms = CONTACT_ICON_OPTIONS.map((item) => ({
+  label: item.label,
+  icon: item.value,
+  placeholder: item.value === 'mail' ? 'mailto:your@email.com' : 'https://example.com/your-profile',
+}));
 
 const contactDialogVisible = ref(false);
+const newContactError = ref('');
 const newContact = reactive({
   label: 'GitHub',
   icon: 'github',
@@ -203,6 +227,7 @@ function openAddContactDialog() {
     newContact.icon = defaultPlatform.icon;
   }
   newContact.url = '';
+  newContactError.value = '';
   contactDialogVisible.value = true;
 }
 
@@ -213,15 +238,17 @@ function onPlatformChange(platform: typeof socialPlatforms[0]) {
 }
 
 function confirmAddContact() {
-  if (!newContact.url.trim()) {
-    toast.add({ severity: 'warn', summary: '请填写链接地址', life: 2000 });
+  const urlError = validateAdminContactUrl(newContact.url);
+  if (urlError) {
+    newContactError.value = urlError;
     return;
   }
   profileDraft.contacts.push({
     label: newContact.label,
-    icon: newContact.icon,
-    url: newContact.url,
+    icon: normalizeAdminContactIcon(newContact.icon),
+    url: newContact.url.trim(),
   });
+  contactErrors.value = {};
   contactDialogVisible.value = false;
   toast.add({ severity: 'success', summary: '已添加', detail: `${newContact.label} 链接已添加`, life: 2000 });
 }
@@ -232,6 +259,45 @@ function addContact() {
 
 function removeContact(index: number) {
   profileDraft.contacts.splice(index, 1);
+  const nextErrors: Record<number, ContactFieldErrors> = {};
+  Object.entries(contactErrors.value).forEach(([key, message]) => {
+    const oldIndex = Number(key);
+    if (oldIndex < index) nextErrors[oldIndex] = message;
+    if (oldIndex > index) nextErrors[oldIndex - 1] = message;
+  });
+  contactErrors.value = nextErrors;
+}
+
+function moveContact(index: number, direction: -1 | 1) {
+  const target = index + direction;
+  if (target < 0 || target >= profileDraft.contacts.length) return;
+  const current = profileDraft.contacts[index];
+  const next = profileDraft.contacts[target];
+  if (!current || !next) return;
+  profileDraft.contacts[index] = next;
+  profileDraft.contacts[target] = current;
+  const currentError = contactErrors.value[index];
+  const targetError = contactErrors.value[target];
+  const nextErrors = { ...contactErrors.value };
+  if (currentError) nextErrors[target] = currentError; else delete nextErrors[target];
+  if (targetError) nextErrors[index] = targetError; else delete nextErrors[index];
+  contactErrors.value = nextErrors;
+}
+
+function contactError(index: number, field: keyof ContactFieldErrors = 'url'): string | undefined {
+  return contactErrors.value[index]?.[field];
+}
+
+const tabNames = ['home', 'profile', 'blog'] as const;
+const activeTabIndex = computed(() => {
+  const tab = String(route.query.tab ?? 'home');
+  const index = tabNames.indexOf(tab as (typeof tabNames)[number]);
+  return index >= 0 ? index : 0;
+});
+
+function onTabChange(index: number) {
+  const tab = tabNames[index] ?? 'home';
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab } });
 }
 
 function removeFriendLink(event: MouseEvent, idx: number) {
@@ -284,7 +350,7 @@ async function deletePost(event: MouseEvent, post: BlogPostMeta) {
 
 async function logout() {
   await authStore.logout();
-  router.replace({ name: 'AdminLogin' });
+  void navigateWithTransition({ name: 'AdminLogin' });
 }
 
 const totalPosts = computed(() => posts.value.length);
@@ -307,7 +373,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
           <span class="label">已发布</span>
           <span class="value">{{ publishedCount }}</span>
         </div>
-        <Button label="访客统计" outlined @click="router.push({ name: 'AdminAnalytics' })">
+        <Button label="访客统计" outlined @click="void navigateWithTransition({ name: 'AdminAnalytics' })">
           <template #icon>
             <AppIcon name="bar-chart" :size="16" />
           </template>
@@ -320,7 +386,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
       </div>
     </header>
 
-    <TabView scrollable>
+    <TabView :active-index="activeTabIndex" scrollable @update:active-index="onTabChange">
   <TabPanel header="主页内容" value="home">
         <section class="panel-grid">
           <div class="panel card">
@@ -439,68 +505,6 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
               <Chips v-model="profileDraft.techStack" separator="," placeholder="输入技术名称后按回车" />
             </div>
 
-            <!-- 社交媒体 -->
-            <div class="contact-list">
-              <div class="contact-list__header">
-                <h3 class="sub-title">
-                  <AppIcon name="share-2" :size="20" />
-                  社交媒体
-                </h3>
-                <Button label="新增" size="small" @click="addSocial">
-                  <template #icon>
-                    <AppIcon name="plus" :size="14" />
-                  </template>
-                </Button>
-              </div>
-              <div v-if="profileDraft.socials && profileDraft.socials.length" class="contact-list__items">
-                <div v-for="(social, index) in profileDraft.socials" :key="'social-' + index" class="contact-item">
-                  <InputText v-model="social.label" placeholder="名称 (如: GitHub)" size="small" />
-                  <InputText v-model="social.icon" placeholder="图标类名 (如: pi-github)" size="small" />
-                  <InputText v-model="social.url" placeholder="链接地址" size="small" />
-                  <Button size="small" text severity="danger" @click="removeSocial(index)">
-                    <template #icon>
-                      <AppIcon name="trash" :size="14" />
-                    </template>
-                  </Button>
-                </div>
-              </div>
-              <div v-else class="contact-list__empty">
-                <AppIcon name="inbox" :size="32" />
-                <p>暂未添加社交媒体</p>
-              </div>
-            </div>
-
-            <!-- 社交媒体 -->
-            <div class="contact-list">
-              <div class="contact-list__header">
-                <h3 class="sub-title">
-                  <AppIcon name="share-2" :size="20" />
-                  社交媒体
-                </h3>
-                <Button label="新增" size="small" @click="addSocial">
-                  <template #icon>
-                    <AppIcon name="plus" :size="14" />
-                  </template>
-                </Button>
-              </div>
-              <div v-if="profileDraft.socials && profileDraft.socials.length" class="contact-list__items">
-                <div v-for="(social, index) in profileDraft.socials" :key="'social-' + index" class="contact-item">
-                  <InputText v-model="social.label" placeholder="名称 (如: GitHub)" size="small" />
-                  <InputText v-model="social.icon" placeholder="图标类名 (如: pi-github)" size="small" />
-                  <InputText v-model="social.url" placeholder="链接地址" size="small" />
-                  <Button size="small" text severity="danger" @click="removeSocial(index)">
-                    <template #icon>
-                      <AppIcon name="trash" :size="14" />
-                    </template>
-                  </Button>
-                </div>
-              </div>
-              <div v-else class="contact-list__empty">
-                <AppIcon name="inbox" :size="32" />
-                <p>暂未添加社交媒体</p>
-              </div>
-            </div>
-            
             <div class="contact-list">
               <div class="contact-list__header">
                 <h3 class="sub-title">
@@ -514,15 +518,23 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 </Button>
               </div>
               <div v-if="profileDraft.contacts.length" class="contact-list__items">
-                <div v-for="(contact, index) in profileDraft.contacts" :key="contact.label + index" class="contact-item">
-                  <InputText v-model="contact.label" placeholder="名称 (如: GitHub)" size="small" />
-                  <InputText v-model="contact.icon" placeholder="图标类名 (如: pi-github)" size="small" />
-                  <InputText v-model="contact.url" placeholder="链接地址" size="small" />
-                  <Button size="small" text severity="danger" @click="removeContact(index)">
-                    <template #icon>
-                      <AppIcon name="trash" :size="14" />
-                    </template>
-                  </Button>
+                <div v-for="(contact, index) in profileDraft.contacts" :key="contact.label + index" class="contact-item contact-item--editable" :class="{ 'contact-item--invalid': contactError(index) || contactError(index, 'label') }">
+                  <div class="contact-label-field">
+                    <InputText v-model="contact.label" placeholder="名称 (如: GitHub)" size="small" aria-label="联系人名称" />
+                    <small v-if="contactError(index, 'label')" class="contact-field-error" role="alert">{{ contactError(index, 'label') }}</small>
+                  </div>
+                  <select v-model="contact.icon" class="contact-icon-select" aria-label="联系人图标">
+                    <option v-for="icon in CONTACT_ICON_OPTIONS" :key="icon.value" :value="icon.value">{{ icon.label }}</option>
+                  </select>
+                  <div class="contact-url-field">
+                    <InputText v-model="contact.url" placeholder="https://example.com 或 mailto:…" size="small" aria-label="联系人链接" @blur="validateContacts" />
+                    <small v-if="contactError(index)" class="contact-field-error" role="alert">{{ contactError(index) }}</small>
+                  </div>
+                  <div class="contact-item__actions">
+                    <Button text size="small" :disabled="index === 0" aria-label="上移联系人" @click="moveContact(index, -1)"><template #icon><AppIcon name="chevron-up" :size="14" /></template></Button>
+                    <Button text size="small" :disabled="index === profileDraft.contacts.length - 1" aria-label="下移联系人" @click="moveContact(index, 1)"><template #icon><AppIcon name="chevron-down" :size="14" /></template></Button>
+                    <Button size="small" text severity="danger" aria-label="删除联系人" @click="removeContact(index)"><template #icon><AppIcon name="trash" :size="14" /></template></Button>
+                  </div>
                 </div>
               </div>
               <div v-else class="contact-list__empty">
@@ -596,7 +608,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 <AppIcon name="book" :size="24" />
                 文章列表
               </h2>
-              <Button label="新建文章" severity="success" @click="router.push({ name: 'AdminBlogNew' })">
+              <Button label="新建文章" severity="success" @click="void navigateWithTransition({ name: 'AdminBlogNew' })">
                 <template #icon>
                   <AppIcon name="edit" :size="16" />
                 </template>
@@ -646,7 +658,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                       label="编辑" 
                       size="small" 
                       outlined 
-                      @click="router.push({ name: 'AdminBlogEdit', params: { slug: data.slug } })" 
+                      @click="void navigateWithTransition({ name: 'AdminBlogEdit', params: { slug: data.slug } })"
                     >
                       <template #icon>
                         <AppIcon name="edit" :size="14" />
@@ -691,12 +703,11 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
               v-for="platform in socialPlatforms"
               :key="platform.label"
               :label="platform.label"
-              :icon="platform.icon"
               :outlined="newContact.label !== platform.label"
               :severity="newContact.label === platform.label ? 'primary' : 'secondary'"
               size="small"
               @click="onPlatformChange(platform)"
-            />
+            ><template #icon><AppIcon :name="platform.icon" :size="14" /></template></Button>
           </div>
         </div>
         <div class="form-field">
@@ -705,6 +716,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
             v-model="newContact.url" 
             :placeholder="socialPlatforms.find(p => p.label === newContact.label)?.placeholder || '输入链接地址'"
           />
+          <small v-if="newContactError" class="contact-field-error" role="alert">{{ newContactError }}</small>
         </div>
       </div>
       <template #footer>
@@ -1085,6 +1097,15 @@ label {
   transform: translateX(4px);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
+
+.contact-item--editable { grid-template-columns: minmax(120px, .7fr) minmax(125px, .65fr) minmax(220px, 1.5fr) auto; }
+.contact-item--invalid { border-color: color-mix(in srgb, var(--color-danger, #c85b4f) 58%, transparent); }
+.contact-icon-select { min-height: 38px; padding: 0 var(--spacing-sm); border: 2px solid rgba(var(--color-primary-rgb), 0.15); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
+.contact-icon-select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.contact-url-field { display: grid; gap: 4px; min-width: 0; }
+.contact-label-field { display: grid; gap: 4px; min-width: 0; }
+.contact-field-error { color: var(--color-danger, #c85b4f); font-size: var(--font-size-xs); line-height: 1.35; }
+.contact-item__actions { display: flex; align-items: center; gap: 2px; }
 
 /* 操作按钮组 */
 .action-buttons {

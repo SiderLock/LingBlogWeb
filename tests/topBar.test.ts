@@ -67,8 +67,14 @@ test('admin model separates dashboard, editor and analytics actions', () => {
   });
   assert.deepEqual(resolveAdminTopBarModel(route('/admin-guanli/analytics', 'AdminAnalytics')), {
     kind: 'analytics',
-    title: '访客分析',
-    breadcrumb: ['后台', '分析'],
+    title: '访客统计',
+    breadcrumb: ['后台', '访客统计'],
     actions: ['refresh'],
+  });
+  assert.deepEqual(resolveAdminTopBarModel(route('/admin-guanli/page-copy', 'AdminPageCopy')), {
+    kind: 'copy',
+    title: '页面文案',
+    breadcrumb: ['后台', '页面文案'],
+    actions: [],
   });
 });
