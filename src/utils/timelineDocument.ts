@@ -222,7 +222,7 @@ function sortReleases(releases: readonly TimelineRelease[]): TimelineRelease[] {
 function createLegacyReleases(entries: readonly TimelineEntry[]): TimelineRelease[] {
   const byId = new Map<string, TimelineRelease>();
   entries.forEach(entry => {
-    const releaseId = entry.presentation.releaseId ?? extractReleaseId(entry.content.title);
+    const releaseId = entry.presentation.releaseId ?? extractReleaseId(entry.content.title ?? entry.git.subject);
     if (!releaseId) return;
     const existing = byId.get(releaseId);
     const commit = entry.git.sha ?? extractCommit(entry.content.detail ?? '');
@@ -236,7 +236,7 @@ function createLegacyReleases(entries: readonly TimelineEntry[]): TimelineReleas
       version: releaseId,
       kind: deriveReleaseKind(releaseId, [...byId.values()]),
       date: entry.git.date,
-      title: entry.content.title.replace(/^v\d+\.\d+\.\d+\s*(?:-|—|:)?\s*/, '').trim() || null,
+      title: (entry.content.title ?? entry.git.subject).replace(/^v\d+\.\d+\.\d+\s*(?:-|—|:)?\s*/, '').trim() || null,
       summary: entry.content.summary,
       commit,
       featured: releaseId === 'v5.0.0',
@@ -251,7 +251,7 @@ export function normalizeTimelineDocument(input: unknown): TimelineDocument {
   const entries = rawEntries.map(normalizeEntry).filter((entry): entry is TimelineEntry => entry !== null);
   if (!root) {
     entries.forEach(entry => {
-      if (!entry.presentation.releaseId) entry.presentation.releaseId = extractReleaseId(entry.content.title);
+      if (!entry.presentation.releaseId) entry.presentation.releaseId = extractReleaseId(entry.content.title ?? entry.git.subject);
     });
   }
   const orderedEntries = sortEntries(entries);

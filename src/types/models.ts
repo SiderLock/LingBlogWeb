@@ -176,7 +176,7 @@ export interface TimelineGitFact {
 }
 
 export interface TimelineContent {
-  title: string;
+  title: string | null;
   summary: string | null;
   detail: string | null;
   highlights: string[];
