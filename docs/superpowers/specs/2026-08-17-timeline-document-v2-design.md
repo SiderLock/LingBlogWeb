@@ -50,7 +50,8 @@ timeline.json
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.0.0"
+    "currentReleaseId": "v5.0.0",
+    "lastGitSyncAt": "2026-08-17T10:30:00Z"
   },
   "releases": [
     {
@@ -97,10 +98,10 @@ timeline.json
 ### 字段规则
 
 - `schemaVersion`：必填正整数；当前为 `2`。读取器必须保留向后兼容分支，未知版本拒绝写入并返回可读错误。
-- `meta`：页面标题、导语、当前版本指针。所有字符串均为普通正文，不接受 HTML/Markdown 标记。
-- `releases`：版本或里程碑索引。`id` 全局唯一；`kind` 使用固定集合 `major | minor | patch | milestone`；`commit` 可为空，不能由迁移器伪造。
-- `entries`：事件集合，按 `git.date` 倒序展示；数组物理顺序不是业务契约，读取器必须按日期和稳定 id 排序。
-- `entries[].id`：稳定字符串。已有数字 id 转为字符串，保持原值；新 Git 记录按同步映射得到稳定 id。
+- `meta`：页面标题、导语、当前版本指针和只读的 `lastGitSyncAt`。页面字符串均为普通正文，不接受 HTML/Markdown 标记；`currentReleaseId` 必须为空或引用现有 release。
+- `releases`：版本或里程碑索引。`id/version/kind/date/commit` 是 Git/同步事实（其中无法确认的值可为 `null`），`title/summary/featured` 是后台编辑字段；`id` 全局唯一；`kind` 使用固定集合 `major | minor | patch | milestone`；`commit` 不能由迁移器伪造。
+- `entries`：事件集合，前台只展示 `presentation.visibility = public` 的事件；数组物理顺序不是业务契约。读取器按 `git.date` 降序、完整 SHA 降序、数值化 ID 降序（无法数值化时按 Unicode 字典序）排序。
+- `entries[].id`：稳定字符串。已有数字 id 转为字符串，保持原值；新 Git 记录使用完整 commit SHA 作为 id（若同一 SHA 已存在则复用该 id）。
 - `git`：事实层。`sha/subject/date/type` 来自 Git 或旧数据，`source` 为 `git | legacy`。历史无法追溯的字段保留 `null`，不猜测。
 - `content`：叙事层。`title/summary/detail` 为普通正文；`highlights` 为短句数组。保存前 trim，保留显式空的可选字段。
 - `presentation`：展示层。`releaseId` 可为空；`icon` 使用 Lucide 白名单；`featured` 控制首页 MiniChangelog/编年史入口；`visibility` 使用 `public | hidden`。
@@ -115,11 +116,21 @@ timeline.json
 | `id` | `entries[].id` | 转为稳定字符串，不重编号 |
 | `date` | `entries[].git.date` | 保持 ISO 日期；非法值进入兼容错误 |
 | `title` | `git.subject` + `content.title` | 同步事实和初始文案各保留一份 |
-| `description` | `content.detail` | 缺失时为空字符串 |
+| `description` | `content.summary` + `content.detail` | 两处初始值相同；缺失时均为空字符串 |
 | `type` | `git.type` | 未知类型降级为 `update` 并保留警告 |
 | `icon` | `presentation.icon` | 未知图标降级为 `history` |
 
 旧记录的 `git.sha` 为 `null`、`git.source` 为 `legacy`。只有 Git 同步明确匹配到的记录才填入 SHA；不得使用标题、日期拼接出伪 SHA。
+
+### 现有 v5 发布记录迁移
+
+迁移器只使用现有记录中明确的版本前缀/发布提交事实，不重新根据自由文本猜版本：
+
+- 标题或 `git.subject` 以 `v<semver>` 开头的记录，提取该 semver 作为候选 `releaseId`；候选必须通过 `vMAJOR.MINOR.PATCH` 校验。
+- 已同步的 v5 发布提交以 `5f707ba` 为 `v5.0.0` release commit；其余已有 v5.0.x 记录按原记录标题中的完整 semver 归入对应 release。
+- 无明确版本前缀的历史记录保持 `presentation.releaseId = null`，归入后台的“历史记录”组。
+- 如果同一 release 有多个候选 entry，`releases[].date` 取其 Git commit 日期的最早值，`commit` 取明确标记为发布/milestone 的 entry SHA；无法确认则为 `null`，不从排序结果猜测。
+- 迁移后 `meta.currentReleaseId` 固定为最新且可确认的 release；若没有可确认 release 则为 `null`。
 
 ## Git 同步与后台编辑边界
 
@@ -128,22 +139,42 @@ timeline.json
 新增纯函数 `mergeTimelineGitFacts(document, commits)`（名称可在实现阶段按现有命名规范调整）：
 
 1. 读取并规范化旧数组或 v2 根文档。
-2. 按稳定 id/已记录 SHA 匹配 Git 提交。
-3. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`。
-4. 对新提交创建默认 `content` 和 `presentation`，不覆盖已有编辑字段。
-5. 输出按 `git.date` 倒序的规范文档，保留未匹配的 legacy 记录。
+2. 按以下优先级匹配 Git 提交：`git.sha` 完整相等 → `releases[].commit` 完整相等 → 仅对迁移期旧记录使用一次性的显式映射表；禁止用标题、日期或数组位置匹配。
+3. 对未匹配的新 commit 使用完整 SHA 作为 `entries[].id`；若该 SHA 已由其他 entry 占用则复用 entry，不创建重复记录。
+4. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；不覆盖已有 content/presentation。
+5. 新 commit 若 subject 含合法 `vMAJOR.MINOR.PATCH` 且没有对应 release，则创建一个 release：`id/version` 为 semver，`kind` 按版本差异推导，`date` 为 commit 日期，`commit` 为完整 SHA，title/summary 为空，featured 为 false。非版本 commit 不自动创建 release。
+6. 输出按 `git.date` 倒序的规范文档，保留未匹配的 legacy 记录。
 
 同步是幂等的：同一批 Git 提交重复执行不会产生重复 entry、release 或变化的 id。
 
 ### 后台保存
 
-复用现有 `PUT /api/timeline`，请求体只允许修改：
+复用现有 `PUT /api/timeline`，使用明确的 patch envelope；请求体只允许修改：
 
 - `meta` 的可编辑文案；
 - `releases` 的 `title/summary/featured` 等编辑字段；
 - `entries[].content` 和 `entries[].presentation`。
 
-服务端每次保存前重新读取磁盘、校验 schema、检查 entry/release 唯一性，并将请求中的 Git 字段与磁盘事实层对比。任何 Git 字段篡改、未知字段、重复 id、未知版本引用、非法图标、危险标记或超长正文都返回 400，原文件 hash 必须保持不变。通过校验后使用现有 `writeJSONAtomic` 和 `withFileLock` 写回。
+请求形状固定为：
+
+```json
+{
+  "baseSchemaVersion": 2,
+  "baseLastGitSyncAt": "2026-08-17T10:30:00Z",
+  "scope": "release:v5.0.0",
+  "patch": {
+    "meta": { "title": "网站编年史" },
+    "release": { "id": "v5.0.0", "title": "全站视觉与动效系统" },
+    "entries": [
+      { "id": "135", "content": { "summary": "更新后的摘要" }, "presentation": { "featured": true } }
+    ]
+  }
+}
+```
+
+`patch` 中省略字段表示保持原值；显式空字符串/空数组表示清空可选值；`null` 只允许用于可空的 `releaseId`、`content.detail`、`content.summary` 和 `meta.currentReleaseId`。不允许删除 entry 或 release，不允许传完整 `git` 对象；数组顺序无意义，服务端按 id 合并。`scope` 必须是 `meta`、`release:<id>` 或 `month:<YYYY-MM>`，服务端只合并该 scope 的允许字段。
+
+服务端每次保存前重新读取磁盘、校验 schema、检查 entry/release 唯一性，并检查 `baseLastGitSyncAt` 是否仍等于磁盘值。事实层已变化时返回 `409 Conflict`，前端保留草稿并要求重新载入；请求格式/字段非法返回 400，原文件 hash 必须保持不变。通过校验后使用现有 `writeJSONAtomic` 和 `withFileLock` 写回。
 
 GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，但不要求 GET 自动写盘，避免无意修改用户文件。
 
@@ -152,8 +183,9 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 新增 `normalizeTimelineDocument(input)` 作为唯一入口：TimelineView、MiniChangelog、后台编辑器都只消费它返回的 v2 文档，不再直接假设导入值是数组。
 
 - `groupTimelineByMonth(entries)` 继续按 `git.date` 派生月份、事件数量、类型密度和安静区间；不硬编码年份或月份数量。
+- `normalizeTimelineDocument` 在进入分组前过滤 `visibility = hidden`；hidden 事件仍返回给后台编辑器，但不参与前台月份数量、类型密度、安静区间、卡片、详情导航或 MiniChangelog 统计。
 - `TimelineEvent` 视图适配层保留现有卡片需要的扁平字段，同时携带 `git/content/presentation`，避免一次性改写所有组件。
-- 卡片使用 `content.summary`，详情页使用 `content.detail` 和 `content.highlights`；缺失内容回退到 `git.subject`。
+- 卡片摘要回退链为 `content.summary → content.detail → git.subject`；详情页使用 `content.detail → content.summary → git.subject` 和 `content.highlights`。适配层映射 `title = content.title || git.subject`、`description = content.summary || content.detail || git.subject`，以保持现有 `TimelineEvent` 组件契约。
 - 版本标签、精选状态、图标和可见性来自 `presentation`/`releases`，不再通过标题正则猜版本。
 - MiniChangelog 默认显示 `featured` 事件或当前 release 的摘要；无精选项时回退到最近 3 条公开 entry。
 - 编年史入口继续支持“拨开琴弦 → 月度视图 → 点击卡片进入展开详情 → 返回琴弦”的现有动线；数据层只提供稳定的月份、版本和详情字段。
@@ -162,7 +194,7 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 
 沿用现有后台顶栏和单一编辑源，增加“编年史编辑”入口（如当前工作台命名已有对应项则复用）：
 
-- 顶部显示当前 schema、当前 release 和最近 Git 同步时间。
+- 顶部显示当前 schema、当前 release 和 `meta.lastGitSyncAt`（没有同步记录时显示“尚未同步”）。
 - 按 release 分组，组内按月份折叠；没有 release 的 legacy 记录归入“历史记录”。
 - Git 区域只读展示 SHA、subject、日期、type、source。
 - 内容区域编辑 title、summary、detail、highlights；展示区域编辑 icon、featured、visibility、releaseId。
@@ -171,16 +203,40 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 
 ## 校验与测试验收
 
+### 服务端字段验证表
+
+| 路径 | 规则 |
+| --- | --- |
+| `schemaVersion` | 必须为整数 `2`；未知版本拒绝写入 |
+| `meta.title` / `meta.intro` | 字符串，0–120 / 0–500 字符，纯文本 |
+| `meta.currentReleaseId` | `null` 或现有 release id |
+| `meta.lastGitSyncAt` | 只读；ISO 8601 UTC，服务端写入 |
+| `release.id` / `version` | 唯一；`version` 为 `vMAJOR.MINOR.PATCH` |
+| `release.kind` | `major | minor | patch | milestone` |
+| `release.date` | `YYYY-MM-DD` 或 `null` |
+| `release.commit` / `git.sha` | `null` 或 7–40 位小写十六进制；Git 同步可写，后台只读 |
+| `git.subject` | 字符串，1–200 字符，来源为 Git/legacy |
+| `git.type` | `milestone | feature | update | launch | optimization | fix | refactor | perf` |
+| `content.title` / `summary` / `detail` | 字符串或允许的 `null`；分别不超过 120 / 240 / 4000 字符 |
+| `content.highlights` | 数组最多 8 项；每项 1–160 字符；不可为对象/HTML |
+| `presentation.releaseId` | `null` 或现有 release id |
+| `presentation.icon` | Lucide 白名单（含 `history`、`rocket`）；未知值拒绝 |
+| `presentation.featured` | 布尔值 |
+| `presentation.visibility` | `public | hidden` |
+
+所有正文执行 trim；拒绝控制字符、`<script`、`javascript:`、事件处理器属性和其他 HTML/Markdown 标记。服务端和客户端复用同一组白名单/长度常量，避免校验漂移。
+
 必须新增或扩展以下测试：
 
 1. 旧数组读取并迁移为 v2；v2 文档读取保持等价。
 2. legacy 记录 SHA 为 `null`，不会生成伪 SHA。
 3. Git 合并只改变 `git`/受约束 release 字段，保留 content/presentation。
 4. Git 合并幂等，不产生重复 entry/release。
-5. 服务端拒绝 Git 篡改、重复 id、未知 schema、未知 release 引用、未知图标、危险标记和超长正文；失败时文件 hash 不变。
-6. 月份分组、版本分组、featured 选择、详情回退和 MiniChangelog 选择均由数据驱动。
-7. 后台编辑器保存/取消/失败保留草稿，且窄屏顶栏和现有转场契约不回归。
-8. 全量显式 `tests/*.test.ts`、bundled `vue-tsc -b`、Vite production build 通过。
+5. 服务端拒绝 Git 篡改、重复 id、未知 schema、未知 release 引用、非法 scope、未知图标、危险标记和超长正文；失败时文件 hash 不变。
+6. Git 事实变化返回 409；后台保存保留草稿并提示重载；普通格式错误返回 400。
+7. 月份分组、版本分组、featured 选择、hidden 过滤、详情回退和 MiniChangelog 选择均由数据驱动。
+8. 后台编辑器保存/取消/失败保留草稿，且窄屏顶栏和现有转场契约不回归。
+9. 全量显式 `tests/*.test.ts`、bundled `vue-tsc -b`、Vite production build 通过。
 
 ## 兼容与发布策略
 
