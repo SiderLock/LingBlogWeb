@@ -20,6 +20,7 @@ const workspaceNav = ADMIN_WORKSPACE_NAV;
 
 function isActive(item: AdminWorkspaceNavItem): boolean {
   if (item.id === 'page-copy') return route.name === 'AdminPageCopy';
+  if (item.id === 'timeline') return route.name === 'AdminTimeline';
   if (item.id === 'analytics') return route.name === 'AdminAnalytics';
   if (item.id === 'home' || item.id === 'profile' || item.id === 'blog') {
     return route.name === 'AdminDashboard' && (String(route.query.tab ?? 'home') === item.id);
@@ -65,7 +66,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
         </span>
       </div>
 
-      <div v-if="model.kind === 'dashboard' || model.kind === 'copy'" class="admin-topbar__links">
+      <div v-if="model.kind === 'dashboard' || model.kind === 'copy' || model.kind === 'timeline'" class="admin-topbar__links">
         <button
           v-for="item in workspaceNav"
           :key="item.id"
@@ -94,6 +95,10 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
           <span class="admin-topbar__autosave" role="status">数据实时读取</span>
           <button type="button" class="admin-topbar__action" aria-label="返回主页内容" @click="back('home')"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
           <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="刷新访客统计" @click="dispatch('admin-topbar-refresh')"><RefreshCw :size="15" aria-hidden="true" />刷新</button>
+        </template>
+        <template v-else-if="model.kind === 'timeline'">
+          <span class="admin-topbar__status" role="status">Git 事实只读 · 编辑字段可保存</span>
+          <button type="button" class="admin-topbar__action" aria-label="返回主页内容" @click="back('home')"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
         </template>
         <template v-else>
           <span class="admin-topbar__status" role="status">文件化内容管理</span>

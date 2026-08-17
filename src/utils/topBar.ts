@@ -13,7 +13,7 @@ export type TopBarLayout =
   | { kind: 'single-island'; ariaLabel: '主导航'; columns: '1fr'; bridge: false }
   | { kind: 'admin'; ariaLabel: '内容工作台导航'; columns: '1fr'; bridge: false };
 
-export type AdminTopBarKind = 'dashboard' | 'editor' | 'copy' | 'analytics';
+export type AdminTopBarKind = 'dashboard' | 'editor' | 'copy' | 'timeline' | 'analytics';
 export type AdminTopBarAction = 'cancel' | 'save' | 'refresh';
 
 export const TOP_BAR_DIMENSIONS = Object.freeze({
@@ -81,6 +81,14 @@ export function resolveAdminTopBarModel(route: TopBarRouteLike): AdminTopBarMode
       kind: 'copy',
       title: '页面文案',
       breadcrumb: ['后台', '页面文案'],
+      actions: [],
+    };
+  }
+  if (name === 'AdminTimeline' || route.path.endsWith('/timeline')) {
+    return {
+      kind: 'timeline',
+      title: '编年史编辑',
+      breadcrumb: ['后台', '编年史编辑'],
       actions: [],
     };
   }

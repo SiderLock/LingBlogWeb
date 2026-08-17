@@ -64,6 +64,12 @@ const router = createRouter({
       meta: { requiresAuth: true, scene: 'admin' },
     },
     {
+      path: '/admin-guanli/timeline',
+      name: 'AdminTimeline',
+      component: () => import('../views/admin/AdminTimelineEditor.vue'),
+      meta: { requiresAuth: true, scene: 'admin' },
+    },
+    {
       path: '/admin-guanli/analytics',
       name: 'AdminAnalytics',
       component: () => import('../views/admin/AdminAnalyticsView.vue'),

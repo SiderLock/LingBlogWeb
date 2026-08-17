@@ -4,7 +4,7 @@ import { normalizeUrl } from './url.ts';
 export type AdminDashboardTab = 'home' | 'profile' | 'blog';
 
 export interface AdminWorkspaceNavItem {
-  id: 'home' | 'profile' | 'page-copy' | 'blog' | 'analytics' | 'logout';
+  id: 'home' | 'profile' | 'page-copy' | 'timeline' | 'blog' | 'analytics' | 'logout';
   label: string;
   icon: string;
   to?: { name: string; query?: Record<string, string> };
@@ -15,6 +15,7 @@ export const ADMIN_WORKSPACE_NAV: readonly AdminWorkspaceNavItem[] = Object.free
   { id: 'home', label: '主页内容', icon: 'home', to: { name: 'AdminDashboard', query: { tab: 'home' } } },
   { id: 'profile', label: '个人与友链', icon: 'users', to: { name: 'AdminDashboard', query: { tab: 'profile' } } },
   { id: 'page-copy', label: '页面文案', icon: 'type', to: { name: 'AdminPageCopy' } },
+  { id: 'timeline', label: '编年史编辑', icon: 'history', to: { name: 'AdminTimeline' } },
   { id: 'blog', label: '博客管理', icon: 'book-open', to: { name: 'AdminDashboard', query: { tab: 'blog' } } },
   { id: 'analytics', label: '访客统计', icon: 'bar-chart', to: { name: 'AdminAnalytics' } },
   { id: 'logout', label: '退出登录', icon: 'log-out' },

@@ -21,9 +21,10 @@ const config: SiteConfig = {
 
 test('admin workspace navigation is scoped to content work and includes copy/profile commands', () => {
   assert.deepEqual(ADMIN_WORKSPACE_NAV.map((item) => item.id), [
-    'home', 'profile', 'page-copy', 'blog', 'analytics', 'logout',
+    'home', 'profile', 'page-copy', 'timeline', 'blog', 'analytics', 'logout',
   ]);
   assert.equal(ADMIN_WORKSPACE_NAV.find((item) => item.id === 'page-copy')?.to?.name, 'AdminPageCopy');
+  assert.equal(ADMIN_WORKSPACE_NAV.find((item) => item.id === 'timeline')?.to?.name, 'AdminTimeline');
   assert.equal(ADMIN_WORKSPACE_NAV.find((item) => item.id === 'profile')?.to?.query?.tab, 'profile');
 });
 
