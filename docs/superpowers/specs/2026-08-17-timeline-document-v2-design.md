@@ -37,7 +37,7 @@ timeline.json
 └── entries          事件事实、叙事内容、展示策略
     ├── git          由 Git 同步维护，前台/后台只读
     ├── content      后台编辑的正文内容
-    └── presentation 后台编辑的排序、图标、精选和可见性
+    └── presentation 后台编辑的图标、精选和可见性
 ```
 
 ## 数据契约
@@ -136,16 +136,34 @@ timeline.json
 
 ## Git 同步与后台编辑边界
 
+### Git 同步输入
+
+`mergeTimelineGitFacts(document, commits, options)` 的 `commits` 输入为已由 Git 读取器校验过的数组；`options.releaseCommitShas` 是来自已验证 Git tag/release 的完整 SHA 集合：
+
+```ts
+{
+  sha: string;            // 7–40 位小写十六进制；同步前应为完整 SHA
+  subject: string;        // 1–200 字符
+  date: string;           // YYYY-MM-DD
+  type: TimelineType;     // milestone | feature | update | launch | optimization | fix | refactor | perf
+  releaseVersion?: string | null; // 来自显式 tag/release 元数据，vMAJOR.MINOR.PATCH
+}
+```
+
+`releaseVersion` 只来自 Git tag、发布流水线元数据或调用方显式映射，不从普通 subject 推断；缺失或 `null` 表示该 commit 不是发布 commit。输入中 SHA 必须唯一，重复 SHA、非法日期/type、非字符串字段和无效 semver 均拒绝；`legacyCommitMap` 中重复 short/full SHA 或映射到不存在的 commit 也拒绝（无法唯一解析的前缀只保留原值并产生 warning）。
+
 ### Git 同步
 
-新增纯函数 `mergeTimelineGitFacts(document, commits)`（名称可在实现阶段按现有命名规范调整）：
+新增纯函数 `mergeTimelineGitFacts(document, commits, options)`（名称可在实现阶段按现有命名规范调整）：
 
 1. 读取并规范化旧数组或 v2 根文档。
 2. 按以下优先级匹配 Git 提交：`git.sha` 完整相等 → `releases[].commit` 完整相等 → 迁移期 `legacyCommitMap` 的显式映射。`legacyCommitMap` 是一次性输入对象，键为 `entry:<id>` 或 `release:<id>`，值为 `{ shortSha, fullSha, source: "git-rev-parse" }`；短 SHA 必须在当前提交集合中唯一解析，否则保留原值并返回警告，不得猜测。该映射不写入最终文档，重复执行不会改变结果。
 3. 对未匹配的新 commit 使用完整 SHA 作为 `entries[].id`；若该 SHA 已由其他 entry 占用则复用 entry，不创建重复记录。
-4. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；不覆盖已有 content/presentation。
-5. 只有 subject 严格匹配 `^(release|milestone):\\s*vMAJOR.MINOR.PATCH(?:\\s|$)`，或同步调用显式提供 `releaseVersion` 元数据时，才允许为新 commit 创建 release。`id/version` 为 semver，`date` 为 commit 日期，`commit` 为完整 SHA，title/summary 为空，featured 为 false；`kind` 由上一个较小版本比较得出（无前序为 `major`，major/minor/patch 变化分别为对应 kind，同版本重复提交复用既有 release，版本回退拒绝）。普通 subject 中提到版本号不创建 release。
-6. 输出按 `git.date` 倒序的规范文档，保留未匹配的 legacy 记录。
+4. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；不覆盖已有 content/presentation（下一步规定的空 release 关联补全除外）。
+5. 只有 `releaseVersion` 明确存在且 subject 严格匹配 `^(release|milestone):\\s*vMAJOR.MINOR.PATCH(?:\\s|$)`，或该 SHA 同时存在于受信任的 `options.releaseCommitShas` 时，才允许为新 commit 创建 release。`id/version` 为 semver，`date` 为 commit 日期，`commit` 为完整 SHA，title/summary 为空，featured 为 false；`kind` 由上一个较小版本比较得出（无前序为 `major`，major/minor/patch 变化分别为对应 kind，同版本重复提交复用既有 release，版本回退拒绝）。普通 subject 中提到版本号且没有受信任 tag 不创建 release。
+6. 新 release commit 创建 entry 时，默认设置 `presentation.releaseId = releaseId`；若复用已有 entry，仅当其 `presentation.releaseId` 为空时补上该关联。已有非空 release 归属属于后台编辑内容，Git 后续同步不得覆盖或移动它。
+7. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；`meta.currentReleaseId` 始终由后台维护，Git 创建 release 不自动切换当前版本；不覆盖已有 content/presentation（上述空关联补全除外）。
+8. 输出按 `git.date` 倒序的规范文档，保留未匹配的 legacy 记录。
 
 同步是幂等的：同一批 Git 提交重复执行不会产生重复 entry、release 或变化的 id。
 
@@ -217,7 +235,7 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 | `release.date` | `YYYY-MM-DD` 或 `null` |
 | `release.title` / `summary` | 字符串或 `null`；分别不超过 120 / 240 字符；后台可写 |
 | `release.featured` | 布尔值；后台可写 |
-| `release.commit` / `git.sha` | `null` 或 7–40 位小写十六进制；Git 同步可写，后台只读；Git source 记录最终应规范为完整 SHA |
+| `release.commit` / `git.sha` | `null` 或 7–40 位小写十六进制；Git 同步可写，后台只读；Git source 记录最终应规范为完整 SHA；非空事实 SHA 在各自事实域唯一 |
 | `git.subject` | 字符串，1–200 字符，来源为 Git/legacy |
 | `git.date` | `YYYY-MM-DD`；来源为 Git/legacy，非法值拒绝 |
 | `git.type` | `milestone | feature | update | launch | optimization | fix | refactor | perf` |
@@ -237,10 +255,10 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 1. 旧数组读取并迁移为 v2；v2 文档读取保持等价。
 2. legacy 记录 SHA 为 `null`，不会生成伪 SHA。
 3. Git 合并只改变 `git`/受约束 release 字段，保留 content/presentation。
-4. Git 合并幂等，不产生重复 entry/release。
+4. Git 合并幂等，不产生重复 entry/release；重复/歧义 `legacyCommitMap` 会被拒绝或警告。
 5. 服务端拒绝 Git 篡改、重复 id、未知 schema、未知 release 引用、非法 scope、未知图标、危险标记和超长正文；失败时文件 hash 不变。
 6. Git 事实变化返回 409；后台保存保留草稿并提示重载；普通格式错误返回 400。
-7. 月份分组、版本分组、featured 选择、hidden 过滤、详情回退和 MiniChangelog 选择均由数据驱动。
+7. 月份分组、版本分组、featured 选择、hidden 过滤、详情回退和 MiniChangelog 选择均由数据驱动；新 release entry 的默认关联不会覆盖已有后台归属。
 8. 后台编辑器保存/取消/失败保留草稿，且窄屏顶栏和现有转场契约不回归。
 9. 全量显式 `tests/*.test.ts`、bundled `vue-tsc -b`、Vite production build 通过。
 
