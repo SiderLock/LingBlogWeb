@@ -8,7 +8,6 @@ import type {
   TimelinePresentation,
   TimelineRelease,
   TimelineReleaseKind,
-  TimelineSource,
   TimelineVisibility,
 } from '../types/models';
 

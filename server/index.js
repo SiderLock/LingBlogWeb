@@ -34,6 +34,12 @@ import {
   startImageCacheScheduler,
 } from './image-cache.js';
 import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
+import {
+  mergeTimelinePatch,
+  normalizeTimelineDocument,
+  validateTimelineDocument,
+  validateTimelinePatch,
+} from './validation/timeline.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -122,13 +128,14 @@ async function withFileLock(filePath, action) {
   }
 }
 
-async function writeJSONAtomic(filePath, data) {
-  return withFileLock(filePath, async () => {
+async function writeJSONAtomic(filePath, data, { locked = false } = {}) {
+  const write = async () => {
     await ensureDir(dirname(filePath));
     const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
     await writeJSON(tempPath, data, { spaces: 2 });
     await move(tempPath, filePath, { overwrite: true });
-  });
+  };
+  return locked ? write() : withFileLock(filePath, write);
 }
 
 async function writeFileAtomic(filePath, data, encoding = 'utf-8') {
@@ -313,9 +320,9 @@ async function writePosts(data) {
 
 async function readTimeline() {
   if (!(await pathExists(TIMELINE_PATH))) {
-    await writeJSONAtomic(TIMELINE_PATH, []);
+    await writeJSONAtomic(TIMELINE_PATH, normalizeTimelineDocument([]));
   }
-  return readJSON(TIMELINE_PATH);
+  return normalizeTimelineDocument(await readJSON(TIMELINE_PATH));
 }
 
 async function readSteam() {
@@ -617,16 +624,35 @@ app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
 
 app.get('/api/timeline', asyncHandler(async (_req, res) => {
   const events = await readTimeline();
-  res.json(events);
+  const validation = validateTimelineDocument(events);
+  if (!validation.ok) return res.status(500).json({ message: 'Timeline 数据校验失败', errors: validation.errors });
+  res.json(validation.value);
 }));
 
 app.put('/api/timeline', requireAuth, asyncHandler(async (req, res) => {
-  const events = req.body;
-  if (!Array.isArray(events)) {
-    return res.status(400).json({ message: 'Timeline 格式不正确' });
-  }
-  await writeJSONAtomic(TIMELINE_PATH, events);
-  res.json(events);
+  const result = await withFileLock(TIMELINE_PATH, async () => {
+    const currentRaw = await readJSON(TIMELINE_PATH);
+    const currentValidation = validateTimelineDocument(currentRaw);
+    if (!currentValidation.ok) {
+      return { status: 500, body: { message: 'Timeline 数据校验失败', errors: currentValidation.errors } };
+    }
+    const current = currentValidation.value;
+    const patchValidation = validateTimelinePatch(req.body, current);
+    if (!patchValidation.ok) {
+      return { status: patchValidation.status ?? 400, body: { message: 'Timeline patch 格式不正确', errors: patchValidation.errors } };
+    }
+    if (req.body.baseLastGitSyncAt !== current.meta.lastGitSyncAt) {
+      return { status: 409, body: { message: 'Timeline Git 事实已更新，请重新载入后再保存', code: 'TIMELINE_FACT_CONFLICT' } };
+    }
+    const merged = mergeTimelinePatch(current, patchValidation.value);
+    const mergedValidation = validateTimelineDocument(merged);
+    if (!mergedValidation.ok) {
+      return { status: 400, body: { message: 'Timeline patch 合并后校验失败', errors: mergedValidation.errors } };
+    }
+    await writeJSONAtomic(TIMELINE_PATH, mergedValidation.value, { locked: true });
+    return { status: 200, body: mergedValidation.value };
+  });
+  res.status(result.status).json(result.body);
 }));
 
 app.get('/sitemap.xml', asyncHandler(async (_req, res) => {

@@ -5,7 +5,8 @@ import type {
   ProfileInfo,
   SiteConfig,
   AnalyticsStats,
-  TimelineEvent,
+  TimelineDocument,
+  TimelinePatchPayload,
   VisitorsResponse,
   ProfileUpdatePayload,
 } from '../types/models';
@@ -73,12 +74,12 @@ export const api = {
     const { data } = await client.get<BlogPostPayload>(`/posts/${slug}`);
     return data;
   },
-  async fetchTimeline(): Promise<TimelineEvent[]> {
-    const { data } = await client.get<TimelineEvent[]>('/timeline');
+  async fetchTimeline(): Promise<TimelineDocument> {
+    const { data } = await client.get<TimelineDocument>('/timeline');
     return data;
   },
-  async updateTimeline(events: TimelineEvent[]): Promise<TimelineEvent[]> {
-    const { data } = await client.put<TimelineEvent[]>('/timeline', events);
+  async updateTimeline(payload: TimelinePatchPayload): Promise<TimelineDocument> {
+    const { data } = await client.put<TimelineDocument>('/timeline', payload);
     return data;
   },
   async createPost(payload: BlogPostPayload): Promise<BlogPostMeta> {

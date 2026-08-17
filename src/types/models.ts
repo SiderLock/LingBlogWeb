@@ -221,6 +221,25 @@ export interface TimelineDocument {
   entries: TimelineEntry[];
 }
 
+export interface TimelinePatchEntry {
+  id: string;
+  content?: Partial<TimelineContent>;
+  presentation?: Partial<TimelinePresentation>;
+}
+
+export interface TimelinePatch {
+  meta?: Partial<Pick<TimelineMeta, 'title' | 'intro' | 'currentReleaseId'>>;
+  release?: Pick<TimelineRelease, 'id'> & Partial<Pick<TimelineRelease, 'title' | 'summary' | 'featured'>>;
+  entries?: TimelinePatchEntry[];
+}
+
+export interface TimelinePatchPayload {
+  baseSchemaVersion: 2;
+  baseLastGitSyncAt: string | null;
+  scope: 'meta' | `release:${string}` | `month:${string}`;
+  patch: TimelinePatch;
+}
+
 // ========== 访客统计相关类型 ==========
 export interface GeoLocation {
   country: string;
