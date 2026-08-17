@@ -20,6 +20,7 @@ export const TOP_BAR_DIMENSIONS = Object.freeze({
   heightPx: 50,
   topOffsetPx: 12,
   minTouchTargetPx: 44,
+  focusPeekMinHeightPx: 44,
   narrowLayout: 'single-island' as const,
   preventsHorizontalOverflow: true,
 });
