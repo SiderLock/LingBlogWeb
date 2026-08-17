@@ -112,7 +112,9 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__brand { gap: 7px; color: var(--text-main); font-family: var(--font-family-display-serif); font-weight: 700; }
 .admin-topbar__mark { color: var(--accent); }
 .admin-topbar__crumbs { display: inline-flex; gap: 7px; color: var(--text-muted); font-size: .72rem; white-space: nowrap; }
-.admin-topbar__links { gap: 3px; padding-left: 6px; border-left: 1px solid var(--border-glass); }
+.admin-topbar__links { flex: 1 1 auto; min-width: 0; gap: 3px; padding-left: 6px; border-left: 1px solid var(--border-glass); overflow-x: auto; scrollbar-width: none; }
+.admin-topbar__links::-webkit-scrollbar { display: none; }
+.admin-topbar__link { flex: 0 0 auto; }
 .admin-topbar__link:hover, .admin-topbar__link:focus-visible, .admin-topbar__link.is-active, .admin-topbar__action:hover, .admin-topbar__action:focus-visible { color: var(--text-main); background: var(--bg-glass); }
 .admin-topbar__context { gap: 7px; margin-left: auto; }
 .admin-topbar__title { display: inline-flex; align-items: center; gap: 6px; max-width: 18rem; overflow: hidden; color: var(--text-main); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -121,6 +123,6 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__action--primary { color: var(--text-main); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 :where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
-@media (max-width: 900px) { .admin-topbar__surface { gap: 8px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { display: none; } .admin-topbar__title { max-width: 9rem; } }
-@media (max-width: 560px) { .admin-topbar__surface { inset-inline: 6px; gap: 2px; padding-inline: 4px; } .admin-topbar__identity { flex: 0 0 auto; } .admin-topbar__brand { padding-inline: 2px; } .admin-topbar__brand span:last-child, .admin-topbar__title, .admin-topbar__autosave { display: none; } .admin-topbar__context { flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 2px; } .admin-topbar__action { width: 44px; height: 44px; padding: 0; font-size: 0; flex: 0 0 44px; } .admin-topbar__action svg { flex: 0 0 auto; } }
+@media (max-width: 900px) { .admin-topbar__surface { gap: 6px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { gap: 1px; padding-left: 3px; } .admin-topbar__link { min-width: 42px; padding-inline: 5px; } .admin-topbar__link span { display: none; } .admin-topbar__title { max-width: 9rem; } }
+@media (max-width: 560px) { .admin-topbar__surface { inset-inline: 6px; gap: 2px; padding-inline: 4px; } .admin-topbar__identity { flex: 0 0 auto; } .admin-topbar__brand { padding-inline: 2px; } .admin-topbar__brand span:last-child, .admin-topbar__title, .admin-topbar__autosave { display: none; } .admin-topbar__context { flex: 0 0 auto; min-width: 0; justify-content: flex-end; gap: 2px; } .admin-topbar__action { width: 44px; height: 44px; padding: 0; font-size: 0; flex: 0 0 44px; } .admin-topbar__action svg { flex: 0 0 auto; } }
 </style>
