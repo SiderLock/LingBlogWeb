@@ -40,6 +40,7 @@ const TEXT_SELECTOR = [
 let pointerX = -100;
 let pointerY = -100;
 let rafId: number | null = null;
+let stateRefreshRafId: number | null = null;
 let mediaQuery: MediaQueryList | undefined;
 let listenersBound = false;
 
@@ -63,11 +64,22 @@ function schedulePointerFrame() {
   if (rafId === null) rafId = requestAnimationFrame(applyPointerFrame);
 }
 
-function refreshStateAtPointer() {
+function applyStateAtPointer() {
+  stateRefreshRafId = null;
   if (!isVisible.value) return;
   const target = document.elementFromPoint(pointerX, pointerY);
   const nextState = classifyTarget(target);
   if (state.value !== nextState) state.value = nextState;
+}
+
+function scheduleStateRefresh() {
+  if (stateRefreshRafId !== null) return;
+  stateRefreshRafId = requestAnimationFrame(applyStateAtPointer);
+}
+
+function refreshStateAtPointer() {
+  if (!isVisible.value) return;
+  scheduleStateRefresh();
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -94,6 +106,17 @@ function onPointerUp(event: PointerEvent) {
 function hideCursor() {
   isVisible.value = false;
   state.value = 'default';
+}
+
+function cancelPendingFrames() {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  if (stateRefreshRafId !== null) {
+    cancelAnimationFrame(stateRefreshRafId);
+    stateRefreshRafId = null;
+  }
 }
 
 function onVisibilityChange() {
@@ -126,6 +149,7 @@ function unbindListeners() {
   document.removeEventListener('visibilitychange', onVisibilityChange);
   document.documentElement.removeEventListener('mouseleave', hideCursor);
   window.removeEventListener('blur', hideCursor);
+  cancelPendingFrames();
   hideCursor();
 }
 
@@ -143,7 +167,7 @@ onMounted(() => {
 onUnmounted(() => {
   mediaQuery?.removeEventListener('change', handleCapabilityChange);
   unbindListeners();
-  if (rafId !== null) cancelAnimationFrame(rafId);
+  cancelPendingFrames();
 });
 </script>
 

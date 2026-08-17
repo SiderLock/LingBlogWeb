@@ -21,25 +21,20 @@ const VT_COVER_NAME = 'blog-cover';
 const isCoverTransitionActive = ref(false);
 const isVtActive = ref(false);
 
-type RouteTransitionDirection = 'forward' | 'back' | 'neutral';
-
-function routeDepth(path: string): number {
-  if (path === '/') return 0;
-  if (path === '/blog' || path === '/timeline') return 1;
-  if (path.startsWith('/blog/')) return 2;
-  return path.split('/').filter(Boolean).length;
+interface CoverViewTransition {
+  finished: Promise<unknown>;
+  skipTransition?: () => void;
 }
 
-function resolveDirection(router: Router, to: RouteLocationRaw): RouteTransitionDirection {
-  const fromPath = router.currentRoute.value.path;
-  const toPath = router.resolve(to).path;
-  const fromDepth = routeDepth(fromPath);
-  const toDepth = routeDepth(toPath);
-
-  if (toDepth > fromDepth) return 'forward';
-  if (toDepth < fromDepth) return 'back';
-  return 'neutral';
+interface ActiveCoverTransition {
+  targetRoute: string;
+  coverEl: HTMLElement;
+  previousTransitionName: string;
+  transition: CoverViewTransition | null;
+  navigationStarted: boolean;
 }
+
+let activeCoverTransition: ActiveCoverTransition | null = null;
 
 /** 检测浏览器是否支持 View Transitions API 且用户未禁用动效 */
 function isSupported(): boolean {
@@ -52,46 +47,56 @@ function isSupported(): boolean {
   );
 }
 
-function setRouteTransitionState(
-  kind: 'page' | 'cover',
-  direction: RouteTransitionDirection,
-) {
-  document.documentElement.setAttribute('data-route-transition', kind);
-  document.documentElement.setAttribute('data-route-direction', direction);
+function setCoverTransitionState() {
+  document.documentElement.setAttribute('data-route-transition', 'cover');
+  document.documentElement.setAttribute('data-route-direction', 'forward');
   isVtActive.value = true;
 }
 
-function clearRouteTransitionState() {
-  document.documentElement.removeAttribute('data-route-transition');
-  document.documentElement.removeAttribute('data-route-direction');
-  document.documentElement.removeAttribute('data-route-updating');
+function clearCoverRouteAttributes() {
+  if (typeof document === 'undefined') return;
+  const html = document.documentElement;
+  if (html.getAttribute('data-route-transition') !== 'cover') return;
+  html.removeAttribute('data-route-transition');
+  html.removeAttribute('data-route-direction');
+  html.removeAttribute('data-route-updating');
+}
+
+function finishCoverSession(session: ActiveCoverTransition) {
+  session.coverEl.style.viewTransitionName = session.previousTransitionName;
+  if (activeCoverTransition !== session) return;
+  activeCoverTransition = null;
+  clearCoverRouteAttributes();
+  isCoverTransitionActive.value = false;
+  isVtActive.value = false;
+}
+
+export function getActiveCoverTransitionTarget(): string | null {
+  return activeCoverTransition?.targetRoute ?? null;
+}
+
+export function cancelCoverTransition() {
+  const session = activeCoverTransition;
+  activeCoverTransition = null;
+  if (session) {
+    session.coverEl.style.viewTransitionName = session.previousTransitionName;
+    try {
+      session.transition?.skipTransition?.();
+    } catch {
+      // A browser may reject skipTransition after the transition has already finished.
+    }
+  }
+  clearCoverRouteAttributes();
   isCoverTransitionActive.value = false;
   isVtActive.value = false;
 }
 
 export function useViewTransition(router: Router) {
-  /** 普通页面跳转：使用浏览器快照实现连续的淡出/抬升衔接。 */
+  /** 普通页面跳转交给全局 SceneTransitionCoordinator 的路由守卫。 */
   function navigateWithTransition(to: RouteLocationRaw) {
     if (router.resolve(to).fullPath === router.currentRoute.value.fullPath) return;
-
-    if (!isSupported() || isVtActive.value) {
-      void router.push(to);
-      return;
-    }
-
-    setRouteTransitionState('page', resolveDirection(router, to));
-    try {
-      const transition = document.startViewTransition(async () => {
-        document.documentElement.setAttribute('data-route-updating', '');
-        await router.push(to);
-        await nextTick();
-      });
-
-      void transition.finished.then(clearRouteTransitionState, clearRouteTransitionState);
-    } catch {
-      clearRouteTransitionState();
-      void router.push(to);
-    }
+    cancelCoverTransition();
+    void router.push(to);
   }
 
   /**
@@ -101,8 +106,17 @@ export function useViewTransition(router: Router) {
    * @param coverEl 卡片封面 DOM 元素（null 时降级为普通跳转）
    */
   function startCoverTransition(slug: string, coverEl: HTMLElement | null) {
+    const target = { name: 'BlogDetail', params: { slug } } as const;
+    const targetRoute = router.resolve(target).fullPath;
+
+    if (activeCoverTransition) {
+      cancelCoverTransition();
+      void router.push(target);
+      return;
+    }
     if (!coverEl || !isSupported() || isVtActive.value) {
-      void router.push({ name: 'BlogDetail', params: { slug } });
+      cancelCoverTransition();
+      void router.push(target);
       return;
     }
 
@@ -110,27 +124,38 @@ export function useViewTransition(router: Router) {
     const previousTransitionName = coverEl.style.viewTransitionName;
     coverEl.style.viewTransitionName = VT_COVER_NAME;
     isCoverTransitionActive.value = true;
-    setRouteTransitionState('cover', 'forward');
-
-    const finish = () => {
-      coverEl.style.viewTransitionName = previousTransitionName;
-      clearRouteTransitionState();
+    setCoverTransitionState();
+    const session: ActiveCoverTransition = {
+      targetRoute,
+      coverEl,
+      previousTransitionName,
+      transition: null,
+      navigationStarted: false,
     };
+    activeCoverTransition = session;
 
     try {
       const transition = document.startViewTransition(async () => {
+        if (activeCoverTransition !== session) return;
         document.documentElement.setAttribute('data-route-updating', '');
         // 旧快照已经完成采集；立即归还源元素名称，避免 Vue 离场节点与新头图重名。
         coverEl.style.viewTransitionName = previousTransitionName;
-        await router.push({ name: 'BlogDetail', params: { slug } });
+        session.navigationStarted = true;
+        await router.push(target);
+        if (activeCoverTransition !== session) return;
         await nextTick();
       });
+      session.transition = transition;
 
       // 源元素通常会随旧组件销毁；若转场被浏览器跳过，也统一复位共享状态。
-      void transition.finished.then(finish, finish);
+      void transition.finished.then(
+        () => finishCoverSession(session),
+        () => finishCoverSession(session),
+      );
     } catch {
-      finish();
-      void router.push({ name: 'BlogDetail', params: { slug } });
+      const shouldNavigate = !session.navigationStarted;
+      finishCoverSession(session);
+      if (shouldNavigate) void router.push(target);
     }
   }
 

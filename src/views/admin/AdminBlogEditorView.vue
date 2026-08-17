@@ -15,9 +15,11 @@ import AppIcon from '../../components/common/AppIcon.vue';
 import RichEditor from '../../components/admin/RichEditor.vue';
 import { useDraft, type DraftData } from '../../composables/useDraft';
 import type { BlogPostPayload } from '../../types/models';
+import { useViewTransition } from '../../composables/useViewTransition';
 
 const route = useRoute();
 const router = useRouter();
+const { navigateWithTransition } = useViewTransition(router);
 const toast = useToast();
 const appStore = useAppStore();
 const { posts } = storeToRefs(appStore);
@@ -124,7 +126,7 @@ async function savePost() {
     clearDraft();
     cancelPendingSave();
     toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
-    router.push({ name: 'AdminDashboard' });
+    void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
   } catch (error: any) {
     console.error('[editor] save post failed', error);
     const detail = error?.response?.data?.message || error?.message || '请检查后端服务是否启动（npm run dev:full）';
@@ -138,7 +140,7 @@ async function savePost() {
 function cancelEdit() {
   cancelPendingSave();
   clearDraft();
-  router.push({ name: 'AdminDashboard' });
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
 }
 
 /** Ctrl+S 快捷键保存 */
@@ -149,8 +151,18 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+function handleTopbarSave() {
+  void savePost();
+}
+
+function handleTopbarCancel() {
+  cancelEdit();
+}
+
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('admin-topbar-save', handleTopbarSave);
+  window.addEventListener('admin-topbar-cancel', handleTopbarCancel);
   if (!appStore.posts.length) {
     await appStore.refreshPosts();
   }
@@ -189,27 +201,15 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('admin-topbar-save', handleTopbarSave);
+  window.removeEventListener('admin-topbar-cancel', handleTopbarCancel);
 });
 </script>
 
 <template>
   <div class="blog-editor-page">
     <header class="blog-editor-page__header">
-      <Button text @click="cancelEdit">
-        <template #icon>
-          <AppIcon name="arrow-left" :size="16" />
-        </template>
-        <span>返回管理后台</span>
-      </Button>
       <h1>{{ isEditing ? '编辑文章' : '新建文章' }}</h1>
-      <div class="blog-editor-page__actions">
-        <Button label="取消" outlined @click="cancelEdit" />
-        <Button label="保存文章" severity="success" :loading="saving" @click="savePost">
-          <template #icon>
-            <AppIcon name="save" :size="16" />
-          </template>
-        </Button>
-      </div>
     </header>
 
     <main class="blog-editor-page__body">
@@ -297,19 +297,10 @@ onBeforeUnmount(() => {
 }
 
 .blog-editor-page__header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   display: flex;
   align-items: center;
-  gap: var(--spacing-lg);
-  flex-wrap: wrap;
-  padding: var(--spacing-md) var(--spacing-xl);
-  margin: calc(-1 * var(--spacing-xl)) calc(-1 * var(--spacing-xl)) 0;
-  background: var(--color-bg-overlay);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0;
+  margin: 0;
 }
 
 .blog-editor-page__header h1 {
@@ -318,11 +309,6 @@ onBeforeUnmount(() => {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text);
-}
-
-.blog-editor-page__actions {
-  display: flex;
-  gap: var(--spacing-md);
 }
 
 .editor-form {
@@ -444,11 +430,6 @@ onBeforeUnmount(() => {
   .blog-editor-page__header {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .blog-editor-page__actions {
-    width: 100%;
-    justify-content: flex-end;
   }
 
   .editor-form__meta {

@@ -6,7 +6,6 @@ import { useViewTransition } from '@/composables/useViewTransition';
 import Fuse from 'fuse.js';
 import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
-import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
 
@@ -163,7 +162,6 @@ watch(filteredPosts, () => {
 
 <template>
   <div class="blog-list-view">
-    <SiteTopBar />
     <h1 class="sr-only">博客</h1>
 
     <div class="blog-list-container">
@@ -293,17 +291,17 @@ watch(filteredPosts, () => {
   background:
     radial-gradient(circle at 12% 8%, rgba(245, 158, 66, 0.1), transparent 30rem),
     radial-gradient(circle at 88% 36%, rgba(206, 147, 216, 0.07), transparent 34rem),
-    var(--bg-base);
+    var(--public-page-bg, var(--bg-base));
   min-height: 100vh;
-  padding: 120px 24px 80px;
+  padding: clamp(76px, 8vw, 108px) max(16px, 4vw) clamp(56px, 7vw, 80px);
 }
 
 .blog-list-container {
-  max-width: var(--container-xl);
+  max-width: min(var(--container-xl), 1200px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xl);
+  gap: clamp(18px, 3vw, var(--spacing-xl));
 }
 
 .cmd-finder {
@@ -408,7 +406,7 @@ watch(filteredPosts, () => {
 .holo-tag--active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 0 16px var(--accent-glow);
 }
 
@@ -422,7 +420,7 @@ watch(filteredPosts, () => {
 
 .blog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 368px));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 368px));
   justify-content: center;
   gap: 24px;
 }
@@ -504,6 +502,7 @@ watch(filteredPosts, () => {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   color: var(--text-main);
+  font-family: var(--font-family-display-serif);
   line-height: var(--line-height-snug);
 }
 
@@ -630,7 +629,7 @@ watch(filteredPosts, () => {
 
 @media (max-width: 768px) {
   .blog-list-view {
-    padding: 100px 16px 60px;
+    padding: 72px 14px 56px;
   }
 
   .cmd-finder {
@@ -643,7 +642,7 @@ watch(filteredPosts, () => {
   }
 
   .blog-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .blog-card__cover {

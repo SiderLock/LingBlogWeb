@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
+import type { ResolvedPageCopy } from '../../utils/pageCopy';
 
 interface Props {
   posts: BlogPostMeta[];
+  copy: ResolvedPageCopy['blog'];
 }
 
 const props = defineProps<Props>();
@@ -49,6 +51,11 @@ onMounted(() => {
     class="blog-bento"
     :class="{ 'blog-bento--single': stack.length === 0 }"
   >
+    <header class="blog-bento__heading">
+      <span>{{ props.copy.eyebrow }}</span>
+      <h2>{{ props.copy.title }}</h2>
+      <p>{{ props.copy.intro }}</p>
+    </header>
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
@@ -74,7 +81,7 @@ onMounted(() => {
       />
       <div class="blog-featured__overlay"></div>
       <div class="blog-featured__content">
-        <span class="blog-featured__badge">LATEST POST</span>
+        <span class="blog-featured__badge">{{ props.copy.eyebrow }}</span>
         <h3 class="blog-featured__title">{{ featured.title }}</h3>
         <p class="blog-featured__summary">{{ featured.summary }}</p>
         <div class="blog-featured__tags">
@@ -138,10 +145,10 @@ onMounted(() => {
 }
 
 .blog-bento--single .blog-view-all {
-  background: rgba(22, 17, 14, 0.48);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 10px 24px rgba(20, 14, 11, 0.16);
+  background: var(--public-on-image-surface);
+  border-color: var(--public-on-image-border);
+  color: var(--public-on-image-text);
+  box-shadow: 0 10px 24px var(--public-on-image-shadow);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
 }
@@ -153,12 +160,12 @@ onMounted(() => {
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   overflow: hidden;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--public-surface) 88%, transparent);
   background-size: cover;
   background-position: center;
   display: flex;
   align-items: flex-end;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   transition:
     transform 0.42s var(--ease-out-expo),
     border-color 0.3s var(--ease-standard),
@@ -176,7 +183,7 @@ onMounted(() => {
 .blog-featured__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 30%, rgba(0, 0, 0, 0.7) 100%);
+  background: linear-gradient(180deg, transparent 30%, var(--public-on-image-shadow) 100%);
   z-index: 1;
 }
 
@@ -205,7 +212,7 @@ onMounted(() => {
   inset: 0;
   z-index: 0;
   background:
-    linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.13) 45%, transparent 60%) 100% 0 / 220% 100%,
+    linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--public-on-image-text) 13%, transparent) 45%, transparent 60%) 100% 0 / 220% 100%,
     linear-gradient(135deg, rgba(245, 158, 66, 0.18), rgba(206, 147, 216, 0.12));
   animation: blog-cover-shimmer 1.6s ease-in-out infinite;
   transition: opacity 0.32s ease;
@@ -248,6 +255,7 @@ onMounted(() => {
   font-size: 1.5rem;
   font-weight: 800;
   color: var(--text-main);
+  font-family: var(--font-family-display-serif);
   line-height: 1.3;
 }
 
@@ -272,25 +280,25 @@ onMounted(() => {
 .blog-featured__date {
   font-size: 0.75rem;
   color: var(--text-dim);
-  font-family: var(--font-family-mono);
+  font-family: var(--font-family-display-serif);
 }
 
 /* 封面图上的文字始终保持高对比度，不受页面明暗主题影响。 */
 .blog-featured.has-cover .blog-featured__title {
-  color: #fff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.58);
+  color: var(--public-on-image-text);
+  text-shadow: 0 2px 12px var(--public-on-image-shadow);
 }
 
 .blog-featured.has-cover .blog-featured__summary,
 .blog-featured.has-cover .blog-featured__date {
-  color: rgba(255, 255, 255, 0.78);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  color: var(--public-on-image-muted);
+  text-shadow: 0 1px 8px var(--public-on-image-shadow);
 }
 
 .blog-featured.has-cover .blog-tag {
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(18, 14, 12, 0.44);
-  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--public-on-image-text);
+  background: var(--public-on-image-surface);
+  border-color: var(--public-on-image-border);
 }
 
 /* ===== 右侧堆叠 ===== */
@@ -305,8 +313,8 @@ onMounted(() => {
   border-radius: 16px;
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--public-surface) 92%, transparent);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -333,6 +341,7 @@ onMounted(() => {
   font-size: 1rem;
   font-weight: 700;
   color: var(--text-main);
+  font-family: var(--font-family-display-serif);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -359,7 +368,7 @@ onMounted(() => {
 .blog-stack-item__date {
   font-size: 0.7rem;
   color: var(--text-dim);
-  font-family: var(--font-family-mono);
+  font-family: var(--font-family-display-serif);
 }
 
 /* ===== 通用标签 ===== */
@@ -395,7 +404,7 @@ onMounted(() => {
   padding: 14px 20px;
   border-radius: 16px;
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
-  background: rgba(255, 255, 255, 0.055);
+  background: color-mix(in srgb, var(--public-surface) 92%, transparent);
   color: var(--text-muted);
   font-size: 0.85rem;
   font-weight: 600;
@@ -445,7 +454,7 @@ onMounted(() => {
   }
 
   .blog-bento--single .blog-view-all {
-    background: rgba(255, 255, 255, 0.055);
+    background: color-mix(in srgb, var(--public-surface) 92%, transparent);
     border-color: var(--home-liquid-border, var(--surface-card-border));
     color: var(--text-muted);
     box-shadow: none;
@@ -498,5 +507,20 @@ onMounted(() => {
   .blog-stack-item:hover {
     transform: none;
   }
+}
+
+.blog-bento { grid-template-columns: 65fr 35fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px 18px; }
+.blog-bento__heading { grid-column: 1; grid-row: 1; padding: 4px 2px 0; }
+.blog-bento__heading > span { color: var(--color-primary); font: 600 .67rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.blog-bento__heading h2 { margin: 6px 0 3px; color: var(--text-main); font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.05 var(--font-family-display-serif); }
+.blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .8rem; }
+.blog-featured { grid-column: 1; grid-row: 2; }
+.blog-stack { grid-column: 2; grid-row: 1 / 3; }
+@media (max-width: 768px) {
+  .blog-bento { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
+  .blog-bento__heading, .blog-featured, .blog-stack { grid-column: 1; }
+  .blog-bento__heading { grid-row: 1; }
+  .blog-featured { grid-row: 2; }
+  .blog-stack { grid-row: 3; }
 }
 </style>

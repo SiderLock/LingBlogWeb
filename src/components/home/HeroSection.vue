@@ -2,8 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Feather, Sparkles } from '@lucide/vue';
 import { useThemeStore } from '../../stores/theme';
+import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 const themeStore = useThemeStore();
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
 
 interface Props {
   title: string;
@@ -91,7 +94,12 @@ let signatureTypingGeneration = 0;
 let signatureTypingResolve: (() => void) | undefined;
 let signatureAnimationStarted = false;
 let animatedTitle = '';
+let signatureSourceText = '';
 const cleanupListeners: Array<() => void> = [];
+
+function clearInteractiveListeners() {
+  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+}
 
 // 标题处理：去掉"的"，移动端加换行
 const mobileTitleHtml = computed(() => {
@@ -115,6 +123,10 @@ function isMobileViewport() {
 
 // 纯 JS 打字动画（替代 GSAP TextPlugin）
 function typeText(element: HTMLElement, text: string, speed = 25): Promise<void> {
+  if (motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) {
+    element.textContent = text;
+    return Promise.resolve();
+  }
   const generation = ++signatureTypingGeneration;
   return new Promise((resolve) => {
     signatureTypingResolve = resolve;
@@ -174,8 +186,9 @@ function startSignatureAnimation() {
   if (!signatureElement || !signatureTextElement) return;
 
   signatureAnimationStarted = true;
-  const originalText = signatureTextElement.textContent || '';
-  if (prefersReducedMotion() || isMobileViewport()) {
+  const originalText = signatureSourceText || signatureTextElement.textContent || '';
+  signatureSourceText = originalText;
+  if (prefersReducedMotion() || isMobileViewport() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) {
     signatureElement.style.opacity = '1';
     signatureElement.style.transform = '';
     signatureTextElement.textContent = originalText;
@@ -191,38 +204,32 @@ function startSignatureAnimation() {
   }, 620);
 }
 
-onMounted(() => {
-  if (!heroRef.value) return;
-  const reducedMotion = prefersReducedMotion();
-  const isMobile = isMobileViewport();
-  setupTitleAnimation();
-  if (!props.introActive) startSignatureAnimation();
+function bindInteractiveListeners() {
+  clearInteractiveListeners();
+  if (!heroRef.value || isMobileViewport() || prefersReducedMotion() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
 
-  // 鼠标跟随效果（桌面端）
-  if (!isMobile && !reducedMotion) {
-    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
-    if (welcomeElement) {
-      const handleWelcomeMove = (e: Event) => {
-        if (props.isTransitioning) return;
-        const mouseEvent = e as MouseEvent;
-        const rect = welcomeElement.getBoundingClientRect();
-        const x = mouseEvent.clientX - rect.left - rect.width / 2;
-        const y = mouseEvent.clientY - rect.top - rect.height / 2;
-        welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
-      };
-      const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
-      welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
-      welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
-      cleanupListeners.push(() => {
-        welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
-        welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
-      });
-    }
+  const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement | null;
+  if (welcomeElement) {
+    const handleWelcomeMove = (e: Event) => {
+      if (props.isTransitioning) return;
+      const mouseEvent = e as MouseEvent;
+      const rect = welcomeElement.getBoundingClientRect();
+      const x = mouseEvent.clientX - rect.left - rect.width / 2;
+      const y = mouseEvent.clientY - rect.top - rect.height / 2;
+      welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
+    };
+    const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
+    welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
+    welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
+    cleanupListeners.push(() => {
+      welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
+      welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
+      welcomeElement.style.transform = 'rotateY(0) rotateX(0)';
+    });
   }
 
-  // 签名图标交互（桌面端）
-  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
-  if (signatureIcon && !isMobile && !reducedMotion) {
+  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement | null;
+  if (signatureIcon) {
     const handleSignatureMove = (e: Event) => {
       if (props.isTransitioning) return;
       const mouseEvent = e as MouseEvent;
@@ -237,13 +244,43 @@ onMounted(() => {
     cleanupListeners.push(() => {
       signatureIcon.removeEventListener('mousemove', handleSignatureMove);
       signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
+      signatureIcon.style.transform = 'rotateY(0) rotateX(0)';
     });
+  }
+}
+
+onMounted(() => {
+  if (!heroRef.value) return;
+  setupTitleAnimation();
+  if (!props.introActive) startSignatureAnimation();
+  bindInteractiveListeners();
+});
+
+motionLifecycle.registerCleanup(() => {
+  stopSignatureRotation();
+  clearInteractiveListeners();
+});
+
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  if (!visible || reduced) {
+    stopSignatureRotation();
+    signatureAnimationStarted = false;
+    clearInteractiveListeners();
+    return;
+  }
+  if (!props.introActive) {
+    void nextTick(() => {
+      bindInteractiveListeners();
+      startSignatureAnimation();
+    });
+  } else {
+    void nextTick(() => bindInteractiveListeners());
   }
 });
 
 onUnmounted(() => {
   stopSignatureRotation();
-  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+  clearInteractiveListeners();
 });
 
 watch(() => props.title, async () => {
@@ -1352,6 +1389,19 @@ watch(() => props.introActive, async (active) => {
   }
 }
 
+/* V2: open editorial hero; the ambient scene provides the surface. */
+.hero { width: min(980px, calc(100% - 64px)); max-width: none; max-height: none; padding: clamp(1rem, 4vw, 3rem) 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hero::before, .hero::after { display: none; }
+.hero__content { align-items: flex-start; max-width: 820px; gap: clamp(.85rem, 2vh, 1.4rem); padding-left: clamp(0rem, 4vw, 3rem); text-align: left; }
+.hero__badge { background: transparent; border: 0; border-bottom: 1px solid var(--home-liquid-border, var(--border-glass)); border-radius: 0; padding: 0 0 9px; box-shadow: none; color: var(--text-muted); }
+.hero__greeting { margin-top: 1.4rem; }
+.hero__welcome { font-family: var(--font-family-display-serif); font-size: clamp(4rem, 10vw, 8.5rem); font-weight: 500; letter-spacing: -.045em; line-height: .92; color: var(--text-main); filter: none; }
+.hero__welcome-text { color: var(--text-main); }
+.hero__subtitle { max-width: 42ch; margin: 0; color: var(--text-muted); font-size: clamp(.95rem, 1.4vw, 1.15rem); line-height: 1.75; }
+.hero__signature { align-self: flex-start; margin-top: .8rem; padding-top: 12px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); color: var(--color-primary); }
+.hero-marquee { opacity: .36; }
+@media (max-width: 768px) { .hero { width: calc(100% - 36px); padding: 0; }.hero__content { padding-left: 0; }.hero__welcome { font-size: clamp(3.6rem, 17vw, 6rem); }.hero__subtitle { font-size: .9rem; }.hero-marquee { display: none; } }
+
 :global([data-theme="dark"] .hero__glow){
   background: radial-gradient(circle, rgba(255, 179, 105, 0.12), transparent 70%);
 }
@@ -1463,5 +1513,11 @@ watch(() => props.introActive, async (active) => {
     -webkit-text-fill-color: #e9c2ff;
   }
 }
+
+/* Keep open hero treatment authoritative in both themes. */
+.hero { border: 0 !important; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.hero::before, .hero::after { display: none !important; }
+.hero__badge { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--home-liquid-border, var(--border-glass)) !important; color: var(--text-muted) !important; box-shadow: none !important; }
+.hero__signature { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
 
 </style>

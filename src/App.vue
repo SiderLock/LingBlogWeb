@@ -1,42 +1,52 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue';
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
-import { isVtActive } from './composables/useViewTransition';
+import SceneShell from './components/layout/SceneShell.vue';
+import SiteTopBar from './components/layout/SiteTopBar.vue';
+import { useSceneTransition } from './composables/useSceneTransition';
 
 const Toast = defineAsyncComponent(() => import('primevue/toast'));
 const ConfirmDialog = defineAsyncComponent(() => import('primevue/confirmdialog'));
 const route = useRoute();
+const router = useRouter();
 const needsGlobalOverlays = computed(() => route.path !== '/');
 const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli'));
+
+useSceneTransition(router);
 </script>
 
 <template>
-  <CustomCursor />
-  <MobileWarningDialog />
-  <RouterView v-slot="{ Component, route: r }">
-    <Transition
-      :name="isVtActive ? 'none' : (typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade')"
-      :mode="isVtActive ? undefined : 'out-in'"
-    >
-      <component :is="Component" :key="r.path" />
-    </Transition>
-  </RouterView>
+  <SceneShell>
+    <template #topbar="{ mode }">
+      <SiteTopBar :mode="mode" />
+    </template>
 
-  <Toast v-if="needsGlobalOverlays" position="top-right" />
-  <ConfirmDialog v-if="needsConfirmDialog" />
+    <template #content>
+      <RouterView v-slot="{ Component, route: r }">
+        <component :is="Component" :key="r.path" />
+      </RouterView>
+    </template>
 
-  <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
-  <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
-    <filter id="liquid-refraction" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" result="noise" />
-      <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
-      <feComponentTransfer>
-        <feFuncA type="linear" slope="0.9" />
-      </feComponentTransfer>
-    </filter>
-  </svg>
+    <template #global-overlays>
+      <CustomCursor />
+      <MobileWarningDialog />
+      <Toast v-if="needsGlobalOverlays" position="top-right" />
+      <ConfirmDialog v-if="needsConfirmDialog" />
+
+      <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->
+      <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
+        <filter id="liquid-refraction" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.9" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
+    </template>
+  </SceneShell>
 </template>
 
 <style>
@@ -142,9 +152,9 @@ html[data-theme-transition]::view-transition-new(root) {
 html[data-theme-transition]::view-transition-old(root) { z-index: 1; }
 html[data-theme-transition]::view-transition-new(root) { z-index: 2; }
 
-/* 顶栏脱离整页圆形裁切，独立做均匀的玻璃明暗溶解，避免被切成两半。 */
-html[data-theme-transition] .glass-pill-nav,
-html[data-theme-transition] .mobile-actions {
+/* 持久顶栏脱离整页圆形裁切，独立做均匀的玻璃明暗溶解。首页/公共页共享 frame，后台使用 surface；每个场景只会存在一个匹配节点。 */
+html[data-theme-transition] .site-topbar__frame,
+html[data-theme-transition] .admin-topbar__surface {
   view-transition-name: site-topbar-theme;
 }
 

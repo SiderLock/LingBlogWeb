@@ -11,10 +11,56 @@ export interface BackgroundConfig {
 export interface SiteConfig extends BackgroundConfig {
   siteTitle: string;
   weatherCity?: string;
+  pageCopy?: PageCopyConfig;
 }
 
+/** Editable text fields shared by the page-copy sections. */
+export interface PageCopySection {
+  eyebrow?: string;
+  title?: string;
+  intro?: string;
+  supportingText?: string;
+  statusText?: string;
+  highlightText?: string;
+}
+
+export interface PageCopyConfig {
+  about?: Pick<PageCopySection, 'eyebrow' | 'supportingText' | 'statusText' | 'highlightText'>;
+  blog?: Pick<PageCopySection, 'eyebrow' | 'title' | 'intro'>;
+  friends?: Pick<PageCopySection, 'title' | 'intro'>;
+  chronicle?: {
+    coverEyebrow?: string;
+    coverTitle?: string;
+    coverIntro?: string;
+    openLabel?: string;
+    scoreTitle?: string;
+    scoreHighlightText?: string;
+  };
+}
+
+export type PageCopyFieldName =
+  | 'eyebrow'
+  | 'title'
+  | 'intro'
+  | 'supportingText'
+  | 'statusText'
+  | 'highlightText'
+  | 'coverEyebrow'
+  | 'coverTitle'
+  | 'coverIntro'
+  | 'openLabel'
+  | 'scoreTitle'
+  | 'scoreHighlightText';
+
+export interface PageCopyFieldConstraint {
+  maxLength: number;
+  maxLineBreaks?: number;
+}
+
+export type PageCopyValidationRules = Partial<Record<PageCopyFieldName, PageCopyFieldConstraint>>;
 export interface ContactLink {
   label: string;
+  /** Lucide icon name from the application's allowlist. */
   icon: string;
   url: string;
 }
@@ -43,8 +89,14 @@ export interface ProfileInfo {
     subtitle: string;
   }>;
   techStack?: string[];
+  /** Legacy read-only input; new writes must use contacts. */
   socials?: ContactLink[];
 }
+
+/** Transport-only marker used by the merged social/contact editor. */
+export type ProfileUpdatePayload = ProfileInfo & {
+  mergeLegacySocials?: boolean;
+};
 
 export interface BlogPostMeta {
   slug: string;
@@ -82,6 +134,21 @@ export interface AppState {
   error?: string;
 }
 
+export type SceneMode = 'home' | 'public' | 'admin' | 'auth';
+
+export type SceneTransitionPhase = 'idle' | 'exiting' | 'swapping' | 'entering' | 'settling';
+
+export interface SceneState {
+  mode: SceneMode;
+  fromMode: SceneMode | null;
+  toMode: SceneMode | null;
+  targetRoute: string | null;
+  transitionPhase: SceneTransitionPhase;
+  generation: number;
+  documentVisible: boolean;
+  reducedMotion: boolean;
+}
+
 export interface BlogQueryOptions {
   search?: string;
   tags?: string[];
@@ -92,7 +159,7 @@ export interface TimelineEvent {
   date: string;
   title: string;
   description: string;
-  type: 'milestone' | 'feature' | 'update' | 'launch' | 'optimization' | 'fix';
+  type: 'milestone' | 'feature' | 'update' | 'launch' | 'optimization' | 'fix' | 'refactor' | 'perf';
   icon: string;
 }
 

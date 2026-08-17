@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useSpotlight } from '../../composables/useSpotlight';
+import { getExternalLinkAttrs, normalizeContactLink } from '../../utils/contactLinks';
 
 interface Props {
   name: string;
@@ -10,6 +11,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const safeHref = computed(() => normalizeContactLink({ label: props.name, icon: 'external-link', url: props.url })?.url ?? '');
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 
@@ -24,10 +26,6 @@ function getInitial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || 'F';
 }
 
-function handleClick() {
-  window.open(props.url, '_blank', 'noopener,noreferrer');
-}
-
 function handleMouseMove(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement;
   onMouseMove(e, el);
@@ -38,7 +36,7 @@ function handleMouseMove(e: MouseEvent) {
 </script>
 
 <template>
-  <button class="capsule spotlight-card" type="button" @click="handleClick" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
+  <a v-if="safeHref" class="capsule spotlight-card" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">
@@ -68,7 +66,7 @@ function handleMouseMove(e: MouseEvent) {
 
     <!-- 隐藏的跃迁向量 -->
     <span class="capsule__arrow" aria-hidden="true">↗</span>
-  </button>
+  </a>
 </template>
 
 <style scoped>
@@ -92,6 +90,8 @@ function handleMouseMove(e: MouseEvent) {
   /* 果冻悬浮 */
   transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   transform: translateY(0) scale(1);
+  color: inherit;
+  text-decoration: none;
 }
 
 /* 果冻级空间悬浮 */
@@ -99,6 +99,12 @@ function handleMouseMove(e: MouseEvent) {
   transform: translateY(-4px) scale(1.02);
   border-color: var(--border-glass-hover);
   box-shadow: var(--shadow-glass);
+}
+
+.capsule:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--color-primary));
+  outline-offset: 3px;
+  border-color: var(--public-border-hover, var(--border-glass-hover));
 }
 
 /* 双环引力头像 */
@@ -178,15 +184,35 @@ function handleMouseMove(e: MouseEvent) {
 .capsule__arrow {
   flex-shrink: 0;
   font-size: 14px;
-  color: rgba(255, 180, 50, 0);
+  color: color-mix(in srgb, var(--accent) 0%, transparent);
   transform: translate(-4px, 4px);
   transition: all 0.3s var(--ease-jelly);
 }
 
 /* 箭头突进 */
 .capsule:hover .capsule__arrow {
-  color: rgba(255, 180, 50, 0.9);
+  color: color-mix(in srgb, var(--accent) 90%, transparent);
   transform: translate(0, 0);
-  text-shadow: 0 0 8px rgba(255, 180, 50, 0.5);
+  text-shadow: 0 0 8px var(--accent-glow);
+}
+
+@media (max-width: 768px) {
+  .capsule {
+    min-height: 56px;
+    padding: 8px 14px;
+    scroll-snap-align: start;
+  }
+
+  .capsule:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .capsule__avatar img,
+  .capsule__arrow {
+    transition: none;
+  }
 }
 </style>

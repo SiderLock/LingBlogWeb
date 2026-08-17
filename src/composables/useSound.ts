@@ -1,5 +1,6 @@
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import type { Howl } from 'howler';
+import { useMotionLifecycle } from './useMotionLifecycle';
 
 const isMuted = ref(false);
 
@@ -41,25 +42,50 @@ async function ensureSound(soundName: string): Promise<Howl | null> {
 }
 
 export function useSound() {
+  const lifecycle = useMotionLifecycle();
+  lifecycle.start();
+  let playGeneration = 0;
+
   onMounted(() => {
-    const saved = localStorage.getItem('sound-muted');
-    isMuted.value = saved === 'true';
+    try {
+      const saved = localStorage.getItem('sound-muted');
+      isMuted.value = saved === 'true';
+    } catch {
+      // Storage access can be blocked in private browsing; sound stays enabled.
+    }
   });
 
   function preloadSounds(soundNames = Object.keys(SOUNDS)) {
+    if (!lifecycle.documentVisible.value) return;
     soundNames.forEach((soundName) => { void ensureSound(soundName); });
   }
 
   async function play(soundName: string) {
-    if (isMuted.value) return;
+    if (isMuted.value || !lifecycle.documentVisible.value) return;
+    const generation = playGeneration;
     const sound = await ensureSound(soundName);
-    if (sound && !isMuted.value) sound.play();
+    if (
+      sound
+      && generation === playGeneration
+      && lifecycle.documentVisible.value
+      && !isMuted.value
+    ) sound.play();
   }
 
   function toggleMute() {
     isMuted.value = !isMuted.value;
-    localStorage.setItem('sound-muted', String(isMuted.value));
+    try {
+      localStorage.setItem('sound-muted', String(isMuted.value));
+    } catch {
+      // Muting still applies for this session when storage is unavailable.
+    }
   }
+
+  lifecycle.registerCleanup(() => { playGeneration += 1; });
+  onUnmounted(() => {
+    playGeneration += 1;
+    lifecycle.stop();
+  });
 
   return {
     isMuted,

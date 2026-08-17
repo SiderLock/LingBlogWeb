@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/vue-3'
 import AppIcon from '../common/AppIcon.vue'
+import LinkEditorPopover from './LinkEditorPopover.vue'
 
 interface Props {
   editor: Editor
@@ -42,20 +43,6 @@ function toggleBlockquote() {
 
 function toggleCodeBlock() {
   props.editor.chain().focus().toggleCodeBlock().run()
-}
-
-function setLink() {
-  const url = window.prompt('输入链接地址:')
-  if (url) {
-    props.editor.chain().focus().setLink({ href: url }).run()
-  }
-}
-
-function insertImage() {
-  const url = window.prompt('输入图片地址:')
-  if (url) {
-    props.editor.chain().focus().setImage({ src: url }).run()
-  }
 }
 
 function insertHorizontalRule() {
@@ -159,12 +146,8 @@ function redo() {
 
     <span class="toolbar-divider" />
 
-    <button @click="setLink" title="插入链接">
-      <AppIcon name="link" :size="16" />
-    </button>
-    <button @click="insertImage" title="插入图片">
-      <AppIcon name="image" :size="16" />
-    </button>
+    <LinkEditorPopover :editor="editor" />
+    <LinkEditorPopover :editor="editor" mode="image" />
     <button @click="insertHorizontalRule" title="分割线">
       <AppIcon name="minus" :size="16" />
     </button>

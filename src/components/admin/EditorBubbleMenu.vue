@@ -2,6 +2,7 @@
 import { BubbleMenu } from '@tiptap/extension-bubble-menu'
 import type { Editor } from '@tiptap/vue-3'
 import AppIcon from '../common/AppIcon.vue'
+import LinkEditorPopover from './LinkEditorPopover.vue'
 
 interface Props {
   editor: Editor
@@ -21,12 +22,6 @@ function toggleCode() {
   props.editor.chain().focus().toggleCode().run()
 }
 
-function setLink() {
-  const url = window.prompt('输入链接地址:')
-  if (url) {
-    props.editor.chain().focus().setLink({ href: url }).run()
-  }
-}
 </script>
 
 <template>
@@ -56,13 +51,7 @@ function setLink() {
     >
       <AppIcon name="code" :size="14" />
     </button>
-    <button
-      @click="setLink"
-      :class="{ active: editor.isActive('link') }"
-      title="链接"
-    >
-      <AppIcon name="link" :size="14" />
-    </button>
+    <LinkEditorPopover :editor="editor" compact />
   </BubbleMenu>
 </template>
 

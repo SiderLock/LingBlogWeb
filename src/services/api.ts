@@ -7,8 +7,10 @@ import type {
   AnalyticsStats,
   TimelineEvent,
   VisitorsResponse,
+  ProfileUpdatePayload,
 } from '../types/models';
 import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken';
+import { mergeContactLinksForPersistence } from '../utils/contactLinks';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -48,9 +50,20 @@ export const api = {
     const { data } = await client.get<ProfileInfo>('/profile');
     return data;
   },
-  async updateProfile(payload: ProfileInfo): Promise<ProfileInfo> {
-    const { data } = await client.put<ProfileInfo>('/profile', payload);
+  async updateProfile(payload: ProfileInfo, options?: { mergeLegacySocials?: boolean }): Promise<ProfileInfo> {
+    const requestPayload: ProfileUpdatePayload = options?.mergeLegacySocials
+      ? { ...payload, mergeLegacySocials: true }
+      : payload;
+    const { data } = await client.put<ProfileInfo>('/profile', requestPayload);
     return data;
+  },
+  async updateProfileContacts(payload: ProfileInfo): Promise<ProfileInfo> {
+    const canonicalPayload: ProfileInfo = {
+      ...payload,
+      contacts: mergeContactLinksForPersistence(payload),
+    };
+    delete canonicalPayload.socials;
+    return this.updateProfile(canonicalPayload, { mergeLegacySocials: true });
   },
   async fetchPosts(): Promise<BlogPostMeta[]> {
     const { data } = await client.get<BlogPostMeta[]>('/posts');

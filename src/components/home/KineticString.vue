@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
+import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 interface Props {
   scrollTop: number;
@@ -9,6 +10,9 @@ interface Props {
   isBouncing?: boolean;
 }
 const props = defineProps<Props>();
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
+const isMotionPaused = computed(() => !motionLifecycle.documentVisible.value || motionLifecycle.reducedMotion.value);
 
 // 滚动强度检测
 const scrollIntensity = ref(0);
@@ -28,6 +32,7 @@ const progressStyle = computed(() => ({
 
 // 果冻回弹：触发琴弦最大振动
 watch(() => props.isBouncing, (bouncing) => {
+  if (isMotionPaused.value) return;
   if (bouncing) {
     scrollIntensity.value = 1;
     if (intensityTimer) clearTimeout(intensityTimer);
@@ -38,6 +43,7 @@ watch(() => props.isBouncing, (bouncing) => {
 });
 
 watch(() => props.scrollTop, (val) => {
+  if (isMotionPaused.value) return;
   const velocity = Math.abs(val - lastScrollTop);
   lastScrollTop = val;
 
@@ -81,6 +87,7 @@ let glitchTimer: number | null = null;
 let pendingTitle = ''; // 快速跳转时缓存最终目标
 
 function glitchMorph(targetText: string) {
+  if (isMotionPaused.value) return;
   // 如果正在蜕变，缓存新的目标，等当前完成后执行
   if (isGlitching.value) {
     pendingTitle = targetText;
@@ -125,12 +132,31 @@ function glitchMorph(targetText: string) {
 
 // 监听轨道变化触发蜕变
 watch(() => props.currentTrack, (newTrack) => {
+  if (isMotionPaused.value) return;
   const newTitle = TRACKS[newTrack]?.title ?? '欢迎';
   glitchMorph(newTitle);
 });
 
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  if (!visible || reduced) {
+    if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
+    if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+    isGlitching.value = false;
+    pendingTitle = '';
+    scrollIntensity.value = 0;
+    lastScrollTop = props.scrollTop;
+    return;
+  }
+  glitchMorph(TRACKS[props.currentTrack]?.title ?? '欢迎');
+});
+
 // 初始化
 displayText.value = TRACKS[0]?.title ?? '欢迎';
+
+motionLifecycle.registerCleanup(() => {
+  if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
+  if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+});
 
 onUnmounted(() => {
   if (glitchTimer) { clearTimeout(glitchTimer); glitchTimer = null; }
@@ -144,7 +170,14 @@ onUnmounted(() => {
     <div class="kinetic-string__baseline"></div>
 
     <!-- 琴弦振动光效（滚动时增强并向两端扩散） -->
-    <div class="kinetic-string__vibration" :style="vibrationStyle">
+    <div
+      class="kinetic-string__vibration"
+      :class="{
+        'kinetic-string__vibration--active': scrollIntensity > 0 && !isMotionPaused,
+        'kinetic-string__vibration--paused': isMotionPaused,
+      }"
+      :style="vibrationStyle"
+    >
       <div class="kinetic-string__vibration-core"></div>
       <div class="kinetic-string__vibration-aura"></div>
     </div>
@@ -216,7 +249,17 @@ onUnmounted(() => {
     transparent 100%
   );
   border-radius: 2px;
+  animation: none;
+}
+
+.kinetic-string__vibration--active .kinetic-string__vibration-core {
   animation: string-vibrate 0.12s ease-in-out infinite alternate;
+}
+
+/* animation-play-state 不会从父节点继承，必须命中实际动画节点；
+   页面静止或离开时不保留常驻 CSS 动画线程。 */
+.kinetic-string__vibration--paused .kinetic-string__vibration-core {
+  animation-play-state: paused;
 }
 
 .kinetic-string__vibration-aura {

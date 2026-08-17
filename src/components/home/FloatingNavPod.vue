@@ -210,9 +210,9 @@ onBeforeUnmount(() => {
 
     <!-- 切轨动效覆盖层 -->
     <Transition name="fade-scale">
-      <div v-if="props.isTransitioning" class="nav-pod__vinyl-overlay">
-        <div class="nav-pod__vinyl-spinner"></div>
-        <span class="nav-pod__vinyl-text">SWITCHING...</span>
+      <div v-if="props.isTransitioning" class="nav-pod__kinetic-overlay">
+        <div class="nav-pod__kinetic-spinner"></div>
+        <span class="nav-pod__kinetic-text">SWITCHING...</span>
       </div>
     </Transition>
 
@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
 }
 
 /* ===== 切轨动效覆盖层 ===== */
-.nav-pod__vinyl-overlay {
+.nav-pod__kinetic-overlay {
   position: absolute;
   inset: 0;
   display: flex;
@@ -587,21 +587,21 @@ onBeforeUnmount(() => {
   border-radius: 22px;
 }
 
-.nav-pod__vinyl-spinner {
+.nav-pod__kinetic-spinner {
   width: 24px;
   height: 24px;
   border-radius: 50%;
   border: 3px solid var(--pod-accent-soft);
   border-top-color: var(--pod-accent);
-  animation: spin-vinyl 0.8s cubic-bezier(0.68, -0.55, 0.26, 1.55) infinite;
+  animation: spin-kinetic 0.8s cubic-bezier(0.68, -0.55, 0.26, 1.55) infinite;
 }
 
-@keyframes spin-vinyl {
+@keyframes spin-kinetic {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
 
-.nav-pod__vinyl-text {
+.nav-pod__kinetic-text {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 700;
@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-pod__kaomoji,
-  .nav-pod__vinyl-spinner {
+  .nav-pod__kinetic-spinner {
     animation: none;
   }
 

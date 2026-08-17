@@ -4,10 +4,12 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '../../stores/app';
 import AppIcon from '../common/AppIcon.vue';
+import { useViewTransition } from '../../composables/useViewTransition';
 
 const router = useRouter();
 const appStore = useAppStore();
 const { posts } = storeToRefs(appStore);
+const { navigateWithTransition } = useViewTransition(router);
 
 const isOpen = ref(false);
 const query = ref('');
@@ -31,7 +33,7 @@ const staticCommands: CommandItem[] = [
     label: '控制台',
     description: '返回管理后台首页',
     icon: 'layout-dashboard',
-    action: () => router.push({ name: 'AdminDashboard' }),
+    action: () => void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'home' } }),
     keywords: ['dashboard', '控制台', '首页', 'home'],
   },
   {
@@ -39,7 +41,7 @@ const staticCommands: CommandItem[] = [
     label: '访客分析',
     description: '查看访问统计数据',
     icon: 'bar-chart-3',
-    action: () => router.push({ name: 'AdminAnalytics' }),
+    action: () => void navigateWithTransition({ name: 'AdminAnalytics' }),
     keywords: ['analytics', '分析', '统计', '访客'],
   },
   {
@@ -47,7 +49,7 @@ const staticCommands: CommandItem[] = [
     label: '新建文章',
     description: '创建一篇新的博客文章',
     icon: 'file-plus',
-    action: () => router.push({ name: 'AdminBlogNew' }),
+    action: () => void navigateWithTransition({ name: 'AdminBlogNew' }),
     keywords: ['new', '新建', '文章', '博客', 'create', 'post'],
   },
   {
@@ -58,6 +60,30 @@ const staticCommands: CommandItem[] = [
     action: () => window.open('/', '_blank'),
     keywords: ['view', '查看', '站点', '首页', 'site'],
   },
+  {
+    id: 'profile',
+    label: '个人资料',
+    description: '编辑个人资料与联系方式',
+    icon: 'users',
+    action: () => void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'profile' } }),
+    keywords: ['profile', '个人', '联系人'],
+  },
+  {
+    id: 'friends',
+    label: '友链管理',
+    description: '编辑个人主页的友链列表',
+    icon: 'link',
+    action: () => void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'profile' } }),
+    keywords: ['friends', '友链', 'links', '关系'],
+  },
+  {
+    id: 'page-copy',
+    label: '页面文案',
+    description: '编辑关于我、博客、友链和编年史文案',
+    icon: 'type',
+    action: () => void navigateWithTransition({ name: 'AdminPageCopy' }),
+    keywords: ['copy', '文案', '页面', 'about', 'chronicle'],
+  },
 ];
 
 // 动态命令：博客文章
@@ -67,7 +93,7 @@ const blogCommands = computed<CommandItem[]>(() =>
     label: post.title,
     description: post.published ? '已发布' : '草稿',
     icon: 'file-text',
-    action: () => router.push({ name: 'AdminBlogEdit', params: { slug: post.slug } }),
+    action: () => void navigateWithTransition({ name: 'AdminBlogEdit', params: { slug: post.slug } }),
     keywords: [post.title.toLowerCase(), post.slug, ...post.tags],
   }))
 );
@@ -113,9 +139,14 @@ function onKeydown(e: KeyboardEvent) {
 function executeSelected() {
   const cmd = filteredCommands.value[selectedIndex.value];
   if (cmd) {
-    cmd.action();
     close();
+    cmd.action();
   }
+}
+
+function executeCommand(cmd: CommandItem) {
+  close();
+  cmd.action();
 }
 
 function open() {
@@ -182,7 +213,7 @@ watch(query, () => {
               :class="{ 'command-palette__item--selected': index === selectedIndex }"
               role="option"
               :aria-selected="index === selectedIndex"
-              @click="cmd.action(); close()"
+              @click="executeCommand(cmd)"
               @mouseenter="selectedIndex = index"
             >
               <AppIcon :name="cmd.icon" :size="16" class="command-palette__item-icon" />

@@ -8,26 +8,20 @@ import ProfileBanner from '../components/home/ProfileBanner.vue';
 import KineticString from '../components/home/KineticString.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import { setPageMeta } from '../services/seo';
-import { useVinylScroll } from '../composables/useVinylScroll';
+import { useKineticScroll } from '../composables/useKineticScroll';
+import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
 import type Lenis from 'lenis';
-import { GITHUB_HEATMAP_URL } from '../data/homeMedia';
 
 const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.vue');
 const loadHomeHighlights = () => import('../components/home/HomeHighlights.vue');
-const loadMiniChangelog = () => import('../components/home/MiniChangelog.vue');
-const loadGithubHeatmap = () => import('../components/home/GithubHeatmap.vue');
-const loadSiteTopBar = () => import('../components/layout/SiteTopBar.vue');
 const loadSplashScreen = () => import('../components/home/SplashScreen.vue');
 
 const BlogPreviewPanel = defineAsyncComponent(loadBlogPreviewPanel);
 const HomeHighlights = defineAsyncComponent(loadHomeHighlights);
-const MiniChangelog = defineAsyncComponent(loadMiniChangelog);
-const GithubHeatmap = defineAsyncComponent(loadGithubHeatmap);
-const SiteTopBar = defineAsyncComponent(loadSiteTopBar);
 const SplashScreen = defineAsyncComponent(loadSplashScreen);
 
 let motionModulePromise: Promise<typeof import('motion')> | undefined;
@@ -38,6 +32,8 @@ function loadMotion() {
 
 const router = useRouter();
 const store = useAppStore();
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
 const { navigateWithTransition, startCoverTransition } = useViewTransition(router);
 
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
@@ -63,17 +59,18 @@ const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
+const pageCopy = computed(() => store.resolvedPageCopy);
+const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value);
 
-// Lenis 滚动物理引擎 — 必须在 useVinylScroll 之前创建 ref，
-// 传入 useVinylScroll 供 restoreFromHash 同步引擎状态
+// Lenis 滚动物理引擎 — 必须在 useKineticScroll 之前创建 ref，
+// 传入 useKineticScroll 供 restoreFromHash 同步引擎状态
 const lenisRef = shallowRef<Lenis | null>(null);
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring } = useVinylScroll(lenisRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring } = useKineticScroll(lenisRef);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
 // 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
 const mountedTracks = ref([true, true, false, false, false]);
-const topBarMounted = ref(currentTrackIndex.value > 0);
 let globalUiPrewarmTimer: number | undefined;
 const warmedImages = new Map<string, HTMLImageElement>();
 
@@ -91,19 +88,11 @@ function activateTrack(index: number) {
   mountedTracks.value[index] = true;
   if (index === 2) void loadBlogPreviewPanel();
   if (index === 3) void loadHomeHighlights();
-  if (index === 4) {
-    void loadMiniChangelog();
-    void loadGithubHeatmap();
-  }
 }
 
 function prefetchTrack(index: number) {
   if (index === 2) void loadBlogPreviewPanel();
   if (index === 3) void loadHomeHighlights();
-  if (index === 4) {
-    void loadMiniChangelog();
-    void loadGithubHeatmap();
-  }
 }
 
 function prepareTrack(index: number) {
@@ -115,8 +104,6 @@ function prepareTrack(index: number) {
   }
 
   if (index > 0) {
-    topBarMounted.value = true;
-    void loadSiteTopBar();
     // 第一次离开 Hero 时利用 1s 切轨窗口预热后续 WAAPI 引擎。
     void loadMotion();
   }
@@ -127,9 +114,6 @@ function prepareTrack(index: number) {
 
 function prewarmGlobalUi() {
   void loadMotion();
-  void loadSiteTopBar().then(() => {
-    topBarMounted.value = true;
-  });
   // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
   prepareTrack(2);
 }
@@ -167,11 +151,20 @@ let flyingTitleCleanup: (() => void) | undefined;
 let flyingTextCleanup: (() => void) | undefined;
 let flyingBgCleanup: (() => void) | undefined;
 
+function stopFlyingScroll() {
+  flyingTitleCleanup?.();
+  flyingTextCleanup?.();
+  flyingBgCleanup?.();
+  flyingTitleCleanup = undefined;
+  flyingTextCleanup = undefined;
+  flyingBgCleanup = undefined;
+}
+
 function setupFlyingScroll() {
-  flyingTitleCleanup?.(); flyingTextCleanup?.(); flyingBgCleanup?.();
-  flyingTitleCleanup = undefined; flyingTextCleanup = undefined; flyingBgCleanup = undefined;
+  stopFlyingScroll();
 
   if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
+  if (motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
 
   const containerHeight = scrollContainer.value.clientHeight;
 
@@ -222,14 +215,18 @@ function setupFlyingScroll() {
   }
 
   // 监听 scrollContainer 的 scroll 事件（Lenis 的 scrollTo 会触发原生 scroll 事件）
-  scrollContainer.value.addEventListener('scroll', throttledApplyFlyingStyles, { passive: true });
+  const container = scrollContainer.value;
+  container.addEventListener('scroll', throttledApplyFlyingStyles, { passive: true });
   // 首屏立即应用一次
   applyFlyingStyles();
 
   // cleanup：取消待执行的 rAF + 移除事件监听
   flyingTitleCleanup = () => {
-    if (flyingScrollRafId !== undefined) cancelAnimationFrame(flyingScrollRafId);
-    scrollContainer.value?.removeEventListener('scroll', throttledApplyFlyingStyles);
+    if (flyingScrollRafId !== undefined) {
+      cancelAnimationFrame(flyingScrollRafId);
+      flyingScrollRafId = undefined;
+    }
+    container.removeEventListener('scroll', throttledApplyFlyingStyles);
   };
 }
 
@@ -368,12 +365,6 @@ function scrollToTrack(index: number) {
   startLenisRaf();
 }
 
-// 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
-const showTopBar = computed(() => {
-  if (!windowHeight.value) return false;
-  return scrollTop.value / windowHeight.value > 0.5;
-});
-
 // 滚动方向追踪
 const isScrolling = ref(false);
 const scrollDirection = ref<'up' | 'down' | 'idle'>('idle');
@@ -439,11 +430,10 @@ watch(currentTrackIndex, (index) => prepareTrack(index));
 
 // 利用 1s 切轨时间预热下一轨道图片，减少第三方握手和解码造成的空白等待。
 watch(
-  [currentTrackIndex, () => store.profile, () => store.publishedPosts[0]?.cover],
-  ([index, profile, featuredCover]) => {
+  [currentTrackIndex, () => store.profile],
+  ([index, profile]) => {
     warmImage(profile?.avatar, 'high');
-    if (index >= 1) warmImage(featuredCover, 'high');
-    if (index >= 3) warmImage(GITHUB_HEATMAP_URL);
+    if (index >= 1) warmImage(store.publishedPosts[0]?.cover, 'high');
   },
   { immediate: true },
 );
@@ -460,6 +450,23 @@ function stopTrackAnimations() {
   trackAnimationControls = [];
 }
 
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  trackAnimationGeneration += 1;
+  stopTrackAnimations();
+  stopFlyingScroll();
+  clearTransitionSettleTimer();
+  isTransitioning.value = false;
+  wheelAccumulator = 0;
+  if (visible && !reduced) {
+    void nextTick(() => setupFlyingScroll());
+  }
+});
+
+motionLifecycle.registerCleanup(() => {
+  stopTrackAnimations();
+  stopFlyingScroll();
+});
+
 watch(currentTrackIndex, async (newIndex, oldIndex) => {
   if (newIndex < 2 && oldIndex < 2) return;
   const generation = ++trackAnimationGeneration;
@@ -467,9 +474,10 @@ watch(currentTrackIndex, async (newIndex, oldIndex) => {
   const { animate, stagger, spring } = await loadMotion();
   await nextTick();
   if (generation !== trackAnimationGeneration) return;
+  const reducedMotion = motionLifecycle.reducedMotion.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!motionLifecycle.documentVisible.value || reducedMotion) return;
 
   const direction = newIndex > oldIndex ? 1 : -1;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
   const enterY = reducedMotion ? 0 : direction * 56;
   const exitY = reducedMotion ? 0 : direction * -34;
@@ -481,6 +489,14 @@ watch(currentTrackIndex, async (newIndex, oldIndex) => {
   const quickExit = { duration: reducedMotion ? 0 : 0.24, ease: [0.4, 0, 1, 1] as const };
   const keep = (control: MotionControl) => {
     trackAnimationControls.push(control);
+    const finished = (control as MotionControl & { finished?: Promise<unknown> }).finished;
+    if (finished) {
+      void finished.then(() => {
+        if (generation === trackAnimationGeneration) {
+          trackAnimationControls = trackAnimationControls.filter((item) => item !== control);
+        }
+      }).catch(() => undefined);
+    }
   };
 
   // === 进场：新轨道容器 ===
@@ -520,12 +536,7 @@ watch(currentTrackIndex, async (newIndex, oldIndex) => {
 function releaseHomeAnimationResources() {
   trackAnimationGeneration += 1;
   stopTrackAnimations();
-  flyingTitleCleanup?.();
-  flyingTextCleanup?.();
-  flyingBgCleanup?.();
-  flyingTitleCleanup = undefined;
-  flyingTextCleanup = undefined;
-  flyingBgCleanup = undefined;
+  stopFlyingScroll();
   clearTransitionSettleTimer();
   if (scrollTimer !== undefined) {
     window.clearTimeout(scrollTimer);
@@ -544,6 +555,7 @@ function releaseHomeAnimationResources() {
 onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
   releaseHomeAnimationResources();
+  motionLifecycle.stop();
 });
 
 // config 异步加载后 heroTitle 变为可用，重建飞行标题滚动绑定
@@ -558,6 +570,7 @@ watch(heroTitle, () => {
     :class="{
       'home-layout--splash': splashEnabled && showSplash,
       'home-layout--revealing': splashRevealing,
+      'home-layout--motion-paused': motionPaused,
     }"
   >
     <div class="aurora-bg">
@@ -573,13 +586,6 @@ watch(heroTitle, () => {
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
       :is-bouncing="isBouncing"
-    />
-
-    <SiteTopBar
-      v-if="topBarMounted"
-      class="global-topbar"
-      :class="{ 'global-topbar--visible': showTopBar }"
-      reduced-effects
     />
 
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
@@ -614,7 +620,7 @@ watch(heroTitle, () => {
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" aria-hidden="true"></div>
-        <ProfileBanner v-else :profile="store.profile" />
+        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
@@ -625,6 +631,7 @@ watch(heroTitle, () => {
           <Suspense v-else>
             <BlogPreviewPanel
               :posts="store.publishedPosts"
+              :copy="pageCopy.blog"
               @open="handleOpenPost"
               @view-all="navigateWithTransition('/blog')"
             />
@@ -641,7 +648,7 @@ watch(heroTitle, () => {
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
           <Suspense v-else>
-            <HomeHighlights :profile="store.profile" />
+            <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
             <template #fallback>
               <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
             </template>
@@ -653,38 +660,22 @@ watch(heroTitle, () => {
       <section class="snap-section history-section">
         <div class="track-watermark" aria-hidden="true">CHRONICLE</div>
 
-        <div ref="bentoMatrixEl" class="bento-matrix">
-          <!-- 左侧大卡：微缩日志终端 -->
-          <div class="bento-card bento-terminal spotlight-card"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="onMouseEnter"
-            @mouseleave="onMouseLeave"
-          >
-            <MiniChangelog v-if="mountedTracks[4]" />
-          </div>
-
-          <!-- 右上方：活跃度雷达 -->
-          <div class="bento-card bento-radar spotlight-card"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="onMouseEnter"
-            @mouseleave="onMouseLeave"
-          >
-            <GithubHeatmap v-if="mountedTracks[4]" />
-          </div>
-
-          <!-- 右下方：时光机跃迁引擎 -->
-          <div class="bento-card bento-portal spotlight-card"
+        <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap">
+          <button class="bento-card bento-portal chronicle-entry spotlight-card"
+            type="button"
             @click="navigateWithTransition('/timeline')"
             @mousemove="handleBentoSpotlight"
             @mouseenter="() => { onMouseEnter(); play('hover'); }"
             @mouseleave="onMouseLeave"
           >
             <div class="portal-content">
-              <h3>启动时光机</h3>
-              <p>进入完整编年史</p>
+              <span class="chronicle-entry__eyebrow">{{ pageCopy.chronicle.coverEyebrow }}</span>
+              <h2>{{ pageCopy.chronicle.coverTitle }}</h2>
+              <p>{{ pageCopy.chronicle.coverIntro }}</p>
+              <span class="chronicle-entry__meta">{{ pageCopy.chronicle.openLabel }} <span aria-hidden="true">↗</span></span>
             </div>
-            <div class="portal-arrow">➔</div>
-          </div>
+            <span class="portal-arrow" aria-hidden="true">↗</span>
+          </button>
         </div>
       </section>
 
@@ -1325,4 +1316,18 @@ watch(heroTitle, () => {
   pointer-events: auto;
   transition-delay: 0s;
 }
+/* V2: the chronicle is a quiet archive doorway, not a second dashboard. */
+.chronicle-entry-wrap { display: flex; width: min(900px, calc(100% - 48px)); max-width: 900px; min-height: 0; opacity: 0; }
+.chronicle-entry { width: 100%; min-height: min(350px, 48dvh); padding: clamp(26px, 5vw, 64px); border: 1px solid var(--home-liquid-border); border-radius: 24px; text-align: left; color: var(--text-main); }
+.chronicle-entry .portal-content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.chronicle-entry__eyebrow { color: var(--color-primary); font: 600 .7rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.chronicle-entry h2 { margin: 0; font: 700 clamp(2rem, 5vw, 4.3rem)/1 var(--font-family-display-serif); letter-spacing: -.03em; }
+.chronicle-entry p { max-width: 34ch; margin: 0; color: var(--text-muted); font-size: .92rem; line-height: 1.7; }
+.chronicle-entry__meta { margin-top: 18px; color: var(--text-main); font-size: .8rem; }
+.chronicle-entry .portal-arrow { position: absolute; right: clamp(24px, 5vw, 58px); bottom: clamp(24px, 5vw, 56px); color: var(--color-primary); font-size: 2rem; }
+@media (max-width: 768px) { .chronicle-entry-wrap { width: calc(100% - 36px); }.chronicle-entry { min-height: 300px; padding: 28px 22px; }.chronicle-entry .portal-arrow { right: 22px; bottom: 24px; } }
+.modern-wrapper { width: min(1000px, calc(100% - 64px)); max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.snap-section--profile { padding-inline: clamp(18px, 7vw, 96px); }
+.home-layout--motion-paused *, .home-layout--motion-paused *::before, .home-layout--motion-paused *::after { animation-play-state: paused !important; }
+@media (max-width: 768px) { .modern-wrapper { width: calc(100% - 36px); } .snap-section--profile { padding-inline: 18px; } }
 </style>

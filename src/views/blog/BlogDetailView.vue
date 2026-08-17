@@ -6,7 +6,6 @@ import { storeToRefs } from 'pinia';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { ArrowLeft, ArrowRight, Calendar, Clock, FileText, List } from '@lucide/vue';
-import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import { isCoverTransitionActive, useViewTransition } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
@@ -18,6 +17,9 @@ import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
+import { getSafeLinkAttributes, normalizeUrl } from '../../utils/url';
+import { makeMarkdownLinkInert } from '../../utils/markdownLinks';
+import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 type HighlightCore = typeof import('highlight.js/lib/core').default;
 type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
@@ -49,6 +51,8 @@ const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
 const { isDark } = storeToRefs(themeStore);
 const { navigateWithTransition } = useViewTransition(router);
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
@@ -56,6 +60,8 @@ const error = ref<string | null>(null);
 const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
+const copyResetTimers = new Set<number>();
+let disposed = false;
 
 // 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
@@ -80,6 +86,7 @@ let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
 let mermaidRenderGeneration = 0;
 let mermaidThemeRerenderTimer: number | undefined;
 let mermaidVisibilityObserver: IntersectionObserver | undefined;
+const mermaidFrameResolvers = new Map<number, (active: boolean) => void>();
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -178,8 +185,23 @@ async function ensureHighlightLanguages(content: string) {
 const defaultLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
-  token.attrSet('target', '_blank');
-  token.attrSet('rel', 'noopener noreferrer');
+  const normalized = normalizeUrl(token.attrGet('href'));
+  if (!normalized) {
+    // Keep the authored text visible while making unsafe destinations inert.
+    makeMarkdownLinkInert(tokens, idx);
+  } else {
+    token.attrSet('href', normalized.href);
+    const attributes = getSafeLinkAttributes(normalized.href);
+    if (attributes.target) {
+      token.attrSet('target', attributes.target);
+      token.attrSet('rel', attributes.rel ?? 'noopener noreferrer');
+      token.attrSet('data-external-link', 'true');
+      const linkText = tokens[idx + 1]?.type === 'text'
+        ? tokens[idx + 1]?.content.trim()
+        : '';
+      token.attrSet('aria-label', `${linkText || '外部链接'}（在新窗口打开）`);
+    }
+  }
   return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
 };
 
@@ -197,7 +219,7 @@ const renderedContent = computed(() => {
     return '';
   }
   return DOMPurify.sanitize(markdown.render(post.value.content), {
-    ADD_ATTR: ['target', 'rel', 'data-code', 'style', 'data-rn'],
+    ADD_ATTR: ['target', 'rel', 'aria-label', 'aria-disabled', 'tabindex', 'data-code', 'data-external-link', 'data-link-invalid', 'style', 'data-rn'],
   });
 });
 
@@ -228,6 +250,7 @@ const relatedPosts = computed(() => {
 });
 
 async function loadPost() {
+  if (disposed) return;
   const generation = ++postLoadGeneration;
   loading.value = true;
   error.value = null;
@@ -240,7 +263,7 @@ async function loadPost() {
       hasMathContent(payload.content) ? ensureKatexLoaded() : Promise.resolve(),
       ensureHighlightLanguages(payload.content),
     ]);
-    if (generation !== postLoadGeneration) return;
+    if (disposed || generation !== postLoadGeneration) return;
 
     post.value = payload;
     setPageMeta({
@@ -251,11 +274,12 @@ async function loadPost() {
     });
     loading.value = false;
     await nextTick();
+    if (disposed || generation !== postLoadGeneration) return;
     refreshScrollMetrics();
     prepareArticleContent();
     updateScrollEffects();
   } catch (err) {
-    if (generation !== postLoadGeneration) return;
+    if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
   } finally {
@@ -269,9 +293,10 @@ async function loadPost() {
  * - 主题切换重绘：只重绘当前视口内的图，其余滚动接近时再画，图表之间让出主线程。
  */
 async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
+  if (disposed || !motionLifecycle.documentVisible.value) return;
   const rerenderOnly = options.rerenderOnly ?? false;
   const selector = rerenderOnly
-    ? '.mermaid[data-mermaid-source]'
+    ? '.mermaid[data-mermaid-source], .mermaid:not([data-processed])'
     : '.mermaid:not([data-processed])';
   const candidates = articleRef.value?.querySelectorAll<HTMLElement>(selector);
   if (!candidates?.length) return;
@@ -305,7 +330,7 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
 
   mermaidModulePromise ??= import('mermaid');
   const { default: mermaid } = await mermaidModulePromise;
-  if (generation !== mermaidRenderGeneration) return;
+  if (disposed || generation !== mermaidRenderGeneration) return;
   const dark = isDark.value;
 
   mermaid.initialize({
@@ -347,7 +372,7 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
   });
 
   for (const element of renderQueue) {
-    if (generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
+    if (disposed || generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
     element.dataset.mermaidTheme = dark ? 'dark' : 'light';
     if (rerenderOnly) {
       element.removeAttribute('data-processed');
@@ -355,13 +380,17 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
     }
     try {
       await mermaid.run({ nodes: [element], suppressErrors: true });
+      if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
       element.setAttribute('data-processed', 'true');
     } catch (err) {
+      if (disposed || generation !== mermaidRenderGeneration) return;
       console.error('[blog] mermaid render failed', err);
     }
     // 图表之间插入一帧，避免连续重绘多个图表时长时间阻塞主线程
-    if (renderQueue.length > 1) await nextFrame();
+    if (renderQueue.length > 1 && !(await nextFrame(generation))) return;
   }
+
+  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
 
   if (rerenderOnly) {
     const deferred = elements.filter((element) => !renderQueue.includes(element));
@@ -389,32 +418,48 @@ async function renderSingleMermaid(
   mermaid: typeof import('mermaid').default,
   generation: number,
 ) {
-  if (generation !== mermaidRenderGeneration) return;
+  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
   element.dataset.mermaidTheme = dark ? 'dark' : 'light';
   element.removeAttribute('data-processed');
   element.textContent = element.dataset.mermaidSource || '';
   try {
     await mermaid.run({ nodes: [element], suppressErrors: true });
-    if (generation !== mermaidRenderGeneration) return;
+    if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
     element.setAttribute('data-processed', 'true');
     refreshScrollMetrics();
   } catch (err) {
+    if (disposed || generation !== mermaidRenderGeneration) return;
     console.error('[blog] mermaid render failed', err);
   }
 }
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+function nextFrame(generation: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const frameId = window.requestAnimationFrame(() => {
+      mermaidFrameResolvers.delete(frameId);
+      resolve(!disposed && generation === mermaidRenderGeneration);
+    });
+    mermaidFrameResolvers.set(frameId, resolve);
+  });
+}
+
+function cancelMermaidFrames() {
+  mermaidFrameResolvers.forEach((resolve, frameId) => {
+    window.cancelAnimationFrame(frameId);
+    resolve(false);
+  });
+  mermaidFrameResolvers.clear();
 }
 
 // 主题切换时延后重绘：等待主题转场结束再渲染，且用防抖合并连续切换。
 function scheduleMermaidThemeRerender() {
+  if (disposed || !motionLifecycle.documentVisible.value) return;
   if (mermaidThemeRerenderTimer !== undefined) {
     window.clearTimeout(mermaidThemeRerenderTimer);
   }
   mermaidThemeRerenderTimer = window.setTimeout(() => {
     mermaidThemeRerenderTimer = undefined;
-    void renderMermaidDiagrams({ rerenderOnly: true });
+    if (!disposed && motionLifecycle.documentVisible.value) void renderMermaidDiagrams({ rerenderOnly: true });
   }, 120);
 }
 
@@ -468,6 +513,7 @@ function setupActiveSectionTracking() {
  * 更新 TOC 弹簧指示器位置 - 基于当前活跃章节
  */
 function updateTocIndicator() {
+  if (disposed) return;
   const indicator = tocIndicatorRef.value;
   if (!indicator) return;
   const nav = indicator.parentElement;
@@ -523,6 +569,7 @@ function prepareArticleContent() {
     const code = decodeURIComponent(button.dataset.code || '');
     try {
       await navigator.clipboard.writeText(code);
+      if (disposed) return;
       toast.add({
         severity: 'success',
         summary: '复制成功',
@@ -530,9 +577,11 @@ function prepareArticleContent() {
         life: 2000,
       });
       button.textContent = '已复制';
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        copyResetTimers.delete(timer);
         button.textContent = '复制';
       }, 2000);
+      copyResetTimers.add(timer);
     } catch {
       toast.add({
         severity: 'error',
@@ -604,7 +653,11 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  disposed = true;
+  postLoadGeneration += 1;
   copyButtonCleanup?.();
+  copyResetTimers.forEach(timer => window.clearTimeout(timer));
+  copyResetTimers.clear();
   activeSectionObserver?.disconnect();
   cleanupRoughNotation();
   if (mermaidThemeRerenderTimer !== undefined) {
@@ -614,11 +667,30 @@ onUnmounted(() => {
   mermaidVisibilityObserver?.disconnect();
   mermaidVisibilityObserver = undefined;
   mermaidRenderGeneration += 1;
+  cancelMermaidFrames();
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
   pageResizeObserver?.disconnect();
   pageResizeObserver = undefined;
   if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
+  scrollEffectsRafId = null;
+  motionLifecycle.stop();
+});
+
+watch(motionLifecycle.documentVisible, (visible) => {
+  if (disposed) return;
+  if (!visible) {
+    if (mermaidThemeRerenderTimer !== undefined) {
+      window.clearTimeout(mermaidThemeRerenderTimer);
+      mermaidThemeRerenderTimer = undefined;
+    }
+    mermaidVisibilityObserver?.disconnect();
+    mermaidVisibilityObserver = undefined;
+    mermaidRenderGeneration += 1;
+    cancelMermaidFrames();
+    return;
+  }
+  if (post.value) void renderMermaidDiagrams({ rerenderOnly: true });
 });
 
 watch(slug, () => {
@@ -644,7 +716,6 @@ watch(
   <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
     <ScrollProgress :progress="scrollProgress" />
-    <SiteTopBar show-back reduced-effects @back="goBack" />
 
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
@@ -810,9 +881,9 @@ watch(
 .blog-detail__layout {
   display: flex;
   gap: var(--spacing-lg);
-  max-width: 1400px;
   margin: 0 auto;
-  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-4xl);
+  max-width: min(1400px, 100%);
+  padding: clamp(72px, 7vw, 96px) max(16px, 4vw) var(--spacing-4xl);
 }
 
 /* Desktop TOC sidebar */
@@ -834,8 +905,8 @@ watch(
   display: grid;
   gap: var(--spacing-xs);
   padding: var(--spacing-lg) var(--spacing-md);
-  background: var(--surface-card-bg);
-  border: 1px solid var(--surface-card-border);
+  background: var(--public-surface, var(--surface-card-bg));
+  border: 1px solid var(--public-border, var(--surface-card-border));
   border-radius: var(--surface-card-radius);
   box-shadow: var(--surface-card-shadow);
   max-height: calc(100vh - 140px);
@@ -909,9 +980,9 @@ watch(
   border-radius: var(--radius-xl);
   background: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0.18) 20%,
-    rgba(255, 255, 255, 0.42) 38%,
-    rgba(255, 255, 255, 0.18) 56%
+    color-mix(in srgb, var(--public-on-image-text) 18%, transparent) 20%,
+    color-mix(in srgb, var(--public-on-image-text) 42%, transparent) 38%,
+    color-mix(in srgb, var(--public-on-image-text) 18%, transparent) 56%
   );
   background-size: 220% 100%;
   animation: detail-skeleton-shimmer 1.4s ease-in-out infinite;
@@ -944,7 +1015,7 @@ watch(
 .blog-hero__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.55) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--public-on-image-shadow) 25%, transparent) 0%, var(--public-on-image-shadow) 100%);
 }
 
 .blog-hero__content {
@@ -960,13 +1031,14 @@ watch(
   margin: 0 0 var(--spacing-sm);
   font-size: clamp(1.75rem, 4vw, 2.75rem);
   font-weight: var(--font-weight-bold);
-  color: #fff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  color: var(--public-on-image-text);
+  font-family: var(--font-family-display-serif);
+  text-shadow: 0 2px 12px var(--public-on-image-shadow);
   line-height: var(--line-height-tight);
 }
 
 .blog-hero__meta {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--public-on-image-muted);
   font-size: var(--font-size-sm);
   display: flex;
   gap: var(--spacing-md);
@@ -1106,6 +1178,41 @@ watch(
   transition: color var(--transition-fast);
 }
 
+.blog-detail__body :deep(a) {
+  color: var(--public-link, var(--accent));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast), background-color var(--transition-fast), text-decoration-thickness var(--transition-fast);
+}
+
+.blog-detail__body :deep(a:hover) {
+  color: var(--public-link-hover, var(--color-primary));
+  text-decoration-thickness: 2px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.blog-detail__body :deep(a:focus-visible) {
+  outline: 2px solid var(--public-focus-ring, var(--accent));
+  outline-offset: 3px;
+  border-radius: 2px;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.blog-detail__body :deep(a[data-external-link]::after) {
+  content: ' ↗';
+  display: inline-block;
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
+.blog-detail__body :deep(a[data-link-invalid]) {
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+  text-decoration-style: dashed;
+}
+
 .blog-detail__body :deep(h2),
 .blog-detail__body :deep(h3),
 .blog-detail__body :deep(h4) {
@@ -1113,6 +1220,7 @@ watch(
   margin-bottom: var(--spacing-md);
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
+  font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
 }
@@ -1174,6 +1282,7 @@ watch(
   margin: var(--spacing-xl) 0;
   color: var(--color-text-secondary);
   font-style: italic;
+  font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
 }
@@ -1197,32 +1306,6 @@ watch(
 
 .blog-detail__body :deep(blockquote:hover::before) {
   opacity: 0.4;
-}
-
-.blog-detail__body :deep(a) {
-  color: var(--color-primary);
-  text-decoration: none;
-  transition: all var(--transition-fast);
-  position: relative;
-}
-
-.blog-detail__body :deep(a::after) {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 0;
-  height: 1px;
-  background: var(--color-primary);
-  transition: width 0.3s;
-}
-
-.blog-detail__body :deep(a:hover) {
-  color: var(--color-primary-dark);
-}
-
-.blog-detail__body :deep(a:hover::after) {
-  width: 100%;
 }
 
 .blog-detail__body :deep(ul),
@@ -1312,12 +1395,13 @@ watch(
   font-family: var(--font-family-mono);
   font-size: 14px;
   line-height: 1.6;
-  color: #abb2bf;
-  background: #282c34;
+  color: var(--code-text, #d8c9bb);
+  background: var(--code-surface, #2c241e);
 }
 
 /* Dark theme code block — 纯净无光晕 */
-.dark-theme .blog-detail__body :deep(pre.hljs) {
+.dark-theme .blog-detail__body :deep(pre.hljs),
+:global([data-theme="dark"] .blog-detail__body pre.hljs) {
   box-shadow: var(--shadow-md);
 }
 
@@ -1337,7 +1421,7 @@ watch(
   border-radius: var(--radius-lg);
   overflow-x: auto;
   min-height: 80px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--shadow-sm);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
   transition:
     background-color 0.35s var(--ease-standard),
     border-color 0.35s var(--ease-standard),
@@ -1522,7 +1606,7 @@ watch(
   padding: 0 var(--spacing-lg);
   border: 0;
   border-radius: var(--radius-md);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--color-primary);
   font: inherit;
   font-weight: var(--font-weight-semibold);
@@ -1612,7 +1696,6 @@ watch(
   }
 
   .blog-detail__body :deep(h2::before),
-  .blog-detail__body :deep(a::after),
   .blog-detail__body :deep(blockquote::before) {
     display: none;
   }
@@ -1620,11 +1703,13 @@ watch(
 
 /* ============ Dark Mode: 博客内容反色优化 ============ */
 /* 深色模式下：白底图片反色（hue-rotate 保持彩色不失真），排除照片(data-no-invert) */
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert])) {
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert])),
+:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert])) {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
 }
 
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover) {
+.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover),
+:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert]):hover) {
   filter: none;
   transition: filter 0.3s ease;
 }
@@ -1635,10 +1720,10 @@ watch(
     radial-gradient(circle at 15% 10%, rgba(255, 179, 105, 0.1), transparent 36%),
     linear-gradient(145deg, #211a16, #17120f);
   border-color: rgba(255, 179, 105, 0.2);
-  color: #fff4e8;
+  color: var(--public-on-image-text);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 14px 34px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0 var(--surface-card-highlight),
+    0 14px 34px var(--public-on-image-shadow);
 }
 
 :global([data-theme="dark"] .blog-detail__body .mermaid svg) {
@@ -1650,18 +1735,21 @@ watch(
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
-.dark-theme .blog-detail__body :deep(pre:not(.hljs)) {
-  background: #1e1e2e;
+.dark-theme .blog-detail__body :deep(pre:not(.hljs)),
+:global([data-theme="dark"] .blog-detail__body pre:not(.hljs)) {
+  background: var(--color-surface-3);
 }
 
 /* 深色模式：行内 code 背景与文字对比度增强 */
-.dark-theme .blog-detail__body :deep(code:not(.hljs code)) {
+.dark-theme .blog-detail__body :deep(code:not(.hljs code)),
+:global([data-theme="dark"] .blog-detail__body code:not(.hljs code)) {
   background: rgba(255, 179, 105, 0.12);
   color: var(--color-primary-light);
 }
 
 /* 深色模式：blockquote 引用块微调 */
-.dark-theme .blog-detail__body :deep(blockquote) {
+.dark-theme .blog-detail__body :deep(blockquote),
+:global([data-theme="dark"] .blog-detail__body blockquote) {
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 </style>

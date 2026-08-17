@@ -23,53 +23,197 @@ body {
   font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
   color: var(--color-text-primary);
-  background: var(--gradient-bg-main);
+  background: var(--scene-background-base, var(--gradient-bg-main));
   overflow-x: hidden;
   position: relative;
 }
 
-/* 背景动画层 */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: 
-    radial-gradient(circle at 20% 80%, rgba(var(--color-primary-rgb), 0.05) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(var(--color-secondary-rgb), 0.05) 0%, transparent 50%);
-  pointer-events: none;
-  z-index: -9999;
-  animation: overlay-shift 15s ease-in-out infinite alternate;
-}
-
-@keyframes overlay-shift {
-  0% {
-    opacity: 0.3;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0.6;
-    transform: scale(1.1);
-  }
-}
-
 #app {
   min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
+}
+
+/* ============ 持久场景路由交换 ============ */
+/* RouterView 的提交点由 SceneTransitionCoordinator 控制；这里只动画同一壳层。 */
+html[data-scene-transition='home-public'] .scene-shell__content {
+  transition:
+    opacity 120ms var(--ease-standard),
+    transform 120ms var(--ease-standard);
+}
+
+html[data-scene-transition='public-public'] .scene-shell__content {
+  transition:
+    opacity 80ms var(--ease-standard),
+    transform 80ms var(--ease-standard);
+}
+
+html[data-scene-transition='admin-internal'] .scene-shell__content {
+  transition:
+    opacity 60ms var(--ease-standard),
+    transform 60ms var(--ease-standard);
+}
+
+/* 同一 SceneShell 上的两条伪元素分别承担琴弦响应和玻璃融合桥；
+   它们不会创建第二套顶栏，并能跨 RouterView 交换持续存在。 */
+.scene-shell::after {
+  content: '';
+  position: fixed;
+  z-index: calc(var(--z-fixed) - 2);
+  top: 48px;
+  left: 50%;
+  width: min(54vw, 680px);
+  height: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0.92);
+  transform-origin: center;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-primary) 62%, white),
+    transparent
+  );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+html[data-scene-transition='home-public'][data-scene-string='pluck'] .scene-shell::after {
+  animation: scene-string-pluck 100ms var(--ease-spring) both;
+}
+
+html[data-scene-transition='home-public'][data-scene-string='retracting'] .scene-shell::after {
+  animation: scene-string-retract 260ms var(--ease-out-expo) both;
+}
+
+html[data-scene-transition='home-public'][data-scene-string='retracted'] .scene-shell::after {
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0);
+}
+
+.scene-shell::before {
+  content: '';
+  position: fixed;
+  z-index: calc(var(--z-fixed) - 3);
+  top: 12px;
+  left: 50%;
+  width: min(76vw, 1120px);
+  height: 72px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0.58) scaleY(0.86);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg-primary) 52%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+  box-shadow:
+    0 14px 42px color-mix(in srgb, var(--color-primary) 12%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 55%, transparent);
+}
+
+html[data-scene-transition='home-public'][data-scene-glass='merging'] .scene-shell::before {
+  animation: scene-glass-merge 340ms var(--ease-out-expo) both;
+}
+
+html[data-scene-transition='home-public'][data-scene-glass='settled'] .scene-shell::before {
+  animation: scene-glass-settle 100ms var(--ease-standard) both;
+}
+
+@keyframes scene-string-pluck {
+  0% { opacity: 0; transform: translateX(-50%) scaleX(0.88) translateY(0); }
+  42% { opacity: 0.86; transform: translateX(-50%) scaleX(1.04) translateY(-2px); }
+  72% { opacity: 0.68; transform: translateX(-50%) scaleX(0.98) translateY(1px); }
+  100% { opacity: 0.62; transform: translateX(-50%) scaleX(1) translateY(0); }
+}
+
+@keyframes scene-string-retract {
+  0% { opacity: 0.62; transform: translateX(-50%) scaleX(1); }
+  58% { opacity: 0.46; transform: translateX(-50%) scaleX(0.44); }
+  100% { opacity: 0; transform: translateX(-50%) scaleX(0); }
+}
+
+@keyframes scene-glass-merge {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleX(0.58) scaleY(0.86);
+    filter: saturate(0.86);
+  }
+  54% { opacity: 0.72; }
+  100% {
+    opacity: 0.9;
+    transform: translateX(-50%) scaleX(1) scaleY(1);
+    filter: saturate(1);
+  }
+}
+
+@keyframes scene-glass-settle {
+  from {
+    opacity: 0.9;
+    transform: translateX(-50%) scaleX(1) scaleY(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) scaleX(0.985) scaleY(0.94);
+  }
+}
+
+html[data-scene-phase='exiting'] .scene-shell__content,
+html[data-scene-phase='swapping'] .scene-shell__content {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-scene-phase='exiting'][data-route-direction='forward'] .scene-shell__content,
+html[data-scene-phase='swapping'][data-route-direction='forward'] .scene-shell__content {
+  transform: translate3d(0, -5px, 0);
+}
+
+html[data-scene-phase='exiting'][data-route-direction='back'] .scene-shell__content,
+html[data-scene-phase='swapping'][data-route-direction='back'] .scene-shell__content {
+  transform: translate3d(0, 5px, 0);
+}
+
+html[data-scene-phase='entering'] .scene-shell__content,
+html[data-scene-phase='settling'] .scene-shell__content,
+html[data-scene-phase='idle'] .scene-shell__content {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-scene-transition] .scene-shell__content {
+    transition: none;
+  }
+
+  .scene-shell::before,
+  .scene-shell::after {
+    display: none;
+    animation: none !important;
+  }
+
+  /* 组件局部样式之外的装饰也不能在 reduced-motion 下保留常驻动画。 */
+  .aurora-orb,
+  .noise-overlay,
+  .surface-sheen,
+  .surface-sheen::before,
+  .surface-sheen::after {
+    animation: none !important;
+  }
 }
 
 /* ============ 链接样式 ============ */
 a {
-  color: var(--color-primary);
+  color: var(--public-link, var(--color-primary));
   text-decoration: none;
   transition: color var(--transition-base);
 }
 
 a:hover {
-  color: var(--color-primary-dark);
+  color: var(--public-link-hover, var(--color-primary-dark));
 }
 
-a:focus {
-  outline: 2px solid var(--color-primary);
+a:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--color-primary));
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -148,8 +292,8 @@ body #app .card {
   border: 1px solid var(--glass-border);
   box-shadow:
     0 4px 24px rgba(245, 158, 66, 0.1),
-    0 2px 8px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    0 2px 8px var(--color-shadow-light),
+    inset 0 1px 0 var(--surface-card-highlight);
 }
 
 /* 长文章卡片必须使用稳定表面，避免滚动时持续重绘整篇正文的毛玻璃。 */
@@ -165,6 +309,14 @@ h1,
 .display-title {
   font-family: var(--font-family-title);
   font-weight: 650;
+}
+
+/* 衬线只由明确的展示层主动声明，后台标题与普通页面标题保持无衬线。 */
+.display-title,
+.display-date,
+.display-number,
+.display-quote {
+  font-family: var(--font-family-display-serif);
 }
 
 h2,
