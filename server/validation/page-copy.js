@@ -30,7 +30,7 @@ const PAGE_COPY_RULES = Object.freeze({
 
 const PRIME_ICON_MAP = Object.freeze({
   'pi-github': 'github',
-  'pi-video': 'message-circle',
+  'pi-video': 'video',
   'pi-comments': 'message-circle',
   'pi-comment': 'message-circle',
   'pi-envelope': 'mail',
@@ -47,6 +47,7 @@ const CONTACT_ICON_NAMES = new Set([
   'mail',
   'message-circle',
   'twitter',
+  'video',
   'youtube',
 ]);
 

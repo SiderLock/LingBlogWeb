@@ -3,7 +3,7 @@ import { getSafeLinkAttributes, normalizeUrl as normalizeSafeUrl } from './url.t
 
 const PRIME_ICON_MAP: Readonly<Record<string, string>> = {
   'pi-github': 'github',
-  'pi-video': 'message-circle',
+  'pi-video': 'video',
   'pi-comments': 'message-circle',
   'pi-comment': 'message-circle',
   'pi-envelope': 'mail',
@@ -21,6 +21,7 @@ const CONTACT_ICON_NAMES = new Set([
   'mail',
   'message-circle',
   'twitter',
+  'video',
   'youtube',
 ]);
 

@@ -34,7 +34,7 @@ test('resolveContactLinks preserves contact order and appends only unique legacy
   assert.deepEqual(resolveContactLinks(profile), [
     { label: 'GitHub', icon: 'github', url: 'https://example.com/A' },
     { label: '邮箱', icon: 'mail', url: 'mailto:hello@example.com' },
-    { label: '旧站点', icon: 'message-circle', url: 'https://video.example.com/' },
+    { label: '旧站点', icon: 'video', url: 'https://video.example.com/' },
   ]);
   assert.equal(profile.contacts[0]?.url, 'HTTPS://Example.com/A');
   assert.equal(profile.socials?.length, 3);
@@ -62,7 +62,7 @@ test('resolveContactLinks de-duplicates links without URLs by case-insensitive l
 test('normalizeContactLink maps PrimeIcons and falls back to external-link for unknown icons', () => {
   const cases: Array<[string, string]> = [
     ['pi-github', 'github'],
-    ['pi-video', 'message-circle'],
+    ['pi-video', 'video'],
     ['pi-comments', 'message-circle'],
     ['pi-comment', 'message-circle'],
     ['pi-envelope', 'mail'],
@@ -173,6 +173,6 @@ test('persistence merge does not silently drop malformed contact rows', () => {
     socials: [{ label: '旧链接', icon: 'pi pi-video', url: 'https://legacy.example.com' }],
   }), [
     { label: '主链接', icon: 'github', url: 'https://example.com/' },
-    { label: '旧链接', icon: 'message-circle', url: 'https://legacy.example.com/' },
+    { label: '旧链接', icon: 'video', url: 'https://legacy.example.com/' },
   ]);
 });

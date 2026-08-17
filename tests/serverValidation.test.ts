@@ -68,7 +68,7 @@ test('profile validation only removes socials when the explicit merge request is
   assert.equal(result.ok, true);
   assert.deepEqual(result.value?.contacts, [
     { label: 'Canonical', icon: 'github', url: 'https://example.com/' },
-    { label: 'Legacy', icon: 'message-circle', url: 'https://legacy.example.com/' },
+    { label: 'Legacy', icon: 'video', url: 'https://legacy.example.com/' },
   ]);
   assert.equal(Object.prototype.hasOwnProperty.call(result.value ?? {}, 'socials'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(result.value ?? {}, 'mergeLegacySocials'), false);
