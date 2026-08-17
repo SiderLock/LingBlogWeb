@@ -45,6 +45,15 @@ test('normalizeTimelineEvent rejects malformed records and impossible calendar d
   assert.equal(normalizeTimelineEvent({ id: '1', date: '2024-02-03', title: '' }), null);
 });
 
+test('normalizeTimelineEvent validates years below 100 without Date.UTC remapping', () => {
+  assert.equal(normalizeTimelineEvent({
+    id: '1', date: '0001-02-03', title: '早期节点', description: '', type: 'milestone', icon: 'flag',
+  })?.date, '0001-02-03');
+  assert.equal(normalizeTimelineEvent({
+    id: '2', date: '0099-12-31', title: '世纪节点', description: '', type: 'milestone', icon: 'flag',
+  })?.date, '0099-12-31');
+});
+
 test('groupTimelineByMonth derives active months, stable ordering, density, and quiet intervals', () => {
   const groups = groupTimelineByMonth([
     { id: '2', date: '2026-05-05', title: '同日较小', description: '', type: 'feature', icon: 'box' },
@@ -63,7 +72,18 @@ test('groupTimelineByMonth derives active months, stable ordering, density, and 
   assert.equal(groups[0]?.latestEvent.id, '10');
   assert.equal(groups[0]?.quietIntervals.some(interval => interval.from === '2025-12-20' && interval.to === '2026-05-01'), true);
   assert.equal(groups[0]?.quietIntervals[0]?.days, 131);
+  assert.equal(groups[0]?.quietIntervals.every(interval => interval.from.slice(0, 7) !== interval.to.slice(0, 7)), true);
   assert.equal(groups[1]?.eventCount, 1);
+});
+
+test('groupTimelineByMonth excludes gaps between events in the same month', () => {
+  const [month] = groupTimelineByMonth([
+    { id: '2', date: '2024-06-28', title: '月末', description: '', type: 'update', icon: 'circle' },
+    { id: '1', date: '2024-06-01', title: '月初', description: '', type: 'update', icon: 'circle' },
+  ]);
+
+  assert.deepEqual(month?.quietIntervals, []);
+  assert.equal(month?.quietDays, 0);
 });
 
 test('getMonthWindow selects responsive counts and keeps the active month visible', () => {

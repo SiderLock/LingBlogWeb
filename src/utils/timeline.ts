@@ -71,7 +71,11 @@ function normalizeDate(value: unknown): string | null {
   const day = Number(match[3]);
   if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-  const parsed = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC maps years 0–99 to 1900–1999. Construct from an epoch and set
+  // the full year explicitly so historical four-digit years remain exact.
+  const parsed = new Date(0);
+  parsed.setUTCHours(0, 0, 0, 0);
+  parsed.setUTCFullYear(year, month - 1, day);
   if (
     parsed.getUTCFullYear() !== year
     || parsed.getUTCMonth() !== month - 1
@@ -207,6 +211,10 @@ export function groupTimelineByMonth(events: readonly unknown[]): TimelineMonth[
   ascending.slice(1).forEach((event, index) => {
     const previous = ascending[index];
     if (!previous) return;
+    // A month is the smallest visual score unit. Gaps between records inside
+    // one month are not rendered as quiet intervals; only a pause crossing
+    // from one active month to another belongs to the month score metadata.
+    if (monthKey(previous.date) === monthKey(event.date)) return;
     const days = daysBetween(previous.date, event.date) - 1;
     if (days <= 0) return;
     const interval: TimelineQuietInterval = { from: previous.date, to: event.date, days };
