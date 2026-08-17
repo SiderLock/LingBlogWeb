@@ -93,6 +93,11 @@ export interface ProfileInfo {
   socials?: ContactLink[];
 }
 
+/** Transport-only marker used by the merged social/contact editor. */
+export type ProfileUpdatePayload = ProfileInfo & {
+  mergeLegacySocials?: boolean;
+};
+
 export interface BlogPostMeta {
   slug: string;
   title: string;

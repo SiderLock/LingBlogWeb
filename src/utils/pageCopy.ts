@@ -9,9 +9,12 @@ export interface HighlightTextSegment {
   highlighted: boolean;
 }
 
-type PageCopyValue = string | undefined;
+type PageCopyValue = unknown;
 
-function withDefault(value: PageCopyValue, fallback: string): string {
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const MARKUP_PATTERN = /<\s*\/?\s*[a-z][^>]*>/i;
+
+function withDefault(value: string | undefined, fallback: string): string {
   return value === undefined ? fallback : value;
 }
 
@@ -61,17 +64,28 @@ function validateText(
     return;
   }
 
-  if (options.required && value.trim().length === 0) {
+  if (typeof value !== 'string') {
+    errors[path] = '必须是纯文本';
+    return;
+  }
+
+  const normalized = value.trim();
+  if (CONTROL_CHARACTER_PATTERN.test(normalized) || MARKUP_PATTERN.test(normalized)) {
+    errors[path] = '只能填写纯文本';
+    return;
+  }
+
+  if (options.required && normalized.length === 0) {
     errors[path] = '此展示文案不能为空';
     return;
   }
 
-  if (value.length > options.maxLength) {
+  if (normalized.length > options.maxLength) {
     errors[path] = `最多 ${options.maxLength} 个字符`;
     return;
   }
 
-  const lineBreaks = value.match(/\r\n|\r|\n/g)?.length ?? 0;
+  const lineBreaks = normalized.match(/\r\n|\r|\n/g)?.length ?? 0;
   if (options.disallowLineBreaks && lineBreaks > 0) {
     errors[path] = '不能包含换行';
     return;
@@ -85,10 +99,39 @@ function validateText(
 /** Validates page-copy values without replacing missing legacy fields. */
 export function validatePageCopy(input?: PageCopyConfig): Record<string, string> {
   const errors: Record<string, string> = {};
+  if (input !== undefined && (typeof input !== 'object' || input === null || Array.isArray(input))) {
+    errors.pageCopy = '页面文案必须是对象';
+    return errors;
+  }
   const about = input?.about;
   const blog = input?.blog;
   const friends = input?.friends;
   const chronicle = input?.chronicle;
+
+  for (const [sectionName, sectionValue] of Object.entries(input ?? {})) {
+    if (!['about', 'blog', 'friends', 'chronicle'].includes(sectionName)) {
+      errors[`pageCopy.${sectionName}`] = '存在不支持的页面文案分组';
+      continue;
+    }
+    if (typeof sectionValue !== 'object' || sectionValue === null || Array.isArray(sectionValue)) {
+      errors[`pageCopy.${sectionName}`] = '页面文案分组必须是对象';
+    }
+  }
+
+  const fieldSets: Record<string, readonly string[]> = {
+    about: ['eyebrow', 'supportingText', 'statusText', 'highlightText'],
+    blog: ['eyebrow', 'title', 'intro'],
+    friends: ['title', 'intro'],
+    chronicle: ['coverEyebrow', 'coverTitle', 'coverIntro', 'openLabel', 'scoreTitle', 'scoreHighlightText'],
+  };
+  for (const [sectionName, sectionValue] of Object.entries(input ?? {})) {
+    if (!sectionValue || typeof sectionValue !== 'object' || Array.isArray(sectionValue)) continue;
+    for (const fieldName of Object.keys(sectionValue)) {
+      if (!fieldSets[sectionName]?.includes(fieldName)) {
+        errors[`pageCopy.${sectionName}.${fieldName}`] = '存在不支持的页面文案字段';
+      }
+    }
+  }
 
   validateText(errors, 'about.eyebrow', about?.eyebrow, { maxLength: 40 });
   validateText(errors, 'about.supportingText', about?.supportingText, { maxLength: 500 });

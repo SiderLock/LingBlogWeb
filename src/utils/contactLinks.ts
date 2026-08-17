@@ -120,6 +120,37 @@ export function resolveContactLinks(profile: unknown): ContactLink[] {
   return resolved;
 }
 
+/**
+ * Merge contacts for a persistence request without silently dropping malformed
+ * entries. Rendering can fail closed through resolveContactLinks, but an edit
+ * request must surface an invalid row so the server can reject the save.
+ */
+export function mergeContactLinksForPersistence(profile: unknown): ContactLink[] {
+  if (!isObjectRecord(profile)) {
+    throw new Error('个人资料必须是对象');
+  }
+
+  const contacts = profile.contacts === undefined ? [] : profile.contacts;
+  const socials = profile.socials === undefined ? [] : profile.socials;
+  if (!Array.isArray(contacts) || !Array.isArray(socials)) {
+    throw new Error('联系人列表必须是数组');
+  }
+
+  const merged: ContactLink[] = [];
+  const seen = new Set<string>();
+  for (const candidate of [...contacts, ...socials]) {
+    const normalized = normalizeContactLink(candidate);
+    if (!normalized) {
+      throw new Error('联系人包含无效字段或链接');
+    }
+    const key = getDeduplicationKey(normalized);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(normalized);
+  }
+  return merged;
+}
+
 export function getExternalLinkAttrs(url: unknown): ExternalLinkAttrs {
   if (typeof url !== 'string') {
     return {};

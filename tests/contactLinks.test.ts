@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getExternalLinkAttrs,
+  mergeContactLinksForPersistence,
   normalizeContactLink,
   resolveContactLinks,
 } from '../src/utils/contactLinks.ts';
@@ -156,4 +157,22 @@ test('normalizeContactLink preserves safe URLs while normalizing the icon', () =
     icon: 'external-link',
     url: 'https://example.com/',
   });
+});
+
+test('persistence merge does not silently drop malformed contact rows', () => {
+  assert.throws(
+    () => mergeContactLinksForPersistence({
+      contacts: [{ label: '坏链接', icon: 'mail', url: 'javascript:alert(1)' }],
+      socials: [],
+    }),
+    /无效字段或链接/,
+  );
+
+  assert.deepEqual(mergeContactLinksForPersistence({
+    contacts: [{ label: '主链接', icon: 'github', url: 'https://example.com' }],
+    socials: [{ label: '旧链接', icon: 'pi pi-video', url: 'https://legacy.example.com' }],
+  }), [
+    { label: '主链接', icon: 'github', url: 'https://example.com/' },
+    { label: '旧链接', icon: 'message-circle', url: 'https://legacy.example.com/' },
+  ]);
 });

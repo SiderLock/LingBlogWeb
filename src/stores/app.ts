@@ -64,6 +64,9 @@ export const useAppStore = defineStore('app', {
     async saveProfile(payload: ProfileInfo) {
       this.profile = await api.updateProfile(payload);
     },
+    async saveProfileContacts(payload: ProfileInfo) {
+      this.profile = await api.updateProfileContacts(payload);
+    },
     async refreshPosts() {
       this.posts = await api.fetchPosts();
     },

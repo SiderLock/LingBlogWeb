@@ -77,6 +77,13 @@ test('validatePageCopy permits missing legacy values and titles with two line br
   assert.ok(validatePageCopy({ blog: { title: '一\n二\n三\n四' } })['blog.title']);
 });
 
+test('validatePageCopy rejects malformed sections, markup, and unsupported fields', () => {
+  assert.ok(validatePageCopy({ blog: { title: '<strong>标题</strong>' } })['blog.title']);
+  assert.ok(validatePageCopy({ blog: { title: 42 as unknown as string } })['blog.title']);
+  assert.ok(validatePageCopy({ blog: { unknown: '字段' } as never })['pageCopy.blog.unknown']);
+  assert.ok(validatePageCopy({ blog: [] as never })['pageCopy.blog']);
+});
+
 test('highlightText marks only the first exact match and preserves unmatched text', () => {
   assert.deepEqual(highlightText('记录代码，代码连接生活。', '代码'), [
     { text: '记录', highlighted: false },

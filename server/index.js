@@ -33,6 +33,7 @@ import {
   rewriteProfileImages,
   startImageCacheScheduler,
 } from './image-cache.js';
+import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -538,10 +539,18 @@ app.get('/api/config', asyncHandler(async (_req, res) => {
 
 app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
   const payload = req.body;
-  if (!payload || !Array.isArray(payload.backgroundImages)) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.backgroundImages)) {
     return res.status(400).json({ message: '配置格式不正确' });
   }
-  const sourcePayload = restoreConfigImageSources(payload);
+  const pageCopyResult = validatePageCopy(payload.pageCopy);
+  if (!pageCopyResult.ok) {
+    return res.status(400).json({ message: '页面文案格式不正确' });
+  }
+  const normalizedPayload = { ...payload };
+  if (payload.pageCopy !== undefined) {
+    normalizedPayload.pageCopy = pageCopyResult.value;
+  }
+  const sourcePayload = restoreConfigImageSources(normalizedPayload);
   await writeConfig(sourcePayload);
   queueImageCacheRefresh('站点配置更新后', true);
   res.json(rewriteConfigImages(sourcePayload));
@@ -553,7 +562,11 @@ app.get('/api/profile', asyncHandler(async (_req, res) => {
 }));
 
 app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
-  const payload = restoreProfileImageSources(req.body);
+  const validation = validateProfilePayload(req.body);
+  if (!validation.ok) {
+    return res.status(400).json({ message: '个人资料格式不正确' });
+  }
+  const payload = restoreProfileImageSources(validation.value);
   await writeProfile(payload);
   queueImageCacheRefresh('个人资料更新后', true);
   res.json(rewriteProfileImages(payload));
