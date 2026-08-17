@@ -34,6 +34,55 @@ body {
   position: relative;
 }
 
+/* ============ 持久场景路由交换 ============ */
+/* RouterView 的提交点由 SceneTransitionCoordinator 控制；这里只动画同一壳层。 */
+html[data-scene-transition='home-public'] .scene-shell__content {
+  transition:
+    opacity 120ms var(--ease-standard),
+    transform 120ms var(--ease-standard);
+}
+
+html[data-scene-transition='public-public'] .scene-shell__content {
+  transition:
+    opacity 80ms var(--ease-standard),
+    transform 80ms var(--ease-standard);
+}
+
+html[data-scene-transition='admin-internal'] .scene-shell__content {
+  transition:
+    opacity 60ms var(--ease-standard),
+    transform 60ms var(--ease-standard);
+}
+
+html[data-scene-phase='exiting'] .scene-shell__content,
+html[data-scene-phase='swapping'] .scene-shell__content {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-scene-phase='exiting'][data-route-direction='forward'] .scene-shell__content,
+html[data-scene-phase='swapping'][data-route-direction='forward'] .scene-shell__content {
+  transform: translate3d(0, -5px, 0);
+}
+
+html[data-scene-phase='exiting'][data-route-direction='back'] .scene-shell__content,
+html[data-scene-phase='swapping'][data-route-direction='back'] .scene-shell__content {
+  transform: translate3d(0, 5px, 0);
+}
+
+html[data-scene-phase='entering'] .scene-shell__content,
+html[data-scene-phase='settling'] .scene-shell__content,
+html[data-scene-phase='idle'] .scene-shell__content {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-scene-transition] .scene-shell__content {
+    transition: none;
+  }
+}
+
 /* ============ 链接样式 ============ */
 a {
   color: var(--color-primary);

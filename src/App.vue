@@ -1,28 +1,26 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue';
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 import SceneShell from './components/layout/SceneShell.vue';
-import { isVtActive } from './composables/useViewTransition';
+import { useSceneTransition } from './composables/useSceneTransition';
 
 const Toast = defineAsyncComponent(() => import('primevue/toast'));
 const ConfirmDialog = defineAsyncComponent(() => import('primevue/confirmdialog'));
 const route = useRoute();
+const router = useRouter();
 const needsGlobalOverlays = computed(() => route.path !== '/');
 const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli'));
+
+useSceneTransition(router);
 </script>
 
 <template>
   <SceneShell>
     <template #content>
       <RouterView v-slot="{ Component, route: r }">
-        <Transition
-          :name="isVtActive ? 'none' : (typeof r.meta.transition === 'string' ? r.meta.transition : 'page-fade')"
-          :mode="isVtActive ? undefined : 'out-in'"
-        >
-          <component :is="Component" :key="r.path" />
-        </Transition>
+        <component :is="Component" :key="r.path" />
       </RouterView>
     </template>
 

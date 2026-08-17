@@ -11,58 +11,63 @@ const router = createRouter({
       path: '/',
       name: 'Home',
       component: () => import('../views/HomeView.vue'),
+      meta: { scene: 'home' },
     },
     {
       path: '/blog',
       name: 'BlogList',
       component: () => import('../views/blog/BlogListView.vue'),
+      meta: { scene: 'public' },
     },
     {
       path: '/blog/:slug',
       name: 'BlogDetail',
       component: () => import('../views/blog/BlogDetailView.vue'),
       props: true,
+      meta: { scene: 'public' },
     },
     {
       path: '/timeline',
       name: 'Timeline',
       component: () => import('../views/TimelineView.vue'),
+      meta: { scene: 'public' },
     },
     {
       path: '/admin-guanli/login',
       name: 'AdminLogin',
       component: () => import('../views/admin/AdminLoginView.vue'),
-      meta: { layout: 'blank' },
+      meta: { layout: 'blank', scene: 'auth' },
     },
     {
       path: '/admin-guanli',
       name: 'AdminDashboard',
       component: () => import('../views/admin/AdminDashboardView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, scene: 'admin' },
     },
     {
       path: '/admin-guanli/blog/new',
       name: 'AdminBlogNew',
       component: () => import('../views/admin/AdminBlogEditorView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, scene: 'admin' },
     },
     {
       path: '/admin-guanli/blog/:slug/edit',
       name: 'AdminBlogEdit',
       component: () => import('../views/admin/AdminBlogEditorView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, scene: 'admin' },
       props: true,
     },
     {
       path: '/admin-guanli/analytics',
       name: 'AdminAnalytics',
       component: () => import('../views/admin/AdminAnalyticsView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, scene: 'admin' },
     },
     {
       path: '/:pathMatch(.*)*',
       name: 'NotFound',
       component: () => import('../views/NotFoundView.vue'),
+      meta: { scene: 'public' },
     },
   ],
   scrollBehavior(to, _from, savedPosition) {
@@ -107,7 +112,9 @@ router.beforeEach((to) => {
   }
 });
 
-router.beforeEach((to, from) => {
+router.afterEach((to, from, failure) => {
+  if (failure) return;
+
   const toAdmin = to.path.startsWith('/admin-guanli') && to.name !== 'AdminLogin';
   const fromAdmin = from.path.startsWith('/admin-guanli') && from.name !== 'AdminLogin';
 

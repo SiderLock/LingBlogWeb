@@ -23,24 +23,6 @@ const isVtActive = ref(false);
 
 type RouteTransitionDirection = 'forward' | 'back' | 'neutral';
 
-function routeDepth(path: string): number {
-  if (path === '/') return 0;
-  if (path === '/blog' || path === '/timeline') return 1;
-  if (path.startsWith('/blog/')) return 2;
-  return path.split('/').filter(Boolean).length;
-}
-
-function resolveDirection(router: Router, to: RouteLocationRaw): RouteTransitionDirection {
-  const fromPath = router.currentRoute.value.path;
-  const toPath = router.resolve(to).path;
-  const fromDepth = routeDepth(fromPath);
-  const toDepth = routeDepth(toPath);
-
-  if (toDepth > fromDepth) return 'forward';
-  if (toDepth < fromDepth) return 'back';
-  return 'neutral';
-}
-
 /** 检测浏览器是否支持 View Transitions API 且用户未禁用动效 */
 function isSupported(): boolean {
   return (
@@ -70,28 +52,10 @@ function clearRouteTransitionState() {
 }
 
 export function useViewTransition(router: Router) {
-  /** 普通页面跳转：使用浏览器快照实现连续的淡出/抬升衔接。 */
+  /** 普通页面跳转交给全局 SceneTransitionCoordinator 的路由守卫。 */
   function navigateWithTransition(to: RouteLocationRaw) {
     if (router.resolve(to).fullPath === router.currentRoute.value.fullPath) return;
-
-    if (!isSupported() || isVtActive.value) {
-      void router.push(to);
-      return;
-    }
-
-    setRouteTransitionState('page', resolveDirection(router, to));
-    try {
-      const transition = document.startViewTransition(async () => {
-        document.documentElement.setAttribute('data-route-updating', '');
-        await router.push(to);
-        await nextTick();
-      });
-
-      void transition.finished.then(clearRouteTransitionState, clearRouteTransitionState);
-    } catch {
-      clearRouteTransitionState();
-      void router.push(to);
-    }
+    void router.push(to);
   }
 
   /**
