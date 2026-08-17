@@ -15,7 +15,7 @@
 - 工作目录固定为 `E:\个人主页\网页`；开始每个阶段前先运行 `git status --short`，不得覆盖用户已有的 `MOBILE_OPTIMIZATION.md`、`data/posts.json`、`data/profile.json`、`.omo/`、`.superpowers/` 或其它未跟踪文件。
 - 只对本阶段涉及的文件执行 `git add -- <paths>`，每个阶段完成后提交一次；不使用 `git add .`、`git reset --hard` 或覆盖式迁移脚本。
 - 遵循 `AGENTS.md` 的现有接口和设计令牌。若需要新增 API，先检查 `server/index.js` 的现有鉴权、原子写入和错误格式，再复用同一协议。
-- 当前项目没有测试框架；每阶段以 `npx vue-tsc -b`、必要时直接运行 Vite CLI、开发服务器页面验证和脚本化数据检查作为证据。不要为了本次改造引入新的测试框架。
+- 当前项目没有第三方测试框架；纯数据适配器使用 Node 24 内置 `node:test`，不增加依赖。每个纯函数先写失败测试，再运行 `node --experimental-strip-types --test tests/<name>.test.ts` 观察 RED，完成实现后重新运行确认 GREEN；其余 UI/动效以 `npx vue-tsc -b`、必要时直接运行 Vite CLI、开发服务器页面验证和脚本化数据检查作为证据。
 - 每个阶段结束时记录：改动文件、验证命令、预期结果、未覆盖风险；失败时修复后再提交。
 
 ## 阶段 1：建立数据契约、设计令牌与纯适配器
@@ -60,7 +60,8 @@ git commit -m "feat: define v2 content and timeline contracts"
 - Create: `src/utils/pageCopy.ts`
 - Modify: `src/stores/app.ts`
 - Modify: `src/services/api.ts`
-- Test/verify: `npx vue-tsc -b`
+- Test: `tests/pageCopy.test.ts`
+- Test/verify: `node --experimental-strip-types --test tests/pageCopy.test.ts`; `npx vue-tsc -b`
 
 **Step 1: 定义默认文案**
 
@@ -84,7 +85,11 @@ git commit -m "feat: define v2 content and timeline contracts"
 
 **Step 5: 检查纯函数边界**
 
-运行：`npx vue-tsc -b`
+运行：`node --experimental-strip-types --test tests/pageCopy.test.ts`
+
+预期：先在实现前因模块不存在而 FAIL；实现后 PASS。
+
+再运行：`npx vue-tsc -b`
 
 预期：PASS；手动用浏览器控制台或临时 node 脚本验证缺失、显式空字符串、超长标题和高亮未命中四种输入。
 
@@ -99,9 +104,10 @@ git commit -m "feat: add page copy defaults and validation"
 
 **Files:**
 - Create: `src/utils/contactLinks.ts`
+- Test: `tests/contactLinks.test.ts`
 - Modify: `src/types/models.ts`
 - Modify: `src/components/common/AppIcon.vue`
-- Test/verify: `npx vue-tsc -b`
+- Test/verify: `node --experimental-strip-types --test tests/contactLinks.test.ts`; `npx vue-tsc -b`
 
 **Step 1: 实现旧数据归并**
 
@@ -123,7 +129,11 @@ git commit -m "feat: add page copy defaults and validation"
 
 **Step 5: 验证**
 
-运行：`npx vue-tsc -b`
+运行：`node --experimental-strip-types --test tests/contactLinks.test.ts`
+
+预期：先验证旧 `contacts + socials` 归并、PrimeIcons 映射、URL 协议拒绝测试为 RED；实现后 PASS。
+
+再运行：`npx vue-tsc -b`
 
 预期：PASS；用当前 `data/profile.json` 验证 GitHub/Bilibili/微博/QQ/Email/Steam 都能被归并且无重复。
 
