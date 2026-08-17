@@ -89,6 +89,9 @@ test('normalizeContactLink rejects unsafe URLs and external link attributes only
     'data:text/html,unsafe',
     'example.com/path',
     'https://example.com/\nunsafe',
+    '\n',
+    '\t',
+    ' \r\n ',
   ];
 
   for (const url of rejectedUrls) {
@@ -110,6 +113,31 @@ test('normalizeContactLink rejects unsafe URLs and external link attributes only
   });
   assert.deepEqual(getExternalLinkAttrs('mailto:hello@example.com'), {});
   assert.deepEqual(getExternalLinkAttrs('javascript:alert(1)'), {});
+});
+
+test('contact link helpers fail closed for malformed API JSON values', () => {
+  assert.equal(normalizeContactLink(null), null);
+  assert.equal(normalizeContactLink({ label: '缺少链接', icon: 'mail' }), null);
+  assert.equal(normalizeContactLink({ label: '图标不是字符串', icon: 1, url: 'https://example.com' }), null);
+  assert.equal(normalizeContactLink({ label: '链接不是字符串', icon: 'mail', url: 1 }), null);
+
+  assert.deepEqual(resolveContactLinks(null), []);
+  assert.deepEqual(resolveContactLinks({ contacts: {}, socials: 'legacy social' }), []);
+  assert.deepEqual(resolveContactLinks({
+    contacts: [
+      null,
+      { label: '无效图标', icon: 1, url: 'https://example.com' },
+      { label: '有效联系人', icon: 'mail', url: 'mailto:hello@example.com' },
+    ],
+    socials: [
+      false,
+      { label: '有效旧联系人', icon: 'pi pi-github', url: 'https://github.com/example' },
+      { label: '错误链接', icon: 'github', url: { href: 'https://example.com' } },
+    ],
+  }), [
+    { label: '有效联系人', icon: 'mail', url: 'mailto:hello@example.com' },
+    { label: '有效旧联系人', icon: 'github', url: 'https://github.com/example' },
+  ]);
 });
 
 test('normalizeContactLink preserves safe URLs while normalizing the icon', () => {

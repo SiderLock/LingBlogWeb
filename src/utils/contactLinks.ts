@@ -1,4 +1,4 @@
-import type { ContactLink, ProfileInfo } from '../types/models.ts';
+import type { ContactLink } from '../types/models.ts';
 
 const PRIME_ICON_MAP: Readonly<Record<string, string>> = {
   'pi-github': 'github',
@@ -31,13 +31,14 @@ export interface ExternalLinkAttrs {
 }
 
 function normalizeUrl(value: string): string | null {
+  if (CONTROL_CHARACTER_PATTERN.test(value)) {
+    return null;
+  }
+
   const trimmed = value.trim();
 
   if (trimmed.length === 0) {
     return '';
-  }
-  if (CONTROL_CHARACTER_PATTERN.test(value)) {
-    return null;
   }
 
   try {
@@ -61,11 +62,30 @@ function normalizeIcon(value: string): string {
   return CONTACT_ICON_NAMES.has(normalized) ? normalized : 'external-link';
 }
 
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isContactLink(value: unknown): value is ContactLink {
+  return isObjectRecord(value)
+    && typeof value.label === 'string'
+    && typeof value.icon === 'string'
+    && typeof value.url === 'string';
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
 /**
  * Returns a display-safe contact link without mutating its input. Empty URLs
  * represent a contact method that has not been configured yet; unsafe URLs are rejected.
  */
-export function normalizeContactLink(link: ContactLink): ContactLink | null {
+export function normalizeContactLink(link: unknown): ContactLink | null {
+  if (!isContactLink(link)) {
+    return null;
+  }
+
   const url = normalizeUrl(link.url);
 
   if (url === null) {
@@ -90,10 +110,12 @@ function getDeduplicationKey(link: ContactLink): string {
  * Reads the canonical contacts first, then appends legacy socials that are not
  * already represented. It intentionally performs no persistence writes.
  */
-export function resolveContactLinks(profile: ProfileInfo): ContactLink[] {
+export function resolveContactLinks(profile: unknown): ContactLink[] {
   const resolved: ContactLink[] = [];
   const seen = new Set<string>();
-  const candidates = [...profile.contacts, ...(profile.socials ?? [])];
+  const candidates = isObjectRecord(profile)
+    ? [...asArray(profile.contacts), ...asArray(profile.socials)]
+    : [];
 
   for (const candidate of candidates) {
     const normalized = normalizeContactLink(candidate);
