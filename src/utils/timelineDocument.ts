@@ -44,6 +44,12 @@ function text(value: unknown): string | null {
   return result.length > 0 ? result : null;
 }
 
+function compactSummary(value: string): string | null {
+  const normalized = value.trim();
+  if (!normalized) return null;
+  return normalized.length <= 240 ? normalized : `${normalized.slice(0, 237)}…`;
+}
+
 function id(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return text(value);
@@ -126,7 +132,7 @@ function normalizeContent(value: unknown, fallbackTitle: string, fallbackDescrip
   const detail = typeof record.detail === 'string' ? record.detail.trim() || null : text(record.detail);
   return {
     title,
-    summary: summary ?? (fallbackDescription || null),
+    summary: summary ?? compactSummary(fallbackDescription),
     detail: detail ?? (fallbackDescription || null),
     highlights: normalizeHighlights(record.highlights),
   };

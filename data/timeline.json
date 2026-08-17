@@ -13,7 +13,7 @@
       "kind": "patch",
       "date": "2026-08-17",
       "title": "兼容依赖升级与安全告警清零",
-      "summary": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm registry 生产依赖审计结果为 0 vulnerabilities。",
+      "summary": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm re…",
       "commit": "d78b2f6",
       "featured": false
     },
@@ -33,7 +33,7 @@
       "kind": "patch",
       "date": "2026-08-17",
       "title": "后台页面文案与联系人工作台",
-      "summary": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限制、原子写入与文件锁，并对未知字段、标记、长度和不安全 URL 采取 fail-closed 校验。",
+      "summary": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限…",
       "commit": "53c961c",
       "featured": false
     },
@@ -83,7 +83,7 @@
       "kind": "major",
       "date": "2026-08-17",
       "title": "全站持久场景与琴弦视觉系统大版本",
-      "summary": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语言，同时补齐后台可编辑文案、联系人链接、安全验证、生命周期治理与依赖升级。",
+      "summary": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语…",
       "commit": "5f707ba",
       "featured": true
     },
@@ -93,7 +93,7 @@
       "kind": "major",
       "date": "2026-07-09",
       "title": "废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
-      "summary": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicator 组件文件保留但已无引用。",
+      "summary": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicat…",
       "commit": null,
       "featured": false
     },
@@ -103,7 +103,7 @@
       "kind": "major",
       "date": "2026-07-08",
       "title": "博客阅读流滚动驱动微动效（CSS animation-timeline + TOC 弹簧指示器）",
-      "summary": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 resize 时指示器位置响应式更新。",
+      "summary": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 re…",
       "commit": null,
       "featured": false
     },
@@ -113,7 +113,7 @@
       "kind": "major",
       "date": "2026-07-08",
       "title": "View Transitions API 博客封面跨路由形变动画",
-      "summary": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、博客列表与详情页三端接线，旧快照隐藏、新快照 object-fit:cover 保证形变不失真。",
+      "summary": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、…",
       "commit": null,
       "featured": false
     },
@@ -123,7 +123,7 @@
       "kind": "major",
       "date": "2026-07-08",
       "title": "博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
-      "summary": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注，DOMPurify 放行该属性。博客详情页同时接入 Lenis 平滑滚动，与 motion scroll 和 IntersectionObserver 兼容。",
+      "summary": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注…",
       "commit": null,
       "featured": false
     },
@@ -283,7 +283,7 @@
       "kind": "major",
       "date": "2026-07-07",
       "title": "滚动物理引擎跃迁：Lenis 接管原生滚动",
-      "summary": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷阱，并单独分包。",
+      "summary": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷…",
       "commit": null,
       "featured": false
     },
@@ -1150,7 +1150,7 @@
       },
       "content": {
         "title": "v5.0.0 - 全站持久场景与琴弦视觉系统大版本",
-        "summary": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语言，同时补齐后台可编辑文案、联系人链接、安全验证、生命周期治理与依赖升级。",
+        "summary": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语…",
         "detail": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语言，同时补齐后台可编辑文案、联系人链接、安全验证、生命周期治理与依赖升级。",
         "highlights": []
       },
@@ -1260,7 +1260,7 @@
       },
       "content": {
         "title": "v5.0.5 - 后台页面文案与联系人工作台",
-        "summary": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限制、原子写入与文件锁，并对未知字段、标记、长度和不安全 URL 采取 fail-closed 校验。",
+        "summary": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限…",
         "detail": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限制、原子写入与文件锁，并对未知字段、标记、长度和不安全 URL 采取 fail-closed 校验。",
         "highlights": []
       },
@@ -1304,7 +1304,7 @@
       },
       "content": {
         "title": "v5.0.7 - 兼容依赖升级与安全告警清零",
-        "summary": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm registry 生产依赖审计结果为 0 vulnerabilities。",
+        "summary": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm re…",
         "detail": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm registry 生产依赖审计结果为 0 vulnerabilities。",
         "highlights": []
       },
@@ -1788,7 +1788,7 @@
       },
       "content": {
         "title": "v4.28.0 - 废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
-        "summary": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicator 组件文件保留但已无引用。",
+        "summary": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicat…",
         "detail": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicator 组件文件保留但已无引用。",
         "highlights": []
       },
@@ -1810,7 +1810,7 @@
       },
       "content": {
         "title": "回退：聚光灯全局化重构与 WebGL 星云流体背景引擎（恢复 v4.27.0）",
-        "summary": "两项方案均通过 vue-tsc 类型检查，经整体评估后决定回退，恢复 v4.27.0 架构：(1) 聚光灯全局化重构——单一 mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写，替换 4 个独立 useSpotlight 实例，9 个文件净减 38 行；(2) WebGL 星云流体背景引擎——OffscreenCanvas + Web Worker + GLSL 着色器，含移动端与 reduced-motion 降级链，8 个文件新增 512 行。回退原因：现有架构已满足性能需求，新增复杂度与维护成本在当前阶段不匹配，重构收益不足以支撑架构变更风险。",
+        "summary": "两项方案均通过 vue-tsc 类型检查，经整体评估后决定回退，恢复 v4.27.0 架构：(1) 聚光灯全局化重构——单一 mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写，替换 4 个独立 useSpotlight 实例，9 个文件净减 38 行；(2) WebGL 星云流体背景引擎——OffscreenCanvas + Web Worker + GLSL 着色器，含移动端与 reduced-motion 降级链…",
         "detail": "两项方案均通过 vue-tsc 类型检查，经整体评估后决定回退，恢复 v4.27.0 架构：(1) 聚光灯全局化重构——单一 mousemove 监听 + rAF 批量更新 + closest() 事件委托 + CSS 变量直写，替换 4 个独立 useSpotlight 实例，9 个文件净减 38 行；(2) WebGL 星云流体背景引擎——OffscreenCanvas + Web Worker + GLSL 着色器，含移动端与 reduced-motion 降级链，8 个文件新增 512 行。回退原因：现有架构已满足性能需求，新增复杂度与维护成本在当前阶段不匹配，重构收益不足以支撑架构变更风险。",
         "highlights": []
       },
@@ -1832,7 +1832,7 @@
       },
       "content": {
         "title": "v4.27.0 - 博客阅读流滚动驱动微动效（CSS animation-timeline + TOC 弹簧指示器）",
-        "summary": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 resize 时指示器位置响应式更新。",
+        "summary": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 re…",
         "detail": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 resize 时指示器位置响应式更新。",
         "highlights": []
       },
@@ -1854,7 +1854,7 @@
       },
       "content": {
         "title": "v4.26.0 - View Transitions API 博客封面跨路由形变动画",
-        "summary": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、博客列表与详情页三端接线，旧快照隐藏、新快照 object-fit:cover 保证形变不失真。",
+        "summary": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、…",
         "detail": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、博客列表与详情页三端接线，旧快照隐藏、新快照 object-fit:cover 保证形变不失真。",
         "highlights": []
       },
@@ -1876,7 +1876,7 @@
       },
       "content": {
         "title": "v4.25.0 - 博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
-        "summary": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注，DOMPurify 放行该属性。博客详情页同时接入 Lenis 平滑滚动，与 motion scroll 和 IntersectionObserver 兼容。",
+        "summary": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注…",
         "detail": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注，DOMPurify 放行该属性。博客详情页同时接入 Lenis 平滑滚动，与 motion scroll 和 IntersectionObserver 兼容。",
         "highlights": []
       },
@@ -2228,7 +2228,7 @@
       },
       "content": {
         "title": "v4.18.0 - 滚动物理引擎跃迁：Lenis 接管原生滚动",
-        "summary": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷阱，并单独分包。",
+        "summary": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷…",
         "detail": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷阱，并单独分包。",
         "highlights": []
       },

@@ -39,6 +39,13 @@ test('normalizes the legacy array without inventing SHA and preserves descriptio
   });
 });
 
+test('compacts legacy descriptions for card summaries while keeping full detail', () => {
+  const description = '长说明'.repeat(120);
+  const entry = normalizeTimelineDocument([{ id: 'long', date: '2026-01-01', title: '长记录', description, type: 'update', icon: 'history' }]).entries[0];
+  assert.equal(entry?.content.summary?.length, 240);
+  assert.equal(entry?.content.detail?.length, description.length);
+});
+
 test('normalizes v2, filters hidden entries only for public consumers, and orders deterministically', () => {
   const document = normalizeTimelineDocument({
     schemaVersion: 2,
