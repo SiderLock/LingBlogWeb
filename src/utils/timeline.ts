@@ -1,4 +1,5 @@
-import type { TimelineEvent } from '../types/models';
+import type { TimelineDocument, TimelineEntry, TimelineEvent } from '../types/models';
+import { getPublicTimelineEntries, toTimelineEvent } from './timelineDocument.ts';
 
 export const TIMELINE_EVENT_TYPES = [
   'milestone',
@@ -186,9 +187,20 @@ function createMonth(key: string, events: TimelineEvent[]): TimelineMonth {
  * Empty/future months are never fabricated. Returned months and events are
  * newest-first, with IDs as a deterministic tie-breaker.
  */
-export function groupTimelineByMonth(events: readonly unknown[]): TimelineMonth[] {
-  const normalized = events
-    .map(normalizeTimelineEvent)
+export function groupTimelineByMonth(events: readonly unknown[] | TimelineDocument): TimelineMonth[] {
+  const source = !Array.isArray(events) && typeof events === 'object' && events !== null && 'entries' in events
+    ? getPublicTimelineEntries(events as TimelineDocument)
+      .map(toTimelineEvent)
+      .filter((event): event is TimelineEvent => event !== null)
+    : (events as readonly unknown[]);
+  const normalized = source
+    .map(item => {
+      if (isRecord(item) && isRecord(item.git) && isRecord(item.content) && isRecord(item.presentation)) {
+        return toTimelineEvent(item as unknown as TimelineEntry);
+      }
+      return normalizeTimelineEvent(item);
+    })
+    .filter((event): event is TimelineEvent => event !== null)
     .filter((event): event is TimelineEvent => event !== null)
     .sort(compareEventsDescending);
 

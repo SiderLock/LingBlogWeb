@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import timelineRaw from '../../../data/timeline.json';
-
-interface TimelineEntry {
-  id: string;
-  date: string;
-  title: string;
-  description: string;
-  type?: string;
-}
+import { getPublicTimelineEntries, normalizeTimelineDocument, toTimelineEvent } from '../../utils/timelineDocument.ts';
 
 const isMobile = ref(false);
 const changelogs = ref<{ date: string; text: string }[]>([
@@ -20,11 +13,19 @@ onMounted(() => {
   const limit = isMobile.value ? 3 : 6;
 
   try {
-    const data = timelineRaw as TimelineEntry[];
-    changelogs.value = data.slice(0, limit).map(entry => {
-      const d = new Date(entry.date);
+    const document = normalizeTimelineDocument(timelineRaw);
+    const publicEntries = getPublicTimelineEntries(document);
+    const featuredEntries = publicEntries.filter(entry => entry.presentation.featured);
+    const selectedEntries = (featuredEntries.length > 0 ? featuredEntries : publicEntries).slice(0, limit);
+    changelogs.value = selectedEntries.map(entry => {
+      const event = toTimelineEvent(entry);
+      if (!event) return { date: '——', text: '日期待补充' };
+      const d = new Date(event.date);
       const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-      const text = entry.title.replace(/^v[\d.]+\s*-\s*/, '');
+      const releaseTitle = entry.presentation.releaseId
+        ? document.releases.find(release => release.id === entry.presentation.releaseId)?.title
+        : null;
+      const text = releaseTitle ?? event.title;
       return { date: dateStr, text };
     });
   } catch {

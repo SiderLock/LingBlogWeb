@@ -8,6 +8,7 @@ import TimelineEventDetail from '../components/chronicle/TimelineEventDetail.vue
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
 import { getMonthWindow, groupTimelineByMonth } from '../utils/timeline';
+import { normalizeTimelineDocument } from '../utils/timelineDocument.ts';
 import {
   parseTimelineRestoration,
   readTimelineEventQuery,
@@ -27,7 +28,8 @@ const appStore = useAppStore();
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 
-const months = computed(() => groupTimelineByMonth(timelineData as unknown[]));
+const timelineDocument = normalizeTimelineDocument(timelineData);
+const months = computed(() => groupTimelineByMonth(timelineDocument));
 const events = computed(() => months.value.flatMap(month => month.events));
 const latestEvent = computed(() => events.value[0] ?? null);
 const years = computed(() => Array.from(new Set(months.value.map(month => month.year))));
