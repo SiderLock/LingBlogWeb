@@ -113,6 +113,7 @@ test('app store keeps sparse config raw and saves the caller payload without def
       bio: '',
       avatar: '',
       tags: [],
+      contacts: [],
       friendLinks: [],
     });
     apiModule.api.fetchPosts = async () => [];
