@@ -1,7 +1,12 @@
 import type { TimelineEvent } from '../types/models';
 import type { TimelineMonth } from './timeline';
 
-export type TimelineStage = 'cover' | 'opening' | 'score' | 'detail';
+export type TimelineStage = 'cover' | 'opening' | 'score' | 'closing' | 'detail';
+
+export interface TimelineHighlightSegment {
+  text: string;
+  highlighted: boolean;
+}
 
 export const TIMELINE_STATE_STORAGE_KEY = 'chronicle:timeline-state';
 
@@ -25,6 +30,20 @@ export function readTimelineEventQuery(value: unknown): string | null {
   if (typeof candidate !== 'string') return null;
   const normalized = candidate.trim();
   return normalized.length > 0 ? normalized : null;
+}
+
+/** Split a title without changing its order when the optional highlight is absent. */
+export function splitTimelineHighlight(text: string, highlight: string): TimelineHighlightSegment[] {
+  if (!highlight) return [{ text, highlighted: false }];
+  const start = text.indexOf(highlight);
+  if (start < 0) return [{ text, highlighted: false }];
+  const segments: TimelineHighlightSegment[] = [];
+  if (start > 0) segments.push({ text: text.slice(0, start), highlighted: false });
+  segments.push({ text: highlight, highlighted: true });
+  if (start + highlight.length < text.length) {
+    segments.push({ text: text.slice(start + highlight.length), highlighted: false });
+  }
+  return segments;
 }
 
 export function resolveTimelineEntryState(

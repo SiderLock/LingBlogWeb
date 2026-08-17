@@ -23,11 +23,12 @@ const emit = defineEmits<{ open: [] }>();
     </div>
 
     <div class="archive-cover__body">
+      <span class="archive-cover__entry-string" aria-hidden="true"></span>
       <p class="archive-cover__eyebrow">{{ copy.coverEyebrow }}</p>
       <h1 id="archive-cover-title">{{ copy.coverTitle }}</h1>
       <p class="archive-cover__intro">{{ copy.coverIntro }}</p>
 
-      <div class="archive-cover__stats" aria-label="编年史统计">
+      <div v-if="eventCount" class="archive-cover__stats" aria-label="编年史统计">
         <div class="archive-cover__stat">
           <strong>{{ years.length || '—' }}</strong>
           <span>年份</span>
@@ -42,7 +43,9 @@ const emit = defineEmits<{ open: [] }>();
         </div>
       </div>
 
-      <button type="button" class="archive-cover__open" @click="emit('open')">
+      <p v-else class="archive-cover__empty">这里还没有记录。<br />当第一段经历抵达，它会从这根琴弦开始。</p>
+
+      <button v-if="eventCount" type="button" class="archive-cover__open" @click="emit('open')">
         <span>{{ copy.openLabel }}</span>
         <span class="archive-cover__open-icon" aria-hidden="true"><AppIcon name="arrow-right" :size="18" /></span>
       </button>
@@ -82,6 +85,7 @@ const emit = defineEmits<{ open: [] }>();
 .archive-cover__rule { width: 1px; height: 104px; background: linear-gradient(var(--accent), transparent); opacity: .72; }
 .archive-cover__aside-note { writing-mode: vertical-rl; opacity: .68; }
 .archive-cover__body { align-self: center; max-width: 580px; }
+.archive-cover__entry-string { display: block; width: min(440px, 86%); height: 1px; margin: 0 0 24px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 18%, transparent), transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 20%, transparent); transform-origin: left; }
 .archive-cover__eyebrow { margin: 0 0 18px; color: var(--accent); font-family: var(--font-family-ui); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; }
 .archive-cover h1 { max-width: 10ch; margin: 0; color: var(--text-main); font-family: Georgia, var(--font-family-display-serif), serif; font-size: clamp(3rem, 7vw, 6.4rem); font-weight: 500; letter-spacing: -.055em; line-height: .94; }
 .archive-cover__intro { max-width: 34em; margin: 28px 0 0; color: var(--text-muted); font-size: 1rem; line-height: 1.8; }
@@ -94,6 +98,7 @@ const emit = defineEmits<{ open: [] }>();
 .archive-cover__open:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 75%, white); outline-offset: 4px; }
 .archive-cover__open-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; color: var(--bg-base); background: var(--accent); }
 .archive-cover__hint { margin: 16px 0 0; color: var(--text-muted); font-size: .72rem; }
+.archive-cover__empty { margin: 30px 0 0; color: var(--text-muted); font-size: .86rem; line-height: 1.8; }
 .archive-cover__hint kbd { padding: 2px 5px; border: 1px solid var(--surface-card-border); border-radius: 4px; font-family: var(--font-family-ui); }
 .archive-cover__recent { align-self: end; display: grid; gap: 9px; padding-bottom: 10px; border-bottom: 1px solid var(--surface-card-border); }
 .archive-cover__recent-label { color: var(--accent); font-size: .62rem; letter-spacing: .15em; }

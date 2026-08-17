@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { resolve } from 'node:path';
 import { groupTimelineByMonth } from '../src/utils/timeline.ts';
 import {
   parseTimelineRestoration,
   readTimelineEventQuery,
   resolveTimelineEntryState,
   serializeTimelineRestoration,
+  splitTimelineHighlight,
   shiftTimelineMonth,
 } from '../src/utils/timelineView.ts';
 
@@ -52,4 +55,37 @@ test('restoration keeps month, focus, and scroll while rejecting malformed stora
   assert.deepEqual(parseTimelineRestoration(JSON.stringify({ monthKey: '2026-05', scrollY: -5 })), {
     monthKey: '2026-05', scrollY: 0,
   });
+});
+
+test('title highlight splits safely and preserves original order when absent', () => {
+  assert.deepEqual(splitTimelineHighlight('Life & Code Commits_', 'Code'), [
+    { text: 'Life & ', highlighted: false },
+    { text: 'Code', highlighted: true },
+    { text: ' Commits_', highlighted: false },
+  ]);
+  assert.deepEqual(splitTimelineHighlight('Life & Code Commits_', 'Missing'), [
+    { text: 'Life & Code Commits_', highlighted: false },
+  ]);
+  assert.deepEqual(splitTimelineHighlight('', 'Code'), [{ text: '', highlighted: false }]);
+});
+
+test('chronicle components expose the full string exchange, lift, and quiet-empty states', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const view = readFileSync(resolve(root, 'src/views/TimelineView.vue'), 'utf8');
+  const cover = readFileSync(resolve(root, 'src/components/chronicle/ArchiveCover.vue'), 'utf8');
+  const score = readFileSync(resolve(root, 'src/components/chronicle/ScoreTimeline.vue'), 'utf8');
+  const card = readFileSync(resolve(root, 'src/components/chronicle/TimelineEventCard.vue'), 'utf8');
+
+  assert.match(cover, /archive-cover__entry-string/);
+  assert.match(view, /timeline-view__kinetic-string/);
+  assert.match(view, /data-stage='opening'/);
+  assert.match(view, /data-stage='closing'/);
+  assert.match(score, /score-timeline--opening/);
+  assert.match(score, /score-timeline__string--central/);
+  assert.match(score, /score-timeline--compressing/);
+  assert.match(view, /sourceRestoration/);
+  assert.match(view, /source\.scrollY/);
+  assert.match(card, /timeline-event-card--lifting/);
+  assert.match(score, /score-timeline__empty/);
+  assert.match(cover, /archive-cover__empty/);
 });
