@@ -46,11 +46,13 @@ function handleTagSpotlight(e: MouseEvent) {
       <div class="profile-panel__name">
         <span class="profile-eyebrow">{{ props.copy.eyebrow }}</span>
         <h2 class="profile-panel__username">{{ props.profile.displayName }}</h2>
-        <p class="profile-panel__title">{{ props.profile.username ? `@${props.profile.username}` : props.profile.title }}</p>
-        <p v-if="props.profile.email" class="profile-panel__email">
-          <AppIcon name="mail" :size="13" aria-hidden="true" />
-          <span>{{ props.profile.email }}</span>
-        </p>
+        <div class="profile-panel__identity-details">
+          <p class="profile-panel__title">{{ props.profile.username ? `@${props.profile.username}` : props.profile.title }}</p>
+          <p v-if="props.profile.email" class="profile-panel__email">
+            <AppIcon name="mail" :size="13" aria-hidden="true" />
+            <span>{{ props.profile.email }}</span>
+          </p>
+        </div>
       </div>
       <div class="profile-status" v-if="props.copy.statusText !== ''">
         <span class="profile-status__dot" aria-hidden="true"></span>
@@ -456,13 +458,31 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__tech .tech-tags::-webkit-scrollbar { display: none; }
 @media (max-width: 768px) {
   .profile-panel { padding: 12px 6px; }
-  .profile-identity { grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
-  .profile-status { grid-column: 2; }
+  .profile-identity { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
+  .profile-identity .profile-panel__avatar { grid-row: span 2; align-self: start; }
+  .profile-identity .profile-panel__name { grid-column: 2; min-width: 0; }
+  .profile-identity:has(.profile-status) .profile-panel__name { padding-right: min(40%, 88px); }
+  .profile-status { position: absolute; top: 0; right: 0; max-width: 40%; }
+  .profile-panel__identity-details { display: grid; min-width: 0; gap: 2px; }
+  .profile-panel__title,
+  .profile-panel__email { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
   .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .profile-links::-webkit-scrollbar { display: none; }
   .profile-link { flex: 0 0 auto; }
   .profile-story { grid-template-columns: 1fr; gap: 20px; }
   .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile-panel__tech { align-items: flex-start; flex-direction: column; gap: 8px; }
+}
+@media (min-width: 1200px) {
+  .profile-story { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); }
+}
+@media (min-width: 769px) and (max-width: 1199px) {
+  .profile-story { grid-template-columns: minmax(0, 60fr) minmax(0, 40fr); gap: clamp(22px, 4vw, 42px); }
+}
+@media (max-width: 390px) {
+  .profile-panel { padding-inline: 2px; }
+  .profile-identity { gap: 8px; }
+  .profile-identity .profile-panel__avatar { width: 64px; height: 64px; }
+  .profile-panel__email { font-size: .66rem; }
 }
 </style>

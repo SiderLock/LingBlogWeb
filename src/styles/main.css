@@ -298,8 +298,16 @@ body #app .blog-detail__article.card {
 h1,
 .page-title,
 .display-title {
-  font-family: var(--font-family-display-serif);
+  font-family: var(--font-family-title);
   font-weight: 650;
+}
+
+/* 衬线只由明确的展示层主动声明，后台标题与普通页面标题保持无衬线。 */
+.display-title,
+.display-date,
+.display-number,
+.display-quote {
+  font-family: var(--font-family-display-serif);
 }
 
 h2,

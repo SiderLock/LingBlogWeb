@@ -13,18 +13,22 @@ const blogDetail = read('src/views/blog/BlogDetailView.vue');
 const preview = read('src/components/home/BlogPreviewPanel.vue');
 const highlights = read('src/components/home/HomeHighlights.vue');
 const friendCapsule = read('src/components/home/FriendCapsule.vue');
+const profileBanner = read('src/components/home/ProfileBanner.vue');
 const scoreTimeline = read('src/components/chronicle/ScoreTimeline.vue');
 const timelineDetail = read('src/components/chronicle/TimelineEventDetail.vue');
+const notFound = read('src/views/NotFoundView.vue');
 
 test('display typography is scoped to editorial content while body stays sans-serif', () => {
   assert.match(tokens, /--font-family-display-serif:\s*Georgia,[^;]+serif;/);
-  assert.match(main, /h1,\s*\.page-title,\s*\.display-title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(main, /\.display-title,[\s\S]*\.display-quote[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(main, /h1,\s*\.page-title,\s*\.display-title\s*\{\s*font-family:\s*var\(--font-family-title\)/);
   assert.match(blogList, /\.blog-card__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(blogDetail, /\.blog-hero__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(blogDetail, /\.blog-detail__body :deep\(blockquote\)[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(preview, /\.blog-bento__heading h2[\s\S]*var\(--font-family-display-serif\)/);
   assert.match(highlights, /\.friend-section__heading h2[\s\S]*var\(--font-family-display-serif\)/);
   assert.match(main, /body\s*\{[\s\S]*font-family:\s*var\(--font-family-body\)/);
+  assert.match(notFound, /\.not-found__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
 });
 
 test('public surfaces have paired warm light and dark tokens', () => {
@@ -60,4 +64,14 @@ test('chronicle month rails stay usable on narrow tablets and compact on phones'
   assert.match(scoreTimeline, /@media \(max-width: 768px\)[\s\S]*grid-template-columns:\s*repeat\(3,\s*minmax\(/);
   assert.match(timelineDetail, /@media \(max-width: 1023px\)[\s\S]*overflow-x:\s*auto/);
   assert.match(timelineDetail, /@media \(max-width: 768px\)[\s\S]*flex-basis:\s*calc\(/);
+  assert.match(timelineDetail, /@media \(min-width: 1024px\)[\s\S]*grid-template-columns:\s*240px/);
+});
+
+test('about layout follows the confirmed 1280/1024/768/390 responsive matrix', () => {
+  assert.match(profileBanner, /@media \(min-width: 1200px\)[\s\S]*grid-template-columns:\s*minmax\(0, 68fr\)\s+minmax\(0, 32fr\)/);
+  assert.match(profileBanner, /@media \(min-width: 769px\) and \(max-width: 1199px\)[\s\S]*grid-template-columns:\s*minmax\(0, 60fr\)\s+minmax\(0, 40fr\)/);
+  assert.match(profileBanner, /@media \(max-width: 768px\)[\s\S]*profile-panel__identity-details[\s\S]*display:\s*grid/);
+  assert.match(profileBanner, /profile-panel__title,[\s\S]*profile-panel__email[\s\S]*white-space:\s*normal/);
+  assert.match(profileBanner, /@media \(max-width: 390px\)/);
+  assert.match(notFound, /@media \(max-width: 390px\)[\s\S]*not-found__content/);
 });

@@ -28,10 +28,10 @@ import ModernButton from '../components/ui/ModernButton.vue';
   z-index: 10;
   display: grid;
   place-items: center;
-  min-height: 100vh;
-  gap: var(--spacing-xl);
+  min-height: min(680px, calc(100dvh - 56px));
+  gap: clamp(14px, 2vw, 24px);
   text-align: center;
-  padding: var(--spacing-2xl);
+  padding: clamp(16px, 4vw, 40px) max(16px, 4vw);
 }
 
 .not-found__title {
@@ -43,6 +43,7 @@ import ModernButton from '../components/ui/ModernButton.vue';
   -webkit-text-fill-color: transparent;
   background-clip: text;
   line-height: 1;
+  font-family: var(--font-family-display-serif);
 }
 
 .not-found__desc {
@@ -61,5 +62,10 @@ import ModernButton from '../components/ui/ModernButton.vue';
   .not-found__desc {
     font-size: var(--font-size-base);
   }
+}
+
+@media (max-width: 390px) {
+  .not-found__content { min-height: min(560px, calc(100dvh - 48px)); padding-inline: 14px; }
+  .not-found__desc { max-width: 32ch; }
 }
 </style>
