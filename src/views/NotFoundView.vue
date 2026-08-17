@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import PageDecorations from '../components/common/PageDecorations.vue';
 import ModernButton from '../components/ui/ModernButton.vue';
 </script>
@@ -7,7 +6,6 @@ import ModernButton from '../components/ui/ModernButton.vue';
 <template>
   <div class="not-found">
     <PageDecorations />
-    <SiteTopBar />
     <main class="not-found__content">
       <h1 class="not-found__title">404</h1>
       <p class="not-found__desc">迷失在星际航线？页面不存在或已被迁移。</p>

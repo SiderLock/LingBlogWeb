@@ -4,6 +4,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 import SceneShell from './components/layout/SceneShell.vue';
+import SiteTopBar from './components/layout/SiteTopBar.vue';
 import { useSceneTransition } from './composables/useSceneTransition';
 
 const Toast = defineAsyncComponent(() => import('primevue/toast'));
@@ -18,13 +19,16 @@ useSceneTransition(router);
 
 <template>
   <SceneShell>
+    <template #topbar="{ mode }">
+      <SiteTopBar :mode="mode" />
+    </template>
+
     <template #content>
       <RouterView v-slot="{ Component, route: r }">
         <component :is="Component" :key="r.path" />
       </RouterView>
     </template>
 
-    <!-- 顶栏插槽由后续模式化顶栏任务接入；此处避免创建第二个 SiteTopBar。 -->
     <template #global-overlays>
       <CustomCursor />
       <MobileWarningDialog />

@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, computed, nextTick } from 'vue';
-import { useRouter } from 'vue-router';
 import { setPageMeta } from '../services/seo';
 import AppIcon from '../components/common/AppIcon.vue';
 import GithubHeatmap from '../components/home/GithubHeatmap.vue';
-import SiteTopBar from '../components/layout/SiteTopBar.vue';
 import timelineData from '../../data/timeline.json';
 import { inView, animate, scroll, spring, stagger } from 'motion';
 
@@ -26,7 +24,6 @@ type RawEvent = {
   icon?: string;
 };
 
-const router = useRouter();
 
 const rawEvents: RawEvent[] = (timelineData as TimelineSourceItem[]).map(item => ({
   id: Number(item.id),
@@ -127,10 +124,6 @@ onUnmounted(() => {
   cleanups = [];
 });
 
-function handleBack() {
-  router.push('/');
-}
-
 // --- 核心算法 ---
 
 function generateHash(str: string) {
@@ -201,7 +194,6 @@ const stats = computed(() => {
 
 <template>
   <div class="timeline-view">
-    <SiteTopBar :show-back="true" @back="handleBack" />
     <div class="timeline-view__container">
       
       <header class="timeline-header surface-sheen">

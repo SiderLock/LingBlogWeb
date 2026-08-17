@@ -6,7 +6,6 @@ import { useViewTransition } from '@/composables/useViewTransition';
 import Fuse from 'fuse.js';
 import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
-import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
 
@@ -163,7 +162,6 @@ watch(filteredPosts, () => {
 
 <template>
   <div class="blog-list-view">
-    <SiteTopBar />
     <h1 class="sr-only">博客</h1>
 
     <div class="blog-list-container">

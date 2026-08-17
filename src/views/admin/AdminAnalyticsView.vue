@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import Card from 'primevue/card';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -88,6 +88,11 @@ function formatDate(date: string) {
 onMounted(() => {
   loadStats();
   loadVisitors();
+  window.addEventListener('admin-topbar-refresh', loadStats);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('admin-topbar-refresh', loadStats);
 });
 </script>
 

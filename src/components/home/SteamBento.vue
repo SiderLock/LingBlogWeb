@@ -81,6 +81,13 @@ function toggleExpand() {
   }
 }
 
+function handleKeydown(event: KeyboardEvent) {
+  if ((event.key === 'Enter' || event.key === ' ') && status.value === 'playing') {
+    event.preventDefault();
+    toggleExpand();
+  }
+}
+
 // 在线状态随机颜文字
 const onlineKaomojis = [
   '( ˘ω˘ )',
@@ -126,6 +133,13 @@ const statusLabel = computed(() => {
     case 'offline': return 'OFFLINE';
     default: return 'CONNECTING';
   }
+});
+
+const accessibleLabel = computed(() => {
+  if (status.value === 'playing' && gameInfo.value) {
+    return `Steam 正在游玩 ${gameInfo.value.name}${isExpanded.value ? '，详情已展开' : '，点击展开详情'}`;
+  }
+  return `Steam ${statusLabel.value.toLowerCase()}`;
 });
 
 const playtimeDisplay = computed(() => {
@@ -175,7 +189,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="steam-terminal" :class="[`is-${status}`, { 'is-expanded': isExpanded }]">
+  <div
+    class="steam-terminal"
+    :class="[`is-${status}`, { 'is-expanded': isExpanded }]"
+    :role="status === 'playing' ? 'button' : 'status'"
+    :tabindex="status === 'playing' ? 0 : undefined"
+    :aria-label="accessibleLabel"
+    :aria-expanded="status === 'playing' ? isExpanded : undefined"
+    aria-live="polite"
+    @keydown="handleKeydown"
+  >
     <div v-if="status === 'playing' && gameInfo?.capsuleUrl" class="terminal-dynamic-bg" :style="{ backgroundImage: `url(${gameInfo.capsuleUrl})` }"></div>
     <div class="terminal-glass-overlay"></div>
     <div v-if="status === 'playing'" class="terminal-scanline"></div>

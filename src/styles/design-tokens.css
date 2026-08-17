@@ -73,6 +73,14 @@
   --scene-mode-public-intensity: 0.62;
   --scene-mode-admin-intensity: 0.28;
   --scene-mode-auth-intensity: 0.52;
+  --scene-topbar-height: 50px;
+  --scene-topbar-offset: 12px;
+  --scene-topbar-touch-target: 44px;
+  --scene-island-leading-ratio: 50;
+  --scene-island-bridge-ratio: 18;
+  --scene-island-trailing-ratio: 32;
+  --scene-string-color: color-mix(in srgb, var(--color-primary) 36%, transparent);
+  --scene-topbar-sheen-duration: 0.01ms;
   
   /* 边框 - 温暖边框 */
   --color-border-light: rgba(245, 158, 66, 0.2);

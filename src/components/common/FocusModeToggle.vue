@@ -46,8 +46,8 @@ function handleToggle() {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-width: 36px;
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 11px;
   border: none;
   border-radius: 10px;

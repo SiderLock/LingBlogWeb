@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { ArrowLeft, BarChart3, FileText, LayoutDashboard, RefreshCw, Save, X } from '@lucide/vue';
+import { useRoute, useRouter } from 'vue-router';
+import { resolveAdminTopBarModel } from '../../utils/topBar';
+import { useSceneStore } from '../../stores/scene';
+
+const route = useRoute();
+const router = useRouter();
+const sceneStore = useSceneStore();
+const model = computed(() => resolveAdminTopBarModel({ path: route.path, name: String(route.name ?? ''), meta: route.meta }));
+const scenePhase = computed(() => sceneStore.transitionPhase);
+
+function go(name: 'AdminDashboard' | 'AdminAnalytics') {
+  void router.push({ name });
+}
+
+function back() {
+  void router.push({ name: 'AdminDashboard' });
+}
+
+function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-topbar-refresh') {
+  window.dispatchEvent(new CustomEvent(name));
+}
+</script>
+
+<template>
+  <header class="admin-topbar" data-scene-mode="admin" :data-scene-phase="scenePhase">
+    <nav class="admin-topbar__surface" aria-label="内容工作台导航">
+      <div class="admin-topbar__identity">
+        <button type="button" class="admin-topbar__brand" aria-label="返回内容工作台" @click="go('AdminDashboard')">
+          <span class="admin-topbar__mark" aria-hidden="true">✦</span>
+          <span>内容工作台</span>
+        </button>
+        <span class="admin-topbar__crumbs" aria-label="当前位置">
+          <template v-for="(crumb, index) in model.breadcrumb" :key="`${crumb}-${index}`">
+            <span v-if="index" aria-hidden="true">/</span>
+            <span>{{ crumb }}</span>
+          </template>
+        </span>
+      </div>
+
+      <div v-if="model.kind === 'dashboard'" class="admin-topbar__links">
+        <button type="button" class="admin-topbar__link" :class="{ 'is-active': route.name === 'AdminDashboard' }" @click="go('AdminDashboard')"><LayoutDashboard :size="15" aria-hidden="true" />概览</button>
+        <button type="button" class="admin-topbar__link" :class="{ 'is-active': route.name === 'AdminAnalytics' }" @click="go('AdminAnalytics')"><BarChart3 :size="15" aria-hidden="true" />分析</button>
+      </div>
+
+      <div class="admin-topbar__context">
+        <template v-if="model.kind === 'editor'">
+          <button type="button" class="admin-topbar__action" aria-label="返回内容工作台" @click="back"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
+          <span class="admin-topbar__title" :title="model.title"><FileText :size="15" aria-hidden="true" />{{ model.title }}</span>
+          <span class="admin-topbar__autosave" role="status" aria-label="自动保存已启用">自动保存</span>
+          <button type="button" class="admin-topbar__action admin-topbar__action--quiet" aria-label="取消编辑" @click="dispatch('admin-topbar-cancel')"><X :size="15" aria-hidden="true" />取消</button>
+          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="保存文章" @click="dispatch('admin-topbar-save')"><Save :size="15" aria-hidden="true" />保存</button>
+        </template>
+        <template v-else-if="model.kind === 'analytics'">
+          <span class="admin-topbar__title"><BarChart3 :size="15" aria-hidden="true" />{{ model.title }}</span>
+          <span class="admin-topbar__autosave" role="status">数据实时读取</span>
+          <button type="button" class="admin-topbar__action" aria-label="返回内容工作台" @click="back"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
+          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="刷新访客分析" @click="dispatch('admin-topbar-refresh')"><RefreshCw :size="15" aria-hidden="true" />刷新</button>
+        </template>
+        <template v-else>
+          <span class="admin-topbar__status" role="status">文件化内容管理</span>
+          <button type="button" class="admin-topbar__action" aria-label="返回公开首页" @click="void router.push('/')">查看网站</button>
+        </template>
+      </div>
+    </nav>
+  </header>
+</template>
+
+<style scoped>
+.admin-topbar { --admin-topbar-height: 50px; position: relative; z-index: var(--z-fixed); pointer-events: none; font-family: var(--font-family-ui); }
+.admin-topbar__surface { position: fixed; inset: 12px 16px auto; z-index: var(--z-fixed); display: flex; align-items: center; gap: 18px; height: var(--admin-topbar-height); padding: 4px 10px 4px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 15px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 92%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(18px) saturate(135%); backdrop-filter: blur(18px) saturate(135%); pointer-events: auto; }
+.admin-topbar__identity, .admin-topbar__context, .admin-topbar__links { display: flex; align-items: center; min-width: 0; }
+.admin-topbar__identity { gap: 14px; }
+.admin-topbar__brand, .admin-topbar__link, .admin-topbar__action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 9px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: .78rem; white-space: nowrap; }
+.admin-topbar__brand { gap: 7px; color: var(--text-main); font-family: var(--font-family-display-serif); font-weight: 700; }
+.admin-topbar__mark { color: var(--accent); }
+.admin-topbar__crumbs { display: inline-flex; gap: 7px; color: var(--text-muted); font-size: .72rem; white-space: nowrap; }
+.admin-topbar__links { gap: 3px; padding-left: 6px; border-left: 1px solid var(--border-glass); }
+.admin-topbar__link:hover, .admin-topbar__link:focus-visible, .admin-topbar__link.is-active, .admin-topbar__action:hover, .admin-topbar__action:focus-visible { color: var(--text-main); background: var(--bg-glass); }
+.admin-topbar__context { gap: 7px; margin-left: auto; }
+.admin-topbar__title { display: inline-flex; align-items: center; gap: 6px; max-width: 18rem; overflow: hidden; color: var(--text-main); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-topbar__autosave, .admin-topbar__status { color: var(--text-muted); font-size: .68rem; white-space: nowrap; }
+.admin-topbar__autosave::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #6aa879; }
+.admin-topbar__action--primary { color: var(--text-main); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+:where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
+@media (max-width: 900px) { .admin-topbar__surface { gap: 8px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { display: none; } .admin-topbar__title { max-width: 9rem; } }
+@media (max-width: 560px) { .admin-topbar__surface { padding-inline: 7px; } .admin-topbar__brand span:last-child { max-width: 5em; overflow: hidden; text-overflow: ellipsis; } .admin-topbar__autosave { display: none; } .admin-topbar__action { min-width: 40px; padding-inline: 6px; } }
+</style>

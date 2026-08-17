@@ -4,6 +4,7 @@ import {
   resolveAdminTopBarModel,
   resolveTopBarLayout,
   resolveTopBarMode,
+  TOP_BAR_DIMENSIONS,
   type TopBarRouteLike,
 } from '../src/utils/topBar.ts';
 
@@ -17,6 +18,14 @@ test('top bar mode follows explicit scene metadata and hides auth chrome', () =>
   assert.equal(resolveTopBarMode(route('/admin-guanli', 'AdminDashboard', 'admin')), 'admin');
   assert.equal(resolveTopBarMode(route('/admin-guanli/login', 'AdminLogin', 'auth')), 'auth');
   assert.deepEqual(resolveTopBarLayout('auth'), { kind: 'hidden', ariaLabel: null });
+});
+
+test('top bar geometry stays compact while preserving touch targets', () => {
+  assert.deepEqual(TOP_BAR_DIMENSIONS, {
+    heightPx: 50,
+    topOffsetPx: 12,
+    minTouchTargetPx: 44,
+  });
 });
 
 test('home and public use distinct island geometry without changing the visual language', () => {
@@ -60,4 +69,3 @@ test('admin model separates dashboard, editor and analytics actions', () => {
     actions: ['refresh'],
   });
 });
-

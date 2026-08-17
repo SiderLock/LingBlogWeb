@@ -48,10 +48,10 @@ const handleToggle = () => {
 
 <style scoped>
 .theme-switch {
-  --switch-width: 58px;
-  --switch-height: 32px;
-  --switch-inset: 3px;
-  --switch-thumb: 26px;
+  --switch-width: 62px;
+  --switch-height: 40px;
+  --switch-inset: 5px;
+  --switch-thumb: 30px;
   position: relative;
   display: inline-block;
   width: var(--switch-width);
@@ -81,10 +81,13 @@ const handleToggle = () => {
 
 .theme-switch input {
   opacity: 0;
-  width: 1px;
-  height: 1px;
+  width: 100%;
+  height: 100%;
   position: absolute;
-  inset: 50% auto auto 50%;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  cursor: pointer;
 }
 
 .slider {
@@ -105,6 +108,7 @@ const handleToggle = () => {
     border-color 0.42s ease,
     box-shadow 0.42s ease,
     filter 0.3s ease;
+  pointer-events: none;
 }
 
 .slider:before {

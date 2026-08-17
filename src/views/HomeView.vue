@@ -20,14 +20,12 @@ const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.v
 const loadHomeHighlights = () => import('../components/home/HomeHighlights.vue');
 const loadMiniChangelog = () => import('../components/home/MiniChangelog.vue');
 const loadGithubHeatmap = () => import('../components/home/GithubHeatmap.vue');
-const loadSiteTopBar = () => import('../components/layout/SiteTopBar.vue');
 const loadSplashScreen = () => import('../components/home/SplashScreen.vue');
 
 const BlogPreviewPanel = defineAsyncComponent(loadBlogPreviewPanel);
 const HomeHighlights = defineAsyncComponent(loadHomeHighlights);
 const MiniChangelog = defineAsyncComponent(loadMiniChangelog);
 const GithubHeatmap = defineAsyncComponent(loadGithubHeatmap);
-const SiteTopBar = defineAsyncComponent(loadSiteTopBar);
 const SplashScreen = defineAsyncComponent(loadSplashScreen);
 
 let motionModulePromise: Promise<typeof import('motion')> | undefined;
@@ -73,7 +71,6 @@ const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScroll
 
 // 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
 const mountedTracks = ref([true, true, false, false, false]);
-const topBarMounted = ref(currentTrackIndex.value > 0);
 let globalUiPrewarmTimer: number | undefined;
 const warmedImages = new Map<string, HTMLImageElement>();
 
@@ -115,8 +112,6 @@ function prepareTrack(index: number) {
   }
 
   if (index > 0) {
-    topBarMounted.value = true;
-    void loadSiteTopBar();
     // 第一次离开 Hero 时利用 1s 切轨窗口预热后续 WAAPI 引擎。
     void loadMotion();
   }
@@ -127,9 +122,6 @@ function prepareTrack(index: number) {
 
 function prewarmGlobalUi() {
   void loadMotion();
-  void loadSiteTopBar().then(() => {
-    topBarMounted.value = true;
-  });
   // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
   prepareTrack(2);
 }
@@ -368,12 +360,6 @@ function scrollToTrack(index: number) {
   startLenisRaf();
 }
 
-// 顶栏：飞出去时 50% 淡入，飞回来时 50% 淡出——双向交叉
-const showTopBar = computed(() => {
-  if (!windowHeight.value) return false;
-  return scrollTop.value / windowHeight.value > 0.5;
-});
-
 // 滚动方向追踪
 const isScrolling = ref(false);
 const scrollDirection = ref<'up' | 'down' | 'idle'>('idle');
@@ -573,13 +559,6 @@ watch(heroTitle, () => {
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
       :is-bouncing="isBouncing"
-    />
-
-    <SiteTopBar
-      v-if="topBarMounted"
-      class="global-topbar"
-      :class="{ 'global-topbar--visible': showTopBar }"
-      reduced-effects
     />
 
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->

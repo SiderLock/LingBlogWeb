@@ -149,8 +149,18 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+function handleTopbarSave() {
+  void savePost();
+}
+
+function handleTopbarCancel() {
+  cancelEdit();
+}
+
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('admin-topbar-save', handleTopbarSave);
+  window.addEventListener('admin-topbar-cancel', handleTopbarCancel);
   if (!appStore.posts.length) {
     await appStore.refreshPosts();
   }
@@ -189,6 +199,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('admin-topbar-save', handleTopbarSave);
+  window.removeEventListener('admin-topbar-cancel', handleTopbarCancel);
 });
 </script>
 

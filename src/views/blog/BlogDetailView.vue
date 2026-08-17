@@ -6,7 +6,6 @@ import { storeToRefs } from 'pinia';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { ArrowLeft, ArrowRight, Calendar, Clock, FileText, List } from '@lucide/vue';
-import SiteTopBar from '../../components/layout/SiteTopBar.vue';
 import { isCoverTransitionActive, useViewTransition } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
@@ -644,7 +643,6 @@ watch(
   <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
     <PageDecorations />
     <ScrollProgress :progress="scrollProgress" />
-    <SiteTopBar show-back reduced-effects @back="goBack" />
 
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
