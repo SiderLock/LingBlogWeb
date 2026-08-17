@@ -132,13 +132,13 @@ timeline.json
 - 如果同一 release 有多个候选 entry，`releases[].date` 取其 Git commit 日期的最早值，`commit` 取明确标记为发布/milestone 的 entry SHA；无法确认则为 `null`，不从排序结果猜测。
 - 迁移后 `meta.currentReleaseId` 固定为最新且可确认的 release；若没有可确认 release 则为 `null`。
 
-迁移阶段的 release `commit` 可以暂时保留已有的 7–40 位 SHA 前缀；首次 Git 同步通过 `legacyCommitMap` 或当前提交集合的唯一前缀解析将其规范化为完整 SHA。前缀无匹配或多重匹配时保持原值并报告 warning，不写入猜测值；后续同步仍可重复解析，直到得到唯一完整 SHA。
+示例中的 `5f707ba` 明确是迁移中间态的短 SHA。迁移阶段的 release `commit` 可以暂时保留已有的 7–40 位 SHA 前缀；首次 Git 同步通过 `legacyCommitMap` 或当前提交集合的唯一前缀解析将其规范化为完整 SHA。前缀无匹配或多重匹配时保持原值并报告 warning，不写入猜测值；后续同步仍可重复解析，直到得到唯一完整 SHA。规范化完成后的 `source = git` 事实记录必须使用完整 SHA。
 
 ## Git 同步与后台编辑边界
 
 ### Git 同步输入
 
-`mergeTimelineGitFacts(document, commits, options)` 的 `commits` 输入为已由 Git 读取器校验过的数组；`options.releaseCommitShas` 是来自已验证 Git tag/release 的完整 SHA 集合：
+`mergeTimelineGitFacts(document, commits, options)` 的 `commits` 输入为已由 Git 读取器校验过的数组；`options.releaseCommitShas` 是来自已验证 Git tag/release 的映射：`Record<fullSha, "vMAJOR.MINOR.PATCH">`：
 
 ```ts
 {
@@ -157,12 +157,12 @@ timeline.json
 新增纯函数 `mergeTimelineGitFacts(document, commits, options)`（名称可在实现阶段按现有命名规范调整）：
 
 1. 读取并规范化旧数组或 v2 根文档。
-2. 按以下优先级匹配 Git 提交：`git.sha` 完整相等 → `releases[].commit` 完整相等 → 迁移期 `legacyCommitMap` 的显式映射。`legacyCommitMap` 是一次性输入对象，键为 `entry:<id>` 或 `release:<id>`，值为 `{ shortSha, fullSha, source: "git-rev-parse" }`；短 SHA 必须在当前提交集合中唯一解析，否则保留原值并返回警告，不得猜测。该映射不写入最终文档，重复执行不会改变结果。
+2. entry 只按 `git.sha` 完整相等，或迁移期 `legacyCommitMap` 的 `entry:<id>` 显式映射匹配；`releases[].commit` 匹配只允许更新对应 release 的 `commit/date`，不能单独选择或新建 entry。`legacyCommitMap` 的 `release:<id>` 只更新 release；若需要同时关联 entry，必须另提供 `entry:<id>` 映射。短 SHA 必须在当前提交集合中唯一解析，否则保留原值并返回警告，不得猜测。该映射不写入最终文档，重复执行不会改变结果。
 3. 对未匹配的新 commit 使用完整 SHA 作为 `entries[].id`；若该 SHA 已由其他 entry 占用则复用 entry，不创建重复记录。
 4. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；不覆盖已有 content/presentation（下一步规定的空 release 关联补全除外）。
-5. 只有 `releaseVersion` 明确存在且 subject 严格匹配 `^(release|milestone):\\s*vMAJOR.MINOR.PATCH(?:\\s|$)`，或该 SHA 同时存在于受信任的 `options.releaseCommitShas` 时，才允许为新 commit 创建 release。`id/version` 为 semver，`date` 为 commit 日期，`commit` 为完整 SHA，title/summary 为空，featured 为 false；`kind` 由上一个较小版本比较得出（无前序为 `major`，major/minor/patch 变化分别为对应 kind，同版本重复提交复用既有 release，版本回退拒绝）。普通 subject 中提到版本号且没有受信任 tag 不创建 release。
+5. 只有 `releaseVersion` 明确存在且 subject 严格匹配 `^(release|milestone):\\s*vMAJOR.MINOR.PATCH(?:\\s|$)`，或该 SHA 存在于 `options.releaseCommitShas` 且映射值提供版本号时，才允许为新 commit 创建 release。`id/version` 为该版本号，`date` 为 commit 日期，`commit` 为完整 SHA，title/summary 为空，featured 为 false；`kind` 由上一个较小版本比较得出（无前序为 `major`，major/minor/patch 变化分别为对应 kind，同版本重复提交复用既有 release，版本回退拒绝）。普通 subject 中提到版本号且没有受信任 tag 不创建 release。
 6. 新 release commit 创建 entry 时，默认设置 `presentation.releaseId = releaseId`；若复用已有 entry，仅当其 `presentation.releaseId` 为空时补上该关联。已有非空 release 归属属于后台编辑内容，Git 后续同步不得覆盖或移动它。
-7. 只更新 `entries[].git` 与受 Git 约束的 `releases[].commit/date`，同步时间写入 `meta.lastGitSyncAt`；`meta.currentReleaseId` 始终由后台维护，Git 创建 release 不自动切换当前版本；不覆盖已有 content/presentation（上述空关联补全除外）。
+7. 同步只更新 entries 的 Git 事实、受 Git 约束的 release `commit/date`、以及上述空 release 关联；同步时间写入 `meta.lastGitSyncAt`。`meta.currentReleaseId` 始终由后台维护，Git 创建 release 不自动切换当前版本；不覆盖已有 content/presentation。
 8. 输出按 `git.date` 倒序的规范文档，保留未匹配的 legacy 记录。
 
 同步是幂等的：同一批 Git 提交重复执行不会产生重复 entry、release 或变化的 id。
@@ -255,7 +255,7 @@ GET 兼容返回规范化 v2 文档；读取旧数组时可以即时规范化，
 1. 旧数组读取并迁移为 v2；v2 文档读取保持等价。
 2. legacy 记录 SHA 为 `null`，不会生成伪 SHA。
 3. Git 合并只改变 `git`/受约束 release 字段，保留 content/presentation。
-4. Git 合并幂等，不产生重复 entry/release；重复/歧义 `legacyCommitMap` 会被拒绝或警告。
+4. Git 合并幂等，不产生重复 entry/release；重复/歧义 `legacyCommitMap` 会被拒绝或警告；受信任 `releaseCommitShas` 必须提供合法版本号。
 5. 服务端拒绝 Git 篡改、重复 id、未知 schema、未知 release 引用、非法 scope、未知图标、危险标记和超长正文；失败时文件 hash 不变。
 6. Git 事实变化返回 409；后台保存保留草稿并提示重载；普通格式错误返回 400。
 7. 月份分组、版本分组、featured 选择、hidden 过滤、详情回退和 MiniChangelog 选择均由数据驱动；新 release entry 的默认关联不会覆盖已有后台归属。
