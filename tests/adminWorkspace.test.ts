@@ -57,6 +57,8 @@ test('admin source keeps legacy socials out of the visible editor and uses the c
   assert.equal((source.match(/社交媒体/g) ?? []).length, 0);
   assert.match(source, /saveProfileContacts/);
   assert.match(source, /moveContact/);
+  assert.match(source, /:key="contactKeys\[index\]"/);
+  assert.doesNotMatch(source, /:key="contact\.label \+ index"/);
 });
 
 test('admin top bar source exposes the content-workbench nav instead of public links', () => {

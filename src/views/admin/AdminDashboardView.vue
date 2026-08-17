@@ -67,6 +67,19 @@ const profileDraft = reactive<ProfileInfo>({
   socials: [],
 });
 
+let contactKeySequence = 0;
+const contactKeys = ref<string[]>([]);
+
+function createContactKey(): string {
+  contactKeySequence += 1;
+  return `contact-draft-${contactKeySequence}`;
+}
+
+function syncContactKeys(length: number) {
+  while (contactKeys.value.length < length) contactKeys.value.push(createContactKey());
+  if (contactKeys.value.length > length) contactKeys.value.splice(length);
+}
+
 function hydrateDrafts() {
   if (config.value) {
     Object.assign(configDraft, deepClone(config.value));
@@ -77,6 +90,7 @@ function hydrateDrafts() {
     // as a read-only migration source for the first canonical save.
     nextProfile.contacts = resolveContactLinks(profile.value);
     Object.assign(profileDraft, nextProfile);
+    syncContactKeys(profileDraft.contacts.length);
     contactErrors.value = {};
   }
 }
@@ -137,6 +151,7 @@ async function saveProfile() {
     }
     const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
     Object.assign(profileDraft, deepClone(savedProfile));
+    syncContactKeys(profileDraft.contacts.length);
     delete profileDraft.socials;
     toast.add({ severity: 'success', summary: '已保存', detail: '个人信息已更新', life: 3000 });
   } catch (error: any) {
@@ -248,6 +263,7 @@ function confirmAddContact() {
     icon: normalizeAdminContactIcon(newContact.icon),
     url: newContact.url.trim(),
   });
+  contactKeys.value.push(createContactKey());
   contactErrors.value = {};
   contactDialogVisible.value = false;
   toast.add({ severity: 'success', summary: '已添加', detail: `${newContact.label} 链接已添加`, life: 2000 });
@@ -259,6 +275,7 @@ function addContact() {
 
 function removeContact(index: number) {
   profileDraft.contacts.splice(index, 1);
+  contactKeys.value.splice(index, 1);
   const nextErrors: Record<number, ContactFieldErrors> = {};
   Object.entries(contactErrors.value).forEach(([key, message]) => {
     const oldIndex = Number(key);
@@ -276,6 +293,9 @@ function moveContact(index: number, direction: -1 | 1) {
   if (!current || !next) return;
   profileDraft.contacts[index] = next;
   profileDraft.contacts[target] = current;
+  const currentKey = contactKeys.value[index];
+  contactKeys.value[index] = contactKeys.value[target] ?? createContactKey();
+  contactKeys.value[target] = currentKey ?? createContactKey();
   const currentError = contactErrors.value[index];
   const targetError = contactErrors.value[target];
   const nextErrors = { ...contactErrors.value };
@@ -518,7 +538,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                 </Button>
               </div>
               <div v-if="profileDraft.contacts.length" class="contact-list__items">
-                <div v-for="(contact, index) in profileDraft.contacts" :key="contact.label + index" class="contact-item contact-item--editable" :class="{ 'contact-item--invalid': contactError(index) || contactError(index, 'label') }">
+                <div v-for="(contact, index) in profileDraft.contacts" :key="contactKeys[index]" class="contact-item contact-item--editable" :class="{ 'contact-item--invalid': contactError(index) || contactError(index, 'label') }">
                   <div class="contact-label-field">
                     <InputText v-model="contact.label" placeholder="名称 (如: GitHub)" size="small" aria-label="联系人名称" />
                     <small v-if="contactError(index, 'label')" class="contact-field-error" role="alert">{{ contactError(index, 'label') }}</small>
