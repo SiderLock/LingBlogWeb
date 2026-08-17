@@ -27,6 +27,14 @@ test('admin workspace navigation is scoped to content work and includes copy/pro
   assert.equal(ADMIN_WORKSPACE_NAV.find((item) => item.id === 'profile')?.to?.query?.tab, 'profile');
 });
 
+test('command palette exposes independent profile and friends entry points', () => {
+  const source = fs.readFileSync(new URL('../src/components/admin/CommandPalette.vue', import.meta.url), 'utf8');
+  assert.match(source, /id: 'profile'/);
+  assert.match(source, /id: 'friends'/);
+  assert.match(source, /id: 'page-copy'/);
+  assert.match(source, /navigateWithTransition/);
+});
+
 test('page-copy group save merges against latest config and preserves unrelated sections', () => {
   const saved = mergePageCopyGroup(config, 'about', { eyebrow: '关于', supportingText: '', statusText: '', highlightText: '' });
   assert.equal(saved.pageCopy?.about?.supportingText, '');

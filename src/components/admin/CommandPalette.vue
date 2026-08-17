@@ -62,11 +62,19 @@ const staticCommands: CommandItem[] = [
   },
   {
     id: 'profile',
-    label: '个人与友链',
-    description: '编辑个人资料、联系方式和友链',
+    label: '个人资料',
+    description: '编辑个人资料与联系方式',
     icon: 'users',
     action: () => void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'profile' } }),
-    keywords: ['profile', '个人', '友链', '联系人', 'friends'],
+    keywords: ['profile', '个人', '联系人'],
+  },
+  {
+    id: 'friends',
+    label: '友链管理',
+    description: '编辑个人主页的友链列表',
+    icon: 'link',
+    action: () => void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'profile' } }),
+    keywords: ['friends', '友链', 'links', '关系'],
   },
   {
     id: 'page-copy',
