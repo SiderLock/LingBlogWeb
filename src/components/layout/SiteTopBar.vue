@@ -111,9 +111,9 @@ onUnmounted(() => {
             <span>{{ appStore.config?.siteTitle ?? '翎巡' }}</span>
           </button>
           <span class="site-topbar__rule" aria-hidden="true"></span>
-          <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" @click.prevent="navigateTo('/')">首页</a>
-          <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" @click.prevent="navigateTo('/blog')">博客</a>
-          <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" @click.prevent="navigateTo('/timeline')">编年史</a>
+          <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
+          <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
+          <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
         </div>
         <span class="site-topbar__bridge" aria-hidden="true"></span>
         <div class="site-topbar__island site-topbar__island--trailing" aria-label="首页状态控制">
@@ -130,9 +130,9 @@ onUnmounted(() => {
         <button v-if="showBack" type="button" class="site-topbar__back" aria-label="返回上一页" @click="handleBack"><ArrowLeft :size="17" aria-hidden="true" /><span>返回</span></button>
         <button type="button" class="site-topbar__brand" aria-label="返回首页" @click="navigateTo('/')"><span class="site-topbar__brand-mark" aria-hidden="true">✦</span><span>{{ appStore.config?.siteTitle ?? '翎巡' }}</span></button>
         <span class="site-topbar__rule" aria-hidden="true"></span>
-        <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" @click.prevent="navigateTo('/')">首页</a>
-        <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" @click.prevent="navigateTo('/blog')">博客</a>
-        <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" @click.prevent="navigateTo('/timeline')">编年史</a>
+        <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
+        <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
+        <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
         <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><FocusModeToggle compact /><button type="button" class="site-topbar__icon-button" :aria-label="isMuted ? '开启音效' : '关闭音效'" :aria-pressed="isMuted" @click="toggleMute"><VolumeX v-if="isMuted" :size="17" aria-hidden="true" /><Volume2 v-else :size="17" aria-hidden="true" /></button><ThemeToggle /></div>
       </nav>
     </div>

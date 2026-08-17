@@ -152,9 +152,9 @@ html[data-theme-transition]::view-transition-new(root) {
 html[data-theme-transition]::view-transition-old(root) { z-index: 1; }
 html[data-theme-transition]::view-transition-new(root) { z-index: 2; }
 
-/* 顶栏脱离整页圆形裁切，独立做均匀的玻璃明暗溶解，避免被切成两半。 */
-html[data-theme-transition] .glass-pill-nav,
-html[data-theme-transition] .mobile-actions {
+/* 持久顶栏脱离整页圆形裁切，独立做均匀的玻璃明暗溶解。首页/公共页共享 frame，后台使用 surface；每个场景只会存在一个匹配节点。 */
+html[data-theme-transition] .site-topbar__frame,
+html[data-theme-transition] .admin-topbar__surface {
   view-transition-name: site-topbar-theme;
 }
 
