@@ -2,6 +2,13 @@ import { getCurrentInstance, onUnmounted, readonly, ref } from 'vue';
 
 export type MotionCleanup = () => void;
 
+type LegacyMediaQueryList = MediaQueryList & {
+  addListener?: (listener: (event: MediaQueryListEvent) => void) => void;
+  removeListener?: (listener: (event: MediaQueryListEvent) => void) => void;
+  addEventListener?: (type: 'change', listener: (event: MediaQueryListEvent) => void) => void;
+  removeEventListener?: (type: 'change', listener: (event: MediaQueryListEvent) => void) => void;
+};
+
 function canUseBrowserApis(): boolean {
   return typeof window !== 'undefined' && typeof document !== 'undefined';
 }
@@ -19,6 +26,8 @@ export function useMotionLifecycle() {
   const cleanups = new Set<MotionCleanup>();
   let started = false;
   let mediaQuery: MediaQueryList | null = null;
+  let visibilityListenerAttached = false;
+  let removeMediaListener: MotionCleanup | null = null;
 
   const handleVisibilityChange = () => {
     documentVisible.value = !document.hidden;
@@ -34,28 +43,70 @@ export function useMotionLifecycle() {
     };
   }
 
+  function removeBrowserListeners() {
+    if (canUseBrowserApis() && visibilityListenerAttached) {
+      try {
+        document.removeEventListener?.('visibilitychange', handleVisibilityChange);
+      } catch {
+        // Listener teardown must remain best-effort when a browser API is partially available.
+      }
+    }
+    visibilityListenerAttached = false;
+
+    if (removeMediaListener) {
+      try {
+        removeMediaListener();
+      } catch {
+        // Listener teardown must not prevent registered animation resources from stopping.
+      }
+    }
+    removeMediaListener = null;
+  }
+
   function start() {
     if (started) {
       return;
     }
-    started = true;
 
     if (!canUseBrowserApis()) {
       return;
     }
 
-    documentVisible.value = !document.hidden;
-    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotion.value = mediaQuery.matches;
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    mediaQuery.addEventListener('change', handleReducedMotionChange);
+    started = true;
+    try {
+      documentVisible.value = !document.hidden;
+      if (typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        visibilityListenerAttached = true;
+      }
+
+      if (typeof window.matchMedia !== 'function') {
+        return;
+      }
+      mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      reducedMotion.value = mediaQuery.matches;
+      const legacyMediaQuery = mediaQuery as LegacyMediaQueryList;
+      if (typeof legacyMediaQuery.addEventListener === 'function') {
+        legacyMediaQuery.addEventListener('change', handleReducedMotionChange);
+        removeMediaListener = () => {
+          legacyMediaQuery.removeEventListener?.('change', handleReducedMotionChange);
+        };
+      } else if (typeof legacyMediaQuery.addListener === 'function') {
+        legacyMediaQuery.addListener(handleReducedMotionChange);
+        removeMediaListener = () => {
+          legacyMediaQuery.removeListener?.(handleReducedMotionChange);
+        };
+      }
+    } catch (error) {
+      removeBrowserListeners();
+      mediaQuery = null;
+      started = false;
+      throw error;
+    }
   }
 
   function stop() {
-    if (canUseBrowserApis()) {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      mediaQuery?.removeEventListener('change', handleReducedMotionChange);
-    }
+    removeBrowserListeners();
     mediaQuery = null;
     started = false;
 

@@ -39,6 +39,18 @@ export const useSceneStore = defineStore('scene', {
       this.transitionPhase = 'idle';
       return true;
     },
+    cancelTransition(generation: number): boolean {
+      if (generation !== this.generation || this.transitionPhase === 'idle') {
+        return false;
+      }
+      this.mode = this.fromMode ?? this.mode;
+      this.fromMode = null;
+      this.toMode = null;
+      this.targetRoute = null;
+      this.transitionPhase = 'idle';
+      this.generation += 1;
+      return true;
+    },
     setDocumentVisible(documentVisible: boolean) {
       this.documentVisible = documentVisible;
     },
