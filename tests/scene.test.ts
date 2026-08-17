@@ -87,6 +87,7 @@ interface BrowserMock {
     hidden: boolean;
     addCount: number;
     removeCount: number;
+    listenerCount: number;
     addEventListener(type: string, listener: () => void): void;
     removeEventListener(type: string, listener: () => void): void;
     dispatchVisibilityChange(): void;
@@ -95,6 +96,7 @@ interface BrowserMock {
     matches: boolean;
     addCount: number;
     removeCount: number;
+    listenerCount: number;
     addEventListener(type: string, listener: (event: { matches: boolean }) => void): void;
     removeEventListener(type: string, listener: (event: { matches: boolean }) => void): void;
     dispatchChange(matches: boolean): void;
@@ -111,16 +113,19 @@ function createBrowserMock(): BrowserMock {
     hidden: false,
     addCount: 0,
     removeCount: 0,
+    listenerCount: 0,
     addEventListener(type, listener) {
       if (type === 'visibilitychange') {
         this.addCount += 1;
         visibilityListeners.add(listener);
+        this.listenerCount = visibilityListeners.size;
       }
     },
     removeEventListener(type, listener) {
       if (type === 'visibilitychange') {
         this.removeCount += 1;
         visibilityListeners.delete(listener);
+        this.listenerCount = visibilityListeners.size;
       }
     },
     dispatchVisibilityChange() {
@@ -131,16 +136,19 @@ function createBrowserMock(): BrowserMock {
     matches: false,
     addCount: 0,
     removeCount: 0,
+    listenerCount: 0,
     addEventListener(type, listener) {
       if (type === 'change') {
         this.addCount += 1;
         mediaListeners.add(listener);
+        this.listenerCount = mediaListeners.size;
       }
     },
     removeEventListener(type, listener) {
       if (type === 'change') {
         this.removeCount += 1;
         mediaListeners.delete(listener);
+        this.listenerCount = mediaListeners.size;
       }
     },
     dispatchChange(matches) {
@@ -199,6 +207,47 @@ test('motion lifecycle handles browser events once and removes listeners on stop
     lifecycle.stop();
     assert.equal(browser.document.removeCount, 1);
     assert.equal(browser.mediaQuery.removeCount, 1);
+    assert.equal(browser.document.listenerCount, 0);
+    assert.equal(browser.mediaQuery.listenerCount, 0);
+  });
+});
+
+test('motion lifecycle skips add-only browser listeners so stop cannot leak them', () => {
+  withBrowserMock((browser) => {
+    let mediaAddCount = 0;
+    browser.document.removeEventListener = undefined as never;
+    browser.window.matchMedia = () => ({
+      matches: false,
+      addEventListener() {
+        mediaAddCount += 1;
+      },
+    }) as unknown as BrowserMock['mediaQuery'];
+    const lifecycle = useMotionLifecycle();
+
+    lifecycle.start();
+    lifecycle.stop();
+
+    assert.equal(browser.document.addCount, 0);
+    assert.equal(browser.document.listenerCount, 0);
+    assert.equal(mediaAddCount, 0);
+  });
+});
+
+test('motion lifecycle skips add-only legacy media listeners', () => {
+  withBrowserMock((browser) => {
+    let legacyAddCount = 0;
+    browser.window.matchMedia = () => ({
+      matches: false,
+      addListener() {
+        legacyAddCount += 1;
+      },
+    }) as unknown as BrowserMock['mediaQuery'];
+    const lifecycle = useMotionLifecycle();
+
+    lifecycle.start();
+    lifecycle.stop();
+
+    assert.equal(legacyAddCount, 0);
   });
 });
 

@@ -26,7 +26,7 @@ export function useMotionLifecycle() {
   const cleanups = new Set<MotionCleanup>();
   let started = false;
   let mediaQuery: MediaQueryList | null = null;
-  let visibilityListenerAttached = false;
+  let removeVisibilityListener: MotionCleanup | null = null;
   let removeMediaListener: MotionCleanup | null = null;
 
   const handleVisibilityChange = () => {
@@ -44,14 +44,14 @@ export function useMotionLifecycle() {
   }
 
   function removeBrowserListeners() {
-    if (canUseBrowserApis() && visibilityListenerAttached) {
+    if (removeVisibilityListener) {
       try {
-        document.removeEventListener?.('visibilitychange', handleVisibilityChange);
+        removeVisibilityListener();
       } catch {
         // Listener teardown must remain best-effort when a browser API is partially available.
       }
     }
-    visibilityListenerAttached = false;
+    removeVisibilityListener = null;
 
     if (removeMediaListener) {
       try {
@@ -75,9 +75,17 @@ export function useMotionLifecycle() {
     started = true;
     try {
       documentVisible.value = !document.hidden;
-      if (typeof document.addEventListener === 'function') {
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        visibilityListenerAttached = true;
+      const documentTarget = document;
+      const addVisibilityListener = documentTarget.addEventListener;
+      const removeVisibilityListenerFromDocument = documentTarget.removeEventListener;
+      if (
+        typeof addVisibilityListener === 'function'
+        && typeof removeVisibilityListenerFromDocument === 'function'
+      ) {
+        addVisibilityListener.call(documentTarget, 'visibilitychange', handleVisibilityChange);
+        removeVisibilityListener = () => {
+          removeVisibilityListenerFromDocument.call(documentTarget, 'visibilitychange', handleVisibilityChange);
+        };
       }
 
       if (typeof window.matchMedia !== 'function') {
@@ -86,15 +94,25 @@ export function useMotionLifecycle() {
       mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       reducedMotion.value = mediaQuery.matches;
       const legacyMediaQuery = mediaQuery as LegacyMediaQueryList;
-      if (typeof legacyMediaQuery.addEventListener === 'function') {
-        legacyMediaQuery.addEventListener('change', handleReducedMotionChange);
+      const addMediaEventListener = legacyMediaQuery.addEventListener;
+      const removeMediaEventListener = legacyMediaQuery.removeEventListener;
+      const addLegacyMediaListener = legacyMediaQuery.addListener;
+      const removeLegacyMediaListener = legacyMediaQuery.removeListener;
+      if (
+        typeof addMediaEventListener === 'function'
+        && typeof removeMediaEventListener === 'function'
+      ) {
+        addMediaEventListener.call(legacyMediaQuery, 'change', handleReducedMotionChange);
         removeMediaListener = () => {
-          legacyMediaQuery.removeEventListener?.('change', handleReducedMotionChange);
+          removeMediaEventListener.call(legacyMediaQuery, 'change', handleReducedMotionChange);
         };
-      } else if (typeof legacyMediaQuery.addListener === 'function') {
-        legacyMediaQuery.addListener(handleReducedMotionChange);
+      } else if (
+        typeof addLegacyMediaListener === 'function'
+        && typeof removeLegacyMediaListener === 'function'
+      ) {
+        addLegacyMediaListener.call(legacyMediaQuery, handleReducedMotionChange);
         removeMediaListener = () => {
-          legacyMediaQuery.removeListener?.(handleReducedMotionChange);
+          removeLegacyMediaListener.call(legacyMediaQuery, handleReducedMotionChange);
         };
       }
     } catch (error) {
