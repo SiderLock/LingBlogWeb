@@ -25,6 +25,8 @@ test('top bar geometry stays compact while preserving touch targets', () => {
     heightPx: 50,
     topOffsetPx: 12,
     minTouchTargetPx: 44,
+    narrowLayout: 'single-island',
+    preventsHorizontalOverflow: true,
   });
 });
 

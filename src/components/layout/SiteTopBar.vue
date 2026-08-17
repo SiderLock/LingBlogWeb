@@ -117,7 +117,7 @@ onUnmounted(() => {
         </div>
         <span class="site-topbar__bridge" aria-hidden="true"></span>
         <div class="site-topbar__island site-topbar__island--trailing" aria-label="首页状态控制">
-          <div class="site-topbar__steam" role="status" aria-label="Steam 状态"><SteamBento /></div>
+          <div class="site-topbar__steam" aria-label="Steam 状态"><SteamBento /></div>
           <FocusModeToggle />
           <button type="button" class="site-topbar__icon-button" :class="{ 'is-muted': isMuted }" :aria-label="isMuted ? '开启音效' : '关闭音效'" :aria-pressed="isMuted" @click="toggleMute">
             <VolumeX v-if="isMuted" :size="17" aria-hidden="true" /><Volume2 v-else :size="17" aria-hidden="true" />
@@ -154,12 +154,12 @@ onUnmounted(() => {
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
 .site-topbar__bridge { position: relative; align-self: center; height: 10px; margin-inline: -1px; background: linear-gradient(180deg, transparent 36%, color-mix(in srgb, var(--accent) 36%, transparent) 42%, color-mix(in srgb, var(--accent) 36%, transparent) 58%, transparent 64%); opacity: .78; }
 .site-topbar__bridge::after { content: ''; position: absolute; inset: 0 14%; border-top: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); transform: translateY(-3px); }
-.site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
+.site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
 .site-topbar__back { gap: 5px; padding-inline: 8px; color: var(--text-muted); font-size: .78rem; }
 .site-topbar__rule { width: 1px; height: 22px; background: var(--border-glass); flex: 0 0 auto; }
-.site-topbar__link { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; color: var(--text-muted); text-decoration: none; font-size: .78rem; white-space: nowrap; }
+.site-topbar__link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; color: var(--text-muted); text-decoration: none; font-size: .78rem; white-space: nowrap; }
 .site-topbar__link::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease-out-expo); }
 .site-topbar__link:hover, .site-topbar__link.is-active { color: var(--text-main); }
 .site-topbar__link:hover::after, .site-topbar__link.is-active::after { transform: scaleX(1); }
@@ -167,7 +167,7 @@ onUnmounted(() => {
 .site-topbar__steam :deep(.steam-terminal) { max-width: 170px; border-radius: 10px; }
 .site-topbar__steam :deep(.terminal-row--meta) { display: none; }
 .site-topbar__steam :deep(.terminal-detail-panel) { position: absolute !important; top: calc(100% + 8px); right: 0; width: 320px !important; z-index: var(--z-popover); }
-.site-topbar__icon-button { width: 40px; height: 40px; border-radius: var(--radius-full); color: var(--text-muted); }
+.site-topbar__icon-button { width: 44px; height: 44px; border-radius: var(--radius-full); color: var(--text-muted); }
 .site-topbar__icon-button:hover, .site-topbar__icon-button:focus-visible { color: var(--text-main); background: var(--bg-glass); }
 .site-topbar__icon-button.is-muted { color: var(--color-secondary); }
 .site-topbar__theme-wrap { position: relative; display: flex; align-items: center; }
@@ -177,6 +177,27 @@ onUnmounted(() => {
 .site-topbar__focus-peek kbd { padding: 2px 5px; border: 1px solid var(--border-glass); border-radius: 4px; color: var(--text-muted); font-size: .65rem; }
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__home { grid-template-columns: minmax(0, 1fr) 10px minmax(0, auto); } .site-topbar__island--leading { gap: 6px; } }
-@media (max-width: 768px) { .site-topbar__frame { inset: 8px 12px auto; height: 44px; } .site-topbar__home, .site-topbar__public { width: 100%; min-height: 44px; } .site-topbar__island { padding-inline: 6px; } .site-topbar__island--leading { border-radius: 14px 7px 7px 14px; } .site-topbar__island--trailing { border-radius: 7px 14px 14px 7px; } .site-topbar__brand span:last-child { max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; } .site-topbar__home .site-topbar__link:nth-of-type(3) { display: none; } .site-topbar__public { padding-inline: 5px; gap: 2px; } .site-topbar__public .site-topbar__link { display: none; } .site-topbar__public-tools { margin-left: auto; } .site-topbar__public .site-topbar__brand { margin-right: auto; } }
+@media (max-width: 768px) {
+  .site-topbar__frame { inset: 8px 8px auto; height: 44px; }
+  .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
+  .site-topbar__home { display: flex; gap: 0; padding: 3px 4px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
+  .site-topbar__home .site-topbar__bridge { display: none; }
+  .site-topbar__island { min-width: 0; padding-inline: 2px; border: 0; background: transparent; box-shadow: none; }
+  .site-topbar__island--leading { flex: 1 1 auto; gap: 2px; border-radius: 0; overflow: hidden; }
+  .site-topbar__island--trailing { flex: 0 0 auto; gap: 1px; border-radius: 0; }
+  .site-topbar__rule, .site-topbar__home .site-topbar__link { display: none; }
+  .site-topbar__brand { flex: 1 1 auto; min-width: 44px; justify-content: flex-start; overflow: hidden; }
+  .site-topbar__brand span:last-child { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
+  .site-topbar__island--trailing .focus-mode-toggle__label { display: none; }
+  .site-topbar__island--trailing .site-topbar__theme-wrap { flex: 0 0 62px; }
+  .site-topbar__public { padding: 2px 4px; gap: 1px; }
+  .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
+  .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
+  .site-topbar__public-tools { flex: 0 0 auto; margin-left: 0; padding-left: 0; border-left: 0; }
+}
+@media (max-width: 360px) {
+  .site-topbar__brand span:last-child { display: none; }
+  .site-topbar__island--trailing .site-topbar__icon-button, .site-topbar__public-tools .site-topbar__icon-button { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .site-topbar__frame, .site-topbar__link::after { transition-duration: .01ms !important; } }
 </style>

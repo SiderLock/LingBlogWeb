@@ -196,7 +196,7 @@ onUnmounted(() => {
     :tabindex="status === 'playing' ? 0 : undefined"
     :aria-label="accessibleLabel"
     :aria-expanded="status === 'playing' ? isExpanded : undefined"
-    aria-live="polite"
+    :aria-live="status === 'playing' ? undefined : 'polite'"
     @keydown="handleKeydown"
   >
     <div v-if="status === 'playing' && gameInfo?.capsuleUrl" class="terminal-dynamic-bg" :style="{ backgroundImage: `url(${gameInfo.capsuleUrl})` }"></div>
@@ -223,13 +223,13 @@ onUnmounted(() => {
         <span v-if="achievementsDisplay" class="info-achievements">{{ achievementsDisplay }}</span>
         <span v-if="genresDisplay" class="info-genre">{{ genresDisplay }}</span>
         <span v-if="developersDisplay" class="info-dev">{{ developersDisplay }}</span>
-        <span class="terminal-time terminal-time--inline">{{ currentTime }}</span>
+        <span class="terminal-time terminal-time--inline" aria-hidden="true">{{ currentTime }}</span>
       </div>
       <div v-else class="terminal-row terminal-row--meta">
         <span v-if="status === 'online'" class="info-online-msg">随时可以来找我玩</span>
         <span v-else-if="status === 'offline' && lastSeen" class="info-offline-detail">LAST: {{ lastSeen }}</span>
         <span v-else-if="status === 'offline'" class="info-offline-detail">暂时不在</span>
-        <span class="terminal-time terminal-time--inline">{{ currentTime }}</span>
+        <span class="terminal-time terminal-time--inline" aria-hidden="true">{{ currentTime }}</span>
       </div>
     </div>
 

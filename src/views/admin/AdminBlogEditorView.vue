@@ -207,21 +207,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="blog-editor-page">
     <header class="blog-editor-page__header">
-      <Button text @click="cancelEdit">
-        <template #icon>
-          <AppIcon name="arrow-left" :size="16" />
-        </template>
-        <span>返回管理后台</span>
-      </Button>
       <h1>{{ isEditing ? '编辑文章' : '新建文章' }}</h1>
-      <div class="blog-editor-page__actions">
-        <Button label="取消" outlined @click="cancelEdit" />
-        <Button label="保存文章" severity="success" :loading="saving" @click="savePost">
-          <template #icon>
-            <AppIcon name="save" :size="16" />
-          </template>
-        </Button>
-      </div>
     </header>
 
     <main class="blog-editor-page__body">
@@ -309,19 +295,10 @@ onBeforeUnmount(() => {
 }
 
 .blog-editor-page__header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   display: flex;
   align-items: center;
-  gap: var(--spacing-lg);
-  flex-wrap: wrap;
-  padding: var(--spacing-md) var(--spacing-xl);
-  margin: calc(-1 * var(--spacing-xl)) calc(-1 * var(--spacing-xl)) 0;
-  background: var(--color-bg-overlay);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0;
+  margin: 0;
 }
 
 .blog-editor-page__header h1 {
@@ -330,11 +307,6 @@ onBeforeUnmount(() => {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text);
-}
-
-.blog-editor-page__actions {
-  display: flex;
-  gap: var(--spacing-md);
 }
 
 .editor-form {
@@ -456,11 +428,6 @@ onBeforeUnmount(() => {
   .blog-editor-page__header {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .blog-editor-page__actions {
-    width: 100%;
-    justify-content: flex-end;
   }
 
   .editor-form__meta {

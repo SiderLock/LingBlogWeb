@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ArrowLeft, BarChart3, FileText, LayoutDashboard, RefreshCw, Save, X } from '@lucide/vue';
+import { ArrowLeft, BarChart3, ExternalLink, FileText, LayoutDashboard, RefreshCw, Save, X } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { resolveAdminTopBarModel } from '../../utils/topBar';
 import { useSceneStore } from '../../stores/scene';
@@ -61,7 +61,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
         </template>
         <template v-else>
           <span class="admin-topbar__status" role="status">文件化内容管理</span>
-          <button type="button" class="admin-topbar__action" aria-label="返回公开首页" @click="void router.push('/')">查看网站</button>
+          <button type="button" class="admin-topbar__action" aria-label="查看公开网站" @click="void router.push('/')"><ExternalLink :size="15" aria-hidden="true" />查看网站</button>
         </template>
       </div>
     </nav>
@@ -70,10 +70,10 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 
 <style scoped>
 .admin-topbar { --admin-topbar-height: 50px; position: relative; z-index: var(--z-fixed); pointer-events: none; font-family: var(--font-family-ui); }
-.admin-topbar__surface { position: fixed; inset: 12px 16px auto; z-index: var(--z-fixed); display: flex; align-items: center; gap: 18px; height: var(--admin-topbar-height); padding: 4px 10px 4px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 15px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 92%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(18px) saturate(135%); backdrop-filter: blur(18px) saturate(135%); pointer-events: auto; }
+.admin-topbar__surface { position: fixed; inset: 12px 16px auto; z-index: var(--z-fixed); display: flex; align-items: center; gap: 18px; height: var(--admin-topbar-height); padding: 4px 10px 4px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 15px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 92%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(18px) saturate(135%); backdrop-filter: blur(18px) saturate(135%); pointer-events: auto; overflow: hidden; }
 .admin-topbar__identity, .admin-topbar__context, .admin-topbar__links { display: flex; align-items: center; min-width: 0; }
 .admin-topbar__identity { gap: 14px; }
-.admin-topbar__brand, .admin-topbar__link, .admin-topbar__action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 9px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: .78rem; white-space: nowrap; }
+.admin-topbar__brand, .admin-topbar__link, .admin-topbar__action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 9px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: .78rem; white-space: nowrap; }
 .admin-topbar__brand { gap: 7px; color: var(--text-main); font-family: var(--font-family-display-serif); font-weight: 700; }
 .admin-topbar__mark { color: var(--accent); }
 .admin-topbar__crumbs { display: inline-flex; gap: 7px; color: var(--text-muted); font-size: .72rem; white-space: nowrap; }
@@ -87,5 +87,5 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 :where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .admin-topbar__surface { gap: 8px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { display: none; } .admin-topbar__title { max-width: 9rem; } }
-@media (max-width: 560px) { .admin-topbar__surface { padding-inline: 7px; } .admin-topbar__brand span:last-child { max-width: 5em; overflow: hidden; text-overflow: ellipsis; } .admin-topbar__autosave { display: none; } .admin-topbar__action { min-width: 40px; padding-inline: 6px; } }
+@media (max-width: 560px) { .admin-topbar__surface { inset-inline: 6px; gap: 2px; padding-inline: 4px; } .admin-topbar__identity { flex: 0 0 auto; } .admin-topbar__brand { padding-inline: 2px; } .admin-topbar__brand span:last-child, .admin-topbar__title, .admin-topbar__autosave { display: none; } .admin-topbar__context { flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 2px; } .admin-topbar__action { width: 44px; height: 44px; padding: 0; font-size: 0; flex: 0 0 44px; } .admin-topbar__action svg { flex: 0 0 auto; } }
 </style>

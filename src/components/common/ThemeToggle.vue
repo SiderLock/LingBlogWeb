@@ -56,6 +56,7 @@ const handleToggle = () => {
   display: inline-block;
   width: var(--switch-width);
   height: var(--switch-height);
+  min-height: 44px;
   border-radius: 999px;
   cursor: pointer;
   isolation: isolate;
