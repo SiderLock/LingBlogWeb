@@ -25,6 +25,7 @@ export function useSpotlight() {
   function onMouseMove(e: MouseEvent, el: HTMLElement) {
     if (!lifecycle.documentVisible.value || lifecycle.reducedMotion.value) return;
     const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     if (activeElement && activeElement !== el) {
@@ -56,8 +57,10 @@ export function useSpotlight() {
       resetSpotlight();
       return;
     }
+    if (leaveTimer !== null) window.clearTimeout(leaveTimer);
     // 延迟 150ms 检查，滚动时 mouseleave 会很快被 mouseenter 取消
     leaveTimer = window.setTimeout(() => {
+      leaveTimer = null;
       resetSpotlight();
     }, 150);
   }

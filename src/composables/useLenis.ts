@@ -1,5 +1,6 @@
-import { onMounted, onBeforeUnmount, type Ref } from 'vue';
+import { onMounted, onBeforeUnmount, watch, type Ref } from 'vue';
 import Lenis from 'lenis';
+import { useMotionLifecycle } from './useMotionLifecycle';
 
 /**
  * Lenis 滚动物理引擎封装
@@ -21,17 +22,47 @@ export function useLenis(
   lenisRef: Ref<Lenis | null>,
   onRaf?: (scroll: number) => void,
 ) {
+  const lifecycle = useMotionLifecycle();
+  lifecycle.start();
   let rafId: number | null = null;
   let instance: Lenis | null = null;
 
+  function stopRaf() {
+    if (rafId === null) return;
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  function settleWithoutMotion() {
+    if (!instance || !lifecycle.reducedMotion.value) return;
+    // reduced-motion 保留目标状态，但跳过 Lenis 的连续插值帧。
+    instance.scrollTo(instance.targetScroll, { immediate: true });
+    onRaf?.(instance.scroll);
+  }
+
   function startRaf() {
     if (!instance || rafId !== null) return;
+    if (!lifecycle.documentVisible.value) return;
+    if (lifecycle.reducedMotion.value) {
+      settleWithoutMotion();
+      return;
+    }
     rafId = requestAnimationFrame(raf);
   }
 
   function raf(time: number) {
     if (!instance) {
       rafId = null;
+      return;
+    }
+
+    if (!lifecycle.documentVisible.value) {
+      stopRaf();
+      return;
+    }
+    if (lifecycle.reducedMotion.value) {
+      settleWithoutMotion();
+      stopRaf();
       return;
     }
 
@@ -68,12 +99,27 @@ export function useLenis(
     onRaf?.(instance.scroll);
   });
 
+  watch(
+    [lifecycle.documentVisible, lifecycle.reducedMotion],
+    ([visible, reduced]) => {
+      if (!visible || reduced) {
+        if (reduced) settleWithoutMotion();
+        stopRaf();
+      } else if (instance?.isScrolling) {
+        startRaf();
+      }
+    },
+  );
+
+  lifecycle.registerCleanup(stopRaf);
+
   onBeforeUnmount(() => {
-    if (rafId !== null) cancelAnimationFrame(rafId);
+    stopRaf();
     instance?.destroy();
     instance = null;
     lenisRef.value = null;
+    lifecycle.stop();
   });
 
-  return { startRaf };
+  return { startRaf, stopRaf };
 }

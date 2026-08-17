@@ -190,6 +190,15 @@ html[data-scene-phase='idle'] .scene-shell__content {
     display: none;
     animation: none !important;
   }
+
+  /* 组件局部样式之外的装饰也不能在 reduced-motion 下保留常驻动画。 */
+  .aurora-orb,
+  .noise-overlay,
+  .surface-sheen,
+  .surface-sheen::before,
+  .surface-sheen::after {
+    animation: none !important;
+  }
 }
 
 /* ============ 链接样式 ============ */

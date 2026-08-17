@@ -19,10 +19,13 @@ import {
   type TimelineStage,
 } from '../utils/timelineView';
 import type { TimelineEvent } from '../types/models';
+import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 
 const route = useRoute();
 const router = useRouter();
 const appStore = useAppStore();
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
 
 const months = computed(() => groupTimelineByMonth(timelineData as unknown[]));
 const events = computed(() => months.value.flatMap(month => month.events));
@@ -35,12 +38,12 @@ const activeMonthKey = ref(months.value[0]?.key ?? '');
 const selectedId = ref<string | null>(null);
 const statusMessage = ref('');
 const viewportWidth = ref(typeof window === 'undefined' ? 1440 : window.innerWidth);
-const reducedMotion = ref(false);
+const reducedMotion = computed(() => motionLifecycle.reducedMotion.value);
 const cardLifting = ref(false);
 const restoredFocusId = ref<string | undefined>();
 const sourceRestoration = ref<TimelineRestorationState | null>(null);
 let transitionTimer: ReturnType<typeof setTimeout> | undefined;
-let mediaQuery: MediaQueryList | undefined;
+let disposed = false;
 
 const visibleMonths = computed(() => getMonthWindow(months.value, activeMonthKey.value, viewportWidth.value));
 const activeMonth = computed(() => months.value.find(month => month.key === activeMonthKey.value) ?? months.value[0] ?? null);
@@ -96,6 +99,13 @@ function clearTransitionTimer() {
     clearTimeout(transitionTimer);
     transitionTimer = undefined;
   }
+}
+
+function settlePausedStage() {
+  clearTransitionTimer();
+  cardLifting.value = false;
+  if (stage.value === 'opening') stage.value = 'score';
+  if (stage.value === 'closing') stage.value = 'cover';
 }
 
 function openScore() {
@@ -199,6 +209,7 @@ function returnToMonth() {
   if (source) writeRestoration(source);
   if (queryEventValue()) clearEventQuery();
   void nextTick(() => {
+    if (disposed) return;
     if (typeof window !== 'undefined' && source) window.scrollTo({ top: source.scrollY, behavior: 'auto' });
     if (source?.focusId) document.getElementById(source.focusId)?.focus();
   });
@@ -219,7 +230,9 @@ function syncQuery() {
     selectedId.value = resolved.event.id;
     stage.value = 'detail';
     statusMessage.value = '';
-    void nextTick(() => document.getElementById('timeline-detail-title')?.focus());
+    void nextTick(() => {
+      if (!disposed) document.getElementById('timeline-detail-title')?.focus();
+    });
     return;
   }
   selectedId.value = null;
@@ -237,16 +250,18 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function handleViewport() { viewportWidth.value = window.innerWidth; }
-function handleMotionPreference(event: MediaQueryListEvent) { reducedMotion.value = event.matches; }
 
 watch(() => route.query.event, syncQuery, { immediate: true });
+watch(
+  [motionLifecycle.documentVisible, reducedMotion],
+  ([visible, reduced]) => {
+    if (!visible || reduced) settlePausedStage();
+  },
+);
 
 onMounted(() => {
   setPageMeta({ title: '网站编年史', description: '翎巡的个人网站编年史与版本记录', type: 'website' });
   restoreState();
-  mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  reducedMotion.value = mediaQuery.matches;
-  mediaQuery.addEventListener?.('change', handleMotionPreference);
   window.addEventListener('resize', handleViewport, { passive: true });
   window.addEventListener('keydown', handleKeydown);
   try {
@@ -259,13 +274,14 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  disposed = true;
   const source = stage.value === 'detail' ? getSourceRestoration() : null;
   if (source) writeRestoration(source);
   else persistRestoration();
   clearTransitionTimer();
-  mediaQuery?.removeEventListener?.('change', handleMotionPreference);
   window.removeEventListener('resize', handleViewport);
   window.removeEventListener('keydown', handleKeydown);
+  motionLifecycle.stop();
 });
 </script>
 

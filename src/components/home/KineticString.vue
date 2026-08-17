@@ -170,7 +170,14 @@ onUnmounted(() => {
     <div class="kinetic-string__baseline"></div>
 
     <!-- 琴弦振动光效（滚动时增强并向两端扩散） -->
-    <div class="kinetic-string__vibration" :class="{ 'animation-paused': isMotionPaused }" :style="vibrationStyle">
+    <div
+      class="kinetic-string__vibration"
+      :class="{
+        'kinetic-string__vibration--active': scrollIntensity > 0 && !isMotionPaused,
+        'kinetic-string__vibration--paused': isMotionPaused,
+      }"
+      :style="vibrationStyle"
+    >
       <div class="kinetic-string__vibration-core"></div>
       <div class="kinetic-string__vibration-aura"></div>
     </div>
@@ -242,7 +249,17 @@ onUnmounted(() => {
     transparent 100%
   );
   border-radius: 2px;
+  animation: none;
+}
+
+.kinetic-string__vibration--active .kinetic-string__vibration-core {
   animation: string-vibrate 0.12s ease-in-out infinite alternate;
+}
+
+/* animation-play-state 不会从父节点继承，必须命中实际动画节点；
+   页面静止或离开时不保留常驻 CSS 动画线程。 */
+.kinetic-string__vibration--paused .kinetic-string__vibration-core {
+  animation-play-state: paused;
 }
 
 .kinetic-string__vibration-aura {

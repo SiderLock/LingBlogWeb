@@ -19,6 +19,7 @@ import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
 import { getSafeLinkAttributes, normalizeUrl } from '../../utils/url';
 import { makeMarkdownLinkInert } from '../../utils/markdownLinks';
+import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 type HighlightCore = typeof import('highlight.js/lib/core').default;
 type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
@@ -50,6 +51,8 @@ const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
 const { isDark } = storeToRefs(themeStore);
 const { navigateWithTransition } = useViewTransition(router);
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
@@ -57,6 +60,8 @@ const error = ref<string | null>(null);
 const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
 const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
+const copyResetTimers = new Set<number>();
+let disposed = false;
 
 // 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
@@ -81,6 +86,7 @@ let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
 let mermaidRenderGeneration = 0;
 let mermaidThemeRerenderTimer: number | undefined;
 let mermaidVisibilityObserver: IntersectionObserver | undefined;
+const mermaidFrameResolvers = new Map<number, (active: boolean) => void>();
 
 const markdown: MarkdownIt = new MarkdownIt({
   html: true,
@@ -244,6 +250,7 @@ const relatedPosts = computed(() => {
 });
 
 async function loadPost() {
+  if (disposed) return;
   const generation = ++postLoadGeneration;
   loading.value = true;
   error.value = null;
@@ -256,7 +263,7 @@ async function loadPost() {
       hasMathContent(payload.content) ? ensureKatexLoaded() : Promise.resolve(),
       ensureHighlightLanguages(payload.content),
     ]);
-    if (generation !== postLoadGeneration) return;
+    if (disposed || generation !== postLoadGeneration) return;
 
     post.value = payload;
     setPageMeta({
@@ -267,11 +274,12 @@ async function loadPost() {
     });
     loading.value = false;
     await nextTick();
+    if (disposed || generation !== postLoadGeneration) return;
     refreshScrollMetrics();
     prepareArticleContent();
     updateScrollEffects();
   } catch (err) {
-    if (generation !== postLoadGeneration) return;
+    if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
   } finally {
@@ -285,9 +293,10 @@ async function loadPost() {
  * - 主题切换重绘：只重绘当前视口内的图，其余滚动接近时再画，图表之间让出主线程。
  */
 async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
+  if (disposed || !motionLifecycle.documentVisible.value) return;
   const rerenderOnly = options.rerenderOnly ?? false;
   const selector = rerenderOnly
-    ? '.mermaid[data-mermaid-source]'
+    ? '.mermaid[data-mermaid-source], .mermaid:not([data-processed])'
     : '.mermaid:not([data-processed])';
   const candidates = articleRef.value?.querySelectorAll<HTMLElement>(selector);
   if (!candidates?.length) return;
@@ -321,7 +330,7 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
 
   mermaidModulePromise ??= import('mermaid');
   const { default: mermaid } = await mermaidModulePromise;
-  if (generation !== mermaidRenderGeneration) return;
+  if (disposed || generation !== mermaidRenderGeneration) return;
   const dark = isDark.value;
 
   mermaid.initialize({
@@ -363,7 +372,7 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
   });
 
   for (const element of renderQueue) {
-    if (generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
+    if (disposed || generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
     element.dataset.mermaidTheme = dark ? 'dark' : 'light';
     if (rerenderOnly) {
       element.removeAttribute('data-processed');
@@ -371,13 +380,17 @@ async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
     }
     try {
       await mermaid.run({ nodes: [element], suppressErrors: true });
+      if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
       element.setAttribute('data-processed', 'true');
     } catch (err) {
+      if (disposed || generation !== mermaidRenderGeneration) return;
       console.error('[blog] mermaid render failed', err);
     }
     // 图表之间插入一帧，避免连续重绘多个图表时长时间阻塞主线程
-    if (renderQueue.length > 1) await nextFrame();
+    if (renderQueue.length > 1 && !(await nextFrame(generation))) return;
   }
+
+  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
 
   if (rerenderOnly) {
     const deferred = elements.filter((element) => !renderQueue.includes(element));
@@ -405,32 +418,48 @@ async function renderSingleMermaid(
   mermaid: typeof import('mermaid').default,
   generation: number,
 ) {
-  if (generation !== mermaidRenderGeneration) return;
+  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
   element.dataset.mermaidTheme = dark ? 'dark' : 'light';
   element.removeAttribute('data-processed');
   element.textContent = element.dataset.mermaidSource || '';
   try {
     await mermaid.run({ nodes: [element], suppressErrors: true });
-    if (generation !== mermaidRenderGeneration) return;
+    if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
     element.setAttribute('data-processed', 'true');
     refreshScrollMetrics();
   } catch (err) {
+    if (disposed || generation !== mermaidRenderGeneration) return;
     console.error('[blog] mermaid render failed', err);
   }
 }
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+function nextFrame(generation: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const frameId = window.requestAnimationFrame(() => {
+      mermaidFrameResolvers.delete(frameId);
+      resolve(!disposed && generation === mermaidRenderGeneration);
+    });
+    mermaidFrameResolvers.set(frameId, resolve);
+  });
+}
+
+function cancelMermaidFrames() {
+  mermaidFrameResolvers.forEach((resolve, frameId) => {
+    window.cancelAnimationFrame(frameId);
+    resolve(false);
+  });
+  mermaidFrameResolvers.clear();
 }
 
 // 主题切换时延后重绘：等待主题转场结束再渲染，且用防抖合并连续切换。
 function scheduleMermaidThemeRerender() {
+  if (disposed || !motionLifecycle.documentVisible.value) return;
   if (mermaidThemeRerenderTimer !== undefined) {
     window.clearTimeout(mermaidThemeRerenderTimer);
   }
   mermaidThemeRerenderTimer = window.setTimeout(() => {
     mermaidThemeRerenderTimer = undefined;
-    void renderMermaidDiagrams({ rerenderOnly: true });
+    if (!disposed && motionLifecycle.documentVisible.value) void renderMermaidDiagrams({ rerenderOnly: true });
   }, 120);
 }
 
@@ -484,6 +513,7 @@ function setupActiveSectionTracking() {
  * 更新 TOC 弹簧指示器位置 - 基于当前活跃章节
  */
 function updateTocIndicator() {
+  if (disposed) return;
   const indicator = tocIndicatorRef.value;
   if (!indicator) return;
   const nav = indicator.parentElement;
@@ -539,6 +569,7 @@ function prepareArticleContent() {
     const code = decodeURIComponent(button.dataset.code || '');
     try {
       await navigator.clipboard.writeText(code);
+      if (disposed) return;
       toast.add({
         severity: 'success',
         summary: '复制成功',
@@ -546,9 +577,11 @@ function prepareArticleContent() {
         life: 2000,
       });
       button.textContent = '已复制';
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        copyResetTimers.delete(timer);
         button.textContent = '复制';
       }, 2000);
+      copyResetTimers.add(timer);
     } catch {
       toast.add({
         severity: 'error',
@@ -620,7 +653,11 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  disposed = true;
+  postLoadGeneration += 1;
   copyButtonCleanup?.();
+  copyResetTimers.forEach(timer => window.clearTimeout(timer));
+  copyResetTimers.clear();
   activeSectionObserver?.disconnect();
   cleanupRoughNotation();
   if (mermaidThemeRerenderTimer !== undefined) {
@@ -630,11 +667,30 @@ onUnmounted(() => {
   mermaidVisibilityObserver?.disconnect();
   mermaidVisibilityObserver = undefined;
   mermaidRenderGeneration += 1;
+  cancelMermaidFrames();
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
   pageResizeObserver?.disconnect();
   pageResizeObserver = undefined;
   if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
+  scrollEffectsRafId = null;
+  motionLifecycle.stop();
+});
+
+watch(motionLifecycle.documentVisible, (visible) => {
+  if (disposed) return;
+  if (!visible) {
+    if (mermaidThemeRerenderTimer !== undefined) {
+      window.clearTimeout(mermaidThemeRerenderTimer);
+      mermaidThemeRerenderTimer = undefined;
+    }
+    mermaidVisibilityObserver?.disconnect();
+    mermaidVisibilityObserver = undefined;
+    mermaidRenderGeneration += 1;
+    cancelMermaidFrames();
+    return;
+  }
+  if (post.value) void renderMermaidDiagrams({ rerenderOnly: true });
 });
 
 watch(slug, () => {

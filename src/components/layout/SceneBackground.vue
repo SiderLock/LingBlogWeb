@@ -22,6 +22,8 @@ defineProps<{
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  contain: strict;
+  isolation: isolate;
   background: var(--scene-background-base, var(--gradient-bg-main));
   transition: background-color var(--scene-transition-duration) var(--ease-standard);
 }
@@ -94,6 +96,19 @@ defineProps<{
   --scene-gold-transform: translate3d(-5%, -1%, 0) scale(0.98);
   --scene-pink-transform: translate3d(5%, 4%, 0) scale(0.92);
   --scene-violet-transform: translate3d(0, -4%, 0) scale(0.9);
+}
+
+/* 移动端保留主暖色层，去掉噪点与第三层渐变，避免小屏合成多层纹理；
+   场景的色彩层级与琴弦连接仍由 gold/pink 两层承担。 */
+@media (max-width: 768px) {
+  .scene-background__noise,
+  .scene-background__glow--violet {
+    display: none;
+  }
+
+  .scene-background__glow {
+    inset: -12%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
