@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.0.7",
+    "currentReleaseId": "v5.1.0",
     "lastGitSyncAt": null
   },
   "releases": [
+    {
+      "id": "v5.1.0",
+      "version": "v5.1.0",
+      "kind": "minor",
+      "date": "2026-08-17",
+      "title": "Timeline 文档 v2 与编年史工作台",
+      "summary": "将编年史数据、Git 同步、前台展示与后台编辑统一为可迁移、可校验的 schema v2。",
+      "commit": "4b019eae774fca2dd514132938fb8db0cfe839ff",
+      "featured": true
+    },
     {
       "id": "v5.0.7",
       "version": "v5.0.7",
@@ -1139,6 +1149,32 @@
     }
   ],
   "entries": [
+    {
+      "id": "136",
+      "git": {
+        "sha": "4b019eae774fca2dd514132938fb8db0cfe839ff",
+        "subject": "release: v5.1.0 timeline document v2",
+        "date": "2026-08-17",
+        "type": "milestone",
+        "source": "git"
+      },
+      "content": {
+        "title": "Timeline 文档 v2 与编年史工作台",
+        "summary": "将编年史数据、Git 同步、前台展示与后台编辑统一为可迁移、可校验的 schema v2。",
+        "detail": "本轮将原有 Timeline 扁平数组迁移为 schema v2 根文档，拆分 Git 事实、编辑内容与展示策略；前台编年史和 MiniChangelog 改为按月、版本和公开状态消费统一数据；服务端新增 patch 作用域、事实冲突 409、文件锁与原子写校验；后台新增编年史编辑工作台，支持版本与月份分组维护标题、摘要、详情、亮点、图标、精选和可见性，同时保留旧数组兼容与历史记录的完整详情。",
+        "highlights": [
+          "135 条历史记录迁移为 schema v2，并保留 legacy SHA 为空",
+          "Git 同步与后台编辑字段分离，避免文案被覆盖",
+          "新增 /admin-guanli/timeline 编年史编辑工作台"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.1.0",
+        "icon": "rocket",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
     {
       "id": "135",
       "git": {
