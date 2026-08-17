@@ -4,6 +4,8 @@ import type { Editor } from '@tiptap/vue-3';
 import AppIcon from '../common/AppIcon.vue';
 import {
   copyEditorUrl,
+  applyLinkEditorResolution,
+  copyUrlWithTextareaFallback,
   readEditorUrl,
   resolveLinkEditorInput,
   restoreEditorFocus,
@@ -65,18 +67,13 @@ function applyLink() {
     return;
   }
 
-  const chain = props.editor.chain().focus();
-  if (props.mode === 'image') {
-    chain.setImage({ src: resolution.href }).run();
-  } else {
-    chain.extendMarkRange('link').setLink({ href: resolution.href }).run();
-  }
+  applyLinkEditorResolution(props.editor, props.mode, resolution);
   closePopover();
 }
 
 function removeLink() {
   if (props.mode !== 'link') return;
-  props.editor.chain().focus().extendMarkRange('link').unsetLink().run();
+  applyLinkEditorResolution(props.editor, 'link', { kind: 'remove' });
   closePopover();
 }
 
@@ -89,15 +86,11 @@ async function copyUrl() {
       const copiedSuccessfully = await copyEditorUrl(url.value, clipboard.writeText.bind(clipboard));
       if (!copiedSuccessfully) throw new Error('clipboard unavailable');
     } else {
-      const textarea = document.createElement('textarea');
-      textarea.value = url.value;
-      textarea.setAttribute('readonly', 'true');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      const copiedSuccessfully = document.execCommand('copy');
-      textarea.remove();
+      const copiedSuccessfully = copyUrlWithTextareaFallback(url.value, {
+        createElement: (tagName) => document.createElement(tagName),
+        body: { appendChild: (element) => { document.body.appendChild(element as unknown as Node); } },
+        execCommand: (command) => document.execCommand(command),
+      });
       if (!copiedSuccessfully) throw new Error('copy command failed');
     }
     copied.value = true;

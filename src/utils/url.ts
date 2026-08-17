@@ -1,4 +1,5 @@
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001F\u007F]/;
+const BACKSLASH_PATTERN = /\\/;
 const RELATIVE_URL_PATTERN = /^(?:\/(?!\/)|\.\.?\/|[?#])/;
 
 export interface SafeLinkAttributes {
@@ -19,6 +20,7 @@ export interface NormalizedUrl {
 export function normalizeUrl(value: unknown): NormalizedUrl | null {
   if (typeof value !== 'string') return null;
   if (CONTROL_CHARACTER_PATTERN.test(value)) return null;
+  if (BACKSLASH_PATTERN.test(value)) return null;
 
   const trimmed = value.trim();
   if (!trimmed || /\s/.test(trimmed)) return null;

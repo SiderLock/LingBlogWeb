@@ -1,4 +1,5 @@
 import { normalizeUrl } from './url.ts';
+import type { Editor } from '@tiptap/vue-3';
 
 export type LinkEditorMode = 'link' | 'image';
 
@@ -8,6 +9,20 @@ export interface EditorAttributeReader {
 
 export interface EditorCommandFocus {
   commands: { focus: () => unknown };
+}
+
+export interface ClipboardTextarea {
+  value: string;
+  style: { position: string; opacity: string };
+  setAttribute: (name: string, value: string) => void;
+  select: () => void;
+  remove: () => void;
+}
+
+export interface ClipboardFallbackDocument {
+  createElement: (tagName: 'textarea') => ClipboardTextarea;
+  body: { appendChild: (element: ClipboardTextarea) => void };
+  execCommand: (command: 'copy') => boolean;
 }
 
 export type LinkEditorResolution =
@@ -46,6 +61,55 @@ export function resolveLinkEditorInput(
 
 export function restoreEditorFocus(editor: EditorCommandFocus): void {
   editor.commands.focus();
+}
+
+export function applyLinkEditorResolution(
+  editor: Editor,
+  mode: LinkEditorMode,
+  resolution: LinkEditorResolution,
+): 'set' | 'remove' | 'noop' {
+  if (resolution.kind === 'error') return 'noop';
+  if (resolution.kind === 'noop') return 'noop';
+
+  const chain = editor.chain().focus();
+  if (resolution.kind === 'remove') {
+    chain.extendMarkRange('link').unsetLink().run();
+    return 'remove';
+  }
+
+  if (mode === 'image') {
+    if (editor.isActive('image')) {
+      chain.updateAttributes('image', { src: resolution.href }).run();
+    } else {
+      chain.setImage({ src: resolution.href }).run();
+    }
+    return 'set';
+  }
+
+  chain.extendMarkRange('link').setLink({ href: resolution.href }).run();
+  return 'set';
+}
+
+export function copyUrlWithTextareaFallback(
+  value: string,
+  documentLike: ClipboardFallbackDocument,
+): boolean {
+  if (!value) return false;
+
+  const textarea = documentLike.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', 'true');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  documentLike.body.appendChild(textarea);
+  try {
+    textarea.select();
+    return documentLike.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+  }
 }
 
 export async function copyEditorUrl(

@@ -18,6 +18,7 @@ import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
 import { getSafeLinkAttributes, normalizeUrl } from '../../utils/url';
+import { makeMarkdownLinkInert } from '../../utils/markdownLinks';
 
 type HighlightCore = typeof import('highlight.js/lib/core').default;
 type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
@@ -181,10 +182,7 @@ markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const normalized = normalizeUrl(token.attrGet('href'));
   if (!normalized) {
     // Keep the authored text visible while making unsafe destinations inert.
-    token.attrSet('href', '#');
-    token.attrSet('aria-disabled', 'true');
-    token.attrSet('tabindex', '-1');
-    token.attrSet('data-link-invalid', 'true');
+    makeMarkdownLinkInert(tokens, idx);
   } else {
     token.attrSet('href', normalized.href);
     const attributes = getSafeLinkAttributes(normalized.href);

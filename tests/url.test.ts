@@ -24,6 +24,8 @@ test('rejects executable, protocol-relative, whitespace, and malformed links', (
     'javascript:alert(1)',
     'data:text/html,unsafe',
     '//evil.example/path',
+    '/\\evil.example/path',
+    'https:\\evil.example/path',
     'example.com/path',
     'https://example.com/\nunsafe',
     null,
