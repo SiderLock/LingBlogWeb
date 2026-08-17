@@ -65,6 +65,8 @@ test('admin top bar source exposes the content-workbench nav instead of public l
   const source = fs.readFileSync(new URL('../src/components/layout/AdminTopBar.vue', import.meta.url), 'utf8');
   assert.match(source, /ADMIN_WORKSPACE_NAV/);
   assert.match(source, /item\.label/);
+  assert.match(source, /:aria-label="item\.label"/);
+  assert.match(source, /@media \(max-width: 900px\).*\.admin-topbar__link \{ min-width: 44px;/s);
   assert.match(source, /item\.id === 'logout'/);
   assert.doesNotMatch(source, /首页导航/);
 });

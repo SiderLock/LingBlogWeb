@@ -40,8 +40,8 @@ async function logout() {
   void navigateWithTransition({ name: 'AdminLogin' });
 }
 
-function back() {
-  void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
+function back(tab: 'home' | 'blog' = 'home') {
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab } });
 }
 
 function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-topbar-refresh') {
@@ -73,6 +73,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
           class="admin-topbar__link"
           :class="{ 'is-active': isActive(item) }"
           :aria-current="isActive(item) ? 'page' : undefined"
+          :aria-label="item.label"
           @click="go(item)"
         >
           <AppIcon :name="item.icon" :size="15" aria-hidden="true" />
@@ -82,7 +83,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 
       <div class="admin-topbar__context">
         <template v-if="model.kind === 'editor'">
-          <button type="button" class="admin-topbar__action" aria-label="返回内容工作台" @click="back"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
+          <button type="button" class="admin-topbar__action" aria-label="返回博客管理" @click="back('blog')"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
           <span class="admin-topbar__title" :title="model.title"><FileText :size="15" aria-hidden="true" />{{ model.title }}</span>
           <span class="admin-topbar__autosave" role="status" aria-label="自动保存已启用">自动保存</span>
           <button type="button" class="admin-topbar__action admin-topbar__action--quiet" aria-label="取消编辑" @click="dispatch('admin-topbar-cancel')"><X :size="15" aria-hidden="true" />取消</button>
@@ -91,7 +92,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
         <template v-else-if="model.kind === 'analytics'">
           <span class="admin-topbar__title"><BarChart3 :size="15" aria-hidden="true" />{{ model.title }}</span>
           <span class="admin-topbar__autosave" role="status">数据实时读取</span>
-          <button type="button" class="admin-topbar__action" aria-label="返回内容工作台" @click="back"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
+          <button type="button" class="admin-topbar__action" aria-label="返回主页内容" @click="back('home')"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
           <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="刷新访客统计" @click="dispatch('admin-topbar-refresh')"><RefreshCw :size="15" aria-hidden="true" />刷新</button>
         </template>
         <template v-else>
@@ -123,6 +124,6 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__action--primary { color: var(--text-main); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 :where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
-@media (max-width: 900px) { .admin-topbar__surface { gap: 6px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { gap: 1px; padding-left: 3px; } .admin-topbar__link { min-width: 42px; padding-inline: 5px; } .admin-topbar__link span { display: none; } .admin-topbar__title { max-width: 9rem; } }
+@media (max-width: 900px) { .admin-topbar__surface { gap: 6px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { gap: 1px; padding-left: 3px; } .admin-topbar__link { min-width: 44px; padding-inline: 5px; } .admin-topbar__link span { display: none; } .admin-topbar__title { max-width: 9rem; } }
 @media (max-width: 560px) { .admin-topbar__surface { inset-inline: 6px; gap: 2px; padding-inline: 4px; } .admin-topbar__identity { flex: 0 0 auto; } .admin-topbar__brand { padding-inline: 2px; } .admin-topbar__brand span:last-child, .admin-topbar__title, .admin-topbar__autosave { display: none; } .admin-topbar__context { flex: 0 0 auto; min-width: 0; justify-content: flex-end; gap: 2px; } .admin-topbar__action { width: 44px; height: 44px; padding: 0; font-size: 0; flex: 0 0 44px; } .admin-topbar__action svg { flex: 0 0 auto; } }
 </style>
