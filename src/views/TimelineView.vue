@@ -165,6 +165,17 @@ function showEvent(event: TimelineEvent) {
   void router.push({ name: 'Timeline', query: { event: event.id } });
 }
 
+function selectDetailMonth(key: string) {
+  if (!months.value.some(month => month.key === key)) return;
+  activeMonthKey.value = key;
+  selectedId.value = null;
+  cardLifting.value = false;
+  stage.value = 'score';
+  statusMessage.value = '';
+  persistRestoration();
+  if (queryEventValue()) clearEventQuery();
+}
+
 function getSourceRestoration() {
   if (sourceRestoration.value) return sourceRestoration.value;
   if (typeof window === 'undefined') return null;
@@ -293,10 +304,13 @@ onUnmounted(() => {
         v-if="stage === 'detail' && selectedEvent && selectedEventMonth"
         :event="selectedEvent"
         :month="selectedEventMonth"
+        :months="months"
+        :active-month-key="activeMonthKey"
         :previous="previousEvent"
         :next="nextEvent"
         @back="returnToMonth"
         @select="showEvent"
+        @select-month="selectDetailMonth"
       />
 
       <p v-if="statusMessage" class="timeline-view__status" role="status" aria-live="polite">{{ statusMessage }}</p>
@@ -328,5 +342,5 @@ onUnmounted(() => {
 @keyframes score-retract { 0% { opacity: 1; transform: none; } 45% { opacity: .8; transform: translateY(5px); } 100% { opacity: 0; transform: translateY(24px); } }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) { .timeline-view { padding: 72px 14px 60px; } }
-@media (prefers-reduced-motion: reduce) { .timeline-view[data-stage='opening'] .archive-cover, .timeline-view[data-stage='opening'] .score-timeline, .timeline-view[data-stage='closing'] .archive-cover, .timeline-view[data-stage='closing'] .score-timeline, .timeline-view[data-stage='detail'] .timeline-event-detail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='opening'] .archive-cover, .timeline-view[data-stage='opening'] .score-timeline, .timeline-view[data-stage='closing'] .archive-cover, .timeline-view[data-stage='closing'] .score-timeline, .timeline-view[data-stage='detail'] .timeline-event-detail { animation: none; } }
 </style>

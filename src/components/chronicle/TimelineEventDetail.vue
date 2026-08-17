@@ -6,6 +6,8 @@ import type { TimelineMonth } from '../../utils/timeline';
 defineProps<{
   event: TimelineEvent;
   month: TimelineMonth;
+  months: readonly TimelineMonth[];
+  activeMonthKey: string;
   previous: TimelineEvent | null;
   next: TimelineEvent | null;
 }>();
@@ -13,6 +15,7 @@ defineProps<{
 const emit = defineEmits<{
   back: [];
   select: [event: TimelineEvent];
+  'select-month': [key: string];
 }>();
 
 const typeLabels: Record<TimelineEvent['type'], string> = { milestone: '里程碑', feature: '功能', update: '更新', launch: '发布', optimization: '优化', fix: '修复', refactor: '重构', perf: '性能' };
@@ -23,7 +26,13 @@ const typeLabels: Record<TimelineEvent['type'], string> = { milestone: '里程�
     <button type="button" class="timeline-event-detail__back" @click="emit('back')"><AppIcon name="arrow-left" :size="16" /> 返回 {{ month.label }}</button>
     <div class="timeline-event-detail__layout">
       <aside class="timeline-event-detail__rail">
-        <span class="timeline-event-detail__rail-label">MONTH / {{ month.key }}</span>
+        <span class="timeline-event-detail__rail-label">MONTH INDEX</span>
+        <nav class="timeline-event-detail__month-nav" aria-label="编年史月份导航">
+          <button v-for="monthItem in months" :key="monthItem.key" type="button" :class="{ 'is-active': monthItem.key === activeMonthKey }" :aria-current="monthItem.key === activeMonthKey ? 'page' : undefined" @click="emit('select-month', monthItem.key)">
+            <span>{{ monthItem.label }}</span>
+            <small>{{ monthItem.eventCount }} 条</small>
+          </button>
+        </nav>
         <span class="timeline-event-detail__rail-line" aria-hidden="true"></span>
         <span class="timeline-event-detail__rail-count">{{ month.eventCount }} entries</span>
       </aside>
@@ -49,8 +58,14 @@ const typeLabels: Record<TimelineEvent['type'], string> = { milestone: '里程�
 .timeline-event-detail__back:hover, .timeline-event-detail__back:focus-visible { color: var(--text-main); border-color: var(--accent); }
 .timeline-event-detail__back:focus-visible, .timeline-event-detail__neighbors button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 3px; }
 .timeline-event-detail__layout { display: grid; grid-template-columns: 220px minmax(0, 700px); gap: clamp(30px, 7vw, 90px); }
-.timeline-event-detail__rail { display: flex; flex-direction: column; gap: 18px; color: var(--text-muted); font-size: .68rem; letter-spacing: .12em; }
+.timeline-event-detail__rail { position: sticky; top: 86px; align-self: start; display: flex; flex-direction: column; gap: 18px; color: var(--text-muted); font-size: .68rem; letter-spacing: .12em; }
 .timeline-event-detail__rail-label { color: var(--accent); }
+.timeline-event-detail__month-nav { display: grid; gap: 5px; max-height: min(48vh, 410px); overflow-y: auto; padding-right: 8px; }
+.timeline-event-detail__month-nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 6px 8px; border: 0; border-left: 1px solid var(--surface-card-border); color: var(--text-muted); background: transparent; text-align: left; cursor: pointer; font: inherit; letter-spacing: 0; }
+.timeline-event-detail__month-nav button:hover, .timeline-event-detail__month-nav button:focus-visible, .timeline-event-detail__month-nav button.is-active { border-left-color: var(--accent); color: var(--text-main); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.timeline-event-detail__month-nav button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
+.timeline-event-detail__month-nav button.is-active span { color: var(--accent); }
+.timeline-event-detail__month-nav small { color: var(--text-muted); font-size: .62rem; }
 .timeline-event-detail__rail-line { width: 1px; height: 130px; background: linear-gradient(var(--accent), transparent); }
 .timeline-event-detail__rail-count { letter-spacing: .04em; }
 .timeline-event-detail__content { max-width: 700px; }
@@ -68,6 +83,6 @@ const typeLabels: Record<TimelineEvent['type'], string> = { milestone: '里程�
 .timeline-event-detail__neighbors button svg { position: absolute; top: 15px; left: 15px; color: var(--text-muted); }
 .timeline-event-detail__neighbors button.is-next svg { right: 15px; left: auto; }
 .timeline-event-detail__empty { display: grid; min-height: 100px; place-items: center; color: var(--text-muted); font-size: .72rem; }
-@media (max-width: 1023px) { .timeline-event-detail__layout { grid-template-columns: 1fr; gap: 26px; } .timeline-event-detail__rail { flex-direction: row; align-items: center; } .timeline-event-detail__rail-line { width: 80px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); } }
-@media (max-width: 768px) { .timeline-event-detail { padding-top: 8px; } .timeline-event-detail__neighbors { grid-template-columns: 1fr; } .timeline-event-detail__neighbors button.is-next { text-align: left; } .timeline-event-detail__neighbors button.is-next svg { right: auto; left: 15px; } }
+@media (max-width: 1023px) { .timeline-event-detail__layout { grid-template-columns: 1fr; gap: 26px; } .timeline-event-detail__rail { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 16px; } .timeline-event-detail__month-nav { grid-column: 1 / -1; display: flex; max-height: none; overflow-x: auto; padding: 0 0 6px; scrollbar-width: thin; } .timeline-event-detail__month-nav button { flex: 0 0 125px; display: grid; justify-content: initial; gap: 3px; min-height: 50px; border-top: 1px solid var(--surface-card-border); border-left: 0; } .timeline-event-detail__month-nav button:hover, .timeline-event-detail__month-nav button:focus-visible, .timeline-event-detail__month-nav button.is-active { border-top-color: var(--accent); border-left: 0; } .timeline-event-detail__rail-line { width: 80px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); } }
+@media (max-width: 768px) { .timeline-event-detail { padding-top: 8px; } .timeline-event-detail__month-nav { margin-inline: -2px; } .timeline-event-detail__month-nav button { flex-basis: calc((100vw - 62px) / 3); min-width: 100px; } .timeline-event-detail__neighbors { grid-template-columns: 1fr; } .timeline-event-detail__neighbors button.is-next { text-align: left; } .timeline-event-detail__neighbors button.is-next svg { right: auto; left: 15px; } }
 </style>

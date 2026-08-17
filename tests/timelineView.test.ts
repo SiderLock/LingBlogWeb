@@ -74,6 +74,7 @@ test('chronicle components expose the full string exchange, lift, and quiet-empt
   const view = readFileSync(resolve(root, 'src/views/TimelineView.vue'), 'utf8');
   const cover = readFileSync(resolve(root, 'src/components/chronicle/ArchiveCover.vue'), 'utf8');
   const score = readFileSync(resolve(root, 'src/components/chronicle/ScoreTimeline.vue'), 'utf8');
+  const detail = readFileSync(resolve(root, 'src/components/chronicle/TimelineEventDetail.vue'), 'utf8');
   const card = readFileSync(resolve(root, 'src/components/chronicle/TimelineEventCard.vue'), 'utf8');
 
   assert.match(cover, /archive-cover__entry-string/);
@@ -88,4 +89,9 @@ test('chronicle components expose the full string exchange, lift, and quiet-empt
   assert.match(card, /timeline-event-card--lifting/);
   assert.match(score, /score-timeline__empty/);
   assert.match(cover, /archive-cover__empty/);
+  assert.match(view, /timeline-view__kinetic-string \{ transition: none; transform: none; \}/);
+  assert.match(detail, /months: readonly TimelineMonth\[\]/);
+  assert.match(detail, /timeline-event-detail__month-nav/);
+  assert.match(detail, /emit\('select-month'/);
+  assert.match(view, /selectDetailMonth/);
 });
