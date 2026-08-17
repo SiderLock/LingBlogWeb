@@ -17,6 +17,7 @@ import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
+import { getSafeLinkAttributes, normalizeUrl } from '../../utils/url';
 
 type HighlightCore = typeof import('highlight.js/lib/core').default;
 type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
@@ -177,8 +178,26 @@ async function ensureHighlightLanguages(content: string) {
 const defaultLinkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
-  token.attrSet('target', '_blank');
-  token.attrSet('rel', 'noopener noreferrer');
+  const normalized = normalizeUrl(token.attrGet('href'));
+  if (!normalized) {
+    // Keep the authored text visible while making unsafe destinations inert.
+    token.attrSet('href', '#');
+    token.attrSet('aria-disabled', 'true');
+    token.attrSet('tabindex', '-1');
+    token.attrSet('data-link-invalid', 'true');
+  } else {
+    token.attrSet('href', normalized.href);
+    const attributes = getSafeLinkAttributes(normalized.href);
+    if (attributes.target) {
+      token.attrSet('target', attributes.target);
+      token.attrSet('rel', attributes.rel ?? 'noopener noreferrer');
+      token.attrSet('data-external-link', 'true');
+      const linkText = tokens[idx + 1]?.type === 'text'
+        ? tokens[idx + 1]?.content.trim()
+        : '';
+      token.attrSet('aria-label', `${linkText || '外部链接'}（在新窗口打开）`);
+    }
+  }
   return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
 };
 
@@ -196,7 +215,7 @@ const renderedContent = computed(() => {
     return '';
   }
   return DOMPurify.sanitize(markdown.render(post.value.content), {
-    ADD_ATTR: ['target', 'rel', 'data-code', 'style', 'data-rn'],
+    ADD_ATTR: ['target', 'rel', 'aria-label', 'aria-disabled', 'tabindex', 'data-code', 'data-external-link', 'data-link-invalid', 'style', 'data-rn'],
   });
 });
 
@@ -1102,6 +1121,41 @@ watch(
   color: var(--color-text-secondary);
   margin: var(--spacing-lg) 0;
   transition: color var(--transition-fast);
+}
+
+.blog-detail__body :deep(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast), background-color var(--transition-fast), text-decoration-thickness var(--transition-fast);
+}
+
+.blog-detail__body :deep(a:hover) {
+  color: var(--color-primary);
+  text-decoration-thickness: 2px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.blog-detail__body :deep(a:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.blog-detail__body :deep(a[data-external-link]::after) {
+  content: ' ↗';
+  display: inline-block;
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
+.blog-detail__body :deep(a[data-link-invalid]) {
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+  text-decoration-style: dashed;
 }
 
 .blog-detail__body :deep(h2),

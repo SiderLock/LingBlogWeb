@@ -1,4 +1,5 @@
 import type { ContactLink } from '../types/models.ts';
+import { getSafeLinkAttributes, normalizeUrl as normalizeSafeUrl } from './url.ts';
 
 const PRIME_ICON_MAP: Readonly<Record<string, string>> = {
   'pi-github': 'github',
@@ -31,25 +32,9 @@ export interface ExternalLinkAttrs {
 }
 
 function normalizeUrl(value: string): string | null {
-  if (CONTROL_CHARACTER_PATTERN.test(value)) {
-    return null;
-  }
-
-  const trimmed = value.trim();
-
-  if (trimmed.length === 0) {
-    return '';
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'mailto:') {
-      return null;
-    }
-    return parsed.toString();
-  } catch {
-    return null;
-  }
+  if (CONTROL_CHARACTER_PATTERN.test(value)) return null;
+  if (value.trim().length === 0) return '';
+  return normalizeSafeUrl(value)?.href ?? null;
 }
 
 function normalizeIcon(value: string): string {
@@ -140,14 +125,5 @@ export function getExternalLinkAttrs(url: unknown): ExternalLinkAttrs {
     return {};
   }
 
-  const normalized = normalizeUrl(url);
-
-  if (normalized === null || normalized.length === 0 || normalized.startsWith('mailto:')) {
-    return {};
-  }
-
-  return {
-    target: '_blank',
-    rel: 'noopener noreferrer',
-  };
+  return getSafeLinkAttributes(url);
 }

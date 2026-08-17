@@ -11,6 +11,7 @@ import { Markdown } from 'tiptap-markdown'
 import EditorToolbar from './EditorToolbar.vue'
 import EditorBubbleMenu from './EditorBubbleMenu.vue'
 import calloutExtension from './editor/callout-extension'
+import { normalizeUrl } from '../../utils/url'
 
 // 创建 lowlight 实例
 const lowlight = createLowlight(common)
@@ -91,8 +92,9 @@ const editor = useEditor({
       openOnClick: false,
       HTMLAttributes: {
         rel: 'noopener noreferrer',
-        target: '_blank',
       },
+      isAllowedUri: (url) => normalizeUrl(url) !== null,
+      shouldAutoLink: (url) => normalizeUrl(url) !== null,
     }),
     Placeholder.configure({
       placeholder: props.placeholder,
