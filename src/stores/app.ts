@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia';
 import { api } from '../services/api';
+import { mergePageCopy } from '../utils/pageCopy';
 import type { AppState, BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../types/models';
 //设置基础访问内容，基本按钮 及 错误返回 方便调试
+
 export const useAppStore = defineStore('app', {
   state: (): AppState => ({
     config: null,
@@ -21,6 +23,9 @@ export const useAppStore = defineStore('app', {
     },
     publishedPosts(state): BlogPostMeta[] {
       return state.posts.filter((post) => post.published);
+    },
+    resolvedPageCopy(state) {
+      return mergePageCopy(state.config?.pageCopy);
     },
   },
   actions: {
