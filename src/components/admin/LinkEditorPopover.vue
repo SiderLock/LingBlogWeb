@@ -2,7 +2,12 @@
 import { computed, nextTick, ref } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import AppIcon from '../common/AppIcon.vue';
-import { normalizeUrl } from '../../utils/url';
+import {
+  copyEditorUrl,
+  readEditorUrl,
+  resolveLinkEditorInput,
+  restoreEditorFocus,
+} from '../../utils/linkEditor';
 
 interface Props {
   editor: Editor;
@@ -24,8 +29,7 @@ const copied = ref(false);
 const inputRef = ref<HTMLInputElement | null>(null);
 
 const activeHref = computed(() => {
-  const href = props.editor.getAttributes(props.mode).href;
-  return typeof href === 'string' ? href : '';
+  return readEditorUrl(props.editor, props.mode);
 });
 
 const isEditing = computed(() => Boolean(activeHref.value));
@@ -42,21 +46,30 @@ function closePopover() {
   open.value = false;
   error.value = '';
   copied.value = false;
+  restoreEditorFocus(props.editor);
 }
 
 function applyLink() {
-  const normalized = normalizeUrl(url.value);
-  if (!normalized) {
-    error.value = '请输入有效的站内路径或 http(s)/mailto 链接。';
+  const resolution = resolveLinkEditorInput(url.value, props.mode, isEditing.value);
+  if (resolution.kind === 'error') {
+    error.value = resolution.message;
     void nextTick(() => inputRef.value?.focus());
+    return;
+  }
+  if (resolution.kind === 'noop') {
+    closePopover();
+    return;
+  }
+  if (resolution.kind === 'remove') {
+    removeLink();
     return;
   }
 
   const chain = props.editor.chain().focus();
   if (props.mode === 'image') {
-    chain.setImage({ src: normalized.href }).run();
+    chain.setImage({ src: resolution.href }).run();
   } else {
-    chain.extendMarkRange('link').setLink({ href: normalized.href }).run();
+    chain.extendMarkRange('link').setLink({ href: resolution.href }).run();
   }
   closePopover();
 }
@@ -70,9 +83,11 @@ function removeLink() {
 async function copyUrl() {
   if (!url.value) return;
 
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url.value);
+    if (clipboard?.writeText) {
+      const copiedSuccessfully = await copyEditorUrl(url.value, clipboard.writeText.bind(clipboard));
+      if (!copiedSuccessfully) throw new Error('clipboard unavailable');
     } else {
       const textarea = document.createElement('textarea');
       textarea.value = url.value;
@@ -81,8 +96,9 @@ async function copyUrl() {
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
       textarea.select();
-      document.execCommand('copy');
+      const copiedSuccessfully = document.execCommand('copy');
       textarea.remove();
+      if (!copiedSuccessfully) throw new Error('copy command failed');
     }
     copied.value = true;
     window.setTimeout(() => {
