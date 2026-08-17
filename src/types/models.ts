@@ -163,6 +163,64 @@ export interface TimelineEvent {
   icon: string;
 }
 
+export type TimelineReleaseKind = 'major' | 'minor' | 'patch' | 'milestone';
+export type TimelineVisibility = 'public' | 'hidden';
+export type TimelineSource = 'git' | 'legacy';
+
+export interface TimelineGitFact {
+  sha: string | null;
+  subject: string;
+  date: string | null;
+  type: TimelineEvent['type'];
+  source: TimelineSource;
+}
+
+export interface TimelineContent {
+  title: string;
+  summary: string | null;
+  detail: string | null;
+  highlights: string[];
+}
+
+export interface TimelinePresentation {
+  releaseId: string | null;
+  icon: string;
+  featured: boolean;
+  visibility: TimelineVisibility;
+}
+
+export interface TimelineEntry {
+  id: string;
+  git: TimelineGitFact;
+  content: TimelineContent;
+  presentation: TimelinePresentation;
+}
+
+export interface TimelineRelease {
+  id: string;
+  version: string;
+  kind: TimelineReleaseKind;
+  date: string | null;
+  title: string | null;
+  summary: string | null;
+  commit: string | null;
+  featured: boolean;
+}
+
+export interface TimelineMeta {
+  title: string;
+  intro: string;
+  currentReleaseId: string | null;
+  lastGitSyncAt: string | null;
+}
+
+export interface TimelineDocument {
+  schemaVersion: 2;
+  meta: TimelineMeta;
+  releases: TimelineRelease[];
+  entries: TimelineEntry[];
+}
+
 // ========== 访客统计相关类型 ==========
 export interface GeoLocation {
   country: string;
