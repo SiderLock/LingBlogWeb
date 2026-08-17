@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import AppIcon from '../common/AppIcon.vue';
 import type { ProfileInfo } from '../../types/models';
+import type { ResolvedPageCopy } from '../../utils/pageCopy';
+import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
 import { useSpotlight } from '../../composables/useSpotlight';
 
 interface Props {
   profile: ProfileInfo | null;
+  copy: ResolvedPageCopy['about'];
 }
 
 const props = defineProps<Props>();
+const contacts = computed(() => resolveContactLinks(props.profile));
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 
@@ -32,37 +37,35 @@ function handleTagSpotlight(e: MouseEvent) {
 
 <template>
   <div class="profile-panel surface-sheen" v-if="props.profile">
+    <header class="profile-identity">
+      <div class="profile-panel__avatar" :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }">
+        <img v-if="props.profile.avatar && !avatarFailed" :src="props.profile.avatar" :alt="props.profile.displayName" width="72" height="72" loading="eager" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" @load="avatarLoaded = true" @error="avatarFailed = true" />
+        <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
+      </div>
+      <div class="profile-panel__name">
+        <span class="profile-eyebrow">{{ props.copy.eyebrow }}</span>
+        <h2 class="profile-panel__username">{{ props.profile.displayName }}</h2>
+        <p class="profile-panel__title">{{ props.profile.username ? `@${props.profile.username}` : props.profile.title }}</p>
+      </div>
+      <div class="profile-status" v-if="props.copy.statusText || props.profile.email">
+        <span class="profile-status__dot" aria-hidden="true"></span>
+        <span>{{ props.copy.statusText || props.profile.email }}</span>
+      </div>
+      <nav v-if="contacts.length > 0" class="profile-links" aria-label="社交链接">
+        <a v-for="contact in contacts" :key="`${contact.label}-${contact.url}`" class="profile-link" :href="contact.url || undefined" v-bind="getExternalLinkAttrs(contact.url)">
+          <AppIcon :name="contact.icon" :size="15" aria-hidden="true" />
+          <span>{{ contact.label }}</span>
+        </a>
+      </nav>
+    </header>
 
-    <!-- 头像 -->
-    <div
-      class="profile-panel__avatar"
-      :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }"
-    >
-      <img
-        v-if="props.profile.avatar && !avatarFailed"
-        :src="props.profile.avatar"
-        :alt="props.profile.displayName"
-        width="96"
-        height="96"
-        loading="eager"
-        decoding="async"
-        fetchpriority="high"
-        referrerpolicy="no-referrer"
-        @load="avatarLoaded = true"
-        @error="avatarFailed = true"
-      />
-      <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
-    </div>
-
-    <!-- 名称信息 -->
-    <div class="profile-panel__name">
-      <h2 class="profile-panel__username">{{ props.profile.displayName }}</h2>
-      <p class="profile-panel__title">{{ props.profile.title }}</p>
-      <p v-if="props.profile.email" class="profile-panel__email">{{ props.profile.email }}</p>
-    </div>
-
-    <!-- 标签卡片网格 -->
-    <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__tags">
+    <div class="profile-story">
+      <div class="profile-story__copy">
+        <span class="profile-eyebrow">{{ props.copy.highlightText || 'signal / 01' }}</span>
+        <p class="profile-panel__bio">{{ props.profile.bio || props.copy.supportingText }}</p>
+        <p v-if="props.copy.supportingText && props.profile.bio" class="profile-supporting">{{ props.copy.supportingText }}</p>
+      </div>
+      <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__tags">
       <div
         v-for="(tag, index) in props.profile.tags"
         :key="index"
@@ -77,16 +80,11 @@ function handleTagSpotlight(e: MouseEvent) {
           <span class="tag-card__subtitle">{{ tag.subtitle }}</span>
         </div>
       </div>
+      </div>
     </div>
 
-    <!-- 个人简介 -->
-    <div v-if="props.profile.bio" class="profile-panel__bio">
-      <p>{{ props.profile.bio }}</p>
-    </div>
-
-    <!-- 技术栈 -->
     <div v-if="props.profile.techStack && props.profile.techStack.length > 0" class="profile-panel__tech">
-      <span class="tech-label">技术栈</span>
+      <span class="tech-label">tech strip</span>
       <div class="tech-tags">
         <span v-for="tech in props.profile.techStack" :key="tech" class="tech-tag">
           {{ tech }}
@@ -400,5 +398,56 @@ function handleTagSpotlight(e: MouseEvent) {
   .tech-tag {
     transition: none;
   }
+}
+
+/* V2: A1 identity rail + A2 narrative layout. */
+.profile-panel {
+  max-width: 1040px;
+  gap: clamp(20px, 3vw, 34px);
+  padding: clamp(20px, 3vw, 34px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.profile-identity {
+  display: grid;
+  grid-template-columns: auto minmax(150px, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
+}
+.profile-identity .profile-panel__avatar { width: 72px; height: 72px; border-width: 2px; }
+.profile-eyebrow { color: var(--color-primary); font: 600 0.68rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.profile-identity .profile-panel__name { gap: 3px; }
+.profile-identity .profile-panel__username { font: 700 clamp(1.35rem, 2vw, 1.8rem)/1.1 var(--font-family-display-serif); }
+.profile-identity .profile-panel__title { font-size: .78rem; letter-spacing: .08em; }
+.profile-status { display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: .75rem; white-space: nowrap; }
+.profile-status__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-mint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-mint) 15%, transparent); }
+.profile-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
+.profile-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--home-liquid-border, var(--border-glass)); border-radius: 999px; color: var(--text-muted); text-decoration: none; font-size: .72rem; transition: color .2s ease, border-color .2s ease, transform .2s ease, background-color .2s ease; }
+.profile-link:hover, .profile-link:focus-visible { color: var(--text-main); border-color: color-mix(in srgb, var(--color-primary) 55%, transparent); background: color-mix(in srgb, var(--color-primary) 10%, transparent); transform: translateY(-1px); }
+.profile-story { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); gap: clamp(24px, 5vw, 72px); align-items: start; }
+.profile-story__copy { padding-top: 10px; }
+.profile-story .profile-panel__bio { padding: 0; border: 0; background: transparent; color: var(--text-main); font: 400 clamp(1.4rem, 2.6vw, 2.2rem)/1.35 var(--font-family-display-serif); letter-spacing: -.02em; }
+.profile-supporting { max-width: 38ch; margin: 18px 0 0; color: var(--text-muted); font-size: .84rem; line-height: 1.75; }
+.profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.profile-story .tag-card { padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--bg-glass) 64%, transparent); }
+.profile-panel__tech { flex-direction: row; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); }
+.profile-panel__tech .tech-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.profile-panel__tech .tech-tags::-webkit-scrollbar { display: none; }
+@media (max-width: 768px) {
+  .profile-panel { padding: 12px 6px; }
+  .profile-identity { grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
+  .profile-status { grid-column: 2; }
+  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .profile-links::-webkit-scrollbar { display: none; }
+  .profile-link { flex: 0 0 auto; }
+  .profile-story { grid-template-columns: 1fr; gap: 20px; }
+  .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-panel__tech { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 </style>

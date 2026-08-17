@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
+import type { ResolvedPageCopy } from '../../utils/pageCopy';
 
 interface Props {
   posts: BlogPostMeta[];
+  copy: ResolvedPageCopy['blog'];
 }
 
 const props = defineProps<Props>();
@@ -49,6 +51,11 @@ onMounted(() => {
     class="blog-bento"
     :class="{ 'blog-bento--single': stack.length === 0 }"
   >
+    <header class="blog-bento__heading">
+      <span>{{ props.copy.eyebrow }}</span>
+      <h2>{{ props.copy.title }}</h2>
+      <p>{{ props.copy.intro }}</p>
+    </header>
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
@@ -74,7 +81,7 @@ onMounted(() => {
       />
       <div class="blog-featured__overlay"></div>
       <div class="blog-featured__content">
-        <span class="blog-featured__badge">LATEST POST</span>
+        <span class="blog-featured__badge">{{ props.copy.eyebrow }}</span>
         <h3 class="blog-featured__title">{{ featured.title }}</h3>
         <p class="blog-featured__summary">{{ featured.summary }}</p>
         <div class="blog-featured__tags">
@@ -498,5 +505,20 @@ onMounted(() => {
   .blog-stack-item:hover {
     transform: none;
   }
+}
+
+.blog-bento { grid-template-columns: 65fr 35fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px 18px; }
+.blog-bento__heading { grid-column: 1; grid-row: 1; padding: 4px 2px 0; }
+.blog-bento__heading > span { color: var(--color-primary); font: 600 .67rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.blog-bento__heading h2 { margin: 6px 0 3px; color: var(--text-main); font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.05 var(--font-family-display-serif); }
+.blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .8rem; }
+.blog-featured { grid-column: 1; grid-row: 2; }
+.blog-stack { grid-column: 2; grid-row: 1 / 3; }
+@media (max-width: 768px) {
+  .blog-bento { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
+  .blog-bento__heading, .blog-featured, .blog-stack { grid-column: 1; }
+  .blog-bento__heading { grid-row: 1; }
+  .blog-featured { grid-row: 2; }
+  .blog-stack { grid-row: 3; }
 }
 </style>

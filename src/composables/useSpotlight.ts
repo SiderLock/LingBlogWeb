@@ -1,12 +1,16 @@
 import { ref } from 'vue';
+import { useMotionLifecycle } from './useMotionLifecycle';
 
 export function useSpotlight() {
+  const lifecycle = useMotionLifecycle();
+  lifecycle.start();
   const mouseX = ref<string>('50%');
   const mouseY = ref<string>('50%');
   const isHovering = ref<boolean>(false);
   let leaveTimer: number | null = null;
 
   function onMouseMove(e: MouseEvent, el: HTMLElement) {
+    if (!lifecycle.documentVisible.value || lifecycle.reducedMotion.value) return;
     const rect = el.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
@@ -22,6 +26,7 @@ export function useSpotlight() {
   }
 
   function onMouseEnter() {
+    if (lifecycle.reducedMotion.value) return;
     isHovering.value = true;
     if (leaveTimer) {
       clearTimeout(leaveTimer);
@@ -37,6 +42,13 @@ export function useSpotlight() {
       isHovering.value = false;
     }, 150);
   }
+
+  lifecycle.registerCleanup(() => {
+    if (leaveTimer !== null) {
+      window.clearTimeout(leaveTimer);
+      leaveTimer = null;
+    }
+  });
 
   return {
     mouseX,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
+import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 interface Props {
   scrollTop: number;
@@ -9,6 +10,9 @@ interface Props {
   isBouncing?: boolean;
 }
 const props = defineProps<Props>();
+const motionLifecycle = useMotionLifecycle();
+motionLifecycle.start();
+const isMotionPaused = computed(() => !motionLifecycle.documentVisible.value || motionLifecycle.reducedMotion.value);
 
 // 滚动强度检测
 const scrollIntensity = ref(0);
@@ -28,6 +32,7 @@ const progressStyle = computed(() => ({
 
 // 果冻回弹：触发琴弦最大振动
 watch(() => props.isBouncing, (bouncing) => {
+  if (isMotionPaused.value) return;
   if (bouncing) {
     scrollIntensity.value = 1;
     if (intensityTimer) clearTimeout(intensityTimer);
@@ -38,6 +43,7 @@ watch(() => props.isBouncing, (bouncing) => {
 });
 
 watch(() => props.scrollTop, (val) => {
+  if (isMotionPaused.value) return;
   const velocity = Math.abs(val - lastScrollTop);
   lastScrollTop = val;
 
@@ -132,6 +138,11 @@ watch(() => props.currentTrack, (newTrack) => {
 // 初始化
 displayText.value = TRACKS[0]?.title ?? '欢迎';
 
+motionLifecycle.registerCleanup(() => {
+  if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
+  if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+});
+
 onUnmounted(() => {
   if (glitchTimer) { clearTimeout(glitchTimer); glitchTimer = null; }
   if (intensityTimer) { clearTimeout(intensityTimer); intensityTimer = undefined; }
@@ -144,7 +155,7 @@ onUnmounted(() => {
     <div class="kinetic-string__baseline"></div>
 
     <!-- 琴弦振动光效（滚动时增强并向两端扩散） -->
-    <div class="kinetic-string__vibration" :style="vibrationStyle">
+    <div class="kinetic-string__vibration" :class="{ 'animation-paused': isMotionPaused }" :style="vibrationStyle">
       <div class="kinetic-string__vibration-core"></div>
       <div class="kinetic-string__vibration-aura"></div>
     </div>

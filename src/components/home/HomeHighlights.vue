@@ -2,9 +2,11 @@
 import { computed, onMounted, ref } from 'vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
+import type { ResolvedPageCopy } from '../../utils/pageCopy';
 
 interface Props {
   profile: ProfileInfo | null;
+  copy: ResolvedPageCopy['friends'];
 }
 
 const props = defineProps<Props>();
@@ -22,13 +24,15 @@ onMounted(() => {
 
 <template>
   <section class="highlights">
-    <!-- 友链区域：终端式引导 + 微光胶囊矩阵 -->
+    <!-- 友链区域：轻量关系网络 + 微光胶囊矩阵 -->
     <article class="friend-section">
-      <!-- 终端式引导标识 -->
-      <div class="friend-section__terminal">
-        <span class="terminal-prompt">></span>
-        <span class="terminal-text">cd ~/friends_network</span>
-        <span class="terminal-cursor">_</span>
+      <div class="friend-section__heading">
+        <div>
+          <span class="friend-section__eyebrow">network / 03</span>
+          <h2>{{ props.copy.title }}</h2>
+          <p>{{ props.copy.intro }}</p>
+        </div>
+        <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
 
       <!-- 胶囊矩阵 -->
@@ -43,7 +47,7 @@ onMounted(() => {
         />
       </div>
       <p v-else class="friend-empty">
-        在管理后台添加友链。
+        {{ props.copy.intro }}
       </p>
     </article>
   </section>
@@ -133,4 +137,17 @@ onMounted(() => {
     width: 100%;
   }
 }
+
+.friend-section { padding: clamp(8px, 2vw, 20px) 0; }
+.friend-section__heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--home-liquid-border, var(--border-glass)); }
+.friend-section__heading h2 { margin: 6px 0 4px; font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.1 var(--font-family-display-serif); color: var(--text-main); }
+.friend-section__heading p { margin: 0; color: var(--text-muted); font-size: .82rem; }
+.friend-section__eyebrow { color: var(--color-primary); font: 600 .67rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.friend-section__node { position: relative; display: block; width: 88px; height: 48px; flex: 0 0 auto; opacity: .68; }
+.friend-section__node::before, .friend-section__node::after { content: ''; position: absolute; left: 12px; right: 8px; top: 24px; border-top: 1px solid color-mix(in srgb, var(--color-primary) 52%, transparent); transform: rotate(-16deg); transform-origin: left; }
+.friend-section__node::after { transform: rotate(17deg); }
+.friend-section__node i { position: absolute; width: 9px; height: 9px; border: 1px solid var(--color-primary); border-radius: 50%; background: var(--bg-primary); }
+.friend-section__node i:nth-child(1) { left: 0; top: 20px; }.friend-section__node i:nth-child(2) { right: 0; top: 4px; }.friend-section__node i:nth-child(3) { right: 0; bottom: 2px; }
+.friend-matrix { gap: 10px; padding-top: 18px; }
+@media (max-width: 768px) { .friend-section__heading { align-items: flex-start; }.friend-section__node { transform: scale(.78); transform-origin: top right; }.friend-matrix { padding-top: 14px; } }
 </style>

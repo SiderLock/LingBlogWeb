@@ -72,7 +72,7 @@ const router = createRouter({
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition;
-    // 首页 hash 表示唱片轨道，不是 DOM 锚点；实际位置由 useVinylScroll + Lenis 管理。
+    // 首页 hash 表示动效轨道，不是 DOM 锚点；实际位置由 useKineticScroll + Lenis 管理。
     if (to.path === '/' && HOME_TRACK_HASHES.has(to.hash)) return false;
     if (to.hash) return { el: to.hash, behavior: 'smooth' };
     // 跨页面转场由快照负责连续感，立即归顶避免新页面在快照中继续滑动。
