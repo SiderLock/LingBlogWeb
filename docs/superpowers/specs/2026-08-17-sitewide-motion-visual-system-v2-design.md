@@ -2,7 +2,7 @@
 
 **日期**：2026-08-17
 
-**状态**：待书面复核
+**状态**：书面复核通过，待用户确认
 **范围**：首页、公共内页、编年史、博客编辑与渲染、管理后台、明暗主题、响应式和动效生命周期
 
 ## 1. 背景
@@ -235,7 +235,7 @@ View Transitions 继续三层降级：浏览器不支持、用户开启 reduced 
 
 - 使用轻量网络关系场和可点击友链胶囊。
 - 友链悬停只影响相邻关系和背景光，不启动全局常驻动画。
-- 移动端改为单列或横向可控滚动，避免右下快捷舱遮挡。
+- 移动端固定为单行横向滚动的友链胶囊，并预留右下快捷舱安全区。
 
 ### 8.5 编年史入口
 
@@ -421,7 +421,7 @@ interface ContactLink {
 
 - 旧文件读取时先保持 `contacts` 原顺序，再追加 `socials` 中尚未出现的项目；优先按规范化 URL 去重，无有效 URL 时按不区分大小写的 `label + icon` 去重。
 - 后台第一次保存社交链接时，将上述合并结果完整写入 `contacts`，并移除顶层旧 `socials` 字段；保存前不得自动改写 `profile.json`。此后读取和删除都只以 `contacts` 为准，避免已删除链接被旧字段重新带回。
-- PrimeIcons 到 Lucide 的已知映射为：`pi-github -> github`、`pi-video -> video`、`pi-comments -> messages-circle`、`pi-comment -> message-circle`、`pi-envelope -> mail`、`pi-steam -> gamepad-2`；未知或非法图标统一回退为 `external-link`，原始链接本身不得丢失。
+- PrimeIcons 到 Lucide 的已知映射为：`pi-github -> github`、`pi-video -> video`、`pi-comments -> message-circle`、`pi-comment -> message-circle`、`pi-envelope -> mail`、`pi-steam -> gamepad-2`；未知或非法图标统一回退为 `external-link`，原始链接本身不得丢失。
 - 后台图标字段改为项目现有 `AppIcon` 支持的 Lucide 白名单选择器，不接受任意 CSS class；保存时写入规范化的 Lucide 名称。
 - `http/https` 在新窗口打开并添加 `noopener noreferrer`。
 - `mailto:` 使用原生行为。
