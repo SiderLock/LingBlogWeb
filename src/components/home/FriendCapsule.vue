@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useSpotlight } from '../../composables/useSpotlight';
-import { getExternalLinkAttrs } from '../../utils/contactLinks';
+import { getExternalLinkAttrs, normalizeContactLink } from '../../utils/contactLinks';
 
 interface Props {
   name: string;
@@ -11,6 +11,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const safeHref = computed(() => normalizeContactLink({ label: props.name, icon: 'external-link', url: props.url })?.url ?? '');
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 
@@ -35,7 +36,7 @@ function handleMouseMove(e: MouseEvent) {
 </script>
 
 <template>
-  <a class="capsule spotlight-card" :href="props.url" v-bind="getExternalLinkAttrs(props.url)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
+  <a v-if="safeHref" class="capsule spotlight-card" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">

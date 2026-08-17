@@ -204,38 +204,32 @@ function startSignatureAnimation() {
   }, 620);
 }
 
-onMounted(() => {
-  if (!heroRef.value) return;
-  const reducedMotion = prefersReducedMotion();
-  const isMobile = isMobileViewport();
-  setupTitleAnimation();
-  if (!props.introActive) startSignatureAnimation();
+function bindInteractiveListeners() {
+  clearInteractiveListeners();
+  if (!heroRef.value || isMobileViewport() || prefersReducedMotion() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
 
-  // 鼠标跟随效果（桌面端）
-  if (!isMobile && !reducedMotion) {
-    const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement;
-    if (welcomeElement) {
-      const handleWelcomeMove = (e: Event) => {
-        if (props.isTransitioning) return;
-        const mouseEvent = e as MouseEvent;
-        const rect = welcomeElement.getBoundingClientRect();
-        const x = mouseEvent.clientX - rect.left - rect.width / 2;
-        const y = mouseEvent.clientY - rect.top - rect.height / 2;
-        welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
-      };
-      const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
-      welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
-      welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
-      cleanupListeners.push(() => {
-        welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
-        welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
-      });
-    }
+  const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement | null;
+  if (welcomeElement) {
+    const handleWelcomeMove = (e: Event) => {
+      if (props.isTransitioning) return;
+      const mouseEvent = e as MouseEvent;
+      const rect = welcomeElement.getBoundingClientRect();
+      const x = mouseEvent.clientX - rect.left - rect.width / 2;
+      const y = mouseEvent.clientY - rect.top - rect.height / 2;
+      welcomeElement.style.transform = `rotateY(${x / 160}deg) rotateX(${-y / 160}deg)`;
+    };
+    const handleWelcomeLeave = () => { welcomeElement.style.transform = 'rotateY(0) rotateX(0)'; };
+    welcomeElement.addEventListener('mousemove', handleWelcomeMove, { passive: true });
+    welcomeElement.addEventListener('mouseleave', handleWelcomeLeave);
+    cleanupListeners.push(() => {
+      welcomeElement.removeEventListener('mousemove', handleWelcomeMove);
+      welcomeElement.removeEventListener('mouseleave', handleWelcomeLeave);
+      welcomeElement.style.transform = 'rotateY(0) rotateX(0)';
+    });
   }
 
-  // 签名图标交互（桌面端）
-  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement;
-  if (signatureIcon && !isMobile && !reducedMotion) {
+  const signatureIcon = heroRef.value.querySelector('.hero__signature-mark') as HTMLElement | null;
+  if (signatureIcon) {
     const handleSignatureMove = (e: Event) => {
       if (props.isTransitioning) return;
       const mouseEvent = e as MouseEvent;
@@ -250,8 +244,16 @@ onMounted(() => {
     cleanupListeners.push(() => {
       signatureIcon.removeEventListener('mousemove', handleSignatureMove);
       signatureIcon.removeEventListener('mouseleave', handleSignatureLeave);
+      signatureIcon.style.transform = 'rotateY(0) rotateX(0)';
     });
   }
+}
+
+onMounted(() => {
+  if (!heroRef.value) return;
+  setupTitleAnimation();
+  if (!props.introActive) startSignatureAnimation();
+  bindInteractiveListeners();
 });
 
 motionLifecycle.registerCleanup(() => {
@@ -267,7 +269,12 @@ watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visibl
     return;
   }
   if (!props.introActive) {
-    void nextTick(() => startSignatureAnimation());
+    void nextTick(() => {
+      bindInteractiveListeners();
+      startSignatureAnimation();
+    });
+  } else {
+    void nextTick(() => bindInteractiveListeners());
   }
 });
 

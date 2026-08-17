@@ -47,6 +47,10 @@ function handleTagSpotlight(e: MouseEvent) {
         <span class="profile-eyebrow">{{ props.copy.eyebrow }}</span>
         <h2 class="profile-panel__username">{{ props.profile.displayName }}</h2>
         <p class="profile-panel__title">{{ props.profile.username ? `@${props.profile.username}` : props.profile.title }}</p>
+        <p v-if="props.profile.email" class="profile-panel__email">
+          <AppIcon name="mail" :size="13" aria-hidden="true" />
+          <span>{{ props.profile.email }}</span>
+        </p>
       </div>
       <div class="profile-status" v-if="props.copy.statusText !== ''">
         <span class="profile-status__dot" aria-hidden="true"></span>
@@ -62,7 +66,6 @@ function handleTagSpotlight(e: MouseEvent) {
 
     <div class="profile-story">
       <div class="profile-story__copy">
-        <span v-if="props.copy.highlightText !== ''" class="profile-eyebrow">{{ props.copy.highlightText }}</span>
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
         <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
@@ -435,6 +438,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-identity .profile-panel__name { gap: 3px; }
 .profile-identity .profile-panel__username { font: 700 clamp(1.35rem, 2vw, 1.8rem)/1.1 var(--font-family-display-serif); }
 .profile-identity .profile-panel__title { font-size: .78rem; letter-spacing: .08em; }
+.profile-identity .profile-panel__email { display: inline-flex; align-items: center; gap: 5px; margin: 3px 0 0; color: var(--text-muted); font: 500 .7rem/1.3 var(--font-family-mono); }
 .profile-status { display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: .75rem; white-space: nowrap; }
 .profile-status__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-mint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-mint) 15%, transparent); }
 .profile-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }

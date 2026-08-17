@@ -9,6 +9,8 @@ const homeViewSource = readFileSync(fileURLToPath(new URL('../src/views/HomeView
 const profileBannerSource = readFileSync(fileURLToPath(new URL('../src/components/home/ProfileBanner.vue', import.meta.url)), 'utf8');
 const homeHighlightsSource = readFileSync(fileURLToPath(new URL('../src/components/home/HomeHighlights.vue', import.meta.url)), 'utf8');
 const splashSource = readFileSync(fileURLToPath(new URL('../src/components/home/SplashScreen.vue', import.meta.url)), 'utf8');
+const friendCapsuleSource = readFileSync(fileURLToPath(new URL('../src/components/home/FriendCapsule.vue', import.meta.url)), 'utf8');
+const heroSectionSource = readFileSync(fileURLToPath(new URL('../src/components/home/HeroSection.vue', import.meta.url)), 'utf8');
 
 test('home track layout keeps the confirmed five-track composition', () => {
   assert.deepEqual(HOME_TRACK_LAYOUT, {
@@ -37,8 +39,19 @@ test('home renders the hero title through the flying title only once', () => {
 test('about copy contract keeps exact empty values and highlights supporting text', () => {
   assert.match(profileBannerSource, /highlightText\(props\.copy\.supportingText, props\.copy\.highlightText\)/);
   assert.match(profileBannerSource, /v-if="props\.copy\.statusText !== ''"/);
+  assert.match(profileBannerSource, /class="profile-panel__email"/);
+  assert.match(profileBannerSource, /props\.profile\.email/);
+  assert.doesNotMatch(profileBannerSource, /class="profile-eyebrow">\{\{ props\.copy\.highlightText \}\}/);
   assert.doesNotMatch(profileBannerSource, /statusText \|\| props\.profile\.email/);
   assert.doesNotMatch(profileBannerSource, /highlightText \|\| 'signal \/ 01'/);
+});
+
+test('hero interactive listeners can be safely rebound after motion pauses', () => {
+  assert.match(heroSectionSource, /function bindInteractiveListeners\(\)/);
+  assert.match(heroSectionSource, /clearInteractiveListeners\(\);/);
+  assert.match(heroSectionSource, /welcomeElement\.addEventListener\('mousemove'/);
+  assert.match(heroSectionSource, /signatureIcon\.addEventListener\('mousemove'/);
+  assert.match(heroSectionSource, /onUnmounted\(\(\) =>[\s\S]*clearInteractiveListeners\(\)/);
 });
 
 test('splash copy uses the kinetic string metaphor instead of vinyl language', () => {
@@ -51,4 +64,10 @@ test('friends track exposes a real node-and-edge relationship network', () => {
   assert.match(homeHighlightsSource, /<line/);
   assert.match(homeHighlightsSource, /networkAnchor/);
   assert.match(homeHighlightsSource, /FriendCapsule/);
+});
+
+test('friend capsules normalize links before rendering anchors', () => {
+  assert.match(friendCapsuleSource, /normalizeContactLink/);
+  assert.match(friendCapsuleSource, /v-if="safeHref"/);
+  assert.match(friendCapsuleSource, /getExternalLinkAttrs\(safeHref\)/);
 });
