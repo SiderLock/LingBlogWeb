@@ -71,6 +71,11 @@ function version(value) {
   return typeof value === 'string' && /^v\d+\.\d+\.\d+$/.test(value) ? value : null;
 }
 
+function compactSummary(value) {
+  const normalized = String(value ?? '').trim();
+  return normalized.length <= 240 ? normalized : `${normalized.slice(0, 237)}…`;
+}
+
 function normalizeLegacy(input) {
   const entries = input.filter(isRecord).map((item) => {
     const id = typeof item.id === 'number' || typeof item.id === 'string' ? String(item.id) : '';
@@ -80,7 +85,7 @@ function normalizeLegacy(input) {
     return {
       id,
       git: { sha: null, subject: title || id, date: item.date, type: TIMELINE_EVENT_TYPES.has(item.type) ? item.type : 'update', source: 'legacy' },
-      content: { title: title || id, summary: description, detail: description, highlights: [] },
+      content: { title: title || id, summary: compactSummary(description), detail: description, highlights: [] },
       presentation: { releaseId: releaseMatch?.[1] ?? null, icon: typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : 'history', featured: false, visibility: 'public' },
     };
   });

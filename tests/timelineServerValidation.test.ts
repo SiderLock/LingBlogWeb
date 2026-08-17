@@ -29,6 +29,14 @@ test('server document validation accepts v2 and legacy arrays but rejects unsafe
   assert.equal(validateTimelineDocument({ ...document(), entries: [{ ...document().entries[0], git: { ...document().entries[0].git, sha: 'a'.repeat(40).toUpperCase() } }] }).ok, false);
 });
 
+test('server legacy normalization keeps long descriptions in detail and bounds card summaries', () => {
+  const description = '旧详情'.repeat(160);
+  const result = validateTimelineDocument([{ id: 'long', date: '2026-01-01', title: '旧记录', description, type: 'update', icon: 'history' }]);
+  assert.equal(result.ok, true);
+  assert.ok((result.value?.entries[0]?.content.summary?.length ?? 0) <= 240);
+  assert.equal(result.value?.entries[0]?.content.detail?.length, description.length);
+});
+
 test('patch validation enforces one scope and preserves file-safe editorial fields', () => {
   const current = document();
   const payload = {
