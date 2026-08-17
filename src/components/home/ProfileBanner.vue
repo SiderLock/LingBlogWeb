@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { ProfileInfo } from '../../types/models';
-import type { ResolvedPageCopy } from '../../utils/pageCopy';
+import { highlightText, type ResolvedPageCopy } from '../../utils/pageCopy';
 import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
 import { useSpotlight } from '../../composables/useSpotlight';
 
@@ -13,6 +13,7 @@ interface Props {
 
 const props = defineProps<Props>();
 const contacts = computed(() => resolveContactLinks(props.profile));
+const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 
@@ -47,9 +48,9 @@ function handleTagSpotlight(e: MouseEvent) {
         <h2 class="profile-panel__username">{{ props.profile.displayName }}</h2>
         <p class="profile-panel__title">{{ props.profile.username ? `@${props.profile.username}` : props.profile.title }}</p>
       </div>
-      <div class="profile-status" v-if="props.copy.statusText || props.profile.email">
+      <div class="profile-status" v-if="props.copy.statusText !== ''">
         <span class="profile-status__dot" aria-hidden="true"></span>
-        <span>{{ props.copy.statusText || props.profile.email }}</span>
+        <span>{{ props.copy.statusText }}</span>
       </div>
       <nav v-if="contacts.length > 0" class="profile-links" aria-label="社交链接">
         <a v-for="contact in contacts" :key="`${contact.label}-${contact.url}`" class="profile-link" :href="contact.url || undefined" v-bind="getExternalLinkAttrs(contact.url)">
@@ -61,9 +62,18 @@ function handleTagSpotlight(e: MouseEvent) {
 
     <div class="profile-story">
       <div class="profile-story__copy">
-        <span class="profile-eyebrow">{{ props.copy.highlightText || 'signal / 01' }}</span>
-        <p class="profile-panel__bio">{{ props.profile.bio || props.copy.supportingText }}</p>
-        <p v-if="props.copy.supportingText && props.profile.bio" class="profile-supporting">{{ props.copy.supportingText }}</p>
+        <span v-if="props.copy.highlightText !== ''" class="profile-eyebrow">{{ props.copy.highlightText }}</span>
+        <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
+        <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio">
+          <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
+            <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+          </template>
+        </p>
+        <p v-if="props.copy.supportingText && props.profile.bio" class="profile-supporting">
+          <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
+            <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+          </template>
+        </p>
       </div>
       <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__tags">
       <div
@@ -434,6 +444,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-story__copy { padding-top: 10px; }
 .profile-story .profile-panel__bio { padding: 0; border: 0; background: transparent; color: var(--text-main); font: 400 clamp(1.4rem, 2.6vw, 2.2rem)/1.35 var(--font-family-display-serif); letter-spacing: -.02em; }
 .profile-supporting { max-width: 38ch; margin: 18px 0 0; color: var(--text-muted); font-size: .84rem; line-height: 1.75; }
+.profile-story mark { padding: 0 .12em; color: inherit; background: color-mix(in srgb, var(--color-primary) 25%, transparent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-primary) 58%, transparent); text-decoration-thickness: .08em; text-underline-offset: .18em; }
 .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .profile-story .tag-card { padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--bg-glass) 64%, transparent); }
 .profile-panel__tech { flex-direction: row; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); }

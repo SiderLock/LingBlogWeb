@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { HOME_TRACK_LAYOUT } from '../src/utils/homeLayout.ts';
 import { clampTrackIndex, resolveTrackIndex } from '../src/composables/useKineticScroll.ts';
+
+const homeViewSource = readFileSync(fileURLToPath(new URL('../src/views/HomeView.vue', import.meta.url)), 'utf8');
+const profileBannerSource = readFileSync(fileURLToPath(new URL('../src/components/home/ProfileBanner.vue', import.meta.url)), 'utf8');
+const homeHighlightsSource = readFileSync(fileURLToPath(new URL('../src/components/home/HomeHighlights.vue', import.meta.url)), 'utf8');
+const splashSource = readFileSync(fileURLToPath(new URL('../src/components/home/SplashScreen.vue', import.meta.url)), 'utf8');
 
 test('home track layout keeps the confirmed five-track composition', () => {
   assert.deepEqual(HOME_TRACK_LAYOUT, {
@@ -20,4 +27,28 @@ test('kinetic track helpers resolve hashes and clamp programmatic navigation', (
   assert.equal(clampTrackIndex(-1), 0);
   assert.equal(clampTrackIndex(3.8), 4);
   assert.equal(clampTrackIndex(99), 4);
+});
+
+test('home renders the hero title through the flying title only once', () => {
+  assert.match(homeViewSource, /class="flying-hero-title"/);
+  assert.match(homeViewSource, /<HeroSection[\s\S]*?:title="''"/);
+});
+
+test('about copy contract keeps exact empty values and highlights supporting text', () => {
+  assert.match(profileBannerSource, /highlightText\(props\.copy\.supportingText, props\.copy\.highlightText\)/);
+  assert.match(profileBannerSource, /v-if="props\.copy\.statusText !== ''"/);
+  assert.doesNotMatch(profileBannerSource, /statusText \|\| props\.profile\.email/);
+  assert.doesNotMatch(profileBannerSource, /highlightText \|\| 'signal \/ 01'/);
+});
+
+test('splash copy uses the kinetic string metaphor instead of vinyl language', () => {
+  assert.match(splashSource, /琴弦/);
+  assert.doesNotMatch(splashSource, /唱片/);
+});
+
+test('friends track exposes a real node-and-edge relationship network', () => {
+  assert.match(homeHighlightsSource, /friend-network__lines/);
+  assert.match(homeHighlightsSource, /<line/);
+  assert.match(homeHighlightsSource, /networkAnchor/);
+  assert.match(homeHighlightsSource, /FriendCapsule/);
 });

@@ -87,6 +87,7 @@ let glitchTimer: number | null = null;
 let pendingTitle = ''; // 快速跳转时缓存最终目标
 
 function glitchMorph(targetText: string) {
+  if (isMotionPaused.value) return;
   // 如果正在蜕变，缓存新的目标，等当前完成后执行
   if (isGlitching.value) {
     pendingTitle = targetText;
@@ -131,8 +132,22 @@ function glitchMorph(targetText: string) {
 
 // 监听轨道变化触发蜕变
 watch(() => props.currentTrack, (newTrack) => {
+  if (isMotionPaused.value) return;
   const newTitle = TRACKS[newTrack]?.title ?? '欢迎';
   glitchMorph(newTitle);
+});
+
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  if (!visible || reduced) {
+    if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
+    if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+    isGlitching.value = false;
+    pendingTitle = '';
+    scrollIntensity.value = 0;
+    lastScrollTop = props.scrollTop;
+    return;
+  }
+  glitchMorph(TRACKS[props.currentTrack]?.title ?? '欢迎');
 });
 
 // 初始化

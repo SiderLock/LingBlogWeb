@@ -94,7 +94,12 @@ let signatureTypingGeneration = 0;
 let signatureTypingResolve: (() => void) | undefined;
 let signatureAnimationStarted = false;
 let animatedTitle = '';
+let signatureSourceText = '';
 const cleanupListeners: Array<() => void> = [];
+
+function clearInteractiveListeners() {
+  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+}
 
 // 标题处理：去掉"的"，移动端加换行
 const mobileTitleHtml = computed(() => {
@@ -181,7 +186,8 @@ function startSignatureAnimation() {
   if (!signatureElement || !signatureTextElement) return;
 
   signatureAnimationStarted = true;
-  const originalText = signatureTextElement.textContent || '';
+  const originalText = signatureSourceText || signatureTextElement.textContent || '';
+  signatureSourceText = originalText;
   if (prefersReducedMotion() || isMobileViewport() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) {
     signatureElement.style.opacity = '1';
     signatureElement.style.transform = '';
@@ -250,12 +256,24 @@ onMounted(() => {
 
 motionLifecycle.registerCleanup(() => {
   stopSignatureRotation();
-  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+  clearInteractiveListeners();
+});
+
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  if (!visible || reduced) {
+    stopSignatureRotation();
+    signatureAnimationStarted = false;
+    clearInteractiveListeners();
+    return;
+  }
+  if (!props.introActive) {
+    void nextTick(() => startSignatureAnimation());
+  }
 });
 
 onUnmounted(() => {
   stopSignatureRotation();
-  cleanupListeners.splice(0).forEach((cleanup) => cleanup());
+  clearInteractiveListeners();
 });
 
 watch(() => props.title, async () => {

@@ -151,9 +151,17 @@ let flyingTitleCleanup: (() => void) | undefined;
 let flyingTextCleanup: (() => void) | undefined;
 let flyingBgCleanup: (() => void) | undefined;
 
+function stopFlyingScroll() {
+  flyingTitleCleanup?.();
+  flyingTextCleanup?.();
+  flyingBgCleanup?.();
+  flyingTitleCleanup = undefined;
+  flyingTextCleanup = undefined;
+  flyingBgCleanup = undefined;
+}
+
 function setupFlyingScroll() {
-  flyingTitleCleanup?.(); flyingTextCleanup?.(); flyingBgCleanup?.();
-  flyingTitleCleanup = undefined; flyingTextCleanup = undefined; flyingBgCleanup = undefined;
+  stopFlyingScroll();
 
   if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
   if (motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
@@ -207,14 +215,18 @@ function setupFlyingScroll() {
   }
 
   // 监听 scrollContainer 的 scroll 事件（Lenis 的 scrollTo 会触发原生 scroll 事件）
-  scrollContainer.value.addEventListener('scroll', throttledApplyFlyingStyles, { passive: true });
+  const container = scrollContainer.value;
+  container.addEventListener('scroll', throttledApplyFlyingStyles, { passive: true });
   // 首屏立即应用一次
   applyFlyingStyles();
 
   // cleanup：取消待执行的 rAF + 移除事件监听
   flyingTitleCleanup = () => {
-    if (flyingScrollRafId !== undefined) cancelAnimationFrame(flyingScrollRafId);
-    scrollContainer.value?.removeEventListener('scroll', throttledApplyFlyingStyles);
+    if (flyingScrollRafId !== undefined) {
+      cancelAnimationFrame(flyingScrollRafId);
+      flyingScrollRafId = undefined;
+    }
+    container.removeEventListener('scroll', throttledApplyFlyingStyles);
   };
 }
 
@@ -438,11 +450,21 @@ function stopTrackAnimations() {
   trackAnimationControls = [];
 }
 
+watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
+  trackAnimationGeneration += 1;
+  stopTrackAnimations();
+  stopFlyingScroll();
+  clearTransitionSettleTimer();
+  isTransitioning.value = false;
+  wheelAccumulator = 0;
+  if (visible && !reduced) {
+    void nextTick(() => setupFlyingScroll());
+  }
+});
+
 motionLifecycle.registerCleanup(() => {
   stopTrackAnimations();
-  flyingTitleCleanup?.();
-  flyingTextCleanup?.();
-  flyingBgCleanup?.();
+  stopFlyingScroll();
 });
 
 watch(currentTrackIndex, async (newIndex, oldIndex) => {
@@ -452,10 +474,10 @@ watch(currentTrackIndex, async (newIndex, oldIndex) => {
   const { animate, stagger, spring } = await loadMotion();
   await nextTick();
   if (generation !== trackAnimationGeneration) return;
-  if (!motionLifecycle.documentVisible.value) return;
+  const reducedMotion = motionLifecycle.reducedMotion.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!motionLifecycle.documentVisible.value || reducedMotion) return;
 
   const direction = newIndex > oldIndex ? 1 : -1;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
   const enterY = reducedMotion ? 0 : direction * 56;
   const exitY = reducedMotion ? 0 : direction * -34;
@@ -514,12 +536,7 @@ watch(currentTrackIndex, async (newIndex, oldIndex) => {
 function releaseHomeAnimationResources() {
   trackAnimationGeneration += 1;
   stopTrackAnimations();
-  flyingTitleCleanup?.();
-  flyingTextCleanup?.();
-  flyingBgCleanup?.();
-  flyingTitleCleanup = undefined;
-  flyingTextCleanup = undefined;
-  flyingBgCleanup = undefined;
+  stopFlyingScroll();
   clearTransitionSettleTimer();
   if (scrollTimer !== undefined) {
     window.clearTimeout(scrollTimer);
@@ -590,7 +607,7 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">WEL_COME</div>
         <HeroSection
-          :title="heroTitle"
+          :title="''"
           :subtitle="heroSubtitle"
           :signature="heroSignature"
           :signatures="heroSignatures"
