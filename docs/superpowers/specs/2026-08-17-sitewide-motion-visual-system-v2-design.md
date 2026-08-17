@@ -195,6 +195,17 @@ route + theme + homeTrack + pageContext
 
 View Transitions 继续三层降级：浏览器不支持、用户开启 reduced motion、文档不可见时直接导航。超长博客页不执行全页快照。
 
+路由提交与场景动画由单一 `SceneTransitionCoordinator` 协调，不能由各页面各自设置计时器：
+
+- 首页与公共内页互跳时，Vue Router 全局守卫先启动退出阶段，并将路由提交延迟到 360ms 的统一交换点；守卫放行后 `RouterView` 才替换内容，持久化壳层本身不卸载，余下动画继续到 620ms。
+- 交换点前，旧内容在 120ms 内淡出并禁止交互；交换点后，新内容在 120ms 内淡入。页面内容不得比顶栏先暴露目标状态。
+- 公共内页之间不重新拆分双岛，只执行 160ms 内容淡换；交换点为 80ms。后台内部跳转使用 120ms 工作台淡换；登录页和后台之间直接切换壳层模式，不播放琴弦装饰。
+- `transitionPhase` 只允许 `idle | exiting | swapping | entering | settling`。协调器同时保存 `fromMode`、`toMode`、路由目标和递增 `generation`；所有异步回调先校验 generation，旧回调不得回写状态。
+- 交换点前出现新的导航请求时，保留当前退出动画，仅用最新目标替换待提交目标；相同目标去重。交换点后再次导航时，先取消当前 WAAPI、timer 和待处理回调，将壳层收束到当前已提交路由的稳定模式，再从该模式启动下一次转场。
+- 浏览器后退/前进同样经过全局守卫，但不得额外写入 history；连续 history 导航仍采用“最新目标生效”。
+- 导航被守卫拒绝、抛错或取消时，协调器反向回到 `fromMode`，恢复旧页面交互，并将 phase 重置为 `idle`。组件卸载或应用销毁时必须解除守卫侧监听并清理待决 Promise。
+- reduced motion、文档不可见或首屏直接加载时不延迟路由提交；`afterEach` 直接把场景和 phase 归一为目标模式与 `idle`。
+
 ## 8. 首页五轨重排
 
 ### 8.1 Hero
@@ -281,7 +292,9 @@ type TimelineEventType =
 
 ### 9.4 独立编年史页
 
-- 左侧或顶部保留缩略月份琴谱。
+- `>= 1024px` 使用 240px 的左侧粘性缩略月份琴谱，右侧为详情正文。
+- `769–1023px` 将缩略月份琴谱固定为正文上方的横向导航，不保留左栏。
+- `<= 768px` 同样使用顶部横向导航，只显示 3 个活跃月份并允许横向浏览。
 - 主体按月份和日期组织，不重复首页卡片墙。
 - 选中事件使用编辑档案排版显示完整描述、类型、日期和前后事件。
 - 旧 Git-Branch 的类型、hash 和提交语义作为详情元信息保留，不再主导布局。
@@ -369,14 +382,15 @@ interface SiteConfig {
 关于我身份内容继续复用 `ProfileInfo`：
 
 - `displayName`、`title`、`bio`、`username`、`email`。
-- `tags`、`techStack`、`contacts`、`socials`。
+- `tags`、`techStack`、`contacts`；旧 `socials` 仅按第 13 节参与兼容读取。
 - `pageCopy.about.supportingText` 用于新增的长叙事补充，避免与 `bio` 重复。
 
 ### 12.2 默认值与读取
 
 - 在前端集中定义 `DEFAULT_PAGE_COPY`。
-- 读取时对 `config.pageCopy` 做深层默认合并。
-- 配置缺失或部分字段为空时使用默认文案，页面不得出现空标题。
+- 读取时对 `config.pageCopy` 做深层默认合并，但只为 `undefined` 或缺失字段补默认值；显式空字符串不自动替换。
+- `blog.title`、`friends.title`、`chronicle.coverTitle`、`chronicle.openLabel` 和 `chronicle.scoreTitle` 是必填展示字段，后台拒绝保存纯空白值；旧配置缺失时仍使用默认值，因此页面不会出现空标题或空入口。
+- eyebrow、intro、supportingText、statusText 和 highlightText 属于可选展示字段；显式保存空字符串表示隐藏对应文案或高亮，不能在下次读取时重新补回默认值。
 - 后端继续使用现有 `/api/config` 与原子写入锁，不新增数据库。
 
 ### 12.3 后台编辑
@@ -384,16 +398,16 @@ interface SiteConfig {
 后台新增“页面文案”工作区，按关于我、博客、友链、编年史分组：
 
 - 纯文本输入；标题允许换行。
-- 高亮词使用单独字段，组件按纯文本匹配安全拆分，不渲染后台 HTML。
+- 高亮词使用单独字段，组件按纯文本匹配安全拆分，不渲染后台 HTML。`about.highlightText` 只在 `about.supportingText` 中做第一次精确子串匹配；`chronicle.scoreHighlightText` 只在 `chronicle.scoreTitle` 中做第一次精确子串匹配。未匹配时完整文案按普通文本显示，不删除、不追加高亮词。
 - 保存当前分组时，从最新配置合并当前分组，再调用现有 `PUT /api/config`，避免提交其它未保存草稿。
-- 客户端和服务端限制字符串类型与合理长度。
+- 客户端和服务端执行相同限制：eyebrow、statusText、openLabel 最多 40 字；title 最多 120 字且最多 2 个换行；intro、supportingText 最多 500 字；highlightText 最多 80 字且不允许换行。所有值保存前去除首尾空白，但保留标题内部换行。
 - 保存成功后更新 Pinia 当前配置；失败时保留草稿并显示错误。
 
 功能性文案不进入配置：导航、保存、取消、返回、展开、错误提示、状态说明和无障碍标签。
 
 ## 13. 关于我社交链接
 
-身份带中的 GitHub、Bilibili、Steam 等链接直接读取 `profile.socials`：
+身份带中的 GitHub、Bilibili、Steam 等链接以 `profile.contacts` 为唯一持久化来源。`profile.socials` 只作为旧数据迁移输入，不再由新界面单独维护：
 
 ```ts
 interface ContactLink {
@@ -405,6 +419,10 @@ interface ContactLink {
 
 后台支持添加、删除、排序并编辑名称、Lucide 图标和 URL。行为要求：
 
+- 旧文件读取时先保持 `contacts` 原顺序，再追加 `socials` 中尚未出现的项目；优先按规范化 URL 去重，无有效 URL 时按不区分大小写的 `label + icon` 去重。
+- 后台第一次保存社交链接时，将上述合并结果完整写入 `contacts`，并移除顶层旧 `socials` 字段；保存前不得自动改写 `profile.json`。此后读取和删除都只以 `contacts` 为准，避免已删除链接被旧字段重新带回。
+- PrimeIcons 到 Lucide 的已知映射为：`pi-github -> github`、`pi-video -> video`、`pi-comments -> messages-circle`、`pi-comment -> message-circle`、`pi-envelope -> mail`、`pi-steam -> gamepad-2`；未知或非法图标统一回退为 `external-link`，原始链接本身不得丢失。
+- 后台图标字段改为项目现有 `AppIcon` 支持的 Lucide 白名单选择器，不接受任意 CSS class；保存时写入规范化的 Lucide 名称。
 - `http/https` 在新窗口打开并添加 `noopener noreferrer`。
 - `mailto:` 使用原生行为。
 - 保存前验证协议和 URL；非法项显示字段错误，不写入。
@@ -424,14 +442,14 @@ interface ContactLink {
 
 ### 14.2 首页
 
-- 关于我身份带折叠为头像 + 名称，次级联系信息下移或隐藏。
+- `>= 1200px` 时关于我主叙事与兴趣信号使用 68/32 两列；`769–1199px` 使用 60/40 两列；`<= 768px` 固定为主叙事在前、兴趣信号在后的单列。
+- `<= 768px` 时关于我身份带第一行显示头像、名称和状态，第二行完整显示 username 与 email；次级联系信息不隐藏，空间不足时自然换行。
 - 社交链接横向滚动。
-- 主叙事与兴趣信号改为单列或两列紧凑布局。
-- 博客、友链和编年史卡片改为单列或有限横向窗口。
+- `<= 768px` 时博客与编年史内容固定为纵向单列；友链使用单行横向滚动的友链胶囊，键盘焦点会自动滚入可见区域。
 
 ### 14.3 编年史
 
-- 月份窗口为 3–4 个活跃月份。
+- `>= 1280px` 显示 6 个活跃月份，`769–1279px` 显示 5 个，`<= 768px` 显示 3 个；窗口尺寸变化时保持选中月份，并尽可能将其重新居中。
 - 事件列表单列，详情元信息移到正文下方。
 - 拨弦与收弦保留语义，但缩短位移和总时长。
 
@@ -487,6 +505,7 @@ interface MotionLifecycle {
 
 - 所有新增配置字段为可选，旧 `config.json` 和 `profile.json` 可直接启动。
 - 首次在后台保存后才把新增默认字段写入 JSON。
+- 旧 `profile.socials` 不在启动或普通资料保存时静默迁移；只有用户在合并后的“社交与联系”编辑区执行保存，才按第 13 节完成无损归并并移除旧字段。
 - 保留现有 `/api/config`、`/api/profile`、`/api/timeline` 和博客 API。
 - `timeline.json` 继续采用 `id/date/title/description/type/icon`，不修改现有记录格式。
 - 统一 `TimelineEvent` 类型定义以覆盖当前数据中的 `refactor` 和 `perf`。
@@ -539,4 +558,14 @@ interface MotionLifecycle {
 6. 后台工作台与页面文案编辑。
 7. 生命周期清理、响应式、暗色和最终验证。
 
-每个阶段只提交相关文件，保留工作区中用户已有的未提交改动。
+每个阶段只提交相关文件，保留工作区中用户已有的未提交改动。阶段退出条件如下：
+
+| 阶段 | 最低退出条件 |
+|---|---|
+| 1 | 亮暗令牌、Georgia 展示字体和四种 SceneShell 模式可独立渲染，旧路由可正常进入 |
+| 2 | 首页/公共/后台/登录顶栏模式正确，正常导航、快速连点、后退和导航失败都能收束到 `idle` |
+| 3 | 首页五轨重排完成，A1+A2 关于我在三档宽度可用，社交链接无损兼容并可键盘访问 |
+| 4 | 月份从数据自动生成，三档月份窗口、拨弦/收弦、深链接、无效 ID 和返回恢复全部通过 |
+| 5 | 博客列表/详情不回归，链接面板增删改、Markdown 落盘和详情外链安全属性通过 |
+| 6 | 三种后台顶栏上下文正确，页面文案校验、分组保存、刷新持久化和旧配置回退通过 |
+| 7 | 类型检查和生产构建通过；亮暗、移动端、reduced motion、空闲生命周期和长博客性能矩阵通过 |
