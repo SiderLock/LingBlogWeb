@@ -140,6 +140,14 @@ test('contact link helpers fail closed for malformed API JSON values', () => {
   ]);
 });
 
+test('getExternalLinkAttrs fails closed for non-string runtime values', () => {
+  assert.deepEqual(getExternalLinkAttrs(null), {});
+  assert.deepEqual(getExternalLinkAttrs(undefined), {});
+  assert.deepEqual(getExternalLinkAttrs(1), {});
+  assert.deepEqual(getExternalLinkAttrs({ href: 'https://example.com' }), {});
+  assert.deepEqual(getExternalLinkAttrs(Symbol('url')), {});
+});
+
 test('normalizeContactLink preserves safe URLs while normalizing the icon', () => {
   const link: ContactLink = { label: '站点', icon: 'unexpected', url: 'https://example.com' };
 

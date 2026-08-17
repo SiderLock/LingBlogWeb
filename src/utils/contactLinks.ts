@@ -135,7 +135,11 @@ export function resolveContactLinks(profile: unknown): ContactLink[] {
   return resolved;
 }
 
-export function getExternalLinkAttrs(url: string): ExternalLinkAttrs {
+export function getExternalLinkAttrs(url: unknown): ExternalLinkAttrs {
+  if (typeof url !== 'string') {
+    return {};
+  }
+
   const normalized = normalizeUrl(url);
 
   if (normalized === null || normalized.length === 0 || normalized.startsWith('mailto:')) {
