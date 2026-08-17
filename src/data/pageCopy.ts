@@ -32,7 +32,7 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   about: {
     eyebrow: '关于我',
     supportingText: '在代码与创意之间寻找平衡，用交互讲述故事。',
-    statusText: '持续探索中',
+    statusText: '',
     highlightText: '交互',
   },
   blog: {
@@ -42,7 +42,7 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   },
   friends: {
     title: '友链',
-    intro: '一些正在认真发光的朋友。',
+    intro: '在管理后台添加友链。',
   },
   chronicle: {
     coverEyebrow: 'repository / changelog',

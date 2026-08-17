@@ -28,6 +28,8 @@ interface ApiModule {
 
 test('mergePageCopy fills every missing nested field from the defaults', () => {
   assert.deepEqual(mergePageCopy(), DEFAULT_PAGE_COPY);
+  assert.equal(mergePageCopy().about.statusText, '');
+  assert.equal(mergePageCopy().friends.intro, '在管理后台添加友链。');
   assert.equal(mergePageCopy({ blog: { title: '文章' } }).blog.title, '文章');
   assert.equal(
     mergePageCopy({ blog: { title: '文章' } }).chronicle.scoreTitle,
