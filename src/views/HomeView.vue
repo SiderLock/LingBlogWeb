@@ -14,6 +14,7 @@ import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
+import { TRACKS } from '../data/tracks';
 import type Lenis from 'lenis';
 
 const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.vue');
@@ -566,6 +567,14 @@ watch(heroTitle, () => {
       <div class="aurora-orb aurora-orb--2" data-animate></div>
       <div class="aurora-orb aurora-orb--3" data-animate></div>
       <div class="aurora-orb aurora-orb--4" data-animate></div>
+      <div
+        v-for="track in TRACKS"
+        :key="track.id"
+        class="track-color-layer"
+        :class="{ 'is-active': currentTrackIndex === track.id }"
+        :style="{ '--track-accent': track.accentColor }"
+        aria-hidden="true"
+      ></div>
     </div>
     <div class="noise-overlay"></div>
 
@@ -777,6 +786,22 @@ watch(heroTitle, () => {
   animation: aurora-flow-4 28s ease-in-out infinite alternate-reverse;
 }
 
+/* 轨道色场：跨轨连续性的主载体，切轨时在主题色之间交叉淡化 */
+.track-color-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s var(--ease-out-expo);
+  background:
+    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) 32%, transparent), transparent 46%),
+    radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 52%);
+}
+
+.track-color-layer.is-active {
+  opacity: 1;
+}
+
 @keyframes aurora-flow-1 {
   0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
   33%  { transform: scale(1.1) translate(4vw, 2vh) rotate(8deg); }
@@ -915,8 +940,8 @@ watch(heroTitle, () => {
 
 /* ===== 高级玻璃卡片容器 ===== */
 .modern-wrapper {
-  width: 80%;
-  max-width: 900px;
+  width: 82%;
+  max-width: 1040px;
   border: 1px solid transparent;
   border-radius: 24px;
   padding: 2.5rem;

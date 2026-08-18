@@ -14,6 +14,10 @@ npm run preview      # Preview production build
 
 No test framework, no linter, no formatter configured. The only automated check is `vue-tsc -b` during `npm run build`.
 
+## Git 提交约定
+
+完成代码任务后，若工作区中存在 git 仓库，应及时提交本次改动；提交信息使用中文，简要概括本次改动内容（例如“优化首页背景色场与字体可读性”）。只暂存与本次任务相关的文件，避免把无关的工作区改动一起提交。
+
 ## Type checking
 
 TypeScript strict mode is on. Key flags that will cause build failures:

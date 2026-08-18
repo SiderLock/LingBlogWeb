@@ -1564,7 +1564,7 @@ watch(() => props.introActive, async (active) => {
 .hero__subtitle {
   max-width: 42ch;
   margin-top: clamp(3.4rem, 6.5vh, 4.75rem);
-  font-size: clamp(.92rem, 1.1vw, 1.06rem);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
   font-weight: 400;
   line-height: 1.7;
 }
@@ -1582,7 +1582,7 @@ watch(() => props.introActive, async (active) => {
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
-  font: 600 0.66rem/1.2 var(--font-family-mono);
+  font: 600 0.76rem/1.2 var(--font-family-mono);
   letter-spacing: 0.12em;
 }
 

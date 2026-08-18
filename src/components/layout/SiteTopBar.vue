@@ -165,8 +165,8 @@ onUnmounted(() => {
 .site-topbar__link::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease-out-expo); }
 .site-topbar__link:hover, .site-topbar__link.is-active { color: var(--text-main); }
 .site-topbar__link:hover::after, .site-topbar__link.is-active::after { transform: scaleX(1); }
-.site-topbar__steam { min-width: 0; max-width: 170px; overflow: visible; }
-.site-topbar__steam :deep(.steam-terminal) { max-width: 170px; border-radius: 10px; }
+.site-topbar__steam { min-width: 0; max-width: 210px; overflow: visible; }
+.site-topbar__steam :deep(.steam-terminal) { max-width: 210px; border-radius: 10px; }
 .site-topbar__steam :deep(.terminal-row--meta) { display: none; }
 .site-topbar__steam :deep(.terminal-detail-panel) { position: absolute !important; top: calc(100% + 8px); right: 0; width: 320px !important; z-index: var(--z-popover); }
 .site-topbar__icon-button { width: 44px; height: 44px; border-radius: var(--radius-full); color: var(--text-muted); }
@@ -213,8 +213,8 @@ onUnmounted(() => {
   .site-topbar__brand { font-size: clamp(.82rem, .72rem + .18vw, .94rem); font-weight: 600; }
   .site-topbar__link { min-width: 42px; padding-inline: 5px; font-size: clamp(.72rem, .68rem + .12vw, .8rem); font-weight: 500; }
   .site-topbar__bridge { height: 8px; }
-  .site-topbar__steam { max-width: 154px; }
-  .site-topbar__steam :deep(.steam-terminal) { max-width: 154px; }
+  .site-topbar__steam { max-width: 210px; }
+  .site-topbar__steam :deep(.steam-terminal) { max-width: 210px; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
   .site-topbar__home {
@@ -227,8 +227,8 @@ onUnmounted(() => {
   .site-topbar__island--trailing { gap: 3px; }
   .site-topbar__brand { font-size: .82rem; font-weight: 600; }
   .site-topbar__link { min-width: 40px; padding-inline: 4px; font-size: .72rem; font-weight: 500; }
-  .site-topbar__steam { max-width: 130px; }
-  .site-topbar__steam :deep(.steam-terminal) { max-width: 130px; }
+  .site-topbar__steam { max-width: 178px; }
+  .site-topbar__steam :deep(.steam-terminal) { max-width: 178px; }
 }
 @media (prefers-reduced-motion: reduce) { .site-topbar__frame, .site-topbar__link::after { transition-duration: .01ms !important; } }
 </style>

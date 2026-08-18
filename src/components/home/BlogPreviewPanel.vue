@@ -242,7 +242,7 @@ onMounted(() => {
 
 .blog-featured__badge {
   font-family: var(--font-family-mono);
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--accent);
@@ -281,7 +281,7 @@ onMounted(() => {
 }
 
 .blog-featured__date {
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   color: var(--text-dim);
   font-family: var(--font-family-display-serif);
 }
@@ -369,7 +369,7 @@ onMounted(() => {
 }
 
 .blog-stack-item__date {
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   color: var(--text-dim);
   font-family: var(--font-family-display-serif);
 }
@@ -379,7 +379,7 @@ onMounted(() => {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 500;
   background: var(--bg-glass);
   border: 1px solid var(--border-glass);
@@ -444,7 +444,7 @@ onMounted(() => {
 
 .blog-view-all__meta {
   color: var(--color-primary);
-  font: 600 .64rem/1.2 var(--font-family-mono);
+  font: 600 .72rem/1.2 var(--font-family-mono);
   letter-spacing: .13em;
 }
 
@@ -533,9 +533,9 @@ onMounted(() => {
 
 .blog-bento { grid-template-columns: 65fr 35fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px 18px; }
 .blog-bento__heading { grid-column: 1; grid-row: 1; padding: 4px 2px 0; }
-.blog-bento__heading > span { color: var(--color-primary); font: 600 .67rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.blog-bento__heading > span { color: var(--color-primary); font: 600 .74rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
 .blog-bento__heading h2 { margin: 6px 0 3px; color: var(--text-main); font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.05 var(--font-family-display-serif); }
-.blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .8rem; }
+.blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .88rem; }
 .blog-featured { grid-column: 1; grid-row: 2; }
 .blog-stack { grid-column: 2; grid-row: 1 / 3; }
 .blog-bento--single .blog-stack {

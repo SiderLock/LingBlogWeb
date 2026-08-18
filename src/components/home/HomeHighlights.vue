@@ -172,8 +172,8 @@ onMounted(() => {
 .friend-section { padding: clamp(8px, 2vw, 20px) 0; }
 .friend-section__heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--home-liquid-border, var(--border-glass)); }
 .friend-section__heading h2 { margin: 6px 0 4px; font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.1 var(--font-family-display-serif); color: var(--text-main); }
-.friend-section__heading p { margin: 0; color: var(--text-muted); font-size: .82rem; }
-.friend-section__eyebrow { color: var(--color-primary); font: 600 .67rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
+.friend-section__heading p { margin: 0; color: var(--text-muted); font-size: .9rem; }
+.friend-section__eyebrow { color: var(--color-primary); font: 600 .74rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
 .friend-section__node { position: relative; display: block; width: 88px; height: 48px; flex: 0 0 auto; opacity: .68; }
 .friend-section__node::before, .friend-section__node::after { content: ''; position: absolute; left: 12px; right: 8px; top: 24px; border-top: 1px solid color-mix(in srgb, var(--color-primary) 52%, transparent); transform: rotate(-16deg); transform-origin: left; }
 .friend-section__node::after { transform: rotate(17deg); }
@@ -211,13 +211,13 @@ onMounted(() => {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
   color: var(--text-muted);
-  font: 600 .66rem/1.2 var(--font-family-mono);
+  font: 600 .74rem/1.2 var(--font-family-mono);
   letter-spacing: .08em;
 }
 .friend-network__terminal span:last-child { color: var(--color-mint); }
 .friend-network__lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .friend-network__lines line { stroke: color-mix(in srgb, var(--color-primary) 34%, transparent); stroke-width: .35; stroke-dasharray: 1.4 1.6; vector-effect: non-scaling-stroke; }
-.friend-network__hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid color-mix(in srgb, var(--color-primary) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent); color: var(--color-primary); font: 600 .64rem/1 var(--font-family-mono); letter-spacing: .12em; transform: translate(-50%, -50%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 6%, transparent); }
+.friend-network__hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid color-mix(in srgb, var(--color-primary) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent); color: var(--color-primary); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .12em; transform: translate(-50%, -50%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 6%, transparent); }
 .friend-network :deep(.friend-network__node) { position: absolute; left: var(--node-x); top: var(--node-y); width: min(210px, 29%); min-width: 150px; transform: translate(-50%, -50%); }
 .friend-network :deep(.friend-network__node) {
   z-index: 3;

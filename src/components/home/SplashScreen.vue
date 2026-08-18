@@ -138,7 +138,7 @@ onUnmounted(clearTimers);
         </div>
 
         <h1 class="splash-title">{{ props.title }}</h1>
-        <p class="splash-subtitle">让灵感、代码与沿途风景，在同一段琴弦上共振</p>
+        <p class="splash-subtitle">在光与代码之间，留下自己的轨迹</p>
 
         <div class="splash-signal" aria-hidden="true">
           <span></span><span></span><span></span><span></span><span></span>
