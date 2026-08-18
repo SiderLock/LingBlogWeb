@@ -3,10 +3,30 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.1.0",
-    "lastGitSyncAt": null
+    "currentReleaseId": "v5.2.0",
+    "lastGitSyncAt": "2026-08-18T07:22:38.397Z"
   },
   "releases": [
+    {
+      "id": "v5.2.0",
+      "version": "v5.2.0",
+      "kind": "minor",
+      "date": "2026-08-18",
+      "title": "首页视觉精修、编年史翻转卡片与顶栏放大",
+      "summary": "对应提交组 6d4a2ca..8eaf1c7。首页背景色场与字体可读性全面优化，轨道响应式对齐与留白密度调整；编年史入口从静态封面重构为 Git 提交风格翻转卡片，支持整卡点击、反复翻转与可点击提示；友链改网格布局，弱化移动端适配提示，收敛重复进度指示；顶栏尺寸放大并优化变化动画流畅度。",
+      "commit": "8eaf1c7",
+      "featured": true
+    },
+    {
+      "id": "v5.1.1",
+      "version": "v5.1.1",
+      "kind": "patch",
+      "date": "2026-08-17",
+      "title": "Timeline v2 数据校验与边界收紧",
+      "summary": "对应提交 2c39fa9、7a2668a、4b019ea。服务端 legacy timeline 摘要长度限制与 Unicode 边界测试，nullable timeline copy 字段对齐，确保 schema v2 文档在后台编辑与 Git 同步之间保持一致性。",
+      "commit": "4b019ea",
+      "featured": false
+    },
     {
       "id": "v5.1.0",
       "version": "v5.1.0",
@@ -1150,6 +1170,57 @@
   ],
   "entries": [
     {
+      "id": "137",
+      "git": {
+        "sha": "8eaf1c776bd7f5a6bcf00964520fd7139eeba615",
+        "subject": "v5.2.0 - 首页视觉精修、编年史翻转卡片与顶栏放大",
+        "date": "2026-08-18",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "v5.2.0 - 首页视觉精修、编年史翻转卡片与顶栏放大",
+        "summary": "对应提交组 6d4a2ca..8eaf1c7。首页背景色场与字体可读性全面优化，轨道响应式对齐与留白密度调整；编年史入口从静态封面重构为 Git 提交风格翻转卡片，支持整卡点击、反复翻转与可点击提示；友链改网格布局，弱化移动端适配提示，收敛重复进度指示；顶栏尺寸放大（高度 50→64px、宽度上限 1040→1400px）并优化变化动画流畅度——去除 backdrop-filter 祖先的 transform 动画避免 GPU 逐帧重采样，主题切换改为纯 opacity 溶解，玻璃岛模糊半径 18→14px 降低每帧开销。",
+        "detail": "对应提交组 6d4a2ca..8eaf1c7，共 13 个提交。首页视觉精修涵盖背景色场渐变优化、Hero 标题与副标题字体可读性提升、各轨道留白密度调整与桌面端响应式对齐；编年史入口经历四轮迭代——先恢复首页编年史入口与时间线流转，再对齐确认后的排版组合，随后将卡片改为整卡可点击并增加翻转动画入口，最终支持反复翻转、还原 Timeline 入口封面并改为点击按钮才跳转，同时增加可点击提示；友链从胶囊列表改为网格布局，移动端适配提示弱化为底部弹层并延长冷却至 24 小时，FloatingNavPod 收敛重复的进度指示器；顶栏高度从 50px 放大至 64px、首页宽度上限从 1040px 扩至 1400px、公共页胶囊从 760px 扩至 920px，导航文字与间距同步放大；动画流畅度方面，frame 过渡由 transform 改为纯 opacity（frame 是 backdrop-filter 玻璃岛的父级，transform 动画会迫使 GPU 每帧重新采样模糊背景），滚动态去掉位移缩放改为玻璃密度加深的纯绘制提示，聚焦模式淡出去掉 transform 位移，玻璃岛 backdrop-filter blur 从 18px 降至 14px，首页与公共页布局切换新增 swap-in 淡入动画消除瞬间跳变，主题切换顶栏溶解动画去掉逐帧 filter:blur() 改为纯 opacity 交叉淡入淡出。",
+        "highlights": [
+          "顶栏高度 50→64px、首页宽度 1040→1400px、公共页胶囊 760→920px",
+          "编年史入口重构为 Git 提交风格翻转卡片，支持整卡点击与反复翻转",
+          "去除 backdrop-filter 祖先 transform 动画，主题切换纯 opacity 溶解，blur 18→14px"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.2.0",
+        "icon": "sparkles",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "138",
+      "git": {
+        "sha": "4b019eae774fca2dd514132938fb8db0cfe839ff",
+        "subject": "v5.1.1 - Timeline v2 数据校验与边界收紧",
+        "date": "2026-08-17",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "v5.1.1 - Timeline v2 数据校验与边界收紧",
+        "summary": "对应提交 2c39fa9、7a2668a、4b019ea。服务端 legacy timeline 摘要长度限制与 Unicode 边界测试，nullable timeline copy 字段对齐，确保 schema v2 文档在后台编辑与 Git 同步之间保持一致性。",
+        "detail": "对应提交 2c39fa9、7a2668a、4b019ea。服务端对 legacy timeline 摘要施加长度限制，防止超长文本导致前端卡片溢出；新增 Unicode 摘要边界测试，确保多字节字符在截断时不会产生乱码；nullable timeline copy 字段对齐，使后台编辑器保存的空值与 Git 同步产生的 null 值在 schema v2 校验中保持一致，避免 409 冲突误报。",
+        "highlights": [
+          "legacy timeline 摘要长度限制与 Unicode 边界测试",
+          "nullable copy 字段对齐，消除后台编辑与 Git 同步的 409 冲突"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.1.1",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
       "id": "136",
       "git": {
         "sha": "4b019eae774fca2dd514132938fb8db0cfe839ff",
@@ -1367,7 +1438,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1389,7 +1460,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1411,7 +1482,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1433,7 +1504,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1455,7 +1526,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "file-text",
         "featured": false,
         "visibility": "public"
@@ -1477,7 +1548,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "palette",
         "featured": false,
         "visibility": "public"
@@ -1499,7 +1570,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "smartphone",
         "featured": false,
         "visibility": "public"
@@ -1521,7 +1592,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1543,7 +1614,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1565,7 +1636,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1587,7 +1658,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1609,7 +1680,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "wrench",
         "featured": false,
         "visibility": "public"
@@ -1631,7 +1702,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "wrench",
         "featured": false,
         "visibility": "public"
@@ -1653,7 +1724,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1675,7 +1746,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "shield",
         "featured": false,
         "visibility": "public"
@@ -1697,7 +1768,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1719,7 +1790,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1741,7 +1812,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "wrench",
         "featured": false,
         "visibility": "public"
@@ -1763,7 +1834,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "sparkles",
         "featured": false,
         "visibility": "public"
@@ -1785,7 +1856,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1807,7 +1878,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v5.0.0",
         "icon": "zap",
         "featured": false,
         "visibility": "public"
@@ -1851,7 +1922,7 @@
         "highlights": []
       },
       "presentation": {
-        "releaseId": null,
+        "releaseId": "v4.28.0",
         "icon": "rotate-ccw",
         "featured": false,
         "visibility": "public"
