@@ -46,7 +46,6 @@ const SCAN_INTERVAL_MS = readPositiveNumber('IMAGE_CACHE_SCAN_INTERVAL_MS', 6 * 
 const REFRESH_CONCURRENCY = Math.max(1, Math.min(6, readPositiveNumber('IMAGE_CACHE_CONCURRENCY', 3)));
 
 export const GITHUB_HEATMAP_SOURCE = 'https://ghchart.rshah.org/f59e42/SiderLock';
-const TRUSTED_SVG_HOSTS = new Set(['ghchart.rshah.org']);
 const SUPPORTED_RASTER_TYPES = new Map([
   ['image/avif', 'avif'],
   ['image/gif', 'gif'],
@@ -233,11 +232,7 @@ async function readResponseBuffer(response) {
   return Buffer.concat(chunks, totalBytes);
 }
 
-function validateSvg(buffer, sourceUrl) {
-  const url = new URL(sourceUrl);
-  if (!TRUSTED_SVG_HOSTS.has(url.hostname.toLowerCase())) {
-    throw new Error('SVG 来源不在受信任名单中');
-  }
+function validateSvg(buffer) {
   const text = buffer.toString('utf8');
   if (!/<svg(?:\s|>)/i.test(text.slice(0, 4096))) throw new Error('SVG 内容格式不正确');
   if (/<script|<foreignObject|\son\w+\s*=|javascript:/i.test(text)) {
@@ -249,7 +244,7 @@ function validateSvg(buffer, sourceUrl) {
 async function validateImageBuffer(buffer, contentType, sourceUrl) {
   const declaredType = contentType.split(';', 1)[0].trim().toLowerCase();
   if (!declaredType.startsWith('image/')) throw new Error(`远程响应不是图片（${declaredType || 'unknown'}）`);
-  if (declaredType === 'image/svg+xml') return validateSvg(buffer, sourceUrl);
+  if (declaredType === 'image/svg+xml') return validateSvg(buffer);
 
   const detected = await fileTypeFromBuffer(buffer);
   const extension = detected ? SUPPORTED_RASTER_TYPES.get(detected.mime) : undefined;
