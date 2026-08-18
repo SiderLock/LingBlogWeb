@@ -4,8 +4,9 @@ import timelineData from '../../../data/timeline.json';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
 import { normalizeTimelineDocument } from '../../utils/timelineDocument';
+import GithubHeatmap from './GithubHeatmap.vue';
 
-defineProps<{
+const props = defineProps<{
   copy: ResolvedPageCopy['chronicle'];
 }>();
 
@@ -16,18 +17,18 @@ const emit = defineEmits<{
 const months = groupTimelineByMonth(normalizeTimelineDocument(timelineData));
 const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
 const latestMonth = computed(() => months[0] ?? null);
-const latestEvents = computed(() => latestMonth.value?.events.slice(0, 2) ?? []);
+const latestEvents = computed(() => latestMonth.value?.events.slice(0, 4) ?? []);
 const totalEvents = computed(() => months.reduce((total, month) => total + month.eventCount, 0));
 
 const typeLabels: Record<string, string> = {
-  milestone: '里程碑',
-  feature: '功能',
-  update: '更新',
-  launch: '发布',
-  optimization: '优化',
-  fix: '修复',
-  refactor: '重构',
-  perf: '性能',
+  milestone: 'MILESTONE',
+  feature: 'FEATURE',
+  update: 'UPDATE',
+  launch: 'LAUNCH',
+  optimization: 'OPTIMIZE',
+  fix: 'FIX',
+  refactor: 'REFACTOR',
+  perf: 'PERF',
 };
 
 function formatMonth(month: (typeof months)[number]): string {
@@ -37,50 +38,73 @@ function formatMonth(month: (typeof months)[number]): string {
 
 <template>
   <div class="home-chronicle">
-    <div class="home-chronicle__header">
-      <div>
-        <span class="home-chronicle__eyebrow">{{ copy.coverEyebrow }} / 05</span>
-        <h2>{{ copy.scoreTitle }}</h2>
-        <p>{{ copy.coverIntro }}</p>
-      </div>
+    <header class="home-chronicle__masthead">
+      <span class="home-chronicle__eyebrow">{{ props.copy.coverEyebrow }} / 05</span>
       <div class="home-chronicle__stats" aria-label="编年史统计">
-        <span><strong>{{ totalEvents }}</strong><small> entries</small></span>
-        <span><strong>{{ months.length }}</strong><small> active months</small></span>
+        <span><strong>{{ totalEvents }}</strong> entries</span>
+        <span><strong>{{ months.length }}</strong> active months</span>
       </div>
-    </div>
+    </header>
 
-    <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
-      <div class="home-chronicle__score-line" aria-hidden="true">
-        <span class="home-chronicle__score-track"></span>
-        <span
-          v-for="month in scoreMonths"
-          :key="month.key"
-          class="home-chronicle__score-point"
-          :class="{ 'is-latest': month.key === latestMonth?.key }"
-          :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
-        ></span>
-      </div>
-      <div class="home-chronicle__score-labels">
-        <span v-for="month in scoreMonths" :key="month.key">
-          <b>{{ formatMonth(month) }}</b>
-          <small>{{ month.eventCount }} commits</small>
-        </span>
-      </div>
-    </div>
+    <div class="home-chronicle__grid">
+      <article class="home-chronicle__terminal">
+        <div class="home-chronicle__terminal-head">
+          <span>~/home/update_history</span>
+          <span class="home-chronicle__live">● LIVE</span>
+        </div>
 
-    <div class="home-chronicle__footer">
-      <div class="home-chronicle__latest">
-        <span class="home-chronicle__latest-label">LATEST SIGNAL</span>
-        <span v-if="latestEvents.length > 0" class="home-chronicle__latest-items">
-          <span v-for="event in latestEvents" :key="event.id">
-            <b>{{ typeLabels[event.type] ?? '记录' }}</b> {{ event.title }}
-          </span>
+        <div class="home-chronicle__terminal-copy">
+          <span class="home-chronicle__panel-label">SYSTEM CHRONICLE</span>
+          <h2>{{ props.copy.scoreTitle }}</h2>
+          <p>{{ props.copy.coverIntro }}</p>
+        </div>
+
+        <div class="home-chronicle__logs" aria-label="最近编年史记录">
+          <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__log">
+            <time :datetime="event.date">{{ event.date.slice(0, 10) }}</time>
+            <span>
+              <b>{{ typeLabels[event.type] ?? 'ENTRY' }}</b>
+              {{ event.title }}
+            </span>
+          </div>
+          <p v-if="latestEvents.length === 0" class="home-chronicle__empty">等待下一次记录</p>
+        </div>
+
+        <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
+          <div class="home-chronicle__score-line" aria-hidden="true">
+            <span class="home-chronicle__score-track"></span>
+            <span
+              v-for="month in scoreMonths"
+              :key="month.key"
+              class="home-chronicle__score-point"
+              :class="{ 'is-latest': month.key === latestMonth?.key }"
+              :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
+            ></span>
+          </div>
+          <div class="home-chronicle__score-labels">
+            <span v-for="month in scoreMonths" :key="month.key">
+              <b>{{ formatMonth(month) }}</b>
+              <small>{{ month.eventCount }}</small>
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <article class="home-chronicle__heatmap-panel">
+        <span class="home-chronicle__panel-label">ACTIVITY / EXTERNAL SIGNAL</span>
+        <GithubHeatmap />
+      </article>
+
+      <button type="button" class="home-chronicle__cta" @click="emit('open')">
+        <span class="home-chronicle__cta-copy">
+          <span class="home-chronicle__panel-label">ARCHIVE ENTRY</span>
+          <strong>完整网站编年史</strong>
+          <small>查看每一次结构演进与功能更新</small>
         </span>
-        <span v-else class="home-chronicle__latest-items">等待下一次记录</span>
-      </div>
-      <button type="button" class="home-chronicle__open" @click="emit('open')">
-        <span>{{ copy.openLabel }}</span>
-        <span aria-hidden="true">↗</span>
+        <span class="home-chronicle__cta-action">
+          <span>{{ props.copy.openLabel }}</span>
+          <span aria-hidden="true">↗</span>
+        </span>
       </button>
     </div>
   </div>
@@ -88,133 +112,138 @@ function formatMonth(month: (typeof months)[number]): string {
 
 <style scoped>
 .home-chronicle {
+  container-type: inline-size;
   width: 100%;
-  box-sizing: border-box;
-  padding: clamp(24px, 4vw, 48px) clamp(2px, 2vw, 20px);
-  border: 0;
-  border-block: 1px solid var(--home-liquid-border, var(--border-glass));
-  border-radius: 0;
   color: var(--text-main);
-  background: transparent;
-  box-shadow: none;
-  text-align: left;
 }
 
-.home-chronicle__header,
-.home-chronicle__footer {
+.home-chronicle__masthead {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 28px;
+  gap: 20px;
+  min-height: 30px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
 }
 
 .home-chronicle__eyebrow,
-.home-chronicle__latest-label {
-  display: block;
+.home-chronicle__panel-label {
   color: var(--color-primary);
-  font: 600 .68rem/1.3 var(--font-family-mono);
-  letter-spacing: .14em;
+  font: 700 .64rem/1.3 var(--font-family-mono);
+  letter-spacing: .13em;
   text-transform: uppercase;
-}
-
-.home-chronicle h2 {
-  max-width: 14ch;
-  margin: 13px 0 10px;
-  font: 500 clamp(2.2rem, 5vw, 4.8rem)/.98 var(--font-family-display-serif);
-  letter-spacing: -.045em;
-}
-
-.home-chronicle__header p {
-  max-width: 38ch;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: .92rem;
-  line-height: 1.7;
 }
 
 .home-chronicle__stats {
   display: flex;
-  flex: 0 0 auto;
-  gap: 18px;
-  padding-bottom: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
   color: var(--text-muted);
-  font: .7rem/1.4 var(--font-family-mono);
+  font: .63rem/1.3 var(--font-family-mono);
   text-transform: uppercase;
 }
 
-.home-chronicle__stats span { white-space: nowrap; }
-.home-chronicle__stats strong { color: var(--text-main); font-size: 1.3rem; }
-.home-chronicle__stats small { font-size: .62rem; }
-
-.home-chronicle__score {
-  margin: clamp(36px, 7vw, 72px) 0 clamp(28px, 5vw, 48px);
+.home-chronicle__stats strong {
+  color: var(--text-main);
+  font-size: 1rem;
 }
 
-.home-chronicle__score-line {
-  position: relative;
+.home-chronicle__grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  align-items: center;
-  min-height: 36px;
-}
-
-.home-chronicle__score-track {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-primary), var(--home-liquid-border, var(--border-glass)), transparent);
-}
-
-.home-chronicle__score-point {
-  position: relative;
-  z-index: 1;
-  justify-self: center;
-  width: calc(10px + var(--point-scale) * 13px);
-  height: calc(10px + var(--point-scale) * 13px);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 58%, var(--border-glass));
-  border-radius: 50%;
-  background: var(--bg-base);
-  box-shadow: 0 0 0 6px var(--bg-base), 0 0 0 7px color-mix(in srgb, var(--color-primary) 14%, transparent);
-}
-
-.home-chronicle__score-point.is-latest {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 70%, var(--bg-base));
-  box-shadow: 0 0 0 6px var(--bg-base), 0 0 22px color-mix(in srgb, var(--color-primary) 42%, transparent);
-}
-
-.home-chronicle__score-labels {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(145px, .8fr);
+  grid-template-rows: minmax(0, 1fr) minmax(112px, .72fr);
+  gap: 12px;
+  min-height: min(500px, calc(100dvh - 210px));
   margin-top: 14px;
 }
 
-.home-chronicle__score-labels span { display: grid; gap: 3px; color: var(--text-muted); text-align: center; }
-.home-chronicle__score-labels b { color: var(--text-main); font: 600 .72rem/1.2 var(--font-family-mono); }
-.home-chronicle__score-labels small { font-size: .66rem; }
+.home-chronicle__terminal,
+.home-chronicle__heatmap-panel,
+.home-chronicle__cta {
+  min-width: 0;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-card-bg) 88%, var(--color-primary) 12%), color-mix(in srgb, var(--surface-card-bg) 92%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 18px 42px rgba(50, 33, 25, .06);
+}
 
-.home-chronicle__footer { align-items: center; padding-top: 18px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); }
-.home-chronicle__latest { display: grid; gap: 7px; min-width: 0; }
-.home-chronicle__latest-items { display: grid; gap: 3px; max-width: 58ch; overflow: hidden; color: var(--text-muted); font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
-.home-chronicle__latest-items b { color: var(--text-main); font-weight: 600; }
-.home-chronicle__open { display: inline-flex; align-items: center; gap: 12px; flex: 0 0 auto; min-height: 38px; padding: 4px 0 4px 16px; border: 0; border-left: 1px solid var(--color-primary); color: var(--text-main); background: transparent; cursor: pointer; font: 600 .76rem/1 var(--font-family-mono); transition: gap .32s var(--ease-out-expo), color .2s ease; }
-.home-chronicle__open:hover, .home-chronicle__open:focus-visible { gap: 18px; color: var(--color-primary); }
-.home-chronicle__open:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 4px; }
+.home-chronicle__terminal {
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow: hidden;
+}
 
-@media (max-width: 768px) {
-  .home-chronicle { padding: 18px 0 22px; }
-  .home-chronicle__header, .home-chronicle__footer { display: grid; gap: 20px; }
+.home-chronicle__terminal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
+  color: var(--text-muted);
+  font: 600 .62rem/1 var(--font-family-mono);
+}
+
+.home-chronicle__live { color: var(--color-mint); }
+
+.home-chronicle__terminal-copy { margin-top: 22px; }
+.home-chronicle__terminal-copy h2 {
+  max-width: 12ch;
+  margin: 9px 0 8px;
+  font: 500 clamp(1.55rem, 5cqw, 2.65rem)/.98 var(--font-family-display-serif);
+  letter-spacing: -.055em;
+}
+.home-chronicle__terminal-copy p { max-width: 34ch; margin: 0; color: var(--text-muted); font-size: .76rem; line-height: 1.6; }
+
+.home-chronicle__logs { display: grid; gap: 11px; margin-top: 24px; }
+.home-chronicle__log { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; color: var(--text-muted); font-size: .7rem; line-height: 1.45; }
+.home-chronicle__log time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .59rem/1.3 var(--font-family-mono); }
+.home-chronicle__log span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-chronicle__log b { margin-right: 5px; color: var(--text-main); font: 600 .58rem/1 var(--font-family-mono); letter-spacing: .04em; }
+.home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; }
+
+.home-chronicle__score { margin-top: auto; padding-top: 22px; }
+.home-chronicle__score-line { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 25px; }
+.home-chronicle__score-track { position: absolute; right: 0; left: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-primary), var(--home-liquid-border, var(--border-glass)), transparent); }
+.home-chronicle__score-point { position: relative; z-index: 1; justify-self: center; width: calc(7px + var(--point-scale) * 7px); height: calc(7px + var(--point-scale) * 7px); border: 1px solid color-mix(in srgb, var(--color-primary) 64%, var(--border-glass)); border-radius: 50%; background: var(--bg-base); box-shadow: 0 0 0 4px var(--surface-card-bg); }
+.home-chronicle__score-point.is-latest { border-color: var(--color-primary); background: var(--color-primary); box-shadow: 0 0 0 4px var(--surface-card-bg), 0 0 16px color-mix(in srgb, var(--color-primary) 35%, transparent); }
+.home-chronicle__score-labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 10px; }
+.home-chronicle__score-labels span { display: grid; gap: 2px; color: var(--text-muted); text-align: center; }
+.home-chronicle__score-labels b { color: var(--text-main); font: 600 .58rem/1.2 var(--font-family-mono); }
+.home-chronicle__score-labels small { font: .58rem/1 var(--font-family-mono); }
+
+.home-chronicle__heatmap-panel { display: flex; flex-direction: column; gap: 14px; padding: 17px; overflow: hidden; }
+.home-chronicle__heatmap-panel :deep(.heatmap-glass-card) { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.home-chronicle__heatmap-panel :deep(.heatmap-header) { margin-bottom: 10px; padding-bottom: 9px; }
+.home-chronicle__heatmap-panel :deep(.header-title) { gap: 6px; font-size: .65rem; }
+.home-chronicle__heatmap-panel :deep(.header-title svg) { width: 14px; height: 14px; }
+.home-chronicle__heatmap-panel :deep(.header-status) { display: none; }
+.home-chronicle__heatmap-panel :deep(.heatmap-body) { min-height: 60px; }
+.home-chronicle__heatmap-panel :deep(.heatmap-footer) { display: none; }
+
+.home-chronicle__cta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px; color: var(--text-main); text-align: left; cursor: pointer; font: inherit; transition: border-color .25s ease, transform .3s var(--ease-spring), box-shadow .3s ease; }
+.home-chronicle__cta:hover { border-color: color-mix(in srgb, var(--color-primary) 66%, var(--home-liquid-border, var(--border-glass))); transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 20px 44px rgba(50, 33, 25, .1); }
+.home-chronicle__cta:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
+.home-chronicle__cta-copy { display: grid; gap: 7px; min-width: 0; }
+.home-chronicle__cta-copy strong { font: 500 1.1rem/1.15 var(--font-family-display-serif); }
+.home-chronicle__cta-copy small { color: var(--text-muted); font-size: .66rem; line-height: 1.45; }
+.home-chronicle__cta-action { display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto; color: var(--color-primary); font: 600 .6rem/1.2 var(--font-family-mono); white-space: nowrap; }
+.home-chronicle__cta-action > span:last-child { font-size: 1.2rem; }
+
+@container (max-width: 460px) {
+  .home-chronicle__masthead { align-items: flex-start; flex-direction: column; gap: 8px; }
   .home-chronicle__stats { justify-content: flex-start; }
-  .home-chronicle h2 { font-size: clamp(2.2rem, 12vw, 3.6rem); }
-  .home-chronicle__score { margin-block: 38px 30px; overflow-x: auto; padding: 0 10px 4px; }
-  .home-chronicle__score-line, .home-chronicle__score-labels { min-width: 520px; }
-  .home-chronicle__footer { align-items: flex-start; }
-  .home-chronicle__open { justify-self: start; }
+  .home-chronicle__grid { grid-template-columns: 1fr; grid-template-rows: auto auto auto; min-height: 0; }
+  .home-chronicle__terminal { grid-row: auto; min-height: 355px; }
+  .home-chronicle__heatmap-panel { min-height: 150px; }
+  .home-chronicle__cta { min-height: 112px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-chronicle__open { transition: none; }
+  .home-chronicle__cta { transition: none; }
 }
 </style>
