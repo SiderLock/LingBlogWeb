@@ -1313,6 +1313,29 @@ watch(heroTitle, () => {
 .track-watermark { font-size: 10vw; opacity: .018; }
 .hero-track { justify-content: flex-start; padding-left: clamp(32px, 8vw, 120px); }
 
+/* 桌面端响应式画布：内容随滚动区扩展，不再被 1000px 固定上限锁死。 */
+@media (min-width: 769px) {
+  .snap-section--profile {
+    padding-inline: clamp(24px, 4vw, 96px);
+  }
+
+  .modern-wrapper {
+    width: min(1400px, calc(100% - clamp(48px, 5vw, 112px)));
+  }
+
+  .history-section {
+    padding-inline: clamp(24px, 4vw, 96px);
+  }
+
+  .chronicle-entry-wrap {
+    width: min(1400px, 100%);
+  }
+
+  .hero-track {
+    padding-left: clamp(32px, 8vw, 160px);
+  }
+}
+
 @media (max-width: 768px) {
   .history-section { padding-inline: 18px; }
   .chronicle-entry-wrap { width: 100%; height: auto; }

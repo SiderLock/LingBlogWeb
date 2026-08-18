@@ -594,4 +594,18 @@ function handleTagSpotlight(e: MouseEvent) {
     width: 100%;
   }
 }
+
+/* 宽屏时让关于我成为完整的单层工作面，并把叙事区置于可用高度中心。 */
+@media (min-width: 769px) {
+  .profile-panel {
+    max-width: 1400px;
+    min-height: clamp(390px, 54dvh, 600px);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .profile-story {
+    align-content: center;
+  }
+}
 </style>

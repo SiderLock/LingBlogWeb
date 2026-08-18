@@ -265,4 +265,15 @@ onMounted(() => {
   }
   .friend-network :deep(.friend-network__node:hover) { transform: translateY(-2px); }
 }
+
+@media (min-width: 769px) {
+  .friend-matrix.friend-network {
+    min-height: clamp(420px, 58dvh, 620px);
+  }
+
+  .friend-network :deep(.friend-network__node) {
+    width: min(320px, 32%);
+    min-width: 220px;
+  }
+}
 </style>

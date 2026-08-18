@@ -568,4 +568,10 @@ onMounted(() => {
   .blog-bento--single .blog-stack { min-height: 118px; }
   .blog-bento--single .blog-view-all { min-height: 118px; }
 }
+
+@media (min-width: 769px) {
+  .blog-bento {
+    min-height: clamp(420px, 58dvh, 620px);
+  }
+}
 </style>

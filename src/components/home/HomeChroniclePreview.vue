@@ -243,6 +243,12 @@ function formatMonth(month: (typeof months)[number]): string {
   .home-chronicle__cta { min-height: 112px; }
 }
 
+@media (min-width: 769px) {
+  .home-chronicle__grid {
+    min-height: clamp(500px, calc(100dvh - 210px), 680px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-chronicle__cta { transition: none; }
 }
