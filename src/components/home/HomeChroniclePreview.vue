@@ -5,7 +5,6 @@ import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
 import { normalizeTimelineDocument } from '../../utils/timelineDocument';
 import ArchiveCover from '../chronicle/ArchiveCover.vue';
-import GithubHeatmap from './GithubHeatmap.vue';
 
 const props = defineProps<{
   copy: ResolvedPageCopy['chronicle'];
@@ -18,9 +17,11 @@ const emit = defineEmits<{
 const isFlipped = ref(false);
 let flipTimer: number | undefined;
 
-function handleFlipOpen() {
-  if (isFlipped.value) return;
-  isFlipped.value = true;
+function handleFlipOpen(event: Event) {
+  const target = event.target as HTMLElement;
+  // 翻转背面的「启动时光机」按钮由 handleBackOpen 处理，避免这里把它翻回去。
+  if (target.closest('.archive-cover__open')) return;
+  isFlipped.value = !isFlipped.value;
 }
 
 function handleBackOpen() {
@@ -33,6 +34,7 @@ onBeforeUnmount(() => {
 
 const months = groupTimelineByMonth(normalizeTimelineDocument(timelineData));
 const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
+const maxScoreCount = computed(() => Math.max(1, ...scoreMonths.value.map((month) => month.eventCount)));
 const latestMonth = computed(() => months[0] ?? null);
 const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? []);
 const totalEvents = computed(() => months.reduce((total, month) => total + month.eventCount, 0));
@@ -124,25 +126,6 @@ function formatMonth(month: (typeof months)[number]): string {
               <p v-if="latestEvents.length === 0" class="home-chronicle__empty">等待下一次记录</p>
             </div>
 
-            <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
-              <div class="home-chronicle__score-line" aria-hidden="true">
-                <span class="home-chronicle__score-track"></span>
-                <span
-                  v-for="month in scoreMonths"
-                  :key="month.key"
-                  class="home-chronicle__score-point"
-                  :class="{ 'is-latest': month.key === latestMonth?.key }"
-                  :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
-                ></span>
-              </div>
-              <div class="home-chronicle__score-labels">
-                <span v-for="month in scoreMonths" :key="month.key">
-                  <b>{{ formatMonth(month) }}</b>
-                  <small>{{ month.eventCount }}</small>
-                </span>
-              </div>
-            </div>
-
             <div v-if="typeDistribution.length > 0" class="home-chronicle__type-share" aria-label="提交类型分布">
               <span v-for="item in typeDistribution" :key="item.type" class="home-chronicle__type-item">
                 <i aria-hidden="true" :style="{ background: typeColor(item.type) }"></i>
@@ -165,22 +148,42 @@ function formatMonth(month: (typeof months)[number]): string {
         </div>
       </article>
 
-      <article class="home-chronicle__heatmap-panel">
-        <span class="home-chronicle__panel-label">ACTIVITY / EXTERNAL SIGNAL</span>
-        <GithubHeatmap />
+      <article class="home-chronicle__activity">
+        <span class="home-chronicle__panel-label">ACTIVITY / MONTHLY PULSE</span>
+        <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
+          <div class="home-chronicle__score-line" aria-hidden="true">
+            <span class="home-chronicle__score-track"></span>
+            <span
+              v-for="month in scoreMonths"
+              :key="month.key"
+              class="home-chronicle__score-point"
+              :class="{ 'is-latest': month.key === latestMonth?.key }"
+              :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
+            ></span>
+          </div>
+          <div class="home-chronicle__score-labels">
+            <span v-for="month in scoreMonths" :key="month.key">
+              <b>{{ formatMonth(month) }}</b>
+              <small>{{ month.eventCount }}</small>
+            </span>
+          </div>
+        </div>
+        <div v-if="scoreMonths.length > 0" class="home-chronicle__bars" aria-hidden="true">
+          <span
+            v-for="month in scoreMonths"
+            :key="`bar-${month.key}`"
+            :style="{ '--bar-height': `${Math.max(18, Math.round((month.eventCount / maxScoreCount) * 100))}%` }"
+          ></span>
+        </div>
+        <p v-else class="home-chronicle__empty">等待更多记录</p>
       </article>
 
-      <button type="button" class="home-chronicle__cta" @click="emit('open')">
-        <span class="home-chronicle__cta-copy">
-          <span class="home-chronicle__panel-label">ARCHIVE ENTRY</span>
-          <strong>完整网站编年史</strong>
-          <small>查看每一次结构演进与功能更新</small>
-        </span>
-        <span class="home-chronicle__cta-action">
-          <span>{{ props.copy.openLabel }}</span>
-          <span aria-hidden="true">↗</span>
-        </span>
-      </button>
+      <article class="home-chronicle__latest">
+        <span class="home-chronicle__panel-label">LATEST ENTRY</span>
+        <strong>{{ latestEvent?.title || '尚无记录' }}</strong>
+        <p class="home-chronicle__latest-desc">{{ latestEvent?.description || '暂无描述' }}</p>
+        <time :datetime="latestEvent?.date || ''">{{ latestEvent?.date || '等待第一条记录' }}</time>
+      </article>
     </div>
   </div>
 </template>
@@ -227,16 +230,16 @@ function formatMonth(month: (typeof months)[number]): string {
 
 .home-chronicle__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(145px, .8fr);
-  grid-template-rows: minmax(0, 1fr) minmax(112px, .72fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, .8fr);
+  grid-template-rows: minmax(0, 1fr) minmax(120px, .72fr);
   gap: 12px;
   min-height: min(460px, calc(100dvh - 250px));
   margin-top: 14px;
 }
 
 .home-chronicle__terminal,
-.home-chronicle__heatmap-panel,
-.home-chronicle__cta {
+.home-chronicle__activity,
+.home-chronicle__latest {
   min-width: 0;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   border-radius: 18px;
@@ -506,31 +509,80 @@ function formatMonth(month: (typeof months)[number]): string {
 .home-chronicle__score-labels b { color: var(--text-main); font: 600 .68rem/1.2 var(--font-family-mono); }
 .home-chronicle__score-labels small { font: .68rem/1 var(--font-family-mono); }
 
-.home-chronicle__heatmap-panel { display: flex; flex-direction: column; gap: 14px; padding: 17px; overflow: hidden; }
-.home-chronicle__heatmap-panel :deep(.heatmap-glass-card) { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.home-chronicle__heatmap-panel :deep(.heatmap-header) { margin-bottom: 10px; padding-bottom: 9px; }
-.home-chronicle__heatmap-panel :deep(.header-title) { gap: 6px; font-size: .74rem; }
-.home-chronicle__heatmap-panel :deep(.header-title svg) { width: 14px; height: 14px; }
-.home-chronicle__heatmap-panel :deep(.header-status) { display: none; }
-.home-chronicle__heatmap-panel :deep(.heatmap-body) { min-height: 60px; }
-.home-chronicle__heatmap-panel :deep(.heatmap-footer) { display: none; }
+.home-chronicle__activity {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  overflow: hidden;
+}
 
-.home-chronicle__cta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px; color: var(--text-main); text-align: left; cursor: pointer; font: inherit; transition: border-color .25s ease, transform .3s var(--ease-spring), box-shadow .3s ease; }
-.home-chronicle__cta:hover { border-color: color-mix(in srgb, var(--color-primary) 66%, var(--home-liquid-border, var(--border-glass))); transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 20px 44px rgba(50, 33, 25, .1); }
-.home-chronicle__cta:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
-.home-chronicle__cta-copy { display: grid; gap: 7px; min-width: 0; }
-.home-chronicle__cta-copy strong { font: 500 1.1rem/1.15 var(--font-family-display-serif); }
-.home-chronicle__cta-copy small { color: var(--text-muted); font-size: .76rem; line-height: 1.45; }
-.home-chronicle__cta-action { display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto; color: var(--color-primary); font: 600 .7rem/1.2 var(--font-family-mono); white-space: nowrap; }
-.home-chronicle__cta-action > span:last-child { font-size: 1.2rem; }
+.home-chronicle__activity .home-chronicle__score {
+  margin-top: 18px;
+  padding-top: 0;
+}
+
+.home-chronicle__latest {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.home-chronicle__latest strong {
+  color: var(--text-main);
+  font: 500 clamp(1rem, 1.6vw, 1.3rem)/1.3 var(--font-family-display-serif);
+}
+
+.home-chronicle__latest time {
+  color: var(--text-muted);
+  font: 600 .72rem/1.2 var(--font-family-mono);
+}
+
+.home-chronicle__latest-desc {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .78rem;
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.home-chronicle__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 110px;
+  margin-top: 12px;
+}
+
+.home-chronicle__bars span {
+  flex: 1;
+  height: var(--bar-height);
+  min-height: 18px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 72%, white), color-mix(in srgb, var(--color-primary) 38%, transparent));
+  opacity: .8;
+}
+
+.home-chronicle__bars span:last-child {
+  background: linear-gradient(180deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 48%, transparent));
+  opacity: 1;
+}
 
 @container (max-width: 460px) {
   .home-chronicle__masthead { align-items: flex-start; flex-direction: column; gap: 8px; }
   .home-chronicle__stats { justify-content: flex-start; }
-  .home-chronicle__grid { grid-template-columns: 1fr; grid-template-rows: auto auto auto; min-height: 0; }
+  .home-chronicle__grid { grid-template-columns: 1fr; grid-template-rows: auto auto; min-height: 0; }
   .home-chronicle__terminal { grid-row: auto; min-height: 355px; }
-  .home-chronicle__heatmap-panel { min-height: 150px; }
-  .home-chronicle__cta { min-height: 112px; }
+  .home-chronicle__activity,
+  .home-chronicle__latest { min-height: 140px; }
 }
 
 @media (min-width: 769px) {
@@ -540,6 +592,6 @@ function formatMonth(month: (typeof months)[number]): string {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-chronicle__cta { transition: none; }
+  .home-chronicle__flip { transition-duration: 0.01ms; }
 }
 </style>

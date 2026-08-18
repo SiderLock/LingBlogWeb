@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import timelineData from '../../data/timeline.json';
-import ArchiveCover from '../components/chronicle/ArchiveCover.vue';
 import ClassicTimelineBoard from '../components/chronicle/ClassicTimelineBoard.vue';
 import TimelineEventDetail from '../components/chronicle/TimelineEventDetail.vue';
 import { useAppStore } from '../stores/app';
@@ -30,11 +29,9 @@ motionLifecycle.start();
 const timelineDocument = normalizeTimelineDocument(timelineData);
 const months = computed(() => groupTimelineByMonth(timelineDocument));
 const events = computed(() => months.value.flatMap(month => month.events));
-const latestEvent = computed(() => events.value[0] ?? null);
-const years = computed(() => Array.from(new Set(months.value.map(month => month.year))));
 const pageCopy = computed(() => appStore.resolvedPageCopy.chronicle);
 
-const stage = ref<TimelineStage>('cover');
+const stage = ref<TimelineStage>('score');
 const activeMonthKey = ref(months.value[0]?.key ?? '');
 const selectedId = ref<string | null>(null);
 const statusMessage = ref('');
@@ -100,29 +97,6 @@ function clearTransitionTimer() {
   }
 }
 
-function settlePausedStage() {
-  clearTransitionTimer();
-  cardLifting.value = false;
-  if (stage.value === 'opening') stage.value = 'score';
-  if (stage.value === 'closing') stage.value = 'cover';
-}
-
-function openScore() {
-  statusMessage.value = '';
-  if (reducedMotion.value) {
-    stage.value = 'score';
-    persistRestoration();
-    return;
-  }
-  stage.value = 'opening';
-  clearTransitionTimer();
-  transitionTimer = setTimeout(() => {
-    stage.value = 'score';
-    persistRestoration();
-    transitionTimer = undefined;
-  }, 620);
-}
-
 function closeScore() {
   clearTransitionTimer();
   cardLifting.value = false;
@@ -130,15 +104,7 @@ function closeScore() {
   statusMessage.value = '';
   persistRestoration();
   if (queryEventValue()) clearEventQuery();
-  if (reducedMotion.value || stage.value === 'cover') {
-    stage.value = 'cover';
-    return;
-  }
-  stage.value = 'closing';
-  transitionTimer = setTimeout(() => {
-    stage.value = 'cover';
-    transitionTimer = undefined;
-  }, 620);
+  void router.push('/');
 }
 
 function selectEvent(event: TimelineEvent) {
@@ -230,22 +196,12 @@ function syncQuery() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && stage.value === 'cover' && !(event.target instanceof HTMLInputElement)) {
-    openScore();
-    return;
-  }
   if (event.key !== 'Escape') return;
   if (stage.value === 'detail') returnToMonth();
-  else if (stage.value === 'opening' || stage.value === 'score') closeScore();
+  else if (stage.value === 'score') closeScore();
 }
 
 watch(() => route.query.event, syncQuery, { immediate: true });
-watch(
-  [motionLifecycle.documentVisible, reducedMotion],
-  ([visible, reduced]) => {
-    if (!visible || reduced) settlePausedStage();
-  },
-);
 
 onMounted(() => {
   setPageMeta({ title: '网站编年史', description: '翎巡的个人网站编年史与版本记录', type: 'website' });
@@ -276,17 +232,9 @@ onUnmounted(() => {
     <div class="timeline-view__wash" aria-hidden="true"></div>
     <div class="timeline-view__container">
       <span class="timeline-view__kinetic-string" aria-hidden="true"></span>
-      <ArchiveCover
-        v-show="stage === 'cover' || stage === 'opening' || stage === 'closing'"
-        :copy="pageCopy"
-        :years="years"
-        :event-count="events.length"
-        :latest-event="latestEvent"
-        @open="openScore"
-      />
 
       <ClassicTimelineBoard
-        v-if="stage === 'opening' || stage === 'score' || stage === 'closing'"
+        v-if="stage === 'score'"
         :events="events"
         :title="pageCopy.scoreTitle"
         :intro="pageCopy.coverIntro"
