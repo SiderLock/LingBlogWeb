@@ -13,6 +13,7 @@ const route = useRoute();
 const router = useRouter();
 const needsGlobalOverlays = computed(() => route.path !== '/');
 const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli'));
+const isAdminRoute = computed(() => route.path.startsWith('/admin-guanli'));
 
 useSceneTransition(router);
 </script>
@@ -30,7 +31,7 @@ useSceneTransition(router);
     </template>
 
     <template #global-overlays>
-      <CustomCursor />
+      <CustomCursor v-if="!isAdminRoute" />
       <MobileWarningDialog />
       <Toast v-if="needsGlobalOverlays" position="top-right" />
       <ConfirmDialog v-if="needsConfirmDialog" />

@@ -161,8 +161,19 @@ async function saveProfile() {
   }
 }
 
-function onFriendRowEditSave(event: DataTableRowEditSaveEvent) {
+async function onFriendRowEditSave(event: DataTableRowEditSaveEvent) {
   profileDraft.friendLinks[event.index] = event.newData as FriendLink;
+  try {
+    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
+    Object.assign(profileDraft, deepClone(savedProfile));
+    syncContactKeys(profileDraft.contacts.length);
+    delete profileDraft.socials;
+    toast.add({ severity: 'success', summary: '已保存', detail: '友链变更已保存并同步到主页', life: 2500 });
+  } catch (error: any) {
+    console.error('[admin] save friend link edit failed', error);
+    const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
+    toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
+  }
 }
 
 // 生成兼容的 UUID
@@ -196,7 +207,7 @@ function addFriendLink() {
   friendLinkDialogVisible.value = true;
 }
 
-function confirmAddFriendLink() {
+async function confirmAddFriendLink() {
   if (!newFriendLink.name.trim()) {
     toast.add({ severity: 'warn', summary: '请填写友链名称', life: 2000 });
     return;
@@ -206,16 +217,27 @@ function confirmAddFriendLink() {
     return;
   }
   
+  const name = newFriendLink.name.trim();
   profileDraft.friendLinks.push({
     id: generateUUID(),
-    name: newFriendLink.name.trim(),
+    name,
     url: newFriendLink.url.trim(),
     avatar: newFriendLink.avatar.trim() || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=120&q=80',
     description: newFriendLink.description.trim(),
   });
   
   friendLinkDialogVisible.value = false;
-  toast.add({ severity: 'success', summary: '已添加', detail: `友链「${newFriendLink.name}」已添加`, life: 2000 });
+  try {
+    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
+    Object.assign(profileDraft, deepClone(savedProfile));
+    syncContactKeys(profileDraft.contacts.length);
+    delete profileDraft.socials;
+    toast.add({ severity: 'success', summary: '已添加', detail: `友链「${name}」已保存并同步到主页`, life: 3000 });
+  } catch (error: any) {
+    console.error('[admin] save friend link failed', error);
+    const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
+    toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
+  }
 }
 
 // The selector is deliberately derived from the Lucide allowlist; legacy
@@ -599,9 +621,15 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                     <InputText v-model="data[field]" size="small" />
                   </template>
                 </Column>
-                <Column header="操作" row-editor style="width: 140px">
+                <Column field="description" header="描述" style="min-width: 220px">
+                  <template #editor="{ data, field }">
+                    <InputText v-model="data[field]" size="small" />
+                  </template>
+                </Column>
+                <Column :row-editor="true" header="编辑" style="width: 90px" />
+                <Column header="删除" style="width: 90px">
                   <template #body="{ index }">
-                    <Button size="small" text severity="danger" @click="(event) => removeFriendLink(event, index)">
+                    <Button size="small" text severity="danger" aria-label="删除友链" @click="(event) => removeFriendLink(event, index)">
                       <template #icon>
                         <AppIcon name="trash" :size="14" />
                       </template>

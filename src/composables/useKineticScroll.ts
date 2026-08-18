@@ -12,6 +12,12 @@ export function clampTrackIndex(index: number): number {
   return Math.min(Math.max(Math.round(index), 0), TRACKS.length - 1);
 }
 
+export interface TrackBounds {
+  top: number;
+  bottom: number;
+  height: number;
+}
+
 export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   const scrollContainer = ref<HTMLElement | null>(null);
   const currentTrackIndex = ref(resolveTrackIndex(window.location.hash));
@@ -20,6 +26,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   let hashTimer: number | undefined;
   let resizeRafId: number | undefined;
   let restoreRafId: number | undefined;
+  let nativeScrollRafId: number | undefined;
 
   // 首页只需要视口高度，使用原生 resize 可避免为一个 ref 拉入整包 VueUse。
   const windowHeight = ref(window.innerHeight);
@@ -32,15 +39,67 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     });
   }
 
-  onMounted(() => window.addEventListener('resize', handleResize, { passive: true }));
+  onMounted(() => {
+    window.addEventListener('resize', handleResize, { passive: true });
+    scrollContainer.value?.addEventListener('scroll', handleNativeScroll, { passive: true });
+  });
+
+  function getTrackSections(): HTMLElement[] {
+    if (!scrollContainer.value) return [];
+    return Array.from(scrollContainer.value.children).filter((el): el is HTMLElement =>
+      el instanceof HTMLElement && el.classList.contains('snap-section') && !el.classList.contains('dummy-loop-section'),
+    );
+  }
+
+  function getTrackBounds(): TrackBounds[] {
+    const container = scrollContainer.value;
+    if (!container) return [];
+    const containerRect = container.getBoundingClientRect();
+    const scrollY = container.scrollTop;
+    return getTrackSections().map((section) => {
+      const rect = section.getBoundingClientRect();
+      const top = rect.top - containerRect.top + scrollY;
+      const bottom = top + rect.height;
+      return { top, bottom, height: rect.height };
+    });
+  }
+
+  function getTrackTop(index: number): number {
+    const bounds = getTrackBounds();
+    if (!bounds.length) return index * windowHeight.value;
+    return bounds[clampTrackIndex(index)]?.top ?? 0;
+  }
+
+  function resolveTrackIndexFromScrollY(scrollY: number): number {
+    const bounds = getTrackBounds();
+    if (!bounds.length) return clampTrackIndex(scrollY / windowHeight.value);
+    const viewport = windowHeight.value || window.innerHeight;
+    const tolerance = 2;
+    for (let i = 0; i < bounds.length; i += 1) {
+      const start = bounds[i].top;
+      const isTall = bounds[i].height > viewport + 1;
+      const end = i < bounds.length - 1
+        ? (isTall ? bounds[i + 1].top : (start + bounds[i + 1].top) / 2)
+        : bounds[i].bottom;
+      if (scrollY >= start - tolerance && scrollY < end) return i;
+    }
+    return bounds.length - 1;
+  }
+
+  function handleNativeScroll() {
+    if (nativeScrollRafId !== undefined) return;
+    nativeScrollRafId = requestAnimationFrame(() => {
+      nativeScrollRafId = undefined;
+      if (scrollContainer.value) onScrollUpdate(scrollContainer.value.scrollTop);
+    });
+  }
 
   // 由 Lenis rAF 循环每帧调用，统一收拢滚动数据源。
   // scrollTop 仍保持响应式（KineticString 振动强度 + 顶栏依赖）。
   // currentTrackIndex 仅在跨越轨道时触发响应式更新，避免逐帧 Vue 抖动。
   function onScrollUpdate(scrollY: number) {
     scrollTop.value = scrollY;
-    if (!windowHeight.value) return;
-    const targetTrack = clampTrackIndex(scrollY / windowHeight.value);
+    const targetTrack = resolveTrackIndexFromScrollY(scrollY);
     if (currentTrackIndex.value !== targetTrack) {
       currentTrackIndex.value = targetTrack;
     }
@@ -76,7 +135,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
         restoreRafId = requestAnimationFrame(doScroll);
         return;
       }
-      const target = idx * windowHeight.value;
+      const target = getTrackTop(idx);
       if (lenisRef?.value) {
         lenisRef.value.scrollTo(target, { immediate: true });
       } else {
@@ -94,6 +153,8 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
 
   onBeforeUnmount(() => {
     window.removeEventListener('resize', handleResize);
+    scrollContainer.value?.removeEventListener('scroll', handleNativeScroll);
+    if (nativeScrollRafId !== undefined) cancelAnimationFrame(nativeScrollRafId);
     if (hashTimer !== undefined) clearTimeout(hashTimer);
     if (resizeRafId !== undefined) cancelAnimationFrame(resizeRafId);
     if (restoreRafId !== undefined) cancelAnimationFrame(restoreRafId);
@@ -107,5 +168,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     onScrollUpdate,
     restoreFromHash,
     isRestoring,
+    getTrackBounds,
+    getTrackTop,
   };
 }

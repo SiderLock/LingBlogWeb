@@ -66,7 +66,7 @@ const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !moti
 // Lenis 滚动物理引擎 — 必须在 useKineticScroll 之前创建 ref，
 // 传入 useKineticScroll 供 restoreFromHash 同步引擎状态
 const lenisRef = shallowRef<Lenis | null>(null);
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring } = useKineticScroll(lenisRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring, getTrackBounds, getTrackTop } = useKineticScroll(lenisRef);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
@@ -265,7 +265,7 @@ function executeTrackSwitch(direction: number) {
     clearTransitionSettleTimer();
     isTransitioning.value = true;
     const isMovingUp = direction < 0;
-    lenisRef.value.scrollTo(nextTrack * windowHeight.value, {
+    lenisRef.value.scrollTo(getTrackTop(nextTrack), {
       // 上翻略快且使用更轻的三次缓动，减少“拉住页面”的迟滞感。
       duration: isMovingUp ? 0.82 : 0.94,
       easing: isMovingUp ? easeOutCubic : easeOutQuart,
@@ -290,10 +290,41 @@ function executeTrackSwitch(direction: number) {
   }
 }
 
+function getCurrentTrackScrollRange() {
+  const bounds = getTrackBounds();
+  const index = currentTrackIndex.value;
+  const bound = bounds[index];
+  if (!bound) return null;
+  const viewport = windowHeight.value || window.innerHeight;
+  return {
+    min: bound.top,
+    max: Math.max(bound.top, bound.bottom - viewport),
+    scrollable: bound.height > viewport + 1,
+  };
+}
+
+function scrollWithinTrack(deltaY: number): boolean {
+  const container = scrollContainer.value;
+  const range = getCurrentTrackScrollRange();
+  if (!container || !range || !range.scrollable) return false;
+  if (deltaY > 0 && container.scrollTop < range.max - 0.5) {
+    container.scrollTop = Math.min(range.max, container.scrollTop + deltaY);
+    return true;
+  }
+  if (deltaY < 0 && container.scrollTop > range.min + 0.5) {
+    container.scrollTop = Math.max(range.min, container.scrollTop + deltaY);
+    return true;
+  }
+  return false;
+}
+
 // 劫持鼠标滚轮
 function handleDiscreteWheel(e: WheelEvent) {
   if (!lenisRef.value || isBouncing.value || isRestoring.value) return;
   if (isTransitioning.value) return; // 动画期间锁死输入
+
+  // 当当前轨道内容高于视口时，先在该轨道内自由滚动，滚到边界后再切轨。
+  if (scrollWithinTrack(e.deltaY)) return;
 
   const now = performance.now();
   // 核心优化：强制 800ms 的硬性冷却期，防止触摸板长惯性连续触发
@@ -322,12 +353,19 @@ function handleTouchStart(e: TouchEvent) {
 function handleTouchMove(e: TouchEvent) {
   if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning.value) return;
 
+  const touchY = e.touches[0].clientY;
+  const deltaY = touchStartY - touchY;
+
+  // 当前轨道内容高于视口时，先在轨道内滚动，避免一滑就切轨。
+  if (scrollWithinTrack(deltaY)) {
+    touchStartY = touchY;
+    return;
+  }
+
   const now = performance.now();
   // 同样加入触摸的硬性冷却期
   if (now - lastWheelTime < 800) return;
 
-  const touchY = e.touches[0].clientY;
-  const deltaY = touchStartY - touchY;
   // 结合滑动距离和时间，判断是否为有效滑动，而不是轻微误触
   if (Math.abs(deltaY) > 40) {
     touchStartY = touchY;
@@ -346,7 +384,7 @@ function scrollToTrack(index: number) {
   isTransitioning.value = true;
   const distance = Math.abs(index - currentTrackIndex.value);
   const isMovingUp = direction < 0;
-  lenisRef.value.scrollTo(index * windowHeight.value, {
+  lenisRef.value.scrollTo(getTrackTop(index), {
     duration: Math.min(1.08, (isMovingUp ? 0.76 : 0.86) + Math.max(0, distance - 1) * 0.1),
     easing: isMovingUp ? easeOutCubic : easeOutQuart,
     onComplete: () => { settleTrackTransition(isMovingUp ? 140 : 220); },
@@ -919,8 +957,8 @@ watch(heroTitle, () => {
 .snap-section {
   position: relative;
   width: 100%;
-  height: 100vh; /* 旧设备兜底 */
-  height: 100dvh; /* 现代移动端完美适配地址栏 */
+  min-height: 100vh; /* 旧设备兜底 */
+  min-height: 100dvh; /* 现代移动端完美适配地址栏 */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -930,6 +968,7 @@ watch(heroTitle, () => {
 /* 回弹触发区：不占满一屏 */
 .dummy-loop-section {
   height: 1px;
+  min-height: 0;
 }
 
 /* 轨道 1 个人信息：全宽内容，去掉水印 */

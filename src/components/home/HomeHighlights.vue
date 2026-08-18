@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -10,16 +10,8 @@ interface Props {
 }
 
 const props = defineProps<Props>();
-const isMobile = ref(false);
 
-const friendSpotlight = computed(() => {
-  const limit = isMobile.value ? 3 : 6;
-  return props.profile?.friendLinks?.slice(0, limit) ?? [];
-});
-
-onMounted(() => {
-  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
-});
+const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
 </script>
 
 <template>
@@ -159,7 +151,7 @@ onMounted(() => {
 .friend-matrix.friend-network {
   position: relative;
   display: block;
-  min-height: clamp(220px, 30dvh, 340px);
+  min-height: 0;
   padding: 22px;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   border-radius: 20px;
@@ -242,9 +234,4 @@ onMounted(() => {
   }
 }
 
-@media (min-width: 769px) {
-  .friend-matrix.friend-network {
-    min-height: clamp(280px, 40dvh, 460px);
-  }
-}
 </style>
