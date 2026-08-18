@@ -191,6 +191,7 @@ function generateUUID(): string {
 
 // 友链对话框
 const friendLinkDialogVisible = ref(false);
+const editingFriendRows = ref<FriendLink[]>([]);
 const newFriendLink = reactive({
   name: '',
   url: '',
@@ -605,7 +606,7 @@ const publishedCount = computed(() => posts.value.filter((post) => post.publishe
                   <AppIcon name="plus" :size="16" />
                 </template>
               </Button>
-              <DataTable :value="profileDraft.friendLinks" edit-mode="row" data-key="id" @row-edit-save="onFriendRowEditSave">
+              <DataTable v-model:editing-rows="editingFriendRows" :value="profileDraft.friendLinks" edit-mode="row" data-key="id" @row-edit-save="onFriendRowEditSave">
                 <Column field="name" header="名称" style="min-width: 140px">
                   <template #editor="{ data, field }">
                     <InputText v-model="data[field]" size="small" />
