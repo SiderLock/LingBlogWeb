@@ -315,30 +315,35 @@ watch(() => props.introActive, async (active) => {
       </div>
 
       <div class="hero__content">
-        <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
-          <Sparkles :size="16" />
-          <span>欢迎来到</span>
-        </a>
+        <div class="hero-main">
+          <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
+            <Sparkles :size="16" />
+            <span>欢迎来到</span>
+          </a>
 
-        <p class="hero__greeting">
-          <span class="hero__greeting-kaomoji">{{ greeting.kaomoji }}</span>
-          <span class="hero__greeting-text">{{ greeting.text }}</span>
-        </p>
+          <p class="hero__greeting">
+            <span class="hero__greeting-kaomoji">{{ greeting.kaomoji }}</span>
+            <span class="hero__greeting-text">{{ greeting.text }}</span>
+          </p>
 
-        <div class="hero__welcome" data-flip-target aria-hidden="true">
-          <span class="hero__welcome-text" v-html="mobileTitleHtml"></span>
-          <span class="hero__welcome-cursor"></span>
+          <div class="hero__welcome" data-flip-target aria-hidden="true">
+            <span class="hero__welcome-text" v-html="mobileTitleHtml"></span>
+            <span class="hero__welcome-cursor"></span>
+          </div>
+
+          <p class="hero__subtitle">{{ props.subtitle }}</p>
         </div>
-        
-        <p class="hero__subtitle">{{ props.subtitle }}</p>
 
-        <div v-if="signatureList.length > 0" class="hero__signature">
-          <span class="hero__signature-mark" aria-hidden="true">
-            <Feather :size="22" :stroke-width="1.5" />
-          </span>
-          <span class="hero__signature-text">{{ currentSignature }}</span>
-        </div>
-        
+        <aside class="hero-side" aria-label="首页引导">
+          <span class="hero-side__label">PERSONAL SPACE / 01</span>
+          <div v-if="signatureList.length > 0" class="hero__signature">
+            <span class="hero__signature-mark" aria-hidden="true">
+              <Feather :size="22" :stroke-width="1.5" />
+            </span>
+            <span class="hero__signature-text">{{ currentSignature }}</span>
+          </div>
+          <span class="hero-side__hint"><i aria-hidden="true"></i>SCROLL TO PLUCK</span>
+        </aside>
       </div>
     </section>
 
@@ -1519,5 +1524,86 @@ watch(() => props.introActive, async (active) => {
 .hero::before, .hero::after { display: none !important; }
 .hero__badge { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--home-liquid-border, var(--border-glass)) !important; color: var(--text-muted) !important; box-shadow: none !important; }
 .hero__signature { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+
+/* 首页首轨：标题与签名形成左右两段叙事，内容直接落在环境光里。 */
+.hero__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.42fr);
+  align-items: end;
+  width: 100%;
+  max-width: 980px;
+  gap: clamp(28px, 7vw, 84px);
+  padding: 0;
+  text-align: left;
+}
+
+.hero-main {
+  align-self: center;
+  min-width: 0;
+}
+
+.hero__greeting {
+  margin-top: 1.4rem;
+}
+
+.hero__welcome {
+  max-width: 680px;
+  margin-top: clamp(1.25rem, 3vw, 2rem);
+}
+
+.hero__subtitle {
+  max-width: 42ch;
+}
+
+.hero-side {
+  align-self: end;
+  min-height: 176px;
+  padding: 18px 0 10px 24px;
+  border-left: 1px solid var(--home-liquid-border, var(--border-glass));
+}
+
+.hero-side__label,
+.hero-side__hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font: 600 0.66rem/1.2 var(--font-family-mono);
+  letter-spacing: 0.12em;
+}
+
+.hero-side__label {
+  color: var(--color-primary);
+}
+
+.hero-side__hint {
+  margin-top: 30px;
+  color: var(--text-dim);
+}
+
+.hero-side__hint i {
+  display: block;
+  width: 38px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-primary), transparent);
+}
+
+@media (max-width: 768px) {
+  .hero__content {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .hero-side {
+    min-height: 0;
+    padding: 18px 0 0;
+    border-top: 1px solid var(--home-liquid-border, var(--border-glass));
+    border-left: 0;
+  }
+
+  .hero-side__hint {
+    margin-top: 18px;
+  }
+}
 
 </style>

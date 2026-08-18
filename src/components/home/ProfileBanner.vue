@@ -68,6 +68,7 @@ function handleTagSpotlight(e: MouseEvent) {
 
     <div class="profile-story">
       <div class="profile-story__copy">
+        <span class="profile-story__label">ABOUT / 个人叙事</span>
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
         <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
@@ -80,26 +81,29 @@ function handleTagSpotlight(e: MouseEvent) {
           </template>
         </p>
       </div>
-      <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__tags">
-      <div
-        v-for="(tag, index) in props.profile.tags"
-        :key="index"
-        class="tag-card spotlight-card"
-        @mousemove="handleTagSpotlight"
-        @mouseenter="onMouseEnter"
-        @mouseleave="onMouseLeave"
-      >
-        <span class="tag-card__number">{{ index + 1 }}</span>
-        <div class="tag-card__info">
-          <span class="tag-card__title">{{ tag.title }}</span>
-          <span class="tag-card__subtitle">{{ tag.subtitle }}</span>
+      <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__signals">
+        <span class="profile-signals__title">CURRENT SIGNALS</span>
+        <div class="profile-panel__tags">
+          <div
+            v-for="(tag, index) in props.profile.tags"
+            :key="index"
+            class="tag-card spotlight-card"
+            @mousemove="handleTagSpotlight"
+            @mouseenter="onMouseEnter"
+            @mouseleave="onMouseLeave"
+          >
+            <span class="tag-card__number">{{ index + 1 }}</span>
+            <div class="tag-card__info">
+              <span class="tag-card__title">{{ tag.title }}</span>
+              <span class="tag-card__subtitle">{{ tag.subtitle }}</span>
+            </div>
+          </div>
         </div>
-      </div>
       </div>
     </div>
 
     <div v-if="props.profile.techStack && props.profile.techStack.length > 0" class="profile-panel__tech">
-      <span class="tech-label">tech strip</span>
+      <span class="tech-label">TOOLBOX</span>
       <div class="tech-tags">
         <span v-for="tech in props.profile.techStack" :key="tech" class="tech-tag">
           {{ tech }}
@@ -486,5 +490,108 @@ function handleTagSpotlight(e: MouseEvent) {
   .profile-identity { gap: 8px; }
   .profile-identity .profile-panel__avatar { width: 64px; height: 64px; }
   .profile-panel__email { font-size: .66rem; }
+}
+
+/* A1 identity rail + A2 story/signal hierarchy. */
+.profile-links {
+  gap: 15px;
+  padding-left: 18px;
+}
+
+.profile-link {
+  min-height: 28px;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.profile-link:hover,
+.profile-link:focus-visible {
+  border-bottom-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  background: transparent;
+  transform: none;
+}
+
+.profile-story__label,
+.profile-signals__title {
+  display: block;
+  color: var(--color-primary);
+  font: 600 .67rem/1.2 var(--font-family-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.profile-story__label {
+  margin-bottom: 14px;
+}
+
+.profile-panel__signals {
+  min-width: 0;
+}
+
+.profile-signals__title {
+  margin-bottom: 2px;
+}
+
+.profile-story .profile-panel__tags {
+  margin-top: 0;
+}
+
+.profile-story .tag-card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-height: 62px;
+  padding: 12px 0 10px;
+}
+
+.profile-story .tag-card__number {
+  width: auto;
+  height: auto;
+  justify-content: flex-start;
+  background: transparent;
+  color: color-mix(in srgb, var(--text-main) 22%, transparent);
+  font: 500 1.25rem/1 var(--font-family-display-serif);
+}
+
+.profile-story .tag-card__title {
+  font: 500 .92rem/1.2 var(--font-family-display-serif);
+}
+
+.profile-story .tag-card__subtitle {
+  margin-top: 5px;
+  font-size: .68rem;
+}
+
+.profile-panel__tech .tech-label {
+  color: var(--text-main);
+  font: 600 .67rem/1.2 var(--font-family-mono);
+  letter-spacing: .14em;
+}
+
+.profile-panel__tech .tech-tag {
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: 600 .68rem/1.2 var(--font-family-mono);
+}
+
+@media (max-width: 768px) {
+  .profile-links {
+    gap: 14px;
+    padding-top: 12px;
+  }
+
+  .profile-story .profile-panel__tags {
+    gap: 0 18px;
+  }
+
+  .profile-panel__tech .tech-tags {
+    width: 100%;
+  }
 }
 </style>

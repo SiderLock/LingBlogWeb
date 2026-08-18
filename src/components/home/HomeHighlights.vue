@@ -18,6 +18,7 @@ const friendSpotlight = computed(() => {
 });
 
 function networkAnchor(index: number, total: number) {
+  if (total === 1) return { x: 76, y: 50 };
   const angle = (-90 + (360 * index) / Math.max(total, 1)) * (Math.PI / 180);
   return {
     x: 50 + Math.cos(angle) * 37,
@@ -41,7 +42,7 @@ onMounted(() => {
     <article class="friend-section">
       <div class="friend-section__heading">
         <div>
-          <span class="friend-section__eyebrow">network / 03</span>
+          <span class="friend-section__eyebrow">network / 04</span>
           <h2>{{ props.copy.title }}</h2>
           <p>{{ props.copy.intro }}</p>
         </div>
@@ -50,6 +51,10 @@ onMounted(() => {
 
       <!-- 胶囊矩阵 -->
       <div v-if="friendSpotlight.length > 0" class="friend-matrix friend-network" aria-label="友链关系网络">
+        <div class="friend-network__terminal" aria-hidden="true">
+          <span>&gt; cd ~/friends_network</span>
+          <span>{{ String(friendSpotlight.length).padStart(2, '0') }} NODE<span v-if="friendSpotlight.length !== 1">S</span> ONLINE</span>
+        </div>
         <svg class="friend-network__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <line
             v-for="(friend, index) in friendSpotlight"
@@ -176,10 +181,57 @@ onMounted(() => {
 .friend-section__node i:nth-child(1) { left: 0; top: 20px; }.friend-section__node i:nth-child(2) { right: 0; top: 4px; }.friend-section__node i:nth-child(3) { right: 0; bottom: 2px; }
 .friend-matrix { gap: 10px; padding-top: 18px; }
 .friend-matrix.friend-network { position: relative; display: block; min-height: clamp(280px, 38vh, 390px); padding: 24px 0 0; }
+.friend-matrix.friend-network {
+  min-height: clamp(330px, 43vh, 420px);
+  overflow: hidden;
+  padding: 23px;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 72% 42%, color-mix(in srgb, var(--color-mint) 14%, transparent), transparent 34%),
+    color-mix(in srgb, var(--public-surface) 52%, transparent);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
+}
+.friend-matrix.friend-network::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-mint) 22%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 68% 50%, black, transparent 78%);
+  opacity: .5;
+}
+.friend-network__terminal {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
+  color: var(--text-muted);
+  font: 600 .66rem/1.2 var(--font-family-mono);
+  letter-spacing: .08em;
+}
+.friend-network__terminal span:last-child { color: var(--color-mint); }
 .friend-network__lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .friend-network__lines line { stroke: color-mix(in srgb, var(--color-primary) 34%, transparent); stroke-width: .35; stroke-dasharray: 1.4 1.6; vector-effect: non-scaling-stroke; }
 .friend-network__hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid color-mix(in srgb, var(--color-primary) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent); color: var(--color-primary); font: 600 .64rem/1 var(--font-family-mono); letter-spacing: .12em; transform: translate(-50%, -50%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 6%, transparent); }
 .friend-network :deep(.friend-network__node) { position: absolute; left: var(--node-x); top: var(--node-y); width: min(210px, 29%); min-width: 150px; transform: translate(-50%, -50%); }
+.friend-network :deep(.friend-network__node) {
+  z-index: 3;
+  width: min(250px, 32%);
+  min-width: 190px;
+}
+.friend-network :deep(.capsule) {
+  min-height: 96px;
+  padding: 14px 16px;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--public-surface) 82%, transparent);
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight), 0 12px 28px rgba(54, 39, 28, .08);
+}
 .friend-network :deep(.friend-network__node:hover) { transform: translate(-50%, -54%) scale(1.02); }
 @media (max-width: 768px) {
   .friend-section__heading { align-items: flex-start; }
@@ -190,6 +242,10 @@ onMounted(() => {
     min-height: 0;
     margin-inline: -8px;
     padding: 14px 8px 10px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     scroll-snap-type: x mandatory;
@@ -197,6 +253,7 @@ onMounted(() => {
   }
   .friend-matrix.friend-network::-webkit-scrollbar { display: none; }
   .friend-network__lines, .friend-network__hub { display: none; }
+  .friend-network__terminal { display: none; }
   .friend-network :deep(.friend-network__node) {
     position: relative;
     inset: auto;

@@ -110,7 +110,10 @@ onMounted(() => {
       </article>
       <!-- 查看全部博客 -->
       <button class="blog-view-all" @click="emit('view-all')">
-        <span>查看全部博客</span>
+        <span class="blog-view-all__copy">
+          <span class="blog-view-all__meta">{{ props.posts.length }} PUBLISHED</span>
+          <span class="blog-view-all__label">查看全部博客</span>
+        </span>
         <span class="blog-view-all__arrow">➔</span>
       </button>
     </div>
@@ -439,6 +442,25 @@ onMounted(() => {
   transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
+.blog-view-all__meta {
+  color: var(--color-primary);
+  font: 600 .64rem/1.2 var(--font-family-mono);
+  letter-spacing: .13em;
+}
+
+.blog-view-all__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.blog-view-all__label {
+  margin-top: 10px;
+  color: var(--text-main);
+  font: 500 clamp(1rem, 1.8vw, 1.35rem)/1.15 var(--font-family-display-serif);
+}
+
 /* ===== 移动端 ===== */
 @media (max-width: 768px) {
   .blog-bento {
@@ -516,11 +538,34 @@ onMounted(() => {
 .blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .8rem; }
 .blog-featured { grid-column: 1; grid-row: 2; }
 .blog-stack { grid-column: 2; grid-row: 1 / 3; }
+.blog-bento--single .blog-stack {
+  position: static;
+  width: auto;
+  min-height: 100%;
+}
+.blog-bento--single .blog-view-all {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 100%;
+  padding: 22px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--public-surface) 52%, transparent);
+  border-color: var(--home-liquid-border, var(--border-glass));
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.blog-bento--single .blog-view-all__arrow {
+  margin-top: 16px;
+}
 @media (max-width: 768px) {
   .blog-bento { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
   .blog-bento__heading, .blog-featured, .blog-stack { grid-column: 1; }
   .blog-bento__heading { grid-row: 1; }
   .blog-featured { grid-row: 2; }
   .blog-stack { grid-row: 3; }
+  .blog-bento--single .blog-stack { min-height: 118px; }
+  .blog-bento--single .blog-view-all { min-height: 118px; }
 }
 </style>
