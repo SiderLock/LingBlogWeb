@@ -20,14 +20,43 @@ const client = axios.create({
   timeout: 10000,
 });
 
+// 这些公开 GET 接口不需要管理员令牌；避免把过期/无效令牌带到公共请求上，
+// 防止被反代或网关误判为 401。
+const PUBLIC_GET_PATHS = [
+  '/status',
+  '/config',
+  '/profile',
+  '/timeline',
+  '/steam-status',
+  '/media/github-heatmap',
+];
+
 client.interceptors.request.use((config) => {
   const token = getAdminToken();
-  if (token) {
+  if (!token) return config;
+
+  const method = config.method?.toLowerCase() ?? 'get';
+  const path = config.url ?? '';
+  const isPublicGet = method === 'get' && PUBLIC_GET_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  if (!isPublicGet) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+client.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && getAdminToken()) {
+      clearAdminToken();
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin-guanli')) {
+        window.location.assign('/admin-guanli/login');
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 
 export const api = {
   async ping(): Promise<boolean> {
