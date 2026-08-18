@@ -294,6 +294,7 @@ export function toTimelineEvent(entry: TimelineEntry): TimelineEvent | null {
     description: entry.content.summary ?? entry.content.detail ?? entry.git.subject,
     type: entry.git.type,
     icon: entry.presentation.icon,
+    releaseId: entry.presentation.releaseId,
   };
 }
 

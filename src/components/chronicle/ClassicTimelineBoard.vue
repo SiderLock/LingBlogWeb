@@ -118,6 +118,7 @@ const stats = computed(() => {
               <span class="classic-timeline__meta">
                 <span class="classic-timeline__hash">{{ generateHash(event) }}</span>
                 <span class="classic-timeline__branch"><AppIcon name="git-branch" :size="13" />{{ commitMeta[event.type].branch }}</span>
+                <span v-if="event.releaseId" class="classic-timeline__version">{{ event.releaseId }}</span>
                 <time :datetime="event.date">{{ formatDate(event.date) }}</time>
               </span>
               <span class="classic-timeline__title">{{ event.title }}</span>
@@ -191,6 +192,7 @@ const stats = computed(() => {
 .classic-timeline__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 11px; color: var(--text-muted); font: .72rem/1 var(--font-family-mono); }
 .classic-timeline__hash { color: var(--commit-color); font-weight: 700; }
 .classic-timeline__branch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--commit-color); border-radius: 999px; color: var(--commit-color); font-size: .64rem; }
+.classic-timeline__version { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent); border-radius: 999px; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, transparent); font-size: .64rem; font-weight: 700; letter-spacing: .02em; }
 .classic-timeline__meta time { margin-left: auto; }
 .classic-timeline__title { display: block; margin-bottom: 7px; color: var(--text-main); font-size: 1.08rem; font-weight: 700; line-height: 1.4; }
 .classic-timeline__description { display: block; max-width: 80ch; color: var(--text-muted); font-size: .86rem; line-height: 1.72; }

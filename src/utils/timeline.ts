@@ -111,8 +111,9 @@ export function normalizeTimelineEvent(input: unknown): TimelineEvent | null {
     ? input.icon.trim()
     : 'history';
   const type = isTimelineEventType(input.type) ? input.type : 'update';
+  const releaseId = typeof input.releaseId === 'string' ? input.releaseId : null;
 
-  return { id, date, title, description, type, icon };
+  return { id, date, title, description, type, icon, releaseId };
 }
 
 function createTypeRecord(): Record<TimelineEventType, number> {

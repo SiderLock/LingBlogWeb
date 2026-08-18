@@ -161,6 +161,7 @@ export interface TimelineEvent {
   description: string;
   type: 'milestone' | 'feature' | 'update' | 'launch' | 'optimization' | 'fix' | 'refactor' | 'perf';
   icon: string;
+  releaseId?: string | null;
 }
 
 export type TimelineReleaseKind = 'major' | 'minor' | 'patch' | 'milestone';
