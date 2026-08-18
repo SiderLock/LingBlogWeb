@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import timelineData from '../../../data/timeline.json';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
@@ -13,6 +13,19 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [];
 }>();
+
+const isFlipped = ref(false);
+let flipTimer: number | undefined;
+
+function handleFlipOpen() {
+  if (isFlipped.value) return;
+  isFlipped.value = true;
+  flipTimer = window.setTimeout(() => emit('open'), 560);
+}
+
+onBeforeUnmount(() => {
+  if (flipTimer !== undefined) window.clearTimeout(flipTimer);
+});
 
 const months = groupTimelineByMonth(normalizeTimelineDocument(timelineData));
 const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
@@ -68,57 +81,77 @@ function formatMonth(month: (typeof months)[number]): string {
     </header>
 
     <div class="home-chronicle__grid">
-      <article class="home-chronicle__terminal">
-        <div class="home-chronicle__branch-head">
-          <span class="home-chronicle__branch-name">main</span>
-          <span class="home-chronicle__branch-meta">{{ latestMonth ? formatMonth(latestMonth) : '—' }} · {{ totalEvents }} commits</span>
-          <span class="home-chronicle__live">● LIVE</span>
-        </div>
+      <article
+        class="home-chronicle__terminal"
+        :class="{ 'is-flipped': isFlipped }"
+        role="button"
+        tabindex="0"
+        aria-label="打开完整网站编年史"
+        @click="handleFlipOpen"
+        @keydown.enter.prevent="handleFlipOpen"
+        @keydown.space.prevent="handleFlipOpen"
+      >
+        <div class="home-chronicle__flip">
+          <div class="home-chronicle__flip-face home-chronicle__flip-face--front">
+            <div class="home-chronicle__branch-head">
+              <span class="home-chronicle__branch-name">main</span>
+              <span class="home-chronicle__branch-meta">{{ latestMonth ? formatMonth(latestMonth) : '—' }} · {{ totalEvents }} commits</span>
+              <span class="home-chronicle__live">● LIVE</span>
+            </div>
 
-        <div class="home-chronicle__terminal-copy">
-          <span class="home-chronicle__panel-label">GIT CHRONICLE</span>
-          <h2>{{ props.copy.scoreTitle }}</h2>
-          <p>{{ props.copy.coverIntro }}</p>
-        </div>
+            <div class="home-chronicle__terminal-copy">
+              <span class="home-chronicle__panel-label">GIT CHRONICLE</span>
+              <h2>{{ props.copy.scoreTitle }}</h2>
+              <p>{{ props.copy.coverIntro }}</p>
+            </div>
 
-        <div class="home-chronicle__commits" aria-label="最近提交">
-          <div class="home-chronicle__commit-line" aria-hidden="true"></div>
-          <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__commit">
-            <span class="home-chronicle__commit-dot" aria-hidden="true"></span>
-            <time :datetime="event.date">{{ event.date.slice(5, 10) }}</time>
-            <span class="home-chronicle__commit-body">
-              <b>{{ typeLabels[event.type] ?? 'ENTRY' }}</b>
-              {{ event.title }}
-            </span>
+            <div class="home-chronicle__commits" aria-label="最近提交">
+              <div class="home-chronicle__commit-line" aria-hidden="true"></div>
+              <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__commit">
+                <span class="home-chronicle__commit-dot" aria-hidden="true"></span>
+                <time :datetime="event.date">{{ event.date.slice(5, 10) }}</time>
+                <span class="home-chronicle__commit-body">
+                  <b>{{ typeLabels[event.type] ?? 'ENTRY' }}</b>
+                  {{ event.title }}
+                </span>
+              </div>
+              <p v-if="latestEvents.length === 0" class="home-chronicle__empty">等待下一次记录</p>
+            </div>
+
+            <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
+              <div class="home-chronicle__score-line" aria-hidden="true">
+                <span class="home-chronicle__score-track"></span>
+                <span
+                  v-for="month in scoreMonths"
+                  :key="month.key"
+                  class="home-chronicle__score-point"
+                  :class="{ 'is-latest': month.key === latestMonth?.key }"
+                  :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
+                ></span>
+              </div>
+              <div class="home-chronicle__score-labels">
+                <span v-for="month in scoreMonths" :key="month.key">
+                  <b>{{ formatMonth(month) }}</b>
+                  <small>{{ month.eventCount }}</small>
+                </span>
+              </div>
+            </div>
+
+            <div v-if="typeDistribution.length > 0" class="home-chronicle__type-share" aria-label="提交类型分布">
+              <span v-for="item in typeDistribution" :key="item.type" class="home-chronicle__type-item">
+                <i aria-hidden="true" :style="{ background: typeColor(item.type) }"></i>
+                <span>{{ item.label }}</span>
+                <b>{{ item.count }}</b>
+              </span>
+            </div>
           </div>
-          <p v-if="latestEvents.length === 0" class="home-chronicle__empty">等待下一次记录</p>
-        </div>
 
-        <div v-if="scoreMonths.length > 0" class="home-chronicle__score" aria-label="最近五个活跃月份">
-          <div class="home-chronicle__score-line" aria-hidden="true">
-            <span class="home-chronicle__score-track"></span>
-            <span
-              v-for="month in scoreMonths"
-              :key="month.key"
-              class="home-chronicle__score-point"
-              :class="{ 'is-latest': month.key === latestMonth?.key }"
-              :style="{ '--point-scale': String(Math.min(1, 0.45 + month.eventCount / 18)) }"
-            ></span>
+          <div class="home-chronicle__flip-face home-chronicle__flip-face--back">
+            <span class="home-chronicle__panel-label">ARCHIVE ENTRY</span>
+            <strong>完整网站编年史</strong>
+            <small>查看每一次结构演进与功能更新</small>
+            <span class="home-chronicle__flip-action">{{ props.copy.openLabel }} ↗</span>
           </div>
-          <div class="home-chronicle__score-labels">
-            <span v-for="month in scoreMonths" :key="month.key">
-              <b>{{ formatMonth(month) }}</b>
-              <small>{{ month.eventCount }}</small>
-            </span>
-          </div>
-        </div>
-
-        <div v-if="typeDistribution.length > 0" class="home-chronicle__type-share" aria-label="提交类型分布">
-          <span v-for="item in typeDistribution" :key="item.type" class="home-chronicle__type-item">
-            <i aria-hidden="true" :style="{ background: typeColor(item.type) }"></i>
-            <span>{{ item.label }}</span>
-            <b>{{ item.count }}</b>
-          </span>
         </div>
       </article>
 
@@ -203,10 +236,79 @@ function formatMonth(month: (typeof months)[number]): string {
 
 .home-chronicle__terminal {
   grid-row: 1 / 3;
+  position: relative;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  perspective: 1200px;
+}
+
+.home-chronicle__terminal:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white);
+  outline-offset: 3px;
+}
+
+.home-chronicle__flip {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.56s var(--ease-out-expo);
+}
+
+.home-chronicle__terminal.is-flipped .home-chronicle__flip {
+  transform: rotateY(180deg);
+}
+
+.home-chronicle__flip-face {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   padding: 20px;
   overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.home-chronicle__flip-face--back {
+  transform: rotateY(180deg);
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 70% 20%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 42%),
+    linear-gradient(145deg, color-mix(in srgb, var(--surface-card-bg) 88%, var(--color-primary) 12%), color-mix(in srgb, var(--surface-card-bg) 92%, transparent));
+}
+
+.home-chronicle__flip-face--back strong {
+  max-width: 10ch;
+  font: 500 clamp(1.6rem, 4cqw, 2.6rem)/1.05 var(--font-family-display-serif);
+  color: var(--text-main);
+}
+
+.home-chronicle__flip-face--back small {
+  max-width: 30ch;
+  color: var(--text-muted);
+  font-size: .82rem;
+  line-height: 1.6;
+}
+
+.home-chronicle__flip-action {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+  border-radius: 999px;
+  color: var(--color-primary);
+  font: 600 .78rem/1 var(--font-family-mono);
+  letter-spacing: .06em;
 }
 
 .home-chronicle__branch-head {
