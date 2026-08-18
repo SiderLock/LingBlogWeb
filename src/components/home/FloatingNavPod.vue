@@ -71,12 +71,6 @@ const awakeKaomoji = computed(() => awakeKaomojis[Math.floor(Math.random() * awa
 // 当前显示的颜文字
 const displayKaomoji = ref(sleepingKaomojis[0]);
 
-// 轨道序号显示
-const trackLabel = computed(() => {
-  const num = String(props.currentTrack + 1).padStart(2, '0');
-  return `${num}/05`;
-});
-
 // 悬浮展开
 function onMouseEnter() {
   // 触屏浏览器会合成 mouseenter，若直接响应会让点击收起失效。
@@ -246,7 +240,6 @@ onBeforeUnmount(() => {
       :aria-label="isExpanded ? '收起主页轨道菜单' : '展开主页轨道菜单'"
       @click="onCapsuleClick"
     >
-      <span class="nav-pod__track-num">{{ trackLabel }}</span>
       <span class="nav-pod__kaomoji" :class="`nav-pod__kaomoji--${kaomojiState}`">
         {{ displayKaomoji }}
       </span>
@@ -338,14 +331,6 @@ onBeforeUnmount(() => {
 .nav-pod__collapsed:focus-visible {
   outline: 2px solid var(--pod-accent);
   outline-offset: 3px;
-}
-
-.nav-pod__track-num {
-  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--pod-accent-muted);
-  letter-spacing: 0.05em;
 }
 
 /* ===== 颜文字生命体 ===== */

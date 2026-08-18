@@ -55,29 +55,33 @@ onUnmounted(() => {
     <Transition name="mobile-warn">
       <div
         v-if="visible"
-        class="mobile-warn-overlay"
-        role="dialog"
-        aria-modal="true"
+        class="mobile-warn-toast"
+        role="status"
         aria-label="移动端适配提示"
-        @click.self="dismiss"
       >
         <div class="mobile-warn-card">
           <div class="mobile-warn__icon" aria-hidden="true">
-            <Smartphone :size="24" />
+            <Smartphone :size="20" />
           </div>
-          <p class="mobile-warn__title">移动端适配提示</p>
-          <p class="mobile-warn__text">
-            移动端适配仍在持续完善中，个别页面布局可能还不够理想，敬请谅解。
-          </p>
-          <button
-            ref="confirmButton"
-            type="button"
-            class="mobile-warn__btn"
-            @click="dismiss"
-          >
-            知道了
-          </button>
-          <p class="mobile-warn__hint">今日不再提醒</p>
+          <div class="mobile-warn__body">
+            <p class="mobile-warn__title">移动端适配提示</p>
+            <p class="mobile-warn__text">
+              个别页面布局可能还不够理想，敬请谅解。
+            </p>
+          </div>
+          <div class="mobile-warn__actions">
+            <button
+              ref="confirmButton"
+              type="button"
+              class="mobile-warn__btn"
+              @click="dismiss"
+            >
+              知道了
+            </button>
+            <button type="button" class="mobile-warn__hint" @click="dismiss">
+              今日不再提醒
+            </button>
+          </div>
         </div>
       </div>
     </Transition>
@@ -85,42 +89,39 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.mobile-warn-overlay {
+.mobile-warn-toast {
   position: fixed;
-  inset: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 10000;
   display: flex;
-  align-items: flex-end;
   justify-content: center;
-  padding: var(--spacing-md);
-  padding-bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom));
-  background: rgba(20, 14, 10, 0.42);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
 }
 
 .mobile-warn-card {
   /* 接入设计主题「渲染系统」：液态玻璃渐变折射边框 + 景深阴影 + 暖色玻璃表面 */
-  --mobile-warn-surface: linear-gradient(138deg, rgba(255, 252, 248, 0.9), rgba(255, 246, 236, 0.78) 48%, rgba(245, 158, 66, 0.12));
+  --mobile-warn-surface: linear-gradient(138deg, rgba(255, 252, 248, 0.94), rgba(255, 246, 236, 0.88) 48%, rgba(245, 158, 66, 0.14));
   --mobile-warn-highlight: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.36), transparent 36%);
 
   position: relative;
-  width: min(100%, 420px);
+  width: min(100%, 460px);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-xl) var(--spacing-lg) var(--spacing-lg);
+  gap: 12px;
+  padding: 12px 14px;
   isolation: isolate;
   border: 1px solid transparent;
-  border-radius: var(--radius-xl);
+  border-radius: 18px;
   background-image: var(--mobile-warn-surface), var(--liquid-border);
   background-origin: border-box;
   background-clip: padding-box, border-box;
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
   box-shadow: var(--liquid-shadow);
-  text-align: center;
+  text-align: left;
+  pointer-events: auto;
 }
 
 .mobile-warn-card::before {
@@ -137,16 +138,24 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
   border-radius: var(--radius-full);
   background: rgba(var(--color-primary-rgb), 0.12);
   color: var(--color-primary-dark);
 }
 
+.mobile-warn__body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
 .mobile-warn__title {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--text-main);
   font-family: var(--font-family-base);
@@ -155,23 +164,30 @@ onUnmounted(() => {
 .mobile-warn__text {
   margin: 0;
   font-size: var(--font-size-sm);
-  line-height: 1.7;
+  line-height: 1.5;
   color: var(--text-muted);
   font-family: var(--font-family-base);
 }
 
+.mobile-warn__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
 .mobile-warn__btn {
-  width: 100%;
-  margin-top: var(--spacing-sm);
-  padding: 12px var(--spacing-lg);
+  padding: 6px 14px;
   border: none;
   border-radius: var(--radius-full);
   background: var(--gradient-primary);
   color: #fff;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   font-family: var(--font-family-base);
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.2s var(--ease-standard), box-shadow 0.2s var(--ease-standard), filter 0.2s var(--ease-standard);
 }
 
@@ -185,14 +201,23 @@ onUnmounted(() => {
 }
 
 .mobile-warn__hint {
-  margin: var(--spacing-xs) 0 0;
+  padding: 2px 2px 0;
+  border: 0;
+  background: transparent;
   font-size: var(--font-size-xs);
   color: var(--text-dim);
+  cursor: pointer;
+}
+
+.mobile-warn__hint:focus-visible {
+  outline: 2px solid var(--color-primary-dark);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* 深色模式 */
 :global([data-theme="dark"]) .mobile-warn-card {
-  --mobile-warn-surface: linear-gradient(138deg, rgba(44, 37, 31, 0.9), rgba(25, 21, 18, 0.84) 52%, rgba(245, 158, 66, 0.1));
+  --mobile-warn-surface: linear-gradient(138deg, rgba(44, 37, 31, 0.94), rgba(25, 21, 18, 0.9) 52%, rgba(245, 158, 66, 0.12));
   --mobile-warn-highlight: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.1), transparent 36%);
 }
 
@@ -242,6 +267,18 @@ onUnmounted(() => {
   to {
     opacity: 0;
     transform: translateY(16px);
+  }
+}
+
+@media (max-width: 420px) {
+  .mobile-warn-card {
+    flex-wrap: wrap;
+  }
+
+  .mobile-warn__actions {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-end;
   }
 }
 

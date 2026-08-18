@@ -31,6 +31,27 @@ const typeLabels: Record<string, string> = {
   perf: 'PERF',
 };
 
+const typeDistribution = computed(() => {
+  const counts = new Map<string, number>();
+  for (const month of months) {
+    for (const event of month.events) {
+      const type = event.type ?? 'update';
+      counts.set(type, (counts.get(type) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([type, count]) => ({ type, label: typeLabels[type] ?? type.toUpperCase(), count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+});
+
+function typeColor(type: string): string {
+  if (type === 'feature' || type === 'launch') return 'var(--color-primary)';
+  if (type === 'optimization' || type === 'perf') return 'var(--color-mint)';
+  if (type === 'fix' || type === 'refactor') return 'var(--color-secondary)';
+  return 'var(--color-accent)';
+}
+
 function formatMonth(month: (typeof months)[number]): string {
   return `${month.year}.${String(month.month).padStart(2, '0')}`;
 }
@@ -39,7 +60,7 @@ function formatMonth(month: (typeof months)[number]): string {
 <template>
   <div class="home-chronicle">
     <header class="home-chronicle__masthead">
-      <span class="home-chronicle__eyebrow">{{ props.copy.coverEyebrow }} / 05</span>
+      <span class="home-chronicle__eyebrow">{{ props.copy.coverEyebrow }}</span>
       <div class="home-chronicle__stats" aria-label="编年史统计">
         <span><strong>{{ totalEvents }}</strong> entries</span>
         <span><strong>{{ months.length }}</strong> active months</span>
@@ -48,21 +69,24 @@ function formatMonth(month: (typeof months)[number]): string {
 
     <div class="home-chronicle__grid">
       <article class="home-chronicle__terminal">
-        <div class="home-chronicle__terminal-head">
-          <span>~/home/update_history</span>
+        <div class="home-chronicle__branch-head">
+          <span class="home-chronicle__branch-name">main</span>
+          <span class="home-chronicle__branch-meta">{{ latestMonth ? formatMonth(latestMonth) : '—' }} · {{ totalEvents }} commits</span>
           <span class="home-chronicle__live">● LIVE</span>
         </div>
 
         <div class="home-chronicle__terminal-copy">
-          <span class="home-chronicle__panel-label">SYSTEM CHRONICLE</span>
+          <span class="home-chronicle__panel-label">GIT CHRONICLE</span>
           <h2>{{ props.copy.scoreTitle }}</h2>
           <p>{{ props.copy.coverIntro }}</p>
         </div>
 
-        <div class="home-chronicle__logs" aria-label="最近编年史记录">
-          <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__log">
-            <time :datetime="event.date">{{ event.date.slice(0, 10) }}</time>
-            <span>
+        <div class="home-chronicle__commits" aria-label="最近提交">
+          <div class="home-chronicle__commit-line" aria-hidden="true"></div>
+          <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__commit">
+            <span class="home-chronicle__commit-dot" aria-hidden="true"></span>
+            <time :datetime="event.date">{{ event.date.slice(5, 10) }}</time>
+            <span class="home-chronicle__commit-body">
               <b>{{ typeLabels[event.type] ?? 'ENTRY' }}</b>
               {{ event.title }}
             </span>
@@ -87,6 +111,14 @@ function formatMonth(month: (typeof months)[number]): string {
               <small>{{ month.eventCount }}</small>
             </span>
           </div>
+        </div>
+
+        <div v-if="typeDistribution.length > 0" class="home-chronicle__type-share" aria-label="提交类型分布">
+          <span v-for="item in typeDistribution" :key="item.type" class="home-chronicle__type-item">
+            <i aria-hidden="true" :style="{ background: typeColor(item.type) }"></i>
+            <span>{{ item.label }}</span>
+            <b>{{ item.count }}</b>
+          </span>
         </div>
       </article>
 
@@ -177,15 +209,28 @@ function formatMonth(month: (typeof months)[number]): string {
   overflow: hidden;
 }
 
-.home-chronicle__terminal-head {
+.home-chronicle__branch-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding-bottom: 13px;
   border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
   color: var(--text-muted);
   font: 600 .7rem/1 var(--font-family-mono);
+}
+
+.home-chronicle__branch-name {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.home-chronicle__branch-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
 }
 
 .home-chronicle__live { color: var(--color-mint); }
@@ -199,12 +244,78 @@ function formatMonth(month: (typeof months)[number]): string {
 }
 .home-chronicle__terminal-copy p { max-width: 34ch; margin: 0; color: var(--text-muted); font-size: .85rem; line-height: 1.65; }
 
-.home-chronicle__logs { display: grid; gap: 11px; margin-top: 24px; }
-.home-chronicle__log { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; color: var(--text-muted); font-size: .78rem; line-height: 1.5; }
-.home-chronicle__log time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .7rem/1.3 var(--font-family-mono); }
-.home-chronicle__log span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-chronicle__log b { margin-right: 5px; color: var(--text-main); font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em; }
+.home-chronicle__commits {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+  padding-left: 18px;
+}
+
+.home-chronicle__commit-line {
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: color-mix(in srgb, var(--color-primary) 42%, var(--home-liquid-border, var(--border-glass)));
+}
+
+.home-chronicle__commit {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+.home-chronicle__commit-dot {
+  position: absolute;
+  left: -18px;
+  top: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--surface-card-bg);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent), 0 0 12px color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+.home-chronicle__commit time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .7rem/1.3 var(--font-family-mono); }
+.home-chronicle__commit-body { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-chronicle__commit-body b { margin-right: 5px; color: var(--text-main); font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em; }
 .home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; }
+
+.home-chronicle__type-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--home-liquid-border, var(--border-glass));
+}
+
+.home-chronicle__type-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font: 600 .62rem/1.2 var(--font-family-mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.home-chronicle__type-item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.home-chronicle__type-item b {
+  color: var(--text-main);
+}
 
 .home-chronicle__score { margin-top: auto; padding-top: 22px; }
 .home-chronicle__score-line { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 25px; }

@@ -335,7 +335,7 @@ watch(() => props.introActive, async (active) => {
         </div>
 
         <aside class="hero-side" aria-label="首页引导">
-          <span class="hero-side__label">PERSONAL SPACE / 01</span>
+          <span class="hero-side__label">PERSONAL SPACE</span>
           <div v-if="signatureList.length > 0" class="hero__signature">
             <span class="hero__signature-mark" aria-hidden="true">
               <Feather :size="22" :stroke-width="1.5" />

@@ -17,20 +17,6 @@ const friendSpotlight = computed(() => {
   return props.profile?.friendLinks?.slice(0, limit) ?? [];
 });
 
-function networkAnchor(index: number, total: number) {
-  if (total === 1) return { x: 76, y: 50 };
-  const angle = (-90 + (360 * index) / Math.max(total, 1)) * (Math.PI / 180);
-  return {
-    x: 50 + Math.cos(angle) * 37,
-    y: 50 + Math.sin(angle) * 37,
-  };
-}
-
-function networkNodeStyle(index: number, total: number) {
-  const anchor = networkAnchor(index, total);
-  return { '--node-x': `${anchor.x}%`, '--node-y': `${anchor.y}%` };
-}
-
 onMounted(() => {
   isMobile.value = window.matchMedia('(max-width: 768px)').matches;
 });
@@ -42,7 +28,7 @@ onMounted(() => {
     <article class="friend-section">
       <div class="friend-section__heading">
         <div>
-          <span class="friend-section__eyebrow">network / 04</span>
+          <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
           <p>{{ props.copy.intro }}</p>
         </div>
@@ -55,27 +41,17 @@ onMounted(() => {
           <span>&gt; cd ~/friends_network</span>
           <span>{{ String(friendSpotlight.length).padStart(2, '0') }} NODE<span v-if="friendSpotlight.length !== 1">S</span> ONLINE</span>
         </div>
-        <svg class="friend-network__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <line
-            v-for="(friend, index) in friendSpotlight"
-            :key="`line-${friend.id}`"
-            x1="50"
-            y1="50"
-            :x2="networkAnchor(index, friendSpotlight.length).x"
-            :y2="networkAnchor(index, friendSpotlight.length).y"
+        <div class="friend-grid">
+          <FriendCapsule
+            v-for="friend in friendSpotlight"
+            :key="friend.id"
+            class="friend-grid__item"
+            :name="friend.name"
+            :url="friend.url"
+            :description="friend.description"
+            :avatar="friend.avatar"
           />
-        </svg>
-        <span class="friend-network__hub" aria-hidden="true">ME</span>
-        <FriendCapsule
-          v-for="(friend, index) in friendSpotlight"
-          :key="friend.id"
-          class="friend-network__node"
-          :style="networkNodeStyle(index, friendSpotlight.length)"
-          :name="friend.name"
-          :url="friend.url"
-          :description="friend.description"
-          :avatar="friend.avatar"
-        />
+        </div>
       </div>
       <p v-else class="friend-empty">
         {{ props.copy.intro }}
@@ -180,11 +156,11 @@ onMounted(() => {
 .friend-section__node i { position: absolute; width: 9px; height: 9px; border: 1px solid var(--color-primary); border-radius: 50%; background: var(--bg-primary); }
 .friend-section__node i:nth-child(1) { left: 0; top: 20px; }.friend-section__node i:nth-child(2) { right: 0; top: 4px; }.friend-section__node i:nth-child(3) { right: 0; bottom: 2px; }
 .friend-matrix { gap: 10px; padding-top: 18px; }
-.friend-matrix.friend-network { position: relative; display: block; min-height: clamp(280px, 38vh, 390px); padding: 24px 0 0; }
 .friend-matrix.friend-network {
-  min-height: clamp(330px, 43vh, 420px);
-  overflow: hidden;
-  padding: 23px;
+  position: relative;
+  display: block;
+  min-height: clamp(280px, 38vh, 390px);
+  padding: 22px;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   border-radius: 20px;
   background:
@@ -199,8 +175,8 @@ onMounted(() => {
   pointer-events: none;
   background-image: radial-gradient(circle, color-mix(in srgb, var(--color-mint) 22%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
-  mask-image: radial-gradient(circle at 68% 50%, black, transparent 78%);
-  opacity: .5;
+  mask-image: radial-gradient(circle at center, black, transparent 78%);
+  opacity: .45;
 }
 .friend-network__terminal {
   position: relative;
@@ -215,65 +191,60 @@ onMounted(() => {
   letter-spacing: .08em;
 }
 .friend-network__terminal span:last-child { color: var(--color-mint); }
-.friend-network__lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.friend-network__lines line { stroke: color-mix(in srgb, var(--color-primary) 34%, transparent); stroke-width: .35; stroke-dasharray: 1.4 1.6; vector-effect: non-scaling-stroke; }
-.friend-network__hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid color-mix(in srgb, var(--color-primary) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bg-glass-strong) 82%, transparent); color: var(--color-primary); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .12em; transform: translate(-50%, -50%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 6%, transparent); }
-.friend-network :deep(.friend-network__node) { position: absolute; left: var(--node-x); top: var(--node-y); width: min(210px, 29%); min-width: 150px; transform: translate(-50%, -50%); }
-.friend-network :deep(.friend-network__node) {
-  z-index: 3;
-  width: min(250px, 32%);
-  min-width: 190px;
+.friend-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
 }
-.friend-network :deep(.capsule) {
-  min-height: 96px;
-  padding: 14px 16px;
+.friend-grid :deep(.capsule) {
+  width: 100%;
+  min-height: 110px;
+  padding: 16px;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
-  border-radius: 15px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--public-surface) 82%, transparent);
   box-shadow: inset 0 1px 0 var(--surface-card-highlight), 0 12px 28px rgba(54, 39, 28, .08);
 }
-.friend-network :deep(.friend-network__node:hover) { transform: translate(-50%, -54%) scale(1.02); }
+.friend-grid :deep(.capsule:hover) { transform: translateY(-4px) scale(1.01); }
+.friend-grid :deep(.capsule__avatar-ring) { width: 48px; height: 48px; }
+.friend-grid :deep(.capsule__avatar) { width: 44px; height: 44px; }
+.friend-grid :deep(.capsule__desc) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 @media (max-width: 768px) {
   .friend-section__heading { align-items: flex-start; }
   .friend-section__node { transform: scale(.78); transform-origin: top right; }
   .friend-matrix { padding-top: 14px; }
   .friend-matrix.friend-network {
-    display: flex;
     min-height: 0;
-    margin-inline: -8px;
-    padding: 14px 8px 10px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
+    margin-inline: 0;
+    padding: 16px 14px;
+    overflow: visible;
+    border-radius: 18px;
   }
-  .friend-matrix.friend-network::-webkit-scrollbar { display: none; }
-  .friend-network__lines, .friend-network__hub { display: none; }
   .friend-network__terminal { display: none; }
-  .friend-network :deep(.friend-network__node) {
-    position: relative;
-    inset: auto;
-    flex: 0 0 min(82vw, 260px);
-    width: min(82vw, 260px);
-    min-width: min(82vw, 260px);
-    transform: none;
-    scroll-snap-align: start;
+  .friend-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 14px;
   }
-  .friend-network :deep(.friend-network__node:hover) { transform: translateY(-2px); }
+  .friend-grid :deep(.capsule) {
+    min-height: 76px;
+    padding: 12px 14px;
+  }
 }
 
 @media (min-width: 769px) {
   .friend-matrix.friend-network {
-    min-height: clamp(420px, 58dvh, 620px);
-  }
-
-  .friend-network :deep(.friend-network__node) {
-    width: min(320px, 32%);
-    min-width: 220px;
+    min-height: clamp(360px, 50dvh, 540px);
   }
 }
 </style>
