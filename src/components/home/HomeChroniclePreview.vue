@@ -133,6 +133,11 @@ function formatMonth(month: (typeof months)[number]): string {
                 <b>{{ item.count }}</b>
               </span>
             </div>
+
+            <span class="home-chronicle__flip-hint" aria-hidden="true">
+              <span>点击翻面</span>
+              <span>↻</span>
+            </span>
           </div>
 
           <div class="home-chronicle__flip-face home-chronicle__flip-face--back">
@@ -144,6 +149,7 @@ function formatMonth(month: (typeof months)[number]): string {
               class="home-chronicle__archive-cover"
               @open="handleBackOpen"
             />
+            <span class="home-chronicle__flip-back-hint" aria-hidden="true">点击空白处返回</span>
           </div>
         </div>
       </article>
@@ -292,6 +298,44 @@ function formatMonth(month: (typeof months)[number]): string {
   padding: 0;
   overflow: auto;
   background: transparent;
+}
+
+.home-chronicle__flip-hint {
+  margin-top: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 38%, var(--home-liquid-border, var(--border-glass)));
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-card-bg) 72%, transparent);
+  font: 600 .68rem/1 var(--font-family-mono);
+  letter-spacing: .08em;
+  opacity: .82;
+  transition: opacity .22s var(--ease-standard), transform .22s var(--ease-standard), border-color .22s var(--ease-standard);
+}
+
+.home-chronicle__terminal:hover .home-chronicle__flip-hint,
+.home-chronicle__terminal:focus-visible .home-chronicle__flip-hint {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--color-primary) 62%, var(--home-liquid-border, var(--border-glass)));
+  transform: translateY(-1px);
+}
+
+.home-chronicle__flip-back-hint {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--home-liquid-border, var(--border-glass)));
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-card-bg) 78%, transparent);
+  font: 600 .62rem/1 var(--font-family-mono);
+  letter-spacing: .06em;
+  pointer-events: none;
 }
 
 /* 将 Timeline 入口封面 ArchiveCover 压缩进翻转背面 */
