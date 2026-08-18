@@ -4,6 +4,7 @@ import timelineData from '../../../data/timeline.json';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
 import { normalizeTimelineDocument } from '../../utils/timelineDocument';
+import ArchiveCover from '../chronicle/ArchiveCover.vue';
 import GithubHeatmap from './GithubHeatmap.vue';
 
 const props = defineProps<{
@@ -20,7 +21,10 @@ let flipTimer: number | undefined;
 function handleFlipOpen() {
   if (isFlipped.value) return;
   isFlipped.value = true;
-  flipTimer = window.setTimeout(() => emit('open'), 560);
+}
+
+function handleBackOpen() {
+  emit('open');
 }
 
 onBeforeUnmount(() => {
@@ -32,6 +36,8 @@ const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
 const latestMonth = computed(() => months[0] ?? null);
 const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? []);
 const totalEvents = computed(() => months.reduce((total, month) => total + month.eventCount, 0));
+const years = computed(() => Array.from(new Set(months.map((month) => month.year))));
+const latestEvent = computed(() => latestMonth.value?.events[0] ?? null);
 
 const typeLabels: Record<string, string> = {
   milestone: 'MILESTONE',
@@ -147,10 +153,14 @@ function formatMonth(month: (typeof months)[number]): string {
           </div>
 
           <div class="home-chronicle__flip-face home-chronicle__flip-face--back">
-            <span class="home-chronicle__panel-label">ARCHIVE ENTRY</span>
-            <strong>完整网站编年史</strong>
-            <small>查看每一次结构演进与功能更新</small>
-            <span class="home-chronicle__flip-action">{{ props.copy.openLabel }} ↗</span>
+            <ArchiveCover
+              :copy="props.copy"
+              :years="years"
+              :event-count="totalEvents"
+              :latest-event="latestEvent"
+              class="home-chronicle__archive-cover"
+              @open="handleBackOpen"
+            />
           </div>
         </div>
       </article>
@@ -276,39 +286,106 @@ function formatMonth(month: (typeof months)[number]): string {
 
 .home-chronicle__flip-face--back {
   transform: rotateY(180deg);
-  align-items: center;
-  justify-content: center;
+  padding: 0;
+  overflow: auto;
+  background: transparent;
+}
+
+/* 将 Timeline 入口封面 ArchiveCover 压缩进翻转背面 */
+.home-chronicle__archive-cover {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 18px;
+  grid-template-columns: minmax(90px, .22fr) minmax(0, 1fr) minmax(120px, .3fr);
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__aside) {
   gap: 10px;
-  text-align: center;
-  background:
-    radial-gradient(circle at 70% 20%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 42%),
-    linear-gradient(145deg, color-mix(in srgb, var(--surface-card-bg) 88%, var(--color-primary) 12%), color-mix(in srgb, var(--surface-card-bg) 92%, transparent));
+  font-size: .6rem;
 }
 
-.home-chronicle__flip-face--back strong {
-  max-width: 10ch;
-  font: 500 clamp(1.6rem, 4cqw, 2.6rem)/1.05 var(--font-family-display-serif);
-  color: var(--text-main);
+.home-chronicle__archive-cover :deep(.archive-cover__rule) {
+  height: 64px;
 }
 
-.home-chronicle__flip-face--back small {
-  max-width: 30ch;
-  color: var(--text-muted);
+.home-chronicle__archive-cover :deep(.archive-cover__body) {
+  align-self: center;
+  max-width: 520px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__entry-string) {
+  margin-bottom: 14px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__eyebrow) {
+  margin-bottom: 10px;
+  font-size: .66rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover h1) {
+  font-size: clamp(2rem, 4.5vw, 3.4rem);
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__intro) {
+  margin-top: 14px;
   font-size: .82rem;
   line-height: 1.6;
 }
 
-.home-chronicle__flip-action {
-  margin-top: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
-  border-radius: 999px;
-  color: var(--color-primary);
-  font: 600 .78rem/1 var(--font-family-mono);
-  letter-spacing: .06em;
+.home-chronicle__archive-cover :deep(.archive-cover__stats) {
+  margin: 18px 0 14px;
+  gap: 18px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__stat strong) {
+  font-size: 1.1rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__stat span) {
+  font-size: .6rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__open) {
+  min-height: 40px;
+  padding: 5px 6px 5px 14px;
+  font-size: .78rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__open-icon) {
+  width: 28px;
+  height: 28px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__open-icon svg) {
+  width: 15px;
+  height: 15px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__hint) {
+  margin-top: 10px;
+  font-size: .66rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__recent) {
+  gap: 5px;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__recent-label) {
+  font-size: .58rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__recent strong) {
+  font-size: .9rem;
+}
+
+.home-chronicle__archive-cover :deep(.archive-cover__recent span:last-child) {
+  font-size: .66rem;
 }
 
 .home-chronicle__branch-head {
