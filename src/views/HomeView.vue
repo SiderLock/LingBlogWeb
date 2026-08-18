@@ -832,10 +832,10 @@ watch(heroTitle, () => {
 
 .flying-hero-title {
   position: absolute;
-  top: calc(50% - clamp(3rem, 7vh, 4.25rem));
-  /* 桌面首页内容区占右侧 86%，其几何中心位于整屏 57% 处。 */
-  left: 57%;
-  width: min(760px, calc(86vw - 120px));
+  /* 与 HeroSection 的主叙事列对齐，不再把标题放在整条右侧画布的几何中心。 */
+  top: calc(50% + clamp(1.75rem, 4vh, 2.75rem));
+  left: calc(41.8vw + 9.5px);
+  width: min(680px, calc(86vw - 160px));
   transform: translate(-50%, -50%);
   will-change: transform, opacity;
   display: flex;
@@ -860,13 +860,14 @@ watch(heroTitle, () => {
 }
 
 .hero-text {
-  font-size: clamp(3.5rem, 5.2vw, 4.75rem);
-  font-weight: 900;
+  font-family: var(--font-family-display-serif);
+  font-size: clamp(3.25rem, 4.55vw, 4.5rem);
+  font-weight: 600;
   color: var(--text-main);
   margin: 0;
   width: 100%;
   line-height: 1.08;
-  letter-spacing: 0.045em;
+  letter-spacing: -0.025em;
   text-align: center;
   white-space: nowrap;
   text-shadow: 0 10px 30px var(--border-glass);
@@ -1336,9 +1337,25 @@ watch(heroTitle, () => {
   }
 }
 
+@media (min-width: 1210px) {
+  .flying-hero-title {
+    /* 980px 编辑画布在大屏上停止增长后，标题继续跟随主叙事列。 */
+    left: calc(57vw - 175px);
+  }
+}
+
 @media (max-width: 768px) {
   .history-section { padding-inline: 18px; }
   .chronicle-entry-wrap { width: 100%; height: auto; }
   .hero-track { justify-content: center; padding-inline: 16px; }
+  .flying-hero-title {
+    /* 移动端标题对应 HeroSection 中预留的标题槽，不再压住下方引导卡。 */
+    top: 34%;
+    width: min(360px, calc(100vw - 32px));
+  }
+  .hero-text {
+    font-size: clamp(1.75rem, 7.2vw, 2.2rem);
+    letter-spacing: -0.04em;
+  }
 }
 </style>

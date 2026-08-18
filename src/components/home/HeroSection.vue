@@ -1528,7 +1528,7 @@ watch(() => props.introActive, async (active) => {
 /* 首页首轨：标题与签名形成左右两段叙事，内容直接落在环境光里。 */
 .hero__content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.42fr);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.42fr);
   align-items: end;
   width: 100%;
   max-width: 980px;
@@ -1538,8 +1538,14 @@ watch(() => props.introActive, async (active) => {
 }
 
 .hero-main {
+  display: flex;
+  flex-direction: column;
   align-self: center;
   min-width: 0;
+}
+
+.hero__badge {
+  align-self: flex-start;
 }
 
 .hero__greeting {
@@ -1549,10 +1555,18 @@ watch(() => props.introActive, async (active) => {
 .hero__welcome {
   max-width: 680px;
   margin-top: clamp(1.25rem, 3vw, 2rem);
+  font-size: clamp(3.25rem, 4.55vw, 4.5rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
 }
 
 .hero__subtitle {
   max-width: 42ch;
+  margin-top: clamp(3.4rem, 6.5vh, 4.75rem);
+  font-size: clamp(.92rem, 1.1vw, 1.06rem);
+  font-weight: 400;
+  line-height: 1.7;
 }
 
 .hero-side {
@@ -1593,6 +1607,11 @@ watch(() => props.introActive, async (active) => {
     grid-template-columns: 1fr;
     gap: 26px;
   }
+
+  .hero-main { align-items: center; width: 100%; }
+  .hero__badge { align-self: center; }
+  .hero__welcome { margin-top: 0; font-size: 2rem; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
+  .hero__subtitle { margin-top: 0; font-size: .9rem; font-weight: 400; line-height: 1.5; }
 
   .hero-side {
     min-height: 0;

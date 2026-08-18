@@ -201,5 +201,34 @@ onUnmounted(() => {
   .site-topbar__brand span:last-child { display: none; }
   .site-topbar__island--trailing .site-topbar__icon-button, .site-topbar__public-tools .site-topbar__icon-button { display: none; }
 }
+@media (min-width: 1101px) {
+  .site-topbar__home {
+    width: min(1040px, calc(100vw - 64px));
+    grid-template-columns: minmax(0, 1.35fr) clamp(56px, 5vw, 78px) minmax(300px, .9fr);
+  }
+
+  .site-topbar__island { padding-inline: 14px; }
+  .site-topbar__island--leading { gap: 10px; }
+  .site-topbar__island--trailing { gap: 4px; }
+  .site-topbar__brand { font-size: clamp(.82rem, .72rem + .18vw, .94rem); font-weight: 600; }
+  .site-topbar__link { min-width: 42px; padding-inline: 5px; font-size: clamp(.72rem, .68rem + .12vw, .8rem); font-weight: 500; }
+  .site-topbar__bridge { height: 8px; }
+  .site-topbar__steam { max-width: 154px; }
+  .site-topbar__steam :deep(.steam-terminal) { max-width: 154px; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .site-topbar__home {
+    width: calc(100vw - 32px);
+    grid-template-columns: minmax(0, 1.1fr) 44px minmax(315px, .85fr);
+  }
+
+  .site-topbar__island { padding-inline: 10px; }
+  .site-topbar__island--leading { gap: 7px; }
+  .site-topbar__island--trailing { gap: 3px; }
+  .site-topbar__brand { font-size: .82rem; font-weight: 600; }
+  .site-topbar__link { min-width: 40px; padding-inline: 4px; font-size: .72rem; font-weight: 500; }
+  .site-topbar__steam { max-width: 130px; }
+  .site-topbar__steam :deep(.steam-terminal) { max-width: 130px; }
+}
 @media (prefers-reduced-motion: reduce) { .site-topbar__frame, .site-topbar__link::after { transition-duration: .01ms !important; } }
 </style>
