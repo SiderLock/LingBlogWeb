@@ -177,12 +177,12 @@ html[data-theme-transition]::view-transition-new(site-topbar-theme) {
 }
 
 @keyframes topbar-theme-out {
-  to { opacity: 0; filter: saturate(0.82) blur(1.5px); }
+  to { opacity: 0; }
 }
 
 @keyframes topbar-theme-in {
-  from { opacity: 0.18; filter: saturate(0.74) blur(2.5px); }
-  to { opacity: 1; filter: none; }
+  from { opacity: 0.1; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

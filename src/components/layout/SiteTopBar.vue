@@ -142,16 +142,20 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.site-topbar { --topbar-height: 50px; position: relative; z-index: var(--z-fixed); pointer-events: none; font-family: var(--font-family-ui); }
-.site-topbar__frame { position: fixed; inset: 12px 0 auto; z-index: var(--z-fixed); display: flex; justify-content: center; height: var(--topbar-height); pointer-events: none; transition: transform .34s var(--ease-out-expo), opacity .24s var(--ease-standard); }
-.site-topbar__frame--scrolled { transform: translateY(-2px) scale(.99); }
-.site-topbar--focused .site-topbar__frame { opacity: 0; pointer-events: none; transform: translateY(-10px) scale(.98); }
-.site-topbar__home, .site-topbar__public { pointer-events: auto; min-height: var(--topbar-height); box-sizing: border-box; align-items: stretch; }
-.site-topbar__home { width: min(1120px, calc(100vw - 32px)); }
-.site-topbar__public { width: min(760px, calc(100vw - 32px)); }
+.site-topbar { --topbar-height: 64px; position: relative; z-index: var(--z-fixed); pointer-events: none; font-family: var(--font-family-ui); }
+/* 只过渡 opacity：frame 是 backdrop-filter 玻璃岛的父级，transform 动画会迫使 GPU 每帧重新采样模糊背景（极光/唱片持续运动），是顶栏卡顿的根源。 */
+.site-topbar__frame { position: fixed; inset: 12px 0 auto; z-index: var(--z-fixed); display: flex; justify-content: center; height: var(--topbar-height); pointer-events: none; transition: opacity .28s var(--ease-standard); }
+.site-topbar__home, .site-topbar__public { pointer-events: auto; min-height: var(--topbar-height); box-sizing: border-box; align-items: stretch; animation: site-topbar-swap-in .34s var(--ease-out-expo) both; }
+@keyframes site-topbar-swap-in { from { opacity: 0; } to { opacity: 1; } }
+.site-topbar__home { width: min(1240px, calc(100vw - 32px)); }
+.site-topbar__public { width: min(920px, calc(100vw - 32px)); }
 .site-topbar__home { display: grid; grid-template-columns: 50fr 18fr 32fr; gap: 0; }
-.site-topbar__public { display: flex; justify-content: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 86%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
-.site-topbar__island { display: flex; align-items: center; min-width: 0; padding: 4px 12px; border: 1px solid var(--scene-shell-border, var(--border-glass)); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
+.site-topbar__public { display: flex; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 86%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
+.site-topbar__island { display: flex; align-items: center; min-width: 0; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
+/* 滚动态：不再位移/缩放（几何变化会让 backdrop-filter 逐帧重采样），改为玻璃密度加深这一纯绘制提示。 */
+.site-topbar__frame--scrolled .site-topbar__island,
+.site-topbar__frame--scrolled .site-topbar__public { background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 96%, transparent); box-shadow: 0 12px 36px rgba(31, 22, 14, 0.12), var(--scene-shell-shadow, var(--shadow-glass)); }
+.site-topbar--focused .site-topbar__frame { opacity: 0; pointer-events: none; }
 .site-topbar__island--leading { border-radius: 18px 8px 8px 18px; gap: 12px; }
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
 .site-topbar__bridge { position: relative; align-self: center; height: 10px; margin-inline: -1px; background: linear-gradient(180deg, transparent 36%, color-mix(in srgb, var(--accent) 36%, transparent) 42%, color-mix(in srgb, var(--accent) 36%, transparent) 58%, transparent 64%); opacity: .78; }
@@ -159,9 +163,9 @@ onUnmounted(() => {
 .site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
-.site-topbar__back { gap: 5px; padding-inline: 8px; color: var(--text-muted); font-size: .78rem; }
-.site-topbar__rule { width: 1px; height: 22px; background: var(--border-glass); flex: 0 0 auto; }
-.site-topbar__link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; color: var(--text-muted); text-decoration: none; font-size: .78rem; white-space: nowrap; }
+.site-topbar__back { gap: 5px; padding-inline: 8px; color: var(--text-muted); font-size: .84rem; }
+.site-topbar__rule { width: 1px; height: 26px; background: var(--border-glass); flex: 0 0 auto; }
+.site-topbar__link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; padding: 0 8px; color: var(--text-muted); text-decoration: none; font-size: .85rem; white-space: nowrap; }
 .site-topbar__link::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease-out-expo); }
 .site-topbar__link:hover, .site-topbar__link.is-active { color: var(--text-main); }
 .site-topbar__link:hover::after, .site-topbar__link.is-active::after { transform: scaleX(1); }
@@ -203,15 +207,15 @@ onUnmounted(() => {
 }
 @media (min-width: 1101px) {
   .site-topbar__home {
-    width: min(1040px, calc(100vw - 64px));
+    width: min(1400px, calc(100vw - 48px));
     grid-template-columns: minmax(0, 1.35fr) clamp(56px, 5vw, 78px) minmax(300px, .9fr);
   }
 
-  .site-topbar__island { padding-inline: 14px; }
-  .site-topbar__island--leading { gap: 10px; }
-  .site-topbar__island--trailing { gap: 4px; }
-  .site-topbar__brand { font-size: clamp(.82rem, .72rem + .18vw, .94rem); font-weight: 600; }
-  .site-topbar__link { min-width: 42px; padding-inline: 5px; font-size: clamp(.72rem, .68rem + .12vw, .8rem); font-weight: 500; }
+  .site-topbar__island { padding-inline: 18px; }
+  .site-topbar__island--leading { gap: 14px; }
+  .site-topbar__island--trailing { gap: 5px; }
+  .site-topbar__brand { font-size: clamp(.94rem, .86rem + .18vw, 1.06rem); font-weight: 600; }
+  .site-topbar__link { min-width: 46px; padding-inline: 8px; font-size: clamp(.86rem, .82rem + .12vw, .94rem); font-weight: 500; }
   .site-topbar__bridge { height: 8px; }
   .site-topbar__steam { max-width: 210px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 210px; }
@@ -222,13 +226,13 @@ onUnmounted(() => {
     grid-template-columns: minmax(0, 1.1fr) 44px minmax(315px, .85fr);
   }
 
-  .site-topbar__island { padding-inline: 10px; }
-  .site-topbar__island--leading { gap: 7px; }
-  .site-topbar__island--trailing { gap: 3px; }
-  .site-topbar__brand { font-size: .82rem; font-weight: 600; }
-  .site-topbar__link { min-width: 40px; padding-inline: 4px; font-size: .72rem; font-weight: 500; }
+  .site-topbar__island { padding-inline: 12px; }
+  .site-topbar__island--leading { gap: 9px; }
+  .site-topbar__island--trailing { gap: 4px; }
+  .site-topbar__brand { font-size: .9rem; font-weight: 600; }
+  .site-topbar__link { min-width: 44px; padding-inline: 6px; font-size: .82rem; font-weight: 500; }
   .site-topbar__steam { max-width: 178px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 178px; }
 }
-@media (prefers-reduced-motion: reduce) { .site-topbar__frame, .site-topbar__link::after { transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { .site-topbar__frame { transition-duration: .01ms !important; } .site-topbar__home, .site-topbar__public { animation-duration: .01ms !important; } .site-topbar__link::after { transition-duration: .01ms !important; } }
 </style>
