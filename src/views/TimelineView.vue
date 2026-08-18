@@ -3,18 +3,17 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import timelineData from '../../data/timeline.json';
 import ArchiveCover from '../components/chronicle/ArchiveCover.vue';
-import ScoreTimeline from '../components/chronicle/ScoreTimeline.vue';
+import ClassicTimelineBoard from '../components/chronicle/ClassicTimelineBoard.vue';
 import TimelineEventDetail from '../components/chronicle/TimelineEventDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
-import { getMonthWindow, groupTimelineByMonth } from '../utils/timeline';
+import { groupTimelineByMonth } from '../utils/timeline';
 import { normalizeTimelineDocument } from '../utils/timelineDocument.ts';
 import {
   parseTimelineRestoration,
   readTimelineEventQuery,
   resolveTimelineEntryState,
   serializeTimelineRestoration,
-  shiftTimelineMonth,
   TIMELINE_STATE_STORAGE_KEY,
   type TimelineRestorationState,
   type TimelineStage,
@@ -39,7 +38,6 @@ const stage = ref<TimelineStage>('cover');
 const activeMonthKey = ref(months.value[0]?.key ?? '');
 const selectedId = ref<string | null>(null);
 const statusMessage = ref('');
-const viewportWidth = ref(typeof window === 'undefined' ? 1440 : window.innerWidth);
 const reducedMotion = computed(() => motionLifecycle.reducedMotion.value);
 const cardLifting = ref(false);
 const restoredFocusId = ref<string | undefined>();
@@ -47,7 +45,6 @@ const sourceRestoration = ref<TimelineRestorationState | null>(null);
 let transitionTimer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
 
-const visibleMonths = computed(() => getMonthWindow(months.value, activeMonthKey.value, viewportWidth.value));
 const activeMonth = computed(() => months.value.find(month => month.key === activeMonthKey.value) ?? months.value[0] ?? null);
 const selectedEvent = computed(() => selectedId.value ? events.value.find(event => event.id === selectedId.value) ?? null : null);
 const selectedEventMonth = computed(() => selectedEvent.value ? months.value.find(month => month.events.some(event => event.id === selectedEvent.value?.id)) ?? activeMonth.value : activeMonth.value);
@@ -143,15 +140,6 @@ function closeScore() {
     transitionTimer = undefined;
   }, 620);
 }
-
-function selectMonth(key: string) {
-  if (!months.value.some(month => month.key === key)) return;
-  activeMonthKey.value = key;
-  statusMessage.value = '';
-  persistRestoration();
-}
-
-function shiftMonth(direction: -1 | 1) { selectMonth(shiftTimelineMonth(months.value, activeMonthKey.value, direction)); }
 
 function selectEvent(event: TimelineEvent) {
   sourceRestoration.value = {
@@ -251,8 +239,6 @@ function handleKeydown(event: KeyboardEvent) {
   else if (stage.value === 'opening' || stage.value === 'score') closeScore();
 }
 
-function handleViewport() { viewportWidth.value = window.innerWidth; }
-
 watch(() => route.query.event, syncQuery, { immediate: true });
 watch(
   [motionLifecycle.documentVisible, reducedMotion],
@@ -264,7 +250,6 @@ watch(
 onMounted(() => {
   setPageMeta({ title: '网站编年史', description: '翎巡的个人网站编年史与版本记录', type: 'website' });
   restoreState();
-  window.addEventListener('resize', handleViewport, { passive: true });
   window.addEventListener('keydown', handleKeydown);
   try {
     const stored = parseTimelineRestoration(window.sessionStorage.getItem(TIMELINE_STATE_STORAGE_KEY));
@@ -281,7 +266,6 @@ onUnmounted(() => {
   if (source) writeRestoration(source);
   else persistRestoration();
   clearTransitionTimer();
-  window.removeEventListener('resize', handleViewport);
   window.removeEventListener('keydown', handleKeydown);
   motionLifecycle.stop();
 });
@@ -301,20 +285,13 @@ onUnmounted(() => {
         @open="openScore"
       />
 
-      <ScoreTimeline
+      <ClassicTimelineBoard
         v-if="stage === 'opening' || stage === 'score' || stage === 'closing'"
-        :months="months"
-        :visible-months="visibleMonths"
-        :active-month-key="activeMonthKey"
-        :reduced-motion="reducedMotion"
-        :copy-title="pageCopy.scoreTitle"
-        :copy-highlight="pageCopy.scoreHighlightText"
-        :stage="stage"
+        :events="events"
+        :title="pageCopy.scoreTitle"
+        :intro="pageCopy.coverIntro"
         :lifting-event-id="cardLifting ? selectedId : null"
-        :staff-compressing="cardLifting"
-        @select-month="selectMonth"
-        @select-event="selectEvent"
-        @shift-month="shiftMonth"
+        @select="selectEvent"
         @back="closeScore"
       />
 
@@ -347,11 +324,11 @@ onUnmounted(() => {
 .timeline-view[data-stage='closing'] .timeline-view__kinetic-string { top: clamp(286px, 43vh, 460px); opacity: .9; transform: scaleX(1); }
 .timeline-view[data-stage='detail'] .timeline-view__kinetic-string { top: 250px; opacity: .25; transform: scaleX(.5); }
 .timeline-view--empty .timeline-view__kinetic-string { display: none; }
-.timeline-view--card-lifting .timeline-event-card { pointer-events: none; }
+.timeline-view--card-lifting .classic-timeline__card { pointer-events: none; }
 .timeline-view[data-stage='opening'] .archive-cover { animation: archive-retract .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='opening'] .score-timeline { animation: score-enter .62s var(--ease-out-expo) both; }
+.timeline-view[data-stage='opening'] .classic-timeline { animation: score-enter .62s var(--ease-out-expo) both; }
 .timeline-view[data-stage='closing'] .archive-cover { animation: archive-return .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='closing'] .score-timeline { animation: score-retract .62s var(--ease-out-expo) both; }
+.timeline-view[data-stage='closing'] .classic-timeline { animation: score-retract .62s var(--ease-out-expo) both; }
 .timeline-view[data-stage='detail'] .timeline-event-detail { animation: detail-enter .42s var(--ease-out-expo) both; }
 .timeline-view__status { width: min(680px, 100%); margin: 22px auto; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface-card-border)); border-radius: 12px; color: var(--text-muted); background: var(--surface-card-bg); text-align: center; font-size: .8rem; }
 @keyframes archive-retract { 0% { opacity: 1; transform: none; } 45% { opacity: .45; transform: translateY(-5px) scale(.994); } 100% { opacity: 0; transform: translateY(-18px) scale(.985); } }
@@ -360,5 +337,5 @@ onUnmounted(() => {
 @keyframes score-retract { 0% { opacity: 1; transform: none; } 45% { opacity: .8; transform: translateY(5px); } 100% { opacity: 0; transform: translateY(24px); } }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) { .timeline-view { padding: 72px 14px 60px; } }
-@media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='opening'] .archive-cover, .timeline-view[data-stage='opening'] .score-timeline, .timeline-view[data-stage='closing'] .archive-cover, .timeline-view[data-stage='closing'] .score-timeline, .timeline-view[data-stage='detail'] .timeline-event-detail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='opening'] .archive-cover, .timeline-view[data-stage='opening'] .classic-timeline, .timeline-view[data-stage='closing'] .archive-cover, .timeline-view[data-stage='closing'] .classic-timeline, .timeline-view[data-stage='detail'] .timeline-event-detail { animation: none; } }
 </style>

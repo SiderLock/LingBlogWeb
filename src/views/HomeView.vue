@@ -5,12 +5,12 @@ import { useViewTransition } from '@/composables/useViewTransition';
 import { useAppStore } from '../stores/app';
 import HeroSection from '../components/home/HeroSection.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
+import HomeChroniclePreview from '../components/home/HomeChroniclePreview.vue';
 import KineticString from '../components/home/KineticString.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
 import { setPageMeta } from '../services/seo';
 import { useKineticScroll } from '../composables/useKineticScroll';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
-import { useSpotlight } from '../composables/useSpotlight';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
@@ -120,8 +120,6 @@ function prewarmGlobalUi() {
 
 prepareTrack(currentTrackIndex.value);
 
-const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
-
 useAnimationObserver(scrollContainer);
 
 const { play } = useSound();
@@ -135,16 +133,6 @@ const flyingBgEl = ref<HTMLElement>();
 const blogWrapperEl = ref<HTMLElement>();    // 轨道 2: 博客预览
 const friendsWrapperEl = ref<HTMLElement>(); // 轨道 3: 友链
 const bentoMatrixEl = ref<HTMLElement>();    // 轨道 4: Bento Matrix
-
-function handleBentoSpotlight(e: MouseEvent) {
-  // 移动端（无 hover 能力）直接跳过光标追踪，避免状态粘滞和性能损耗
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  const el = e.currentTarget as HTMLElement;
-  onMouseMove(e, el);
-  el.style.setProperty('--mouse-x', mouseX.value);
-  el.style.setProperty('--mouse-y', mouseY.value);
-  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
-}
 
 // 飞行标题：直接用 scrollTop 控制（绕开 motion scroll() 与 Lenis 的兼容问题）
 let flyingTitleCleanup: (() => void) | undefined;
@@ -604,8 +592,7 @@ watch(heroTitle, () => {
       @touchmove.prevent="handleTouchMove"
     >
       <!-- 轨道 0: Hero -->
-      <section class="snap-section">
-        <div class="track-watermark" aria-hidden="true">WEL_COME</div>
+      <section class="snap-section hero-track">
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -656,26 +643,13 @@ watch(heroTitle, () => {
         </div>
       </section>
 
-      <!-- 轨道 4: 编年史中控台 (Bento Matrix) -->
+      <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <div class="track-watermark" aria-hidden="true">CHRONICLE</div>
-
         <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap">
-          <button class="bento-card bento-portal chronicle-entry spotlight-card"
-            type="button"
-            @click="navigateWithTransition('/timeline')"
-            @mousemove="handleBentoSpotlight"
-            @mouseenter="() => { onMouseEnter(); play('hover'); }"
-            @mouseleave="onMouseLeave"
-          >
-            <div class="portal-content">
-              <span class="chronicle-entry__eyebrow">{{ pageCopy.chronicle.coverEyebrow }}</span>
-              <h2>{{ pageCopy.chronicle.coverTitle }}</h2>
-              <p>{{ pageCopy.chronicle.coverIntro }}</p>
-              <span class="chronicle-entry__meta">{{ pageCopy.chronicle.openLabel }} <span aria-hidden="true">↗</span></span>
-            </div>
-            <span class="portal-arrow" aria-hidden="true">↗</span>
-          </button>
+          <HomeChroniclePreview
+            :copy="pageCopy.chronicle"
+            @open="navigateWithTransition('/timeline')"
+          />
         </div>
       </section>
 
@@ -1330,4 +1304,18 @@ watch(heroTitle, () => {
 .snap-section--profile { padding-inline: clamp(18px, 7vw, 96px); }
 .home-layout--motion-paused *, .home-layout--motion-paused *::before, .home-layout--motion-paused *::after { animation-play-state: paused !important; }
 @media (max-width: 768px) { .modern-wrapper { width: calc(100% - 36px); } .snap-section--profile { padding-inline: 18px; } }
+
+/* 首页第五轨是乐谱式入口；Timeline 的完整阅读界面留在 /timeline。 */
+.history-section { align-items: center; padding-inline: clamp(24px, 7vw, 96px); }
+.history-section .track-watermark { display: none; }
+.chronicle-entry-wrap { display: block; width: min(1040px, 100%); max-width: none; opacity: 0; }
+.chronicle-entry-wrap :deep(.home-chronicle) { min-height: 0; }
+.track-watermark { font-size: 10vw; opacity: .018; }
+.hero-track { justify-content: flex-start; padding-left: clamp(32px, 8vw, 120px); }
+
+@media (max-width: 768px) {
+  .history-section { padding-inline: 18px; }
+  .chronicle-entry-wrap { width: 100%; height: auto; }
+  .hero-track { justify-content: center; padding-inline: 16px; }
+}
 </style>

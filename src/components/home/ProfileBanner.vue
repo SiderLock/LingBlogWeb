@@ -54,16 +54,16 @@ function handleTagSpotlight(e: MouseEvent) {
           </p>
         </div>
       </div>
-      <div class="profile-status" v-if="props.copy.statusText !== ''">
-        <span class="profile-status__dot" aria-hidden="true"></span>
-        <span>{{ props.copy.statusText }}</span>
-      </div>
       <nav v-if="contacts.length > 0" class="profile-links" aria-label="社交链接">
         <a v-for="contact in contacts" :key="`${contact.label}-${contact.url}`" class="profile-link" :href="contact.url || undefined" v-bind="getExternalLinkAttrs(contact.url)">
           <AppIcon :name="contact.icon" :size="15" aria-hidden="true" />
           <span>{{ contact.label }}</span>
         </a>
       </nav>
+      <div class="profile-status" v-if="props.copy.statusText !== ''">
+        <span class="profile-status__dot" aria-hidden="true"></span>
+        <span>{{ props.copy.statusText }}</span>
+      </div>
     </header>
 
     <div class="profile-story">
@@ -418,8 +418,8 @@ function handleTagSpotlight(e: MouseEvent) {
 /* V2: A1 identity rail + A2 narrative layout. */
 .profile-panel {
   max-width: 1040px;
-  gap: clamp(20px, 3vw, 34px);
-  padding: clamp(20px, 3vw, 34px);
+  gap: 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -429,10 +429,10 @@ function handleTagSpotlight(e: MouseEvent) {
 }
 .profile-identity {
   display: grid;
-  grid-template-columns: auto minmax(150px, 1fr) auto;
+  grid-template-columns: auto minmax(170px, .8fr) minmax(0, 1.2fr) auto;
   align-items: center;
-  gap: 16px;
-  padding-bottom: 18px;
+  gap: 18px;
+  padding: 0 2px 18px;
   border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
 }
 .profile-identity .profile-panel__avatar { width: 72px; height: 72px; border-width: 2px; }
@@ -443,21 +443,22 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-identity .profile-panel__email { display: inline-flex; align-items: center; gap: 5px; margin: 3px 0 0; color: var(--text-muted); font: 500 .7rem/1.3 var(--font-family-mono); }
 .profile-status { display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: .75rem; white-space: nowrap; }
 .profile-status__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-mint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-mint) 15%, transparent); }
-.profile-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
+.profile-links { grid-column: auto; display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; padding-left: 18px; border-left: 1px solid var(--home-liquid-border, var(--border-glass)); }
 .profile-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--home-liquid-border, var(--border-glass)); border-radius: 999px; color: var(--text-muted); text-decoration: none; font-size: .72rem; transition: color .2s ease, border-color .2s ease, transform .2s ease, background-color .2s ease; }
 .profile-link:hover, .profile-link:focus-visible { color: var(--text-main); border-color: color-mix(in srgb, var(--color-primary) 55%, transparent); background: color-mix(in srgb, var(--color-primary) 10%, transparent); transform: translateY(-1px); }
-.profile-story { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); gap: clamp(24px, 5vw, 72px); align-items: start; }
+.profile-story { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: clamp(24px, 5vw, 72px); align-items: start; padding: clamp(26px, 4vw, 48px) 2px 28px; }
 .profile-story__copy { padding-top: 10px; }
 .profile-story .profile-panel__bio { padding: 0; border: 0; background: transparent; color: var(--text-main); font: 400 clamp(1.4rem, 2.6vw, 2.2rem)/1.35 var(--font-family-display-serif); letter-spacing: -.02em; }
 .profile-supporting { max-width: 38ch; margin: 18px 0 0; color: var(--text-muted); font-size: .84rem; line-height: 1.75; }
 .profile-story mark { padding: 0 .12em; color: inherit; background: color-mix(in srgb, var(--color-primary) 25%, transparent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-primary) 58%, transparent); text-decoration-thickness: .08em; text-underline-offset: .18em; }
-.profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.profile-story .tag-card { padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--bg-glass) 64%, transparent); }
+.profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.profile-story .tag-card { min-width: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-radius: 0; background: transparent; box-shadow: none; }
+.profile-story .tag-card:hover { border-color: color-mix(in srgb, var(--color-primary) 55%, var(--home-liquid-border, var(--border-glass))); background: transparent; box-shadow: none; transform: translateX(4px); }
 .profile-panel__tech { flex-direction: row; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); }
 .profile-panel__tech .tech-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .profile-panel__tech .tech-tags::-webkit-scrollbar { display: none; }
 @media (max-width: 768px) {
-  .profile-panel { padding: 12px 6px; }
+  .profile-panel { padding: 0 2px; }
   .profile-identity { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
   .profile-identity .profile-panel__avatar { grid-row: span 2; align-self: start; }
   .profile-identity .profile-panel__name { grid-column: 2; min-width: 0; }
@@ -466,10 +467,11 @@ function handleTagSpotlight(e: MouseEvent) {
   .profile-panel__identity-details { display: grid; min-width: 0; gap: 2px; }
   .profile-panel__title,
   .profile-panel__email { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding: 12px 0 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-left: 0; scrollbar-width: none; }
   .profile-links::-webkit-scrollbar { display: none; }
   .profile-link { flex: 0 0 auto; }
   .profile-story { grid-template-columns: 1fr; gap: 20px; }
+  .profile-story { padding-inline: 0; }
   .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile-panel__tech { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
