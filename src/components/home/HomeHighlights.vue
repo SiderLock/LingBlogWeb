@@ -159,7 +159,7 @@ onMounted(() => {
 .friend-matrix.friend-network {
   position: relative;
   display: block;
-  min-height: clamp(280px, 38vh, 390px);
+  min-height: clamp(220px, 30dvh, 340px);
   padding: 22px;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   border-radius: 20px;
@@ -187,7 +187,7 @@ onMounted(() => {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
   color: var(--text-muted);
-  font: 600 .74rem/1.2 var(--font-family-mono);
+  font: 600 .8rem/1.2 var(--font-family-mono);
   letter-spacing: .08em;
 }
 .friend-network__terminal span:last-child { color: var(--color-mint); }
@@ -244,7 +244,7 @@ onMounted(() => {
 
 @media (min-width: 769px) {
   .friend-matrix.friend-network {
-    min-height: clamp(360px, 50dvh, 540px);
+    min-height: clamp(280px, 40dvh, 460px);
   }
 }
 </style>

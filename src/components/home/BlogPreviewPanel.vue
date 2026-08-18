@@ -255,7 +255,7 @@ onMounted(() => {
 
 .blog-featured__title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.65rem;
   font-weight: 800;
   color: var(--text-main);
   font-family: var(--font-family-display-serif);
@@ -264,9 +264,9 @@ onMounted(() => {
 
 .blog-featured__summary {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.55;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -341,7 +341,7 @@ onMounted(() => {
 
 .blog-stack-item__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: var(--text-main);
   font-family: var(--font-family-display-serif);
@@ -352,9 +352,9 @@ onMounted(() => {
 
 .blog-stack-item__summary {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
-  line-height: 1.4;
+  line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -369,7 +369,7 @@ onMounted(() => {
 }
 
 .blog-stack-item__date {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--text-dim);
   font-family: var(--font-family-display-serif);
 }
@@ -379,7 +379,7 @@ onMounted(() => {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 500;
   background: var(--bg-glass);
   border: 1px solid var(--border-glass);
@@ -404,12 +404,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 18px 22px;
   border-radius: 16px;
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   background: color-mix(in srgb, var(--public-surface) 92%, transparent);
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
@@ -444,7 +444,7 @@ onMounted(() => {
 
 .blog-view-all__meta {
   color: var(--color-primary);
-  font: 600 .72rem/1.2 var(--font-family-mono);
+  font: 600 .78rem/1.2 var(--font-family-mono);
   letter-spacing: .13em;
 }
 

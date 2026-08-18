@@ -321,7 +321,7 @@ onUnmounted(() => {
 /* 蜕变文字 */
 .hub__text {
   font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -338,7 +338,7 @@ onUnmounted(() => {
 /* 轨道序号 */
 .hub__index {
   font-family: 'SF Mono', 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-dim);
   white-space: nowrap;

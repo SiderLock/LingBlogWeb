@@ -17,7 +17,7 @@ const emit = defineEmits<{
 const months = groupTimelineByMonth(normalizeTimelineDocument(timelineData));
 const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
 const latestMonth = computed(() => months[0] ?? null);
-const latestEvents = computed(() => latestMonth.value?.events.slice(0, 4) ?? []);
+const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? []);
 const totalEvents = computed(() => months.reduce((total, month) => total + month.eventCount, 0));
 
 const typeLabels: Record<string, string> = {
@@ -187,7 +187,7 @@ function formatMonth(month: (typeof months)[number]): string {
   grid-template-columns: minmax(0, 1.4fr) minmax(145px, .8fr);
   grid-template-rows: minmax(0, 1fr) minmax(112px, .72fr);
   gap: 12px;
-  min-height: min(500px, calc(100dvh - 210px));
+  min-height: min(460px, calc(100dvh - 250px));
   margin-top: 14px;
 }
 
@@ -235,7 +235,7 @@ function formatMonth(month: (typeof months)[number]): string {
 
 .home-chronicle__live { color: var(--color-mint); }
 
-.home-chronicle__terminal-copy { margin-top: 22px; }
+.home-chronicle__terminal-copy { margin-top: 18px; }
 .home-chronicle__terminal-copy h2 {
   max-width: 12ch;
   margin: 9px 0 8px;
@@ -247,8 +247,8 @@ function formatMonth(month: (typeof months)[number]): string {
 .home-chronicle__commits {
   position: relative;
   display: grid;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 9px;
+  margin-top: 18px;
   padding-left: 18px;
 }
 
@@ -267,7 +267,7 @@ function formatMonth(month: (typeof months)[number]): string {
   grid-template-columns: 58px minmax(0, 1fr);
   gap: 10px;
   color: var(--text-muted);
-  font-size: .78rem;
+  font-size: .82rem;
   line-height: 1.5;
 }
 
@@ -283,16 +283,16 @@ function formatMonth(month: (typeof months)[number]): string {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent), 0 0 12px color-mix(in srgb, var(--color-primary) 32%, transparent);
 }
 
-.home-chronicle__commit time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .7rem/1.3 var(--font-family-mono); }
+.home-chronicle__commit time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .74rem/1.3 var(--font-family-mono); }
 .home-chronicle__commit-body { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-chronicle__commit-body b { margin-right: 5px; color: var(--text-main); font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em; }
+.home-chronicle__commit-body b { margin-right: 5px; color: var(--text-main); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .04em; }
 .home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; }
 
 .home-chronicle__type-share {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
-  margin-top: 14px;
+  margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--home-liquid-border, var(--border-glass));
 }
@@ -302,7 +302,7 @@ function formatMonth(month: (typeof months)[number]): string {
   align-items: center;
   gap: 5px;
   color: var(--text-muted);
-  font: 600 .62rem/1.2 var(--font-family-mono);
+  font: 600 .7rem/1.2 var(--font-family-mono);
   letter-spacing: .04em;
   text-transform: uppercase;
 }
@@ -317,7 +317,7 @@ function formatMonth(month: (typeof months)[number]): string {
   color: var(--text-main);
 }
 
-.home-chronicle__score { margin-top: auto; padding-top: 22px; }
+.home-chronicle__score { margin-top: auto; padding-top: 18px; }
 .home-chronicle__score-line { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 25px; }
 .home-chronicle__score-track { position: absolute; right: 0; left: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-primary), var(--home-liquid-border, var(--border-glass)), transparent); }
 .home-chronicle__score-point { position: relative; z-index: 1; justify-self: center; width: calc(7px + var(--point-scale) * 7px); height: calc(7px + var(--point-scale) * 7px); border: 1px solid color-mix(in srgb, var(--color-primary) 64%, var(--border-glass)); border-radius: 50%; background: var(--bg-base); box-shadow: 0 0 0 4px var(--surface-card-bg); }
@@ -356,7 +356,7 @@ function formatMonth(month: (typeof months)[number]): string {
 
 @media (min-width: 769px) {
   .home-chronicle__grid {
-    min-height: clamp(500px, calc(100dvh - 210px), 680px);
+    min-height: clamp(460px, calc(100dvh - 250px), 620px);
   }
 }
 
