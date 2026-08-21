@@ -108,7 +108,6 @@ let signatureTypingGeneration = 0;
 let signatureTypingResolve: (() => void) | undefined;
 let signatureAnimationStarted = false;
 let animatedTitle = '';
-let signatureSourceText = '';
 const cleanupListeners: Array<() => void> = [];
 
 function clearInteractiveListeners() {
@@ -193,6 +192,29 @@ function stopSignatureRotation() {
   signatureTypingResolve = undefined;
 }
 
+// 签名自动轮换：每 6s 推进到下一条并重放打字动画。
+// 历史 bug：轮换 interval 在重构中丢失，签名永远停在第一条。
+function startSignatureRotation() {
+  if (signatureList.value.length <= 1 || signatureTicker !== undefined) return;
+  signatureTicker = window.setInterval(() => {
+    if (document.hidden) return;
+    currentSignatureIndex.value += 1;
+    const el = heroRef.value?.querySelector('.hero__signature-text') as HTMLElement | null;
+    if (!el) return;
+    const text = currentSignature.value;
+    if (motionLifecycle.reducedMotion.value) {
+      // reduced-motion：无打字动画，直接换字
+      el.textContent = text;
+      el.classList.add('typing-complete');
+      return;
+    }
+    el.classList.remove('typing-complete');
+    void typeText(el, text, 25).then(() => {
+      el.classList.add('typing-complete');
+    });
+  }, 6000);
+}
+
 function startSignatureAnimation() {
   if (signatureAnimationStarted || !heroRef.value) return;
   const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement | null;
@@ -200,13 +222,13 @@ function startSignatureAnimation() {
   if (!signatureElement || !signatureTextElement) return;
 
   signatureAnimationStarted = true;
-  const originalText = signatureSourceText || signatureTextElement.textContent || '';
-  signatureSourceText = originalText;
+  const originalText = currentSignature.value;
   if (prefersReducedMotion() || isMobileViewport() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) {
     signatureElement.style.opacity = '1';
     signatureElement.style.transform = '';
     signatureTextElement.textContent = originalText;
     signatureTextElement.classList.add('typing-complete');
+    startSignatureRotation();
     return;
   }
 
@@ -215,6 +237,7 @@ function startSignatureAnimation() {
     signatureStartTimer = undefined;
     await typeText(signatureTextElement, originalText, 25);
     if (heroRef.value) signatureTextElement.classList.add('typing-complete');
+    startSignatureRotation();
   }, 620);
 }
 
@@ -352,7 +375,8 @@ watch(() => props.introActive, async (active) => {
               </span>
               <span class="hero__signature-index">MANIFESTO · {{ String(currentSignatureIndex % signatureList.length + 1).padStart(2, '0') }}/{{ String(signatureList.length).padStart(2, '0') }}</span>
             </span>
-            <span class="hero__signature-text">{{ currentSignature }}</span>
+            <!-- 非受控元素：文本由 typeText 逐字写入，避免 Vue 重渲染打断打字动画 -->
+            <span class="hero__signature-text"></span>
             <span class="hero__signature-dots" aria-hidden="true">
               <i v-for="(sig, sigIndex) in signatureList" :key="sig" :class="{ 'is-active': sigIndex === currentSignatureIndex % signatureList.length }"></i>
             </span>
