@@ -47,6 +47,17 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   onMounted(() => {
     window.addEventListener('resize', handleResize, { passive: true });
     scrollContainer.value?.addEventListener('scroll', handleNativeScroll, { passive: true });
+    // 空载时预热几何缓存：否则首滚第一帧的 rect 读取会撞上脏样式，
+    // 触发强制同步布局（首滚卡顿来源之一）。
+    getTrackBoundsCached();
+    // 字体加载完成后轨道高度可能变化，失效缓存令下次读取重建。
+    try {
+      void document.fonts.ready.then(() => {
+        boundsCache = null;
+      });
+    } catch {
+      // 老浏览器无 FontFaceSet，忽略
+    }
   });
 
   function getTrackSections(): HTMLElement[] {

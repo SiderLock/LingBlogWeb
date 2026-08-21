@@ -25,6 +25,11 @@ const BlogPreviewPanel = defineAsyncComponent(loadBlogPreviewPanel);
 const HomeHighlights = defineAsyncComponent(loadHomeHighlights);
 const SplashScreen = defineAsyncComponent(loadSplashScreen);
 
+// 两个异步轨道 chunk 在加载期即开始取：dev 的模块瀑布/生产构建的 chunk
+// 解析不再落在用户第一次滚动的关键路径上（求值发生在开屏期，对用户不可见）。
+void loadBlogPreviewPanel();
+void loadHomeHighlights();
+
 let motionModulePromise: Promise<typeof import('motion')> | undefined;
 function loadMotion() {
   motionModulePromise ??= import('motion');
@@ -431,6 +436,55 @@ function scrollToTrack(index: number) {
   startLenisRaf();
 }
 
+// === 开屏隐形彩排：把"第一次滚动"的全部冷启动开销搬到开屏期 ===
+// splash 完全不透明，期间真实执行一次 0→1→0 翻页：Lenis 动画循环、
+// 轨道几何、aurora/KineticString 逐帧写入、Vue 重渲染、轨道 1 内容的
+// 首次光栅化与 JIT 编译全部预热。无 splash 时退化为 2px 隐形微动。
+let rehearseTimer: number | undefined;
+let rehearseFailSafe: number | undefined;
+
+function rehearseScrollPipeline() {
+  rehearseTimer = undefined;
+  if (!lenisRef.value || !scrollContainer.value) return;
+  if (motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
+  if (lastWheelTime !== 0 || scrollContainer.value.scrollTop > 5) return; // 用户已操作
+
+  const covered = showSplash.value;
+  const target = covered ? getTrackTop(1) : 2;
+  isTransitioning.value = true;
+  // 兜底：任何路径下都不留下输入锁
+  rehearseFailSafe = window.setTimeout(() => {
+    rehearseFailSafe = undefined;
+    isTransitioning.value = false;
+  }, 2600);
+  lenisRef.value.scrollTo(target, {
+    duration: covered ? 0.4 : 0.3,
+    easing: easeOutExpo,
+    onComplete: () => {
+      lenisRef.value?.scrollTo(0, {
+        duration: covered ? 0.5 : 0.2,
+        easing: easeOutExpo,
+        onComplete: () => {
+          if (rehearseFailSafe !== undefined) {
+            window.clearTimeout(rehearseFailSafe);
+            rehearseFailSafe = undefined;
+          }
+          isTransitioning.value = false;
+        },
+      });
+      startLenisRaf();
+    },
+  });
+  startLenisRaf();
+}
+
+// 揭幕提前（用户跳过 splash）时，未完成的彩排立即归零，避免被看见
+watch(splashRevealing, (revealing) => {
+  if (!revealing || rehearseFailSafe === undefined) return;
+  lenisRef.value?.scrollTo(0, { immediate: true });
+  onScrollUpdate(0);
+});
+
 // 滚动方向追踪
 const isScrolling = ref(false);
 const scrollDirection = ref<'up' | 'down' | 'idle'>('idle');
@@ -495,6 +549,8 @@ onMounted(() => {
   nextTick(() => setupFlyingScroll());
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
+  // 开屏彩排：splash 揭幕（~1.9s）前完成，用户第一次滚动零冷启动。
+  rehearseTimer = window.setTimeout(rehearseScrollPipeline, 700);
   // 离散轨道引擎：wheel/touch 事件通过模板 @wheel.prevent / @touchmove.prevent 绑定
 });
 
@@ -614,6 +670,14 @@ function releaseHomeAnimationResources() {
   if (globalUiPrewarmTimer !== undefined) {
     window.clearTimeout(globalUiPrewarmTimer);
     globalUiPrewarmTimer = undefined;
+  }
+  if (rehearseTimer !== undefined) {
+    window.clearTimeout(rehearseTimer);
+    rehearseTimer = undefined;
+  }
+  if (rehearseFailSafe !== undefined) {
+    window.clearTimeout(rehearseFailSafe);
+    rehearseFailSafe = undefined;
   }
   isTransitioning.value = false;
   isBouncing.value = false;
