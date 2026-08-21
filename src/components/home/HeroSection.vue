@@ -321,18 +321,24 @@ watch(() => props.introActive, async (active) => {
         <aside class="hero-side" aria-label="首页引导">
           <span class="hero-side__label">PERSONAL SPACE</span>
           <div v-if="signatureList.length > 0" class="hero__signature" data-stagger>
-            <span class="hero__signature-mark" aria-hidden="true">
-              <Feather :size="22" :stroke-width="1.5" />
+            <span class="hero__signature-eyebrow">
+              <span class="hero__signature-mark" aria-hidden="true">
+                <Feather :size="13" :stroke-width="1.8" />
+              </span>
+              <span class="hero__signature-index">MANIFESTO · {{ String(currentSignatureIndex % signatureList.length + 1).padStart(2, '0') }}/{{ String(signatureList.length).padStart(2, '0') }}</span>
             </span>
             <span class="hero__signature-text">{{ currentSignature }}</span>
+            <span class="hero__signature-dots" aria-hidden="true">
+              <i v-for="(sig, sigIndex) in signatureList" :key="sig" :class="{ 'is-active': sigIndex === currentSignatureIndex % signatureList.length }"></i>
+            </span>
           </div>
           <span class="hero-side__hint"><i aria-hidden="true"></i>SCROLL TO PLUCK</span>
         </aside>
       </div>
     </section>
 
-    <!-- 底部无限滚动个性签名磁带 -->
-    <div class="hero-marquee" :class="{ 'hero-marquee--active': !isOnFirstTrack }" aria-hidden="true">
+    <!-- 底部贴边签名磁带：主题感知描边，跟随开屏常驻 -->
+    <div class="hero-marquee" aria-hidden="true">
       <div class="marquee-track" data-animate>
         <span>{{ marqueeText }}</span>
         <span>{{ marqueeText }}</span>
@@ -621,58 +627,66 @@ watch(() => props.introActive, async (active) => {
 .hero__signature {
   font-family: var(--font-family-body);
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
   margin: 0.45rem 0 0;
-  padding: 0.95rem 1.15rem;
+  padding: 0.9rem 0 0.25rem;
   max-width: 560px;
-  min-height: 56px;
   font-size: 0.98rem;
   line-height: 1.55;
   letter-spacing: 0;
   color: var(--hero-foreground, var(--color-text-primary));
   font-weight: 500;
-  background: var(--hero-glass-bg, linear-gradient(135deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.34)));
-  -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
-  backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(154%);
-  border: 1px solid var(--hero-glass-border, rgba(255, 255, 255, 0.18));
-  border-radius: clamp(18px, 5vw, 28px);
   text-align: left;
-  box-shadow: var(--hero-glass-shadow, 0 12px 28px rgba(61, 47, 40, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55));
   position: relative;
-  overflow: hidden;
   text-shadow: none;
-  transform-style: preserve-3d;
-  transition: transform 180ms ease, box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
+  transition: transform 180ms ease;
 }
 
 .hero__signature:hover {
   transform: translateY(-1px);
-  box-shadow: 
-    0 16px 36px rgba(61, 47, 40, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.64);
-  border-color: rgba(var(--color-primary-rgb), 0.24);
 }
 
-.hero__signature::before {
-  display: none;
+/* 眉线：羽标 + MANIFESTO 轮换索引 */
+.hero__signature-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.hero__signature:hover::before {
-  left: 100%;
+.hero__signature-index {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--color-primary);
 }
 
-.hero__signature::after {
-  display: none;
+/* 轮换进度点 */
+.hero__signature-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
 }
 
-.hero__signature:hover::after {
-  opacity: 1;
+.hero__signature-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-glass);
+  transition: width 0.32s var(--ease-standard), background-color 0.32s var(--ease-standard);
+}
+
+.hero__signature-dots i.is-active {
+  width: 16px;
+  background: var(--color-primary);
 }
 
 .hero__signature-mark {
-  width: 40px;
-  height: 40px;
+  width: 22px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -681,121 +695,25 @@ watch(() => props.introActive, async (active) => {
   color: white;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 
-    0 8px 20px rgba(245, 158, 66, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
-  position: relative;
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-spring), box-shadow 220ms ease;
-  transform-style: preserve-3d;
-}
-
-.hero__signature-mark :deep(svg) {
-  width: 22px;
-  height: 22px;
-  stroke-width: 1.6;
-}
-
-/* 图标脉冲动画 */
-@keyframes icon-pulse {
-  0%, 100% {
-    box-shadow: 
-      0 4px 20px rgba(245, 158, 66, 0.5),
-      0 2px 8px rgba(255, 138, 128, 0.3),
-      inset 0 2px 4px rgba(255, 255, 255, 0.4),
-      inset 0 -2px 4px rgba(0, 0, 0, 0.1);
-  }
-  50% {
-    box-shadow: 
-      0 6px 28px rgba(245, 158, 66, 0.7),
-      0 3px 12px rgba(255, 138, 128, 0.5),
-      inset 0 2px 4px rgba(255, 255, 255, 0.5),
-      inset 0 -2px 4px rgba(0, 0, 0, 0.15);
-  }
-}
-
-/* 图标外圈光晕（悬停时旋转） */
-.hero__signature-mark::before {
-  content: '';
-  position: absolute;
-  inset: -5px;
-  border-radius: 50%;
-  background: rgba(var(--color-primary-rgb), 0.16);
-  opacity: 0;
-  filter: blur(8px);
-  transition: opacity 220ms ease;
-  z-index: -1;
-}
-
-/* 图标呼吸光环动画 */
-@keyframes icon-glow-breath {
-  0%, 100% {
-    inset: -8px;
-    opacity: 0.3;
-  }
-  50% {
-    inset: -12px;
-    opacity: 0.6;
-  }
-}
-
-/* 图标内圈高光 */
-.hero__signature-mark::after {
-  content: '';
-  position: absolute;
-  top: 7px;
-  left: 9px;
-  width: 14px;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.48);
-  border-radius: 50%;
-  filter: blur(5px);
-  transform: rotate(-45deg);
+  box-shadow:
+    0 4px 12px rgba(245, 158, 66, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: transform 0.18s var(--ease-spring);
 }
 
 .hero__signature:hover .hero__signature-mark {
-  transform: scale(1.03);
-  box-shadow: 
-    0 10px 24px rgba(245, 158, 66, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42);
-  animation: none;
-}
-
-.hero__signature:hover .hero__signature-mark::before {
-  opacity: 1 !important;
-  animation: none;
-}
-
-/* 图标点击涟漪效果 */
-.icon-ripple {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
-  width: 10px;
-  height: 10px;
-  transform: translate(-50%, -50%) scale(0);
-  animation: ripple-expand 0.6s ease-out forwards;
-  pointer-events: none;
-  z-index: 10;
-}
-
-@keyframes ripple-expand {
-  0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(8);
-    opacity: 0;
-  }
+  transform: scale(1.12) rotate(-8deg);
 }
 
 .hero__signature-text {
   position: relative;
   display: inline-block;
-  flex: 1;
-  color: rgba(44, 62, 80, 0.95);
-  font-weight: 500;
+  font-family: var(--font-family-display-serif);
+  font-size: clamp(1.02rem, 1.5vw, 1.16rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  color: var(--text-main);
 }
 
 .hero__signature-text::after {
@@ -820,23 +738,19 @@ watch(() => props.introActive, async (active) => {
   50% { opacity: 0; }
 }
 
-/* === 底部无限滚动技术栈磁带 === */
+/* === 底部贴边签名磁带 ===
+   描边颜色跟随主题 token（旧实现用白色描边，在浅色主题下完全不可见）；
+   贴住视口底边作为欢迎页的"地基"装饰带。 */
 .hero-marquee {
   position: absolute;
-  bottom: 4vh;
-  left: 0;
-  width: 100vw;
+  bottom: 1.2vh;
+  left: -4%;
+  width: 108%;
   overflow: hidden;
-  transform: rotate(-2deg);
+  transform: rotate(-1.6deg);
   pointer-events: none;
   z-index: 0;
-  opacity: 0.5;
-  transition: opacity 0.6s ease;
-}
-
-/* 离开第一轨道后渐变浮现至全透明度 */
-.hero-marquee--active {
-  opacity: 1;
+  opacity: 0.62;
 }
 
 .marquee-track {
@@ -846,14 +760,14 @@ watch(() => props.introActive, async (active) => {
 }
 
 .marquee-track span {
-  font-size: 3rem;
+  font-size: 1.9rem;
   font-family: 'JetBrains Mono', monospace;
-  font-weight: 900;
+  font-weight: 800;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.12);
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--text-main) 26%, transparent);
   white-space: nowrap;
   padding-right: 2rem;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 @keyframes scroll-left {
@@ -861,45 +775,27 @@ watch(() => props.introActive, async (active) => {
   100% { transform: translateX(-50%); }
 }
 
-/* 移动端跑马灯缩小 */
 @media (max-width: 768px) {
   .hero-marquee {
-    bottom: 2vh;
-    transform: rotate(-2deg) scale(0.6);
-    transform-origin: left center;
+    bottom: 0.5vh;
+    left: -6%;
+    width: 112%;
+    transform: rotate(-1.2deg);
+    opacity: 0.5;
+  }
+
+  .marquee-track {
+    animation-duration: 40s;
   }
 
   .marquee-track span {
-    font-size: 2.5rem;
+    font-size: 1.15rem;
+    -webkit-text-stroke: 0.7px color-mix(in srgb, var(--text-main) 22%, transparent);
   }
-}
-
-/* 深色模式描边增亮 */
-:global([data-theme="dark"] .marquee-track span) {
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.18);
 }
 
 /* 响应式 */
 @media (max-width: 768px) {
-  /* 移动端跑马灯：改为极细纹理条 */
-  .hero-marquee {
-    bottom: 0;
-    transform: rotate(-2deg) scale(0.35);
-    transform-origin: left bottom;
-    opacity: 0.08;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .marquee-track {
-    animation-duration: 45s;
-  }
-
-  .marquee-track span {
-    font-size: 2rem;
-    -webkit-text-stroke: 0.5px rgba(255, 255, 255, 0.06);
-  }
-
   /* 移动端 Hero Wrapper：垂直排列 hero + steam */
   .hero-wrapper {
     flex-direction: column;
@@ -1025,29 +921,18 @@ watch(() => props.introActive, async (active) => {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    padding: 0.8rem 1rem;
+    padding-top: 0.6rem;
     font-size: 0.9rem;
     margin-top: 0;
-    width: min(100%, 310px);
-    max-width: 310px;
-    gap: 0.7rem;
-    border-radius: 22px;
-    -webkit-backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
-    backdrop-filter: blur(var(--home-bg-glass-blur, 18px)) saturate(150%);
-    box-shadow: 
-      0 10px 24px rgba(61, 47, 40, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.52);
-  }
-
-  .hero__signature-mark {
-    width: 36px;
-    height: 36px;
-    animation: none;
+    width: min(100%, 320px);
+    max-width: 320px;
+    gap: 0.4rem;
   }
 
   .hero__signature-text {
     display: block !important;
     opacity: 1 !important;
+    font-size: 1rem;
   }
 }
 
@@ -1058,14 +943,13 @@ watch(() => props.introActive, async (active) => {
   }
 
   .hero__signature {
-    padding: 0.7rem 0.85rem !important;
+    padding-top: 0.5rem !important;
     font-size: 0.85rem !important;
-    gap: 0.6rem;
+    gap: 0.4rem;
   }
 
-  .hero__signature-mark {
-    width: 32px;
-    height: 32px;
+  .hero__signature-text {
+    font-size: 0.95rem;
   }
 
   .hero__subtitle {
@@ -1238,8 +1122,8 @@ watch(() => props.introActive, async (active) => {
 .hero__welcome-text { color: var(--text-main); }
 .hero__subtitle { max-width: 42ch; margin: 0; color: var(--text-muted); font-size: clamp(.95rem, 1.4vw, 1.15rem); line-height: 1.75; }
 .hero__signature { align-self: flex-start; margin-top: .8rem; padding-top: 12px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); color: var(--color-primary); }
-.hero-marquee { opacity: .36; }
-@media (max-width: 768px) { .hero { width: calc(100% - 36px); padding: 0; }.hero__content { padding-left: 0; }.hero__welcome { font-size: clamp(3.6rem, 17vw, 6rem); }.hero__subtitle { font-size: .9rem; }.hero-marquee { display: none; } }
+.hero-marquee { opacity: .55; }
+@media (max-width: 768px) { .hero { width: calc(100% - 36px); padding: 0; }.hero__content { padding-left: 0; }.hero__welcome { font-size: clamp(3.6rem, 17vw, 6rem); }.hero__subtitle { font-size: .9rem; } }
 
 :global([data-theme="dark"] .hero__badge) {
   background: linear-gradient(135deg, rgba(255, 179, 105, 0.18), rgba(255, 179, 167, 0.14)) !important;
