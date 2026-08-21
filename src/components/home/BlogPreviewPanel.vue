@@ -59,6 +59,7 @@ onMounted(() => {
     <!-- 左侧巨幕 -->
     <article
       class="blog-featured spotlight-card"
+      data-cursor-label="阅读"
       :class="{ 'is-cover-loaded': coverLoaded, 'has-cover': featured.cover && !coverFailed }"
       @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
       @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"

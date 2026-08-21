@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
-type CursorState = 'default' | 'hover' | 'click' | 'text' | 'spotlight';
+type CursorState = 'default' | 'hover' | 'text' | 'spotlight';
 
-const cursorEl = ref<HTMLElement | null>(null);
+const dotPos = ref<HTMLElement | null>(null);
+const textPos = ref<HTMLElement | null>(null);
+const ringPos = ref<HTMLElement | null>(null);
+const rippleHost = ref<HTMLElement | null>(null);
 const state = ref<CursorState>('default');
+const pressed = ref(false);
+const label = ref('');
 const isVisible = ref(false);
 
 const INTERACTIVE_SELECTOR = [
@@ -36,12 +41,23 @@ const TEXT_SELECTOR = [
   'h4',
 ].join(',');
 
+// === 指针状态（纯变量，不进响应式） ===
 let pointerX = -100;
 let pointerY = -100;
+// 点/文本条：近即时跟随；环：拖尾跟随
+let dotX = -100;
+let dotY = -100;
+let ringX = -100;
+let ringY = -100;
 let rafId: number | null = null;
-let stateRefreshRafId: number | null = null;
-let mediaQuery: MediaQueryList | undefined;
-let listenersBound = false;
+let idleFrames = 0;
+let pointerDirty = false;
+let reducedMotion = false;
+
+const rootClass = computed(() => [
+  `cursor--${state.value}`,
+  { 'cursor--press': pressed.value, 'cursor--labeled': label.value !== '', 'cursor--visible': isVisible.value },
+]);
 
 function classifyTarget(target: Element | null): CursorState {
   if (!target) return 'default';
@@ -52,74 +68,116 @@ function classifyTarget(target: Element | null): CursorState {
   return 'default';
 }
 
-function applyPointerFrame() {
+function updateStateFrom(target: Element | null) {
+  const next = classifyTarget(target);
+  if (state.value !== next) state.value = next;
+  const labeled = target?.closest('[data-cursor-label]');
+  const nextLabel = labeled?.getAttribute('data-cursor-label') ?? '';
+  if (label.value !== nextLabel) label.value = nextLabel;
+}
+
+// === 渲染循环：三个图层各写一次 transform；静止收敛后自停 ===
+function frame() {
   rafId = null;
-  const element = cursorEl.value;
-  if (!element) return;
-  element.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
+  const k = reducedMotion ? 1 : 0.55; // 点/文本条：轻微平滑去抖
+  const kr = reducedMotion ? 1 : 0.18; // 环：拖尾
+  dotX += (pointerX - dotX) * k;
+  dotY += (pointerY - dotY) * k;
+  ringX += (pointerX - ringX) * kr;
+  ringY += (pointerY - ringY) * kr;
+
+  const dotEl = dotPos.value;
+  const textEl = textPos.value;
+  const ringEl = ringPos.value;
+  if (dotEl) dotEl.style.transform = `translate3d(${dotX.toFixed(2)}px, ${dotY.toFixed(2)}px, 0)`;
+  if (textEl) textEl.style.transform = `translate3d(${dotX.toFixed(2)}px, ${dotY.toFixed(2)}px, 0)`;
+  if (ringEl) ringEl.style.transform = `translate3d(${ringX.toFixed(2)}px, ${ringY.toFixed(2)}px, 0)`;
+
+  const settled =
+    Math.abs(pointerX - dotX) < 0.05
+    && Math.abs(pointerY - dotY) < 0.05
+    && Math.abs(pointerX - ringX) < 0.05
+    && Math.abs(pointerY - ringY) < 0.05;
+
+  if (settled && !pointerDirty) {
+    idleFrames += 1;
+    if (idleFrames > 45) return; // 完全静止：循环自停，下次移动重启
+  } else {
+    idleFrames = 0;
+  }
+  pointerDirty = false;
+  rafId = requestAnimationFrame(frame);
 }
 
-function schedulePointerFrame() {
-  if (rafId === null) rafId = requestAnimationFrame(applyPointerFrame);
+function ensureLoop() {
+  if (rafId === null) rafId = requestAnimationFrame(frame);
 }
 
-function applyStateAtPointer() {
-  stateRefreshRafId = null;
-  if (!isVisible.value) return;
-  const target = document.elementFromPoint(pointerX, pointerY);
-  const nextState = classifyTarget(target);
-  if (state.value !== nextState) state.value = nextState;
+// === 点击涟漪：3 个预建节点轮转 + WAAPI 合成器动画，零 DOM 增删 ===
+const RIPPLE_COUNT = 3;
+let rippleIndex = 0;
+const rippleEls: HTMLElement[] = [];
+
+function spawnRipple(x: number, y: number) {
+  if (reducedMotion) return;
+  const host = rippleHost.value;
+  if (!host) return;
+  let el = rippleEls[rippleIndex % RIPPLE_COUNT];
+  if (!el) {
+    el = document.createElement('span');
+    el.className = 'cursor-ripple';
+    host.appendChild(el);
+    rippleEls[rippleIndex % RIPPLE_COUNT] = el;
+  }
+  rippleIndex += 1;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(0.35)', opacity: 0.55 },
+      { transform: 'translate(-50%, -50%) scale(1.6)', opacity: 0 },
+    ],
+    { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
 }
 
-function scheduleStateRefresh() {
-  if (stateRefreshRafId !== null) return;
-  stateRefreshRafId = requestAnimationFrame(applyStateAtPointer);
-}
-
-function refreshStateAtPointer() {
-  if (!isVisible.value) return;
-  scheduleStateRefresh();
-}
-
+// === 指针事件 ===
 function onPointerMove(event: PointerEvent) {
   if (event.pointerType && event.pointerType !== 'mouse') return;
   pointerX = event.clientX;
   pointerY = event.clientY;
+  pointerDirty = true;
+  idleFrames = 0;
   if (!isVisible.value) isVisible.value = true;
-  schedulePointerFrame();
-
-  const nextState = classifyTarget(event.target instanceof Element ? event.target : null);
-  if (state.value !== nextState) state.value = nextState;
+  ensureLoop();
+  updateStateFrom(event.target instanceof Element ? event.target : null);
 }
 
 function onPointerDown(event: PointerEvent) {
   if (event.pointerType && event.pointerType !== 'mouse') return;
-  if (event.button === 0) state.value = 'click';
+  if (event.button !== 0) return;
+  pressed.value = true;
+  spawnRipple(event.clientX, event.clientY);
 }
 
 function onPointerUp(event: PointerEvent) {
   if (event.pointerType && event.pointerType !== 'mouse') return;
-  refreshStateAtPointer();
+  pressed.value = false;
+  updateStateFrom(document.elementFromPoint(event.clientX, event.clientY));
 }
 
 function hideCursor() {
   isVisible.value = false;
+  pressed.value = false;
   state.value = 'default';
+  label.value = '';
 }
 
-function cancelPendingFrames() {
-  if (rafId !== null) {
-    cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  if (stateRefreshRafId !== null) {
-    cancelAnimationFrame(stateRefreshRafId);
-    stateRefreshRafId = null;
-  }
-}
+let mediaQuery: MediaQueryList | undefined;
+let listenersBound = false;
 
-function onVisibilityChange() {
-  if (document.hidden) hideCursor();
+function onScrollRefresh() {
+  updateStateFrom(document.elementFromPoint(pointerX, pointerY));
 }
 
 function bindListeners() {
@@ -130,7 +188,7 @@ function bindListeners() {
   document.addEventListener('pointerdown', onPointerDown, { passive: true });
   document.addEventListener('pointerup', onPointerUp, { passive: true });
   document.addEventListener('pointercancel', hideCursor, { passive: true });
-  document.addEventListener('scroll', refreshStateAtPointer, { passive: true, capture: true });
+  document.addEventListener('scroll', onScrollRefresh, { passive: true, capture: true });
   document.addEventListener('visibilitychange', onVisibilityChange);
   document.documentElement.addEventListener('mouseleave', hideCursor);
   window.addEventListener('blur', hideCursor);
@@ -144,7 +202,7 @@ function unbindListeners() {
   document.removeEventListener('pointerdown', onPointerDown);
   document.removeEventListener('pointerup', onPointerUp);
   document.removeEventListener('pointercancel', hideCursor);
-  document.removeEventListener('scroll', refreshStateAtPointer, true);
+  document.removeEventListener('scroll', onScrollRefresh, true);
   document.removeEventListener('visibilitychange', onVisibilityChange);
   document.documentElement.removeEventListener('mouseleave', hideCursor);
   window.removeEventListener('blur', hideCursor);
@@ -152,7 +210,19 @@ function unbindListeners() {
   hideCursor();
 }
 
+function onVisibilityChange() {
+  if (document.hidden) hideCursor();
+}
+
+function cancelPendingFrames() {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+}
+
 function handleCapabilityChange(event: MediaQueryListEvent | MediaQueryList) {
+  reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (event.matches) bindListeners();
   else unbindListeners();
 }
@@ -166,105 +236,175 @@ onMounted(() => {
 onUnmounted(() => {
   mediaQuery?.removeEventListener('change', handleCapabilityChange);
   unbindListeners();
-  cancelPendingFrames();
 });
 </script>
 
 <template>
-  <div
-    ref="cursorEl"
-    class="cursor"
-    :class="[`cursor--${state}`, { 'cursor--visible': isVisible }]"
-    aria-hidden="true"
-  >
-    <span class="cursor__shape"></span>
+  <div class="cursor-root" :class="rootClass" aria-hidden="true">
+    <div ref="dotPos" class="cursor-layer">
+      <span class="cursor-dot"></span>
+    </div>
+    <div ref="textPos" class="cursor-layer">
+      <span class="cursor-textbar"></span>
+    </div>
+    <div ref="ringPos" class="cursor-layer">
+      <span class="cursor-ring"></span>
+      <span v-if="label" class="cursor-label">{{ label }}</span>
+    </div>
+    <div ref="rippleHost" class="cursor-ripples"></div>
   </div>
 </template>
 
 <style scoped>
-.cursor {
+.cursor-root {
   position: fixed;
-  left: 0;
-  top: 0;
-  width: 1px;
-  height: 1px;
+  inset: 0;
   pointer-events: none;
   z-index: 2147483646;
   opacity: 0;
-  transform: translate3d(-100px, -100px, 0);
-  transition: opacity 0.1s ease;
+  transition: opacity 0.15s ease;
   display: none;
-  will-change: transform;
 }
 
 .cursor--visible {
   opacity: 1;
 }
 
-.cursor__shape {
+.cursor-layer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+/* === 定位层内的视觉件：尺寸固定，状态变化全走 transform/opacity === */
+
+.cursor-dot,
+.cursor-textbar,
+.cursor-ring {
   position: absolute;
   left: 0;
   top: 0;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid transparent;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.46);
-  transform: translate(-50%, -50%);
+  display: block;
   transition:
-    width 0.11s var(--ease-standard),
-    height 0.11s var(--ease-standard),
-    border-color 0.1s ease,
-    border-radius 0.1s ease,
-    background-color 0.1s ease,
-    box-shadow 0.12s ease,
-    transform 0.08s ease;
-  will-change: width, height, transform;
+    transform 0.22s var(--ease-spring),
+    opacity 0.16s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
-.cursor--hover .cursor__shape {
-  width: 30px;
-  height: 30px;
-  background: rgba(245, 158, 66, 0.08);
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.16) inset,
-    0 0 14px var(--accent-glow);
+/* 精准点：主题感知高对比核心 */
+.cursor-dot {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--text-main);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-main) 18%, transparent);
 }
 
-.cursor--click .cursor__shape {
-  transform: translate(-50%, -50%) scale(0.62);
-  background: var(--accent);
-  border-color: transparent;
+/* 拖尾环：44px 基准，默认缩至 28px 观感 */
+.cursor-ring {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--color-primary) 62%, transparent);
+  transform: scale(0.62);
+  background: transparent;
 }
 
-.cursor--text .cursor__shape {
-  width: 2px;
-  height: 22px;
-  border: 0;
+/* 文本条：默认隐藏，text 态与环交叉淡替 */
+.cursor-textbar {
+  width: 2.5px;
+  height: 21px;
+  margin: -10.5px 0 0 -1.25px;
   border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 7px var(--accent-glow);
+  background: var(--text-main);
+  opacity: 0;
+  transform: scale(0.6);
 }
 
-.cursor--spotlight .cursor__shape {
-  width: 5px;
-  height: 5px;
-  border: 0;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.34);
+/* === 状态语言 === */
+.cursor--hover .cursor-ring {
+  transform: scale(1);
+  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+}
+.cursor--hover .cursor-dot {
+  transform: scale(0.72);
+}
+
+.cursor--spotlight .cursor-ring {
+  transform: scale(0.9);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--text-main) 45%, transparent);
+}
+
+.cursor--text .cursor-ring {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.cursor--text .cursor-textbar {
+  opacity: 1;
+  transform: scale(1);
+}
+.cursor--text .cursor-dot {
+  opacity: 0;
+}
+
+/* 按压：点与环同步收缩（叠加在任意状态上） */
+.cursor--press .cursor-dot {
+  transform: scale(0.62);
+}
+.cursor--press .cursor-ring {
+  transform: scale(0.8);
+}
+
+/* 带标签的悬停：环放大承载 mono 标签 */
+.cursor--labeled .cursor-ring {
+  transform: scale(1.25);
+  background: color-mix(in srgb, var(--surface-card, #fff) 86%, transparent);
+  border-color: var(--color-primary);
+}
+.cursor-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+/* 点击涟漪 */
+.cursor-ripples {
+  position: absolute;
+  inset: 0;
+}
+.cursor-ripple {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cursor {
+  .cursor-root {
     display: block;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cursor,
-  .cursor__shape {
+  .cursor-dot,
+  .cursor-textbar,
+  .cursor-ring,
+  .cursor-root {
     transition-duration: 0.01ms;
   }
 }
