@@ -1102,10 +1102,12 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
     position: absolute;
     inset: 0;
     border-radius: inherit;
+    /* closest-side：光斑半径自适应卡片尺寸，小卡上是聚焦聚光灯，
+      大卡上自然放大；旧实现 25vmax 在小卡上是一整片橙罩 */
     background: radial-gradient(
-      25vmax circle at var(--mouse-x) var(--mouse-y),
-      rgba(245, 158, 66, 0.15),
-      transparent 70%
+      circle closest-side at var(--mouse-x) var(--mouse-y),
+      rgba(245, 158, 66, 0.2),
+      transparent 82%
     );
     opacity: var(--spotlight-opacity);
     pointer-events: none;
