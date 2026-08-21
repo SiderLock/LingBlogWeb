@@ -72,6 +72,7 @@ export function useAuroraScroll(
   scrollTop: Ref<number>,
   windowHeight: Ref<number>,
   orbRefs: ReadonlyArray<Ref<HTMLElement | null>>,
+  trackLayerEls?: ReadonlyArray<HTMLElement | null>,
 ) {
   const lifecycle = useMotionLifecycle();
   lifecycle.start();
@@ -79,6 +80,8 @@ export function useAuroraScroll(
   let trackTops: number[] = [];
   let maxScrollTop = 0;
   let lastProgress = -1;
+  // 每个色层上一次写入的透明度，避免逐帧重复写样式。
+  const layerOpacityCache: number[] = [];
 
   /**
    * 刷新轨道几何缓存。用 offsetTop 而非 getBoundingClientRect：
@@ -154,6 +157,22 @@ export function useAuroraScroll(
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
       el.style.opacity = opacity.toFixed(3);
     });
+
+    // 轨道色层：主题色随光区滚动连续混合。第 i 层在自己轨道处不透明度为 1，
+    // 向相邻轨道线性衰减到 0——滚动到两轨中间时恰好两色各半，形成平滑过渡。
+    if (trackLayerEls && trackLayerEls.length) {
+      for (let i = 0; i < trackLayerEls.length; i += 1) {
+        const layer = trackLayerEls[i];
+        if (!layer) continue;
+        const o = Math.min(1, Math.max(0, 1 - Math.abs(progress - i)));
+        const cached = layerOpacityCache[i] ?? -1;
+        if (Math.abs(o - cached) < 0.002) continue;
+        layerOpacityCache[i] = o;
+        layer.style.opacity = o.toFixed(3);
+        // 完全透明时退出合成，只保留正在混合的层
+        layer.style.visibility = o > 0.002 ? 'visible' : 'hidden';
+      }
+    }
   }
 
   // 滚动是唯一驱动力：scrollTop 由 Lenis rAF 每帧写入，这里用 sync watcher

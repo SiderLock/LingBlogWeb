@@ -71,11 +71,16 @@ const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpd
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
-// 滚动联动分区极光：光斑位置随轨道进度插值，静止时零动画零开销
+// 滚动联动分区极光：光斑位置随轨道进度插值，静止时零动画零开销；
+// 轨道色层透明度也由它按滚动进度驱动，主题色随光区平移连续混合。
 const auroraOrb1 = ref<HTMLElement | null>(null);
 const auroraOrb2 = ref<HTMLElement | null>(null);
 const auroraOrb3 = ref<HTMLElement | null>(null);
-const auroraScroll = useAuroraScroll(scrollContainer, scrollTop, windowHeight, [auroraOrb1, auroraOrb2, auroraOrb3]);
+const trackLayerEls: (HTMLElement | null)[] = [];
+function setTrackLayerEl(id: number, el: unknown) {
+  trackLayerEls[id] = el instanceof HTMLElement ? el : null;
+}
+const auroraScroll = useAuroraScroll(scrollContainer, scrollTop, windowHeight, [auroraOrb1, auroraOrb2, auroraOrb3], trackLayerEls);
 
 // 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
 const mountedTracks = ref([true, true, false, false, false]);
@@ -234,6 +239,9 @@ function setupFlyingScroll() {
 // === 核心升维：Lenis 全屏阻尼劫持器 (Discrete Track Engine) ===
 const isBouncing = ref(false);
 const isTransitioning = ref(false); // 响应式：传递给 FloatingNavPod 驱动切轨动效
+// 目标轨道：用户动作的意图落点。内容显隐（is-shown）由它声明式驱动——
+// 跨多轨跳转途中扫过的中间轨道不会被误点亮，动画被打断也不会卡住内容。
+const targetTrackIndex = ref(currentTrackIndex.value);
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 let transitionSettleTimer: number | undefined;
@@ -276,6 +284,8 @@ function executeTrackSwitch(direction: number) {
     prepareTrack(nextTrack);
     clearTransitionSettleTimer();
     isTransitioning.value = true;
+    targetTrackIndex.value = nextTrack;
+    playTrackTransition(nextTrack, currentTrackIndex.value);
     const isMovingUp = direction < 0;
     lenisRef.value.scrollTo(getTrackTop(nextTrack), {
       // 上翻略快且使用更轻的三次缓动，减少“拉住页面”的迟滞感。
@@ -291,6 +301,8 @@ function executeTrackSwitch(direction: number) {
     isBouncing.value = true;
     isTransitioning.value = true;
     clearTransitionSettleTimer();
+    targetTrackIndex.value = 0;
+    playTrackTransition(0, currentTrackIndex.value);
     lenisRef.value.scrollTo(0, {
       duration: 1.2,
       easing: easeOutBack,
@@ -394,6 +406,8 @@ function scrollToTrack(index: number) {
   prepareTrack(index);
   clearTransitionSettleTimer();
   isTransitioning.value = true;
+  targetTrackIndex.value = index;
+  playTrackTransition(index, currentTrackIndex.value);
   const distance = Math.abs(index - currentTrackIndex.value);
   const isMovingUp = direction < 0;
   lenisRef.value.scrollTo(getTrackTop(index), {
@@ -478,14 +492,17 @@ watch(
 );
 
 // WAAPI 引擎：轨道容器进场/退场动画
-// 保留 currentTrackIndex 响应式触发（与 scroll-snap 精准对齐），
-// 用 motion animate() 替代 CSS transition 执行实际动画（获得 WAAPI 硬件加速）
+// 由用户动作显式发起（executeTrackSwitch / scrollToTrack），不再监听
+// currentTrackIndex——跨多轨跳转途中扫过的中间轨道不会触发"过路动画风暴"。
 type MotionControl = { stop: () => void };
 let trackAnimationGeneration = 0;
 let trackAnimationControls: MotionControl[] = [];
 
 function stopTrackAnimations() {
-  trackAnimationControls.forEach(control => control.stop());
+  trackAnimationControls.forEach((control) => {
+    // 单个 control 停止失败不能级联杀死后续所有入场动画
+    try { control.stop(); } catch { /* 已停止/已完成的动画忽略 */ }
+  });
   trackAnimationControls = [];
 }
 
@@ -506,71 +523,60 @@ motionLifecycle.registerCleanup(() => {
   stopFlyingScroll();
 });
 
-watch(currentTrackIndex, async (newIndex, oldIndex) => {
+/**
+ * 轨道切换动画：透明度完全交给 CSS is-shown 类（声明式、被打断也能自愈），
+ * motion 只负责 y/scale 位移细节。任何中断（快翻、切后台、reduced-motion）
+ * 都不可能再把内容卡在不可见状态。
+ */
+function playTrackTransition(newIndex: number, oldIndex: number) {
+  if (newIndex === oldIndex) return;
   if (newIndex < 2 && oldIndex < 2) return;
-  const generation = ++trackAnimationGeneration;
-  stopTrackAnimations();
-  const { animate, stagger, spring } = await loadMotion();
-  await nextTick();
-  if (generation !== trackAnimationGeneration) return;
-  const reducedMotion = motionLifecycle.reducedMotion.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!motionLifecycle.documentVisible.value || reducedMotion) return;
+  void (async () => {
+    const generation = ++trackAnimationGeneration;
+    stopTrackAnimations();
+    const { animate, spring } = await loadMotion();
+    await nextTick();
+    if (generation !== trackAnimationGeneration) return;
+    const reducedMotion = motionLifecycle.reducedMotion.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!motionLifecycle.documentVisible.value || reducedMotion) return;
 
-  const direction = newIndex > oldIndex ? 1 : -1;
-  // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
-  const enterY = reducedMotion ? 0 : direction * 56;
-  const exitY = reducedMotion ? 0 : direction * -34;
-  const enter = { opacity: [0, 1], y: [enterY, 0], scale: [0.97, 1] };
-  const exit = { opacity: 0, y: exitY, scale: 0.985 };
-  const springEnter = reducedMotion
-    ? { duration: 0 }
-    : { type: spring, stiffness: direction < 0 ? 250 : 220, damping: 28 };
-  const quickExit = { duration: reducedMotion ? 0 : 0.24, ease: [0.4, 0, 1, 1] as const };
-  const keep = (control: MotionControl) => {
-    trackAnimationControls.push(control);
-    const finished = (control as MotionControl & { finished?: Promise<unknown> }).finished;
-    if (finished) {
-      void finished.then(() => {
-        if (generation === trackAnimationGeneration) {
-          trackAnimationControls = trackAnimationControls.filter((item) => item !== control);
-        }
-      }).catch(() => undefined);
+    const direction = newIndex > oldIndex ? 1 : -1;
+    // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
+    const enterY = direction * 56;
+    const exitY = direction * -34;
+    const springEnter = { type: spring, stiffness: direction < 0 ? 250 : 220, damping: 28 };
+    const quickExit = { duration: 0.24, ease: [0.4, 0, 1, 1] as const };
+    const keep = (control: MotionControl) => {
+      trackAnimationControls.push(control);
+      const finished = (control as MotionControl & { finished?: Promise<unknown> }).finished;
+      if (finished) {
+        void finished.then(() => {
+          if (generation === trackAnimationGeneration) {
+            trackAnimationControls = trackAnimationControls.filter((item) => item !== control);
+          }
+        }).catch(() => undefined);
+      }
+    };
+
+    // === 进场：新轨道容器（y/scale 细节） ===
+    if (newIndex === 2 && blogWrapperEl.value) {
+      keep(animate(blogWrapperEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
+    } else if (newIndex === 3 && friendsWrapperEl.value) {
+      keep(animate(friendsWrapperEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
+    } else if (newIndex === 4 && bentoMatrixEl.value) {
+      keep(animate(bentoMatrixEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
     }
-  };
 
-  // === 进场：新轨道容器 ===
-  if (newIndex === 2 && blogWrapperEl.value) {
-    keep(animate(blogWrapperEl.value, enter, springEnter));
-  } else if (newIndex === 3 && friendsWrapperEl.value) {
-    keep(animate(friendsWrapperEl.value, enter, springEnter));
-  } else if (newIndex === 4 && bentoMatrixEl.value) {
-    // Bento Matrix：容器淡入 + 卡片交错弹簧进场
-    keep(animate(bentoMatrixEl.value, { opacity: [0, 1] }, { duration: reducedMotion ? 0 : 0.26 }));
-    const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
-    keep(animate(
-      cards,
-      { opacity: [0, 1], y: [reducedMotion ? 0 : direction * 46, 0], scale: [0.97, 1] },
-      reducedMotion
-        ? { duration: 0 }
-        : { delay: stagger(0.07), type: spring, stiffness: 300, damping: 22 }
-    ));
-  }
-
-  // === 退场：旧轨道容器 ===
-  if (oldIndex === 2 && blogWrapperEl.value) {
-    keep(animate(blogWrapperEl.value, exit, quickExit));
-  } else if (oldIndex === 3 && friendsWrapperEl.value) {
-    keep(animate(friendsWrapperEl.value, exit, quickExit));
-  } else if (oldIndex === 4 && bentoMatrixEl.value) {
-    keep(animate(bentoMatrixEl.value, { opacity: 0 }, quickExit));
-    const cards = bentoMatrixEl.value.querySelectorAll('.bento-card');
-    keep(animate(
-      cards,
-      { opacity: 0, y: reducedMotion ? 0 : exitY, scale: 0.97 },
-      { duration: reducedMotion ? 0 : 0.2 }
-    ));
-  }
-});
+    // === 退场：旧轨道容器（y/scale 细节） ===
+    if (oldIndex === 2 && blogWrapperEl.value) {
+      keep(animate(blogWrapperEl.value, { y: exitY, scale: 0.985 }, quickExit));
+    } else if (oldIndex === 3 && friendsWrapperEl.value) {
+      keep(animate(friendsWrapperEl.value, { y: exitY, scale: 0.985 }, quickExit));
+    } else if (oldIndex === 4 && bentoMatrixEl.value) {
+      keep(animate(bentoMatrixEl.value, { y: exitY, scale: 0.985 }, quickExit));
+    }
+  })();
+}
 
 function releaseHomeAnimationResources() {
   trackAnimationGeneration += 1;
@@ -620,8 +626,8 @@ watch(heroTitle, () => {
       <div
         v-for="track in TRACKS"
         :key="track.id"
+        :ref="(el) => setTrackLayerEl(track.id, el)"
         class="track-color-layer"
-        :class="{ 'is-active': currentTrackIndex === track.id }"
         :style="{ '--track-accent': track.accentColor }"
         aria-hidden="true"
       ></div>
@@ -672,7 +678,7 @@ watch(heroTitle, () => {
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
-        <div ref="blogWrapperEl" class="modern-wrapper surface-sheen">
+        <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
             <BlogPreviewPanel
@@ -691,7 +697,7 @@ watch(heroTitle, () => {
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
-        <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen">
+        <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
             <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
@@ -704,7 +710,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap">
+        <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
             @open="navigateWithTransition('/timeline')"
@@ -835,28 +841,18 @@ watch(heroTitle, () => {
   background: radial-gradient(circle, var(--aurora-3) 0%, transparent 72%);
 }
 
-/* 轨道色场：跨轨连续性的主载体，切轨时在主题色之间交叉淡化。
-   非激活层 visibility: hidden 彻底退出合成/绘制，只保留当前与正在淡出的那一层。 */
+/* 轨道色场：跨轨连续性的主载体。透明度由 useAuroraScroll 按滚动进度逐帧
+   写入——主题色随光区平移连续混合，静止时零写入；不加 CSS transition，
+   避免与逐帧写入叠加出滞后。 */
 .track-color-layer {
   position: absolute;
   inset: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition:
-    opacity 1.1s var(--ease-out-expo),
-    visibility 0s linear 1.1s;
   background:
     radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) 32%, transparent), transparent 46%),
     radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 52%);
-}
-
-.track-color-layer.is-active {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity 1.1s var(--ease-out-expo),
-    visibility 0s;
 }
 
 .noise-overlay {
@@ -980,7 +976,16 @@ watch(heroTitle, () => {
   box-shadow: var(--home-liquid-shadow);
   background: var(--home-liquid-surface);
   border-color: var(--home-liquid-border);
-  opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
+  /* 初始隐藏；显隐由 targetTrackIndex 驱动的 is-shown 类声明式接管——
+     JS 动画被打断（快翻/切后台）时 CSS 仍保证内容落在正确可见状态。 */
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-standard);
+}
+
+/* 目标轨道内容可见：声明式兜底，永不卡死在 opacity:0 */
+.modern-wrapper.is-shown,
+.bento-matrix.is-shown {
+  opacity: 1;
 }
 
 /* ===== 编年史 Bento Matrix ===== */
@@ -1016,7 +1021,9 @@ watch(heroTitle, () => {
   grid-template-columns: 1.5fr 1fr;
   grid-template-rows: 1fr 1fr;
   gap: 20px;
-  opacity: 0; /* 初始隐藏，由 motion animate() 接管进场动画 */
+  /* 初始隐藏；显隐由 is-shown 类声明式接管（同 .modern-wrapper） */
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-standard);
 }
 
 /* 基础卡片样式 */
