@@ -246,8 +246,10 @@ let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 let transitionSettleTimer: number | undefined;
 
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - t, 3);
+// 上翻"轻抬"曲线：起始释放快（页面轻盈抬起），尾段指数级柔和收拢，
+// 没有三次缓动那种"被拉住"的拖沓尾巴。
+function easeOutExpo(t: number): number {
+  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
 }
 
 function easeOutQuart(t: number): number {
@@ -288,11 +290,12 @@ function executeTrackSwitch(direction: number) {
     playTrackTransition(nextTrack, currentTrackIndex.value);
     const isMovingUp = direction < 0;
     lenisRef.value.scrollTo(getTrackTop(nextTrack), {
-      // 上翻略快且使用更轻的三次缓动，减少“拉住页面”的迟滞感。
-      duration: isMovingUp ? 0.82 : 0.94,
-      easing: isMovingUp ? easeOutCubic : easeOutQuart,
+      // 上翻"轻抬"：expo 快释放 + 软着陆，比下翻更迅捷，无迟滞感；
+      // 下翻保持 quart 的"沉降"重量感。
+      duration: isMovingUp ? 0.76 : 0.94,
+      easing: isMovingUp ? easeOutExpo : easeOutQuart,
       onComplete: () => {
-        settleTrackTransition(isMovingUp ? 160 : 240);
+        settleTrackTransition(isMovingUp ? 120 : 240);
       },
     });
     startLenisRaf();
@@ -411,9 +414,9 @@ function scrollToTrack(index: number) {
   const distance = Math.abs(index - currentTrackIndex.value);
   const isMovingUp = direction < 0;
   lenisRef.value.scrollTo(getTrackTop(index), {
-    duration: Math.min(1.08, (isMovingUp ? 0.76 : 0.86) + Math.max(0, distance - 1) * 0.1),
-    easing: isMovingUp ? easeOutCubic : easeOutQuart,
-    onComplete: () => { settleTrackTransition(isMovingUp ? 140 : 220); },
+    duration: Math.min(1.08, (isMovingUp ? 0.68 : 0.86) + Math.max(0, distance - 1) * 0.1),
+    easing: isMovingUp ? easeOutExpo : easeOutQuart,
+    onComplete: () => { settleTrackTransition(isMovingUp ? 120 : 220); },
   });
   startLenisRaf();
 }
@@ -541,11 +544,15 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
     if (!motionLifecycle.documentVisible.value || reducedMotion) return;
 
     const direction = newIndex > oldIndex ? 1 : -1;
-    // 下翻内容从下方进入；上翻内容从上方回落，避免方向与页面位移相互打架。
-    const enterY = direction * 56;
-    const exitY = direction * -34;
-    const springEnter = { type: spring, stiffness: direction < 0 ? 250 : 220, damping: 28 };
-    const quickExit = { duration: 0.24, ease: [0.4, 0, 1, 1] as const };
+    const isMovingUp = direction < 0;
+    // 下翻内容从下方沉降进入；上翻内容从上方短行程落回。
+    const enterY = isMovingUp ? -44 : 56;
+    // 上翻时旧内容向下坠离（与页面抬升形成对比），下翻时向上退出。
+    const exitY = isMovingUp ? 40 : -34;
+    // 上翻弹簧接近临界阻尼（28 / 2√210 ≈ 0.97）：软着陆、不回弹；
+    // 下翻稍硬一点保留"落位"感。
+    const springEnter = { type: spring, stiffness: isMovingUp ? 210 : 220, damping: 28 };
+    const quickExit = { duration: isMovingUp ? 0.2 : 0.24, ease: [0.4, 0, 1, 1] as const };
     const keep = (control: MotionControl) => {
       trackAnimationControls.push(control);
       const finished = (control as MotionControl & { finished?: Promise<unknown> }).finished;
@@ -977,15 +984,17 @@ watch(heroTitle, () => {
   background: var(--home-liquid-surface);
   border-color: var(--home-liquid-border);
   /* 初始隐藏；显隐由 targetTrackIndex 驱动的 is-shown 类声明式接管——
-     JS 动画被打断（快翻/切后台）时 CSS 仍保证内容落在正确可见状态。 */
+     JS 动画被打断（快翻/切后台）时 CSS 仍保证内容落在正确可见状态。
+     退场淡出 0.28s 干脆离场；入场淡入由 is-shown 规则放宽到 0.45s。 */
   opacity: 0;
-  transition: opacity 0.45s var(--ease-standard);
+  transition: opacity 0.28s var(--ease-standard);
 }
 
 /* 目标轨道内容可见：声明式兜底，永不卡死在 opacity:0 */
 .modern-wrapper.is-shown,
 .bento-matrix.is-shown {
   opacity: 1;
+  transition: opacity 0.45s var(--ease-standard);
 }
 
 /* ===== 编年史 Bento Matrix ===== */
@@ -1023,7 +1032,7 @@ watch(heroTitle, () => {
   gap: 20px;
   /* 初始隐藏；显隐由 is-shown 类声明式接管（同 .modern-wrapper） */
   opacity: 0;
-  transition: opacity 0.45s var(--ease-standard);
+  transition: opacity 0.28s var(--ease-standard);
 }
 
 /* 基础卡片样式 */
