@@ -38,7 +38,7 @@ function handleTagSpotlight(e: MouseEvent) {
 
 <template>
   <div class="profile-panel surface-sheen" v-if="props.profile">
-    <header class="profile-identity">
+    <header class="profile-identity" data-stagger>
       <div class="profile-panel__avatar" :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }">
         <img v-if="props.profile.avatar && !avatarFailed" :src="props.profile.avatar" :alt="props.profile.displayName" width="72" height="72" loading="eager" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" @load="avatarLoaded = true" @error="avatarFailed = true" />
         <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
@@ -66,7 +66,7 @@ function handleTagSpotlight(e: MouseEvent) {
       </div>
     </header>
 
-    <div class="profile-story">
+    <div class="profile-story" data-stagger>
       <div class="profile-story__copy">
         <span class="profile-story__label">ABOUT / 个人叙事</span>
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
@@ -102,7 +102,7 @@ function handleTagSpotlight(e: MouseEvent) {
       </div>
     </div>
 
-    <div v-if="props.profile.techStack && props.profile.techStack.length > 0" class="profile-panel__tech">
+    <div v-if="props.profile.techStack && props.profile.techStack.length > 0" class="profile-panel__tech" data-stagger>
       <span class="tech-label">TOOLBOX</span>
       <div class="tech-tags">
         <span v-for="tech in props.profile.techStack" :key="tech" class="tech-tag">

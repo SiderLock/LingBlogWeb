@@ -300,12 +300,12 @@ watch(() => props.introActive, async (active) => {
     <section ref="heroRef" class="hero" :class="{ 'hero--revealed': !props.introActive }">
       <div class="hero__content">
         <div class="hero-main">
-          <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
+          <a href="/admin-guanli/login" class="hero__badge" data-stagger title="进入管理后台">
             <Sparkles :size="16" />
             <span>欢迎来到</span>
           </a>
 
-          <p class="hero__greeting">
+          <p class="hero__greeting" data-stagger>
             <span class="hero__greeting-kaomoji">{{ greeting.kaomoji }}</span>
             <span class="hero__greeting-text">{{ greeting.text }}</span>
           </p>
@@ -315,12 +315,12 @@ watch(() => props.introActive, async (active) => {
             <span class="hero__welcome-cursor"></span>
           </div>
 
-          <p class="hero__subtitle">{{ props.subtitle }}</p>
+          <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
         </div>
 
         <aside class="hero-side" aria-label="首页引导">
           <span class="hero-side__label">PERSONAL SPACE</span>
-          <div v-if="signatureList.length > 0" class="hero__signature">
+          <div v-if="signatureList.length > 0" class="hero__signature" data-stagger>
             <span class="hero__signature-mark" aria-hidden="true">
               <Feather :size="22" :stroke-width="1.5" />
             </span>

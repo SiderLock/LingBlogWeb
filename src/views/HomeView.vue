@@ -605,11 +605,10 @@ motionLifecycle.registerCleanup(() => {
  */
 function playTrackTransition(newIndex: number, oldIndex: number) {
   if (newIndex === oldIndex) return;
-  if (newIndex < 2 && oldIndex < 2) return;
   void (async () => {
     const generation = ++trackAnimationGeneration;
     stopTrackAnimations();
-    const { animate, spring } = await loadMotion();
+    const { animate, stagger, spring } = await loadMotion();
     await nextTick();
     if (generation !== trackAnimationGeneration) return;
     const reducedMotion = motionLifecycle.reducedMotion.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -636,6 +635,28 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
         }).catch(() => undefined);
       }
     };
+
+    // === 轨道 0/1（欢迎/关于我）：data-stagger 子元素交错动效 ===
+    // 这两轨没有大卡片容器，用子元素级联入场作为切换标志物。
+    // 退场只做 y/scale（不碰 opacity）：任何中断都不可能留下"内容不可见"残留。
+    const staggerScope = (trackIndex: number) =>
+      trackIndex === 0 ? '.hero-track' : trackIndex === 1 ? '.snap-section--profile' : '';
+    if (newIndex <= 1) {
+      const items = document.querySelectorAll(`${staggerScope(newIndex)} [data-stagger]`);
+      if (items.length) {
+        keep(animate(
+          items,
+          { opacity: [0, 1], y: [enterY * 0.7, 0], scale: [0.98, 1] },
+          { delay: stagger(0.07), type: spring, stiffness: 230, damping: 26 },
+        ));
+      }
+    }
+    if (oldIndex <= 1) {
+      const items = document.querySelectorAll(`${staggerScope(oldIndex)} [data-stagger]`);
+      if (items.length) {
+        keep(animate(items, { y: exitY * 0.7, scale: 0.985 }, quickExit));
+      }
+    }
 
     // === 进场：新轨道容器（y/scale 细节） ===
     if (newIndex === 2 && blogWrapperEl.value) {
@@ -746,6 +767,7 @@ watch(heroTitle, () => {
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
+        <div class="track-watermark" aria-hidden="true">WEL__COME</div>
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -759,6 +781,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
+        <div class="track-watermark" aria-hidden="true">AB___OUT</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
       </section>
