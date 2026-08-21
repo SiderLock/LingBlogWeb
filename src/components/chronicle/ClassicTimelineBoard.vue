@@ -64,7 +64,7 @@ const stats = computed(() => {
   return [...count.entries()]
     .sort(([, left], [, right]) => right - left)
     .slice(0, 4)
-    .map(([type, value]) => ({ label: commitMeta[type].label, value }));
+    .map(([type, value]) => ({ label: commitMeta[type].label, value, color: commitMeta[type].color }));
 });
 </script>
 
@@ -87,7 +87,10 @@ const stats = computed(() => {
       </div>
       <div class="classic-timeline__stats" role="list" aria-label="提交分类统计">
         <span class="classic-timeline__stat" role="listitem"><strong>{{ events.length }}</strong><small> commits</small></span>
-        <span v-for="stat in stats" :key="stat.label" class="classic-timeline__stat" role="listitem"><strong>{{ stat.value }}</strong><small>{{ stat.label }}</small></span>
+        <span v-for="stat in stats" :key="stat.label" class="classic-timeline__stat" role="listitem">
+          <i class="classic-timeline__stat-dot" :style="{ background: stat.color }" aria-hidden="true"></i>
+          <strong>{{ stat.value }}</strong><small>{{ stat.label }}</small>
+        </span>
       </div>
     </header>
 
@@ -116,6 +119,7 @@ const stats = computed(() => {
             </div>
             <button type="button" class="classic-timeline__card glass-card" :aria-label="`查看记录：${event.title}`" @click="emit('select', event)">
               <span class="classic-timeline__meta">
+                <span class="classic-timeline__type" :data-type="event.type">{{ commitMeta[event.type].label }}</span>
                 <span class="classic-timeline__hash">{{ generateHash(event) }}</span>
                 <span class="classic-timeline__branch"><AppIcon name="git-branch" :size="13" />{{ commitMeta[event.type].branch }}</span>
                 <span v-if="event.releaseId" class="classic-timeline__version">{{ event.releaseId }}</span>
@@ -168,6 +172,7 @@ const stats = computed(() => {
 .classic-timeline__stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; font-family: var(--font-family-mono); }
 .classic-timeline__stat { display: inline-flex; align-items: baseline; gap: 6px; padding-left: 16px; color: var(--text-muted); }
 .classic-timeline__stat + .classic-timeline__stat { border-left: 1px solid var(--timeline-line); }
+.classic-timeline__stat-dot { align-self: center; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .classic-timeline__stat strong { font-size: 1rem; }
 .classic-timeline__stat small { color: var(--text-muted); font-size: .64rem; text-transform: uppercase; }
 
@@ -190,12 +195,22 @@ const stats = computed(() => {
 .classic-timeline__card::before { content: ''; position: absolute; top: 18px; bottom: 18px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--commit-color); opacity: .58; }
 .classic-timeline__card:hover { border-color: color-mix(in srgb, var(--commit-color) 72%, var(--timeline-border)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 18px 42px rgba(38,25,19,.11), 0 0 22px var(--commit-bg); transform: translateX(4px); }
 .classic-timeline__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 11px; color: var(--text-muted); font: .72rem/1 var(--font-family-mono); }
+/* 类型徽章：可读的事件类型（Feature/Fix/Perf…），与节点/左缘条同色相 */
+.classic-timeline__type {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--commit-bg);
+  color: var(--commit-color);
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
 .classic-timeline__hash { color: var(--commit-color); font-weight: 700; }
 .classic-timeline__branch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--commit-color); border-radius: 999px; color: var(--commit-color); font-size: .64rem; }
 .classic-timeline__version { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent); border-radius: 999px; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, transparent); font-size: .64rem; font-weight: 700; letter-spacing: .02em; }
 .classic-timeline__meta time { margin-left: auto; }
-.classic-timeline__title { display: block; margin-bottom: 7px; color: var(--text-main); font-size: 1.08rem; font-weight: 700; line-height: 1.4; }
-.classic-timeline__description { display: block; max-width: 80ch; color: var(--text-muted); font-size: .86rem; line-height: 1.72; }
+.classic-timeline__title { display: block; margin-bottom: 7px; color: var(--text-main); font-size: 1.12rem; font-weight: 700; line-height: 1.38; letter-spacing: -.005em; }
+.classic-timeline__description { display: block; max-width: 80ch; color: var(--text-muted); font-size: .85rem; line-height: 1.72; }
 .classic-timeline__open { position: absolute; top: 21px; right: 21px; color: var(--commit-color); font-size: 1rem; opacity: .5; transition: transform .25s ease, opacity .25s ease; }
 .classic-timeline__card:hover .classic-timeline__open { opacity: 1; transform: translate(3px, -3px); }
 .classic-timeline__footer { display: flex; align-items: center; gap: 8px; margin-top: 56px; padding: 20px 4px; border-top: 1px solid var(--timeline-line); color: var(--text-muted); font: .78rem/1.5 var(--font-family-mono); }
