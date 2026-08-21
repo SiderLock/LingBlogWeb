@@ -675,6 +675,36 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
     } else if (oldIndex === 4 && bentoMatrixEl.value) {
       keep(animate(bentoMatrixEl.value, { y: exitY, scale: 0.985 }, quickExit));
     }
+
+    // === 分轨子元素差异化：每条轨道有自己的入场性格 ===
+    // 入场用显式 opacity 关键帧（被打断也能在下次入场自愈）；退场交给容器。
+    if (newIndex === 2 && blogWrapperEl.value) {
+      // 博客轨：卡片自下级联沉降（软弹簧，"内容落座"感）
+      const heading = blogWrapperEl.value.querySelector('.blog-bento__heading');
+      const cards = blogWrapperEl.value.querySelectorAll('.blog-featured, .blog-stack-item');
+      if (heading) keep(animate(heading, { opacity: [0, 1], y: [22, 0] }, { duration: 0.38, ease: [0.22, 1, 0.36, 1] }));
+      if (cards.length) {
+        keep(animate(cards, { opacity: [0, 1], y: [34, 0] }, { delay: stagger(0.08, { startDelay: 0.08 }), type: spring, stiffness: 190, damping: 24 }));
+      }
+    } else if (newIndex === 3 && friendsWrapperEl.value) {
+      // 友链轨：胶囊弹跳 pop（高刚度低阻尼，活泼）
+      const heading = friendsWrapperEl.value.querySelector('.friend-section__heading');
+      const items = friendsWrapperEl.value.querySelectorAll('.friend-grid__item');
+      if (heading) keep(animate(heading, { opacity: [0, 1], y: [18, 0] }, { duration: 0.34, ease: [0.22, 1, 0.36, 1] }));
+      if (items.length) {
+        keep(animate(items, { opacity: [0, 1], scale: [0.88, 1], y: [12, 0] }, { delay: stagger(0.05, { startDelay: 0.06 }), type: spring, stiffness: 320, damping: 17 }));
+      }
+    } else if (newIndex === 4 && bentoMatrixEl.value) {
+      // 编年史轨：档案门左右合拢（终端卡自左、右栏自右，精准弹簧）
+      const masthead = bentoMatrixEl.value.querySelector('.home-chronicle__masthead');
+      const terminal = bentoMatrixEl.value.querySelector('.home-chronicle__terminal');
+      const rightColumn = bentoMatrixEl.value.querySelectorAll('.home-chronicle__grid > *:not(.home-chronicle__terminal)');
+      if (masthead) keep(animate(masthead, { opacity: [0, 1], y: [16, 0] }, { duration: 0.4, ease: [0.22, 1, 0.36, 1] }));
+      if (terminal) keep(animate(terminal, { opacity: [0, 1], x: [-42, 0] }, { delay: 0.05, type: spring, stiffness: 200, damping: 26 }));
+      if (rightColumn.length) {
+        keep(animate(rightColumn, { opacity: [0, 1], x: [42, 0] }, { delay: stagger(0.07, { startDelay: 0.1 }), type: spring, stiffness: 200, damping: 26 }));
+      }
+    }
   })();
 }
 
@@ -767,7 +797,7 @@ watch(heroTitle, () => {
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
-        <div class="track-watermark" aria-hidden="true">WEL__COME</div>
+        <div class="track-watermark track-watermark--high" data-caption="TRACK 01 · WELCOME" aria-hidden="true">WEL__COME</div>
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -781,14 +811,14 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div class="track-watermark" aria-hidden="true">AB___OUT</div>
+        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">AB___OUT</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
-        <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
+        <div class="track-watermark track-watermark--high" data-caption="TRACK 03 · BLOG" aria-hidden="true">BL.___.OG</div>
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -807,7 +837,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
-        <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
+        <div class="track-watermark track-watermark--low" data-caption="TRACK 04 · FRIENDS" aria-hidden="true">FRI__ENDS</div>
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -821,6 +851,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
+        <div class="track-watermark" data-caption="TRACK 05 · CHRONICLE" aria-hidden="true">CHRO__NICLE</div>
         <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
@@ -1107,22 +1138,43 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
-/* 巨型视差水印 */
+/* 巨型轨道水印：描边字 + TRACK 题注——每轨的视觉锚点。
+   描边而非填充：更"印刷感"，浅暗主题下都不糊；题注用 attr() 注入。 */
 .track-watermark {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 15vw;
+  font-size: 13vw;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
-  color: var(--text-main);
-  opacity: 0.03;
+  letter-spacing: 0.02em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text-main) 40%, transparent);
+  opacity: 0.16;
   pointer-events: none;
   white-space: nowrap;
   user-select: none;
   z-index: 0;
 }
+
+.track-watermark::after {
+  content: attr(data-caption);
+  position: absolute;
+  left: 50%;
+  bottom: -0.06em;
+  transform: translateX(-50%);
+  font-size: clamp(0.58rem, 0.7vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  color: var(--text-main);
+  -webkit-text-stroke: 0;
+  opacity: 0.32;
+}
+
+/* 每轨高低错开，避免五条轨道同一构图 */
+.track-watermark--high { top: 40%; }
+.track-watermark--low { top: 63%; }
 
 /* 便当盒排版 */
 .bento-matrix {
@@ -1431,7 +1483,12 @@ watch(heroTitle, () => {
   }
 
   .track-watermark {
-    font-size: 18vw;
+    font-size: 16vw;
+    -webkit-text-stroke-width: 1px;
+  }
+
+  .track-watermark::after {
+    letter-spacing: 0.3em;
   }
 
 }
@@ -1483,10 +1540,8 @@ watch(heroTitle, () => {
 
 /* 首页第五轨是乐谱式入口；Timeline 的完整阅读界面留在 /timeline。 */
 .history-section { align-items: center; padding-inline: clamp(24px, 7vw, 96px); }
-.history-section .track-watermark { display: none; }
 .chronicle-entry-wrap { display: block; width: min(1040px, 100%); max-width: none; opacity: 0; }
 .chronicle-entry-wrap :deep(.home-chronicle) { min-height: 0; }
-.track-watermark { font-size: 10vw; opacity: .018; }
 .hero-track { justify-content: flex-start; padding-left: clamp(32px, 8vw, 120px); }
 
 /* 桌面端响应式画布：内容随滚动区扩展，不再被 1000px 固定上限锁死。 */
