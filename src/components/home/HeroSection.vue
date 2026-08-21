@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Feather, Sparkles } from '@lucide/vue';
+import { useRouter } from 'vue-router';
+import AppIcon from '../common/AppIcon.vue';
 import { useThemeStore } from '../../stores/theme';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
+import { useViewTransition } from '../../composables/useViewTransition';
+import { getExternalLinkAttrs } from '../../utils/contactLinks';
+import type { ContactLink } from '../../types/models';
 
 const themeStore = useThemeStore();
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
+const router = useRouter();
+const { navigateWithTransition } = useViewTransition(router);
 
 interface Props {
   title: string;
@@ -16,11 +23,18 @@ interface Props {
   isTransitioning?: boolean;
   isOnFirstTrack?: boolean;
   introActive?: boolean;
+  /** 社交链接（来自 profile.contacts），展示在右侧签名卡下方 */
+  contacts?: ContactLink[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   introActive: false,
+  contacts: () => [],
 });
+
+function goTo(path: string) {
+  void navigateWithTransition(path);
+}
 
 const heroRef = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
@@ -316,6 +330,17 @@ watch(() => props.introActive, async (active) => {
           </div>
 
           <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
+
+          <nav class="hero__quicknav" data-stagger aria-label="快捷入口">
+            <a href="/blog" class="hero__quicknav-chip" @click.prevent="goTo('/blog')">
+              <span class="hero__quicknav-arrow" aria-hidden="true">→</span>
+              <span>读博客</span>
+            </a>
+            <a href="/timeline" class="hero__quicknav-chip" @click.prevent="goTo('/timeline')">
+              <span class="hero__quicknav-arrow" aria-hidden="true">→</span>
+              <span>逛编年史</span>
+            </a>
+          </nav>
         </div>
 
         <aside class="hero-side" aria-label="首页引导">
@@ -332,6 +357,18 @@ watch(() => props.introActive, async (active) => {
               <i v-for="(sig, sigIndex) in signatureList" :key="sig" :class="{ 'is-active': sigIndex === currentSignatureIndex % signatureList.length }"></i>
             </span>
           </div>
+          <nav v-if="contacts.length > 0" class="hero__contacts" data-stagger aria-label="社交链接">
+            <a
+              v-for="contact in contacts"
+              :key="`${contact.label}-${contact.url}`"
+              class="hero__contact"
+              :href="contact.url || undefined"
+              :title="contact.label"
+              v-bind="getExternalLinkAttrs(contact.url)"
+            >
+              <AppIcon :name="contact.icon" :size="15" aria-hidden="true" />
+            </a>
+          </nav>
           <span class="hero-side__hint"><i aria-hidden="true"></i>SCROLL TO PLUCK</span>
         </aside>
       </div>
@@ -685,6 +722,73 @@ watch(() => props.introActive, async (active) => {
 .hero__signature-dots i.is-active {
   width: 16px;
   background: var(--color-primary);
+}
+
+/* 快捷导航芯片：副标题下方的功能性出口 */
+.hero__quicknav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.hero__quicknav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 15px;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 999px;
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  background: transparent;
+  transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.18s var(--ease-spring);
+}
+
+.hero__quicknav-arrow {
+  color: var(--color-primary);
+  font-family: 'JetBrains Mono', monospace;
+  transition: transform 0.22s var(--ease-spring);
+}
+
+.hero__quicknav-chip:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--home-liquid-border, var(--border-glass)));
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  transform: translateY(-1px);
+}
+
+.hero__quicknav-chip:hover .hero__quicknav-arrow {
+  transform: translateX(3px);
+}
+
+/* 社交链接圆钮：签名卡下方一排 */
+.hero__contacts {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.hero__contact {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  color: var(--text-muted);
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.18s var(--ease-spring), background-color 0.2s ease;
+}
+
+.hero__contact:hover {
+  color: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--home-liquid-border, var(--border-glass)));
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  transform: translateY(-2px);
 }
 
 .hero__signature-mark {

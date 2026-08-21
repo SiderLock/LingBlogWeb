@@ -14,6 +14,7 @@ import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useLenis } from '../composables/useLenis';
 import { useAuroraScroll } from '../composables/useAuroraScroll';
+import { resolveContactLinks } from '../utils/contactLinks';
 import { TRACKS } from '../data/tracks';
 import type Lenis from 'lenis';
 
@@ -806,6 +807,7 @@ watch(heroTitle, () => {
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"
           :intro-active="splashEnabled && showSplash && !splashRevealing"
+          :contacts="resolveContactLinks(store.profile)"
         />
       </section>
 
