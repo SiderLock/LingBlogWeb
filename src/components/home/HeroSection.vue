@@ -352,7 +352,10 @@ watch(() => props.introActive, async (active) => {
 .hero-wrapper {
   position: relative;
   width: 100%;
-  height: 100%;
+  /* 不写 height:100%——父容器高度来自 min-height，百分比无法解析，
+     会把 align-self:stretch 打回 flex-start。靠 stretch 撑满后，
+     内部 flex 再把 hero 内容垂直居中。 */
+  align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: center;

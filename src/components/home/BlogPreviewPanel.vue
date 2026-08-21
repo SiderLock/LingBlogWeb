@@ -128,8 +128,8 @@ onMounted(() => {
 .blog-bento {
   position: relative;
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 22px;
   width: 100%;
   height: 100%;
   min-height: 400px;

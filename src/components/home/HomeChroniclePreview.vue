@@ -236,11 +236,11 @@ function formatMonth(month: (typeof months)[number]): string {
 
 .home-chronicle__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(220px, .8fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, .85fr);
   grid-template-rows: minmax(0, 1fr) minmax(120px, .72fr);
-  gap: 12px;
+  gap: 14px;
   min-height: min(460px, calc(100dvh - 250px));
-  margin-top: 14px;
+  margin-top: 18px;
 }
 
 .home-chronicle__terminal,

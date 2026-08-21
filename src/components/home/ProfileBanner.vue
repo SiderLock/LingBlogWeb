@@ -40,7 +40,7 @@ function handleTagSpotlight(e: MouseEvent) {
   <div class="profile-panel surface-sheen" v-if="props.profile">
     <header class="profile-identity" data-stagger>
       <div class="profile-panel__avatar" :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }">
-        <img v-if="props.profile.avatar && !avatarFailed" :src="props.profile.avatar" :alt="props.profile.displayName" width="72" height="72" loading="eager" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" @load="avatarLoaded = true" @error="avatarFailed = true" />
+        <img v-if="props.profile.avatar && !avatarFailed" :src="props.profile.avatar" :alt="props.profile.displayName" width="96" height="96" loading="eager" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" @load="avatarLoaded = true" @error="avatarFailed = true" />
         <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
       </div>
       <div class="profile-panel__name">
@@ -439,7 +439,7 @@ function handleTagSpotlight(e: MouseEvent) {
   padding: 0 2px 18px;
   border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
 }
-.profile-identity .profile-panel__avatar { width: 72px; height: 72px; border-width: 2px; }
+.profile-identity .profile-panel__avatar { width: 96px; height: 96px; border-width: 2px; }
 .profile-eyebrow { color: var(--color-primary); font: 600 0.74rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
 .profile-identity .profile-panel__name { gap: 3px; }
 .profile-identity .profile-panel__username { font: 700 clamp(1.35rem, 2vw, 1.8rem)/1.1 var(--font-family-display-serif); }
@@ -451,7 +451,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--home-liquid-border, var(--border-glass)); border-radius: 999px; color: var(--text-muted); text-decoration: none; font-size: .82rem; transition: color .2s ease, border-color .2s ease, transform .2s ease, background-color .2s ease; }
 .profile-link:hover, .profile-link:focus-visible { color: var(--text-main); border-color: color-mix(in srgb, var(--color-primary) 55%, transparent); background: color-mix(in srgb, var(--color-primary) 10%, transparent); transform: translateY(-1px); }
 .profile-story { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: clamp(24px, 5vw, 72px); align-items: start; padding: clamp(26px, 4vw, 48px) 2px 28px; }
-.profile-story__copy { padding-top: 10px; }
+.profile-story__copy { padding-top: 10px; max-width: 72ch; }
 .profile-story .profile-panel__bio { padding: 0; border: 0; background: transparent; color: var(--text-main); font: 400 clamp(1.4rem, 2.6vw, 2.2rem)/1.35 var(--font-family-display-serif); letter-spacing: -.02em; }
 .profile-supporting { max-width: 38ch; margin: 18px 0 0; color: var(--text-muted); font-size: .96rem; line-height: 1.75; }
 .profile-story mark { padding: 0 .12em; color: inherit; background: color-mix(in srgb, var(--color-primary) 25%, transparent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-primary) 58%, transparent); text-decoration-thickness: .08em; text-underline-offset: .18em; }

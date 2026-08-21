@@ -189,7 +189,9 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 20px;
+  /* 限宽居中：友链较少时单卡不至孤零零贴左，多卡时三列节奏不变 */
+  max-width: 980px;
+  margin: 20px auto 0;
 }
 .friend-grid :deep(.capsule) {
   width: 100%;
