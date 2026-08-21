@@ -1011,15 +1011,29 @@ watch(heroTitle, () => {
   100% { transform: translate3d(-2%, 2.5%, 0) scale(0.96); }
 }
 
+/* 自动轻量模式（aurora-lite 由帧时监测触发，会话内记忆）：
+   砍掉第三光球与呼吸动画，保留双球滑行的核心观感 */
+.aurora-lite .aurora-orb--3 { display: none; }
+.aurora-lite .aurora-orb::before { animation: none; transform: none; }
+
+/* 翻页进行中冻结呼吸：追赶循环与呼吸在同一区域叠加合成，
+   冻结其一可显著降低转场帧压力；落定后自动恢复 */
+.home-moving .aurora-orb::before {
+  animation-play-state: paused !important;
+}
+
 /* 轨道色场：跨轨连续性的主载体。透明度由 useAuroraScroll 按滚动进度逐帧
    写入——主题色随光区平移连续混合，静止时零写入；不加 CSS transition，
-   避免与逐帧写入叠加出滞后。 */
+   避免与逐帧写入叠加出滞后。
+   will-change: opacity 把每层提升为独立合成层：逐帧透明度写入从
+   "整层重绘"降级为"纯合成"，这是光区性能的关键一步。 */
 .track-color-layer {
   position: absolute;
   inset: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  will-change: opacity;
   background:
     radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) 32%, transparent), transparent 46%),
     radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 52%);

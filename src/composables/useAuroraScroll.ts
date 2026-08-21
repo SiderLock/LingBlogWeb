@@ -175,28 +175,50 @@ export function useAuroraScroll(
   }
 
   // === 追赶模型：滚动只更新"目标进度"，光区以自己的节奏平滑收敛 ===
-  // 切轨时页面 ~0.8s 就位，光区不必被绑死在这个时长上——用帧间 lerp
-  // 追赶目标（约 1.4s 收敛 99%），滑行感更足，终点必然落在目标位置。
+  // 帧率无关的指数平滑（rAF 时间戳驱动），收敛速率约 3.2/s。
+  // 同时做帧成本监测：连续慢帧自动切入轻量模式并记住选择。
   let targetProgress = 0;
   let displayedProgress = 0;
   let chaseRafId: number | null = null;
+  let lastChaseTs = 0;
+  let slowFrames = 0;
+  let liteMode = false;
+  const liteBgEl = (): HTMLElement | null => document.querySelector('.aurora-bg');
+
+  function setLiteMode(on: boolean) {
+    if (liteMode === on) return;
+    liteMode = on;
+    liteBgEl()?.classList.toggle('aurora-lite', on);
+    try { sessionStorage.setItem('aurora-lite', on ? '1' : '0'); } catch { /* 隐私模式忽略 */ }
+  }
 
   function cancelChase() {
     if (chaseRafId !== null) {
       cancelAnimationFrame(chaseRafId);
       chaseRafId = null;
     }
+    lastChaseTs = 0;
   }
 
-  function chaseStep() {
+  function chaseStep(ts: number) {
     chaseRafId = null;
+    const dt = lastChaseTs > 0 ? Math.min((ts - lastChaseTs) / 1000, 0.064) : 0.0166;
+    lastChaseTs = ts;
+
+    // 帧成本监测：连续掉帧（dt>26ms）累计到阈值 → 轻量模式
+    if (dt > 0.026) slowFrames += 1;
+    else slowFrames = Math.max(0, slowFrames - 2);
+    if (!liteMode && slowFrames > 40) setLiteMode(true);
+
     const diff = targetProgress - displayedProgress;
     if (Math.abs(diff) < 0.0015) {
       displayedProgress = targetProgress;
       render(displayedProgress);
+      lastChaseTs = 0;
       return; // 已收敛：停止循环，回到零开销状态
     }
-    displayedProgress += diff * 0.055;
+    const rate = liteMode ? 6 : 3.2; // 轻量模式更快收敛，缩短高负载窗口
+    displayedProgress += diff * (1 - Math.exp(-dt * rate));
     render(displayedProgress);
     chaseRafId = requestAnimationFrame(chaseStep);
   }
@@ -232,6 +254,9 @@ export function useAuroraScroll(
   lifecycle.registerCleanup(cancelChase);
 
   onMounted(() => {
+    // 会话内已判定轻量模式的设备，挂载即应用
+    try { liteMode = sessionStorage.getItem('aurora-lite') === '1'; } catch { /* 忽略 */ }
+    if (liteMode) liteBgEl()?.classList.add('aurora-lite');
     refreshGeometry();
   });
 
