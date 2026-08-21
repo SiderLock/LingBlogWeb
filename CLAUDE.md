@@ -43,7 +43,6 @@ npm run preview      # 预览生产构建产物
 - **Steam 集成:** SteamBento 组件展示在线状态/游戏详情，后端代理 Steam Web API
 - **富文本编辑器:** Vditor 3 (管理后台博客编辑)
 - **图表渲染:** Mermaid 11 (流程图) + KaTeX (数学公式)
-- **音效系统:** Howler 2 (轨道切换/hover/启动音效)
 - **聚光灯效果:** useSpotlight 鼠标跟随光晕
 - **自定义光标:** CustomCursor 组件
 - **草稿自动保存:** useDraft (localStorage, 15s debounce)

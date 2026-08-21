@@ -51,7 +51,6 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
-- `src/composables/useSound.ts` — Howler 音效管理
 - `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发（视口外暂停 CSS 动画）
 - `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
 - `src/components/home/TrackIndicator.vue` — 轨道指示器
@@ -81,7 +80,6 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - **Steam 集成**：`SteamBento` 组件展示实时 Steam 状态，`/api/steam-status` 后端接口
 - **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
 - **Mermaid 图表 + KaTeX 公式**：博客 Markdown 渲染支持 Mermaid 图表和 KaTeX 数学公式，两者均按需动态加载（检测到图表/公式标记才 import，不阻塞首屏）
-- **Howler 音效系统**：`useSound` 管理全局音效，通过 Howler 2 播放
 - **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果
 - **草稿自动保存**：`useDraft` 在编辑器输入时自动保存草稿到 localStorage（15s 防抖）
 - **聚焦模式**：`useFocusMode` 在博客阅读区悬停 3s 后进入聚焦模式

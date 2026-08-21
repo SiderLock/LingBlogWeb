@@ -12,7 +12,6 @@ import { setPageMeta } from '../services/seo';
 import { useKineticScroll } from '../composables/useKineticScroll';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
-import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
 import { useAuroraScroll } from '../composables/useAuroraScroll';
 import { TRACKS } from '../data/tracks';
@@ -145,9 +144,6 @@ function prewarmGlobalUi() {
     return;
   }
   void loadMotion();
-  // 音效预载：ensureSound 是懒加载，不预载的话首次切轨声会现场触发
-  // HEAD 请求 + howler 动态 import，撞进首滚转场帧。
-  preloadSounds(['trackSwitch']);
   // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
   prepareTrack(2);
 }
@@ -155,8 +151,6 @@ function prewarmGlobalUi() {
 prepareTrack(currentTrackIndex.value);
 
 useAnimationObserver(scrollContainer);
-
-const { play, preloadSounds } = useSound();
 
 // 修复：将标题容器、文字、底座彻底拆分，避免嵌套缩放导致的微缩 Bug
 const flyingTitleEl = ref<HTMLElement>();
@@ -491,11 +485,6 @@ onMounted(() => {
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
   // 离散轨道引擎：wheel/touch 事件通过模板 @wheel.prevent / @touchmove.prevent 绑定
-});
-
-// 轨道切换时播放音效
-watch(currentTrackIndex, () => {
-  void play('trackSwitch');
 });
 
 watch(currentTrackIndex, (index) => prepareTrack(index));

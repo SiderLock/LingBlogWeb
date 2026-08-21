@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useAttrs } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, EyeOff, Volume2, VolumeX } from '@lucide/vue';
+import { ArrowLeft, EyeOff } from '@lucide/vue';
 import ThemeToggle from '../common/ThemeToggle.vue';
 import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
 import AdminTopBar from './AdminTopBar.vue';
 import { useAppStore } from '../../stores/app';
-import { useSound } from '../../composables/useSound';
 import { useThemeStore } from '../../stores/theme';
 import { useFocusModeStore } from '../../stores/focusMode';
 import { useViewTransition } from '../../composables/useViewTransition';
@@ -34,7 +33,6 @@ const sceneStore = useSceneStore();
 const themeStore = useThemeStore();
 const focusModeStore = useFocusModeStore();
 const { navigateWithTransition } = useViewTransition(router);
-const { isMuted, toggleMute } = useSound();
 
 const sceneMode = computed(() => props.mode ?? resolveTopBarMode({ path: route.path, name: String(route.name ?? ''), meta: route.meta }));
 const layout = computed(() => resolveTopBarLayout(sceneMode.value));
@@ -119,9 +117,6 @@ onUnmounted(() => {
         <div class="site-topbar__island site-topbar__island--trailing" aria-label="首页状态控制">
           <div class="site-topbar__steam" aria-label="Steam 状态"><SteamBento /></div>
           <FocusModeToggle />
-          <button type="button" class="site-topbar__icon-button" :class="{ 'is-muted': isMuted }" :aria-label="isMuted ? '开启音效' : '关闭音效'" :aria-pressed="isMuted" @click="toggleMute">
-            <VolumeX v-if="isMuted" :size="17" aria-hidden="true" /><Volume2 v-else :size="17" aria-hidden="true" />
-          </button>
           <div class="site-topbar__theme-wrap"><ThemeToggle /><span v-if="showMermaidHint" class="site-topbar__hint" role="tooltip">图表已适配深色配色</span></div>
         </div>
       </nav>
@@ -133,7 +128,7 @@ onUnmounted(() => {
         <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
         <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
         <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
-        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><FocusModeToggle compact /><button type="button" class="site-topbar__icon-button" :aria-label="isMuted ? '开启音效' : '关闭音效'" :aria-pressed="isMuted" @click="toggleMute"><VolumeX v-if="isMuted" :size="17" aria-hidden="true" /><Volume2 v-else :size="17" aria-hidden="true" /></button><ThemeToggle /></div>
+        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><FocusModeToggle compact /><ThemeToggle /></div>
       </nav>
     </div>
 
