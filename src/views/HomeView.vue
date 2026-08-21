@@ -31,6 +31,9 @@ function loadMotion() {
   motionModulePromise ??= import('motion');
   return motionModulePromise;
 }
+// 页面加载即开始预载 motion 模块（与开屏动画并行）——
+// 旧实现把首次 import 留在首滚关键路径上，是第一次滚动卡顿的来源之一。
+void loadMotion();
 
 const router = useRouter();
 const store = useAppStore();
@@ -67,7 +70,7 @@ const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !moti
 // Lenis 滚动物理引擎 — 必须在 useKineticScroll 之前创建 ref，
 // 传入 useKineticScroll 供 restoreFromHash 同步引擎状态
 const lenisRef = shallowRef<Lenis | null>(null);
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring, getTrackBounds, getTrackTop } = useKineticScroll(lenisRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring, getTrackBounds, getTrackTop, invalidateTrackBounds } = useKineticScroll(lenisRef);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
@@ -103,9 +106,13 @@ function activateTrack(index: number) {
   if (index === 3) void loadHomeHighlights();
 }
 
-// 轨道内容异步挂载会改变各 snap-section 高度，极光进度映射需要重建几何缓存。
+// 轨道内容异步挂载会改变各 snap-section 高度，极光进度映射与逐帧
+// 轨道判定都依赖几何缓存，需要一并重建。
 watch(mountedTracks, () => {
-  void nextTick(() => auroraScroll.refreshGeometry());
+  void nextTick(() => {
+    invalidateTrackBounds();
+    auroraScroll.refreshGeometry();
+  });
 }, { deep: true });
 
 function prefetchTrack(index: number) {
@@ -131,7 +138,16 @@ function prepareTrack(index: number) {
 }
 
 function prewarmGlobalUi() {
+  // 用户首次切轨进行中则让路：博客轨的重 DOM 挂载（组件初始化 + 图片解码）
+  // 不能与转场动画抢同一批帧——旧实现在固定 1200ms 触发，与首滚高概率相撞。
+  if (isTransitioning.value) {
+    globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 500);
+    return;
+  }
   void loadMotion();
+  // 音效预载：ensureSound 是懒加载，不预载的话首次切轨声会现场触发
+  // HEAD 请求 + howler 动态 import，撞进首滚转场帧。
+  preloadSounds(['trackSwitch']);
   // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
   prepareTrack(2);
 }
@@ -140,7 +156,7 @@ prepareTrack(currentTrackIndex.value);
 
 useAnimationObserver(scrollContainer);
 
-const { play } = useSound();
+const { play, preloadSounds } = useSound();
 
 // 修复：将标题容器、文字、底座彻底拆分，避免嵌套缩放导致的微缩 Bug
 const flyingTitleEl = ref<HTMLElement>();

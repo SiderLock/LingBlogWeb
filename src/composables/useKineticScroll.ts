@@ -27,6 +27,10 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   let resizeRafId: number | undefined;
   let restoreRafId: number | undefined;
   let nativeScrollRafId: number | undefined;
+  // 轨道几何缓存：滚动期间布局是稳定的，逐帧管线读缓存，
+  // 避免 getBoundingClientRect 与同帧样式写入相撞触发强制同步布局
+  // （首滚卡顿的主要来源）。resize / 轨道内容挂载后由外部失效重建。
+  let boundsCache: TrackBounds[] | null = null;
 
   // 首页只需要视口高度，使用原生 resize 可避免为一个 ref 拉入整包 VueUse。
   const windowHeight = ref(window.innerHeight);
@@ -36,6 +40,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     resizeRafId = requestAnimationFrame(() => {
       resizeRafId = undefined;
       windowHeight.value = window.innerHeight;
+      boundsCache = null;
     });
   }
 
@@ -64,6 +69,17 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     });
   }
 
+  /** 逐帧管线专用：读缓存几何，零布局读取。 */
+  function getTrackBoundsCached(): TrackBounds[] {
+    boundsCache ??= getTrackBounds();
+    return boundsCache;
+  }
+
+  /** 轨道内容挂载/卸载改变 section 高度后，由调用方失效缓存。 */
+  function invalidateTrackBounds() {
+    boundsCache = null;
+  }
+
   function getTrackTop(index: number): number {
     const bounds = getTrackBounds();
     if (!bounds.length) return index * windowHeight.value;
@@ -71,7 +87,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   }
 
   function resolveTrackIndexFromScrollY(scrollY: number): number {
-    const bounds = getTrackBounds();
+    const bounds = getTrackBoundsCached();
     if (!bounds.length) return clampTrackIndex(scrollY / windowHeight.value);
     const viewport = windowHeight.value || window.innerHeight;
     const tolerance = 2;
@@ -170,5 +186,6 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     isRestoring,
     getTrackBounds,
     getTrackTop,
+    invalidateTrackBounds,
   };
 }
