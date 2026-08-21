@@ -454,10 +454,21 @@ watch(scrollTop, (val) => {
 
 // 果冻回弹状态 + 离散轨道引擎已在上方定义
 
+// 转场期间挂起全站 backdrop-filter：背景在动时，每块玻璃都要逐帧重采样
+// 并重新模糊其后方区域，是翻页像素级开销的大头（软光栅/GPU 通吃）。
+// 运动本身遮蔽玻璃质感的短暂缺失，落定后立即恢复。
+watch(isTransitioning, (moving) => {
+  document.documentElement.classList.toggle('home-moving', moving);
+});
+
 const kineticScrollHeight = computed(() => {
   if (!scrollContainer.value) return 0;
   return scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight;
 });
+
+// scrollTop 以 ref 本体传给 KineticString（普通对象包裹绕过模板自动解包）：
+// 模板不再逐帧读取 scrollTop 值，Home/KineticString 退出每帧 vdom diff。
+const scrollSource = { scrollTop };
 
 function handleOpenPost(slug: string, coverEl: HTMLElement | null) {
   startCoverTransition(slug, coverEl);
@@ -595,6 +606,7 @@ function releaseHomeAnimationResources() {
   stopTrackAnimations();
   stopFlyingScroll();
   clearTransitionSettleTimer();
+  document.documentElement.classList.remove('home-moving');
   if (scrollTimer !== undefined) {
     window.clearTimeout(scrollTimer);
     scrollTimer = undefined;
@@ -647,7 +659,7 @@ watch(heroTitle, () => {
     <div class="noise-overlay"></div>
 
     <KineticString
-      :scroll-top="scrollTop"
+      :scroll-top-ref="scrollSource.scrollTop"
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
       :is-bouncing="isBouncing"
@@ -1433,5 +1445,18 @@ watch(heroTitle, () => {
     font-size: clamp(1.75rem, 7.2vw, 2.2rem);
     letter-spacing: -0.04em;
   }
+}
+</style>
+
+<style>
+/* 转场期间（html.home-moving 由 watch(isTransitioning) 切换）：
+   挂起所有 backdrop-filter。玻璃叠在运动的极光上时，GPU/软光栅都要
+   逐帧重采样并重新模糊每块玻璃后方的区域——翻页掉帧的像素级大头。
+   玻璃底色保留（半透明渐变仍在），运动停止后模糊质感无缝恢复。 */
+html.home-moving *,
+html.home-moving *::before,
+html.home-moving *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 </style>

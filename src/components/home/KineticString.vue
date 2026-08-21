@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch, type Ref } from 'vue';
 import { TRACKS } from '../../data/tracks';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
 interface Props {
-  scrollTop: number;
+  /** 滚动位置以 ref 直传（而非解包的 number）：避免 scrollTop 逐帧
+   *  进入响应式渲染图，导致父组件与自身每帧 vdom diff。 */
+  scrollTopRef: Ref<number>;
   scrollHeight: number;
   currentTrack: number;
   isBouncing?: boolean;
@@ -14,67 +16,64 @@ const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 const isMotionPaused = computed(() => !motionLifecycle.documentVisible.value || motionLifecycle.reducedMotion.value);
 
+const rootEl = ref<HTMLElement | null>(null);
+
 // 滚动强度检测
 const scrollIntensity = ref(0);
 let lastScrollTop = 0;
 let intensityTimer: number | undefined;
 
-// 轨道进度（0~1），用于移动端水平进度条
-const trackProgress = computed(() => {
-  if (!props.scrollHeight) return 0;
-  return Math.min(props.scrollTop / props.scrollHeight, 1);
-});
+// 振动光效变量 + 移动端进度条：直写 DOM（CSS 变量），绕过 Vue 逐帧重渲染。
+function writeVibrationVars(i: number) {
+  const el = rootEl.value;
+  if (!el) return;
+  el.style.setProperty('--vibe-height', `${(60 + i * 35).toFixed(1)}%`);
+  el.style.setProperty('--core-opacity', (0.6 + i * 0.4).toFixed(3));
+  el.style.setProperty('--aura-opacity', (0.15 + i * 0.25).toFixed(3));
+  el.style.setProperty('--aura-scale', (1 + i * 0.5).toFixed(3));
+  el.style.setProperty('--vibe-amp', `${(0.5 + i * 3).toFixed(2)}px`);
+}
 
-// 移动端进度条内联样式
-const progressStyle = computed(() => ({
-  '--track-progress': String(trackProgress.value),
-}));
+function writeProgress(scrollY: number) {
+  const el = rootEl.value;
+  if (!el || props.scrollHeight <= 0) return;
+  el.style.setProperty('--track-progress', String(Math.min(scrollY / props.scrollHeight, 1)));
+}
+
+function decayIntensity(delay: number) {
+  if (intensityTimer) clearTimeout(intensityTimer);
+  intensityTimer = window.setTimeout(() => {
+    scrollIntensity.value = 0;
+    writeVibrationVars(0);
+  }, delay);
+}
 
 // 果冻回弹：触发琴弦最大振动
 watch(() => props.isBouncing, (bouncing) => {
   if (isMotionPaused.value) return;
   if (bouncing) {
     scrollIntensity.value = 1;
-    if (intensityTimer) clearTimeout(intensityTimer);
-    intensityTimer = window.setTimeout(() => {
-      scrollIntensity.value = 0;
-    }, 800);
+    writeVibrationVars(1);
+    decayIntensity(800);
   }
 });
 
-watch(() => props.scrollTop, (val) => {
+watch(() => props.scrollTopRef.value, (val) => {
+  writeProgress(val);
   if (isMotionPaused.value) return;
   const velocity = Math.abs(val - lastScrollTop);
   lastScrollTop = val;
 
-  // 滚动越快，强度越高（最大 1.0）
+  // 滚动越快，强度越高（最大 1.0）；仅在数值变化时触发响应式
   const raw = Math.min(velocity / 100, 1);
-  scrollIntensity.value = Math.max(scrollIntensity.value, raw);
+  const next = Math.max(scrollIntensity.value, raw);
+  if (next !== scrollIntensity.value) {
+    scrollIntensity.value = next;
+    writeVibrationVars(next);
+  }
 
   // 渐弱回弹
-  if (intensityTimer) clearTimeout(intensityTimer);
-  intensityTimer = window.setTimeout(() => {
-    scrollIntensity.value = 0;
-  }, 150);
-});
-
-// 振动光效样式（强度驱动高度和亮度）
-const vibrationStyle = computed(() => {
-  const i = scrollIntensity.value;
-  // 静息：60% 高度，低亮度；满强度：95% 高度，高亮度
-  const height = 60 + i * 35;
-  const coreOpacity = 0.6 + i * 0.4;
-  const auraOpacity = 0.15 + i * 0.25;
-  const auraScale = 1 + i * 0.5;
-  const vibrateAmp = 0.5 + i * 3; // 振幅：静息 0.5px，满强度 3.5px
-
-  return {
-    '--vibe-height': `${height}%`,
-    '--core-opacity': String(coreOpacity),
-    '--aura-opacity': String(auraOpacity),
-    '--aura-scale': String(auraScale),
-    '--vibe-amp': `${vibrateAmp}px`,
-  };
+  decayIntensity(150);
 });
 
 // 字符蜕变状态
@@ -144,7 +143,7 @@ watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visibl
     isGlitching.value = false;
     pendingTitle = '';
     scrollIntensity.value = 0;
-    lastScrollTop = props.scrollTop;
+    lastScrollTop = props.scrollTopRef.value;
     return;
   }
   glitchMorph(TRACKS[props.currentTrack]?.title ?? '欢迎');
@@ -165,7 +164,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="kinetic-string" :style="progressStyle">
+  <div ref="rootEl" class="kinetic-string">
     <!-- 基准线 -->
     <div class="kinetic-string__baseline"></div>
 
@@ -176,7 +175,6 @@ onUnmounted(() => {
         'kinetic-string__vibration--active': scrollIntensity > 0 && !isMotionPaused,
         'kinetic-string__vibration--paused': isMotionPaused,
       }"
-      :style="vibrationStyle"
     >
       <div class="kinetic-string__vibration-core"></div>
       <div class="kinetic-string__vibration-aura"></div>
