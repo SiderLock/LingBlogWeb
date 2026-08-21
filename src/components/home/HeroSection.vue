@@ -298,22 +298,6 @@ watch(() => props.introActive, async (active) => {
 <template>
   <div class="hero-wrapper">
     <section ref="heroRef" class="hero" :class="{ 'hero--revealed': !props.introActive }">
-      <!-- 背景装饰元素 -->
-      <div class="hero__background">
-        <div class="hero__glow hero__glow--1"></div>
-        <div class="hero__glow hero__glow--2"></div>
-        <div class="hero__glow hero__glow--3"></div>
-        <div class="hero__grid"></div>
-      </div>
-
-      <!-- 浮动装饰形状 -->
-      <div class="floating-elements">
-        <div class="floating-shape floating-shape--1"></div>
-        <div class="floating-shape floating-shape--2"></div>
-        <div class="floating-shape floating-shape--3"></div>
-        <div class="floating-shape floating-shape--4"></div>
-      </div>
-
       <div class="hero__content">
         <div class="hero-main">
           <a href="/admin-guanli/login" class="hero__badge" title="进入管理后台">
@@ -421,138 +405,9 @@ watch(() => props.introActive, async (active) => {
   z-index: 0;
 }
 
-/* 背景装饰 */
-.hero__background {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  display: none;
-}
-
-.hero__glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.3;
-  mix-blend-mode: normal;
-}
-
-.hero__glow--1 {
-  top: -10%;
-  left: 10%;
-  width: 350px;
-  height: 350px;
-  background: radial-gradient(circle, rgba(245, 158, 66, 0.35), transparent);
-}
-
-.hero__glow--2 {
-  top: 20%;
-  right: 10%;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(255, 138, 128, 0.3), transparent);
-}
-
-.hero__glow--3 {
-  bottom: -10%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 350px;
-  height: 350px;
-  background: radial-gradient(circle, rgba(206, 147, 216, 0.25), transparent);
-}
-
-.hero__grid {
-  position: absolute;
-  inset: 0;
-  background-image: 
-    linear-gradient(rgba(245, 158, 66, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 158, 66, 0.03) 1px, transparent 1px);
-  background-size: 50px 50px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black, transparent);
-  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black, transparent);
-  opacity: 0.5;
-}
-
-/* 浮动元素 */
-.floating-elements {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  display: none;
-}
-
-.floating-shape {
-  position: absolute;
-  filter: blur(40px);
-  opacity: 0.4;
-  mix-blend-mode: multiply;
-  animation: float-morph 10s ease-in-out infinite;
-  /* 强制硬件加速，减少 filter: blur 的重绘开销 */
-  will-change: transform;
-  transform: translateZ(0);
-}
-
-.floating-shape--1 {
-  top: 10%;
-  left: 5%;
-  width: 150px;
-  height: 150px;
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.6), rgba(255, 138, 128, 0.6));
-  border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  animation-delay: 0s;
-}
-
-.floating-shape--2 {
-  top: 55%;
-  right: 8%;
-  width: 120px;
-  height: 120px;
-  background: linear-gradient(135deg, rgba(129, 212, 250, 0.6), rgba(206, 147, 216, 0.6));
-  border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
-  animation-delay: -2s;
-}
-
-.floating-shape--3 {
-  bottom: 15%;
-  left: 10%;
-  width: 100px;
-  height: 100px;
-  background: linear-gradient(135deg, rgba(255, 138, 128, 0.6), rgba(206, 147, 216, 0.6));
-  border-radius: 50% 50% 20% 80% / 25% 80% 20% 75%;
-  animation-delay: -4s;
-}
-
-.floating-shape--4 {
-  top: 25%;
-  right: 15%;
-  width: 80px;
-  height: 80px;
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.6), rgba(129, 212, 250, 0.6));
-  border-radius: 80% 20% 80% 20% / 80% 20% 80% 20%;
-  animation-delay: -6s;
-}
-
-@keyframes float-morph {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  }
-  33% {
-    transform: translate(20px, -30px) rotate(120deg);
-    border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
-  }
-  66% {
-    transform: translate(-20px, 20px) rotate(240deg);
-    border-radius: 50% 50% 20% 80% / 25% 80% 20% 75%;
-  }
-  100% {
-    transform: translate(0, 0) rotate(360deg);
-    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  }
-}
+/* 背景装饰与浮动形状已移除：它们长期 display:none 却仍驱动 4 个无限
+   float-morph 动画（transform+blur），是空闲期样式/合成开销的死重。
+   视觉氛围由滚动联动的 aurora 分区光场统一承担。 */
 
 /* 内容区域 */
 .hero__content {
@@ -687,13 +542,10 @@ watch(() => props.introActive, async (active) => {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   color: transparent;
-  animation: hero-title-flow 12s linear infinite;
-}
-
-@keyframes hero-title-flow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  /* 该元素 aria-hidden 且 title 为空（0×0），实际标题由 HomeView 飞行标题承担。
+     彻底关闭渐变流动动画——空元素上跑 background-position 动画只会逐帧
+     触发样式重算，是空闲期主线程开销大头。 */
+  animation: none;
 }
 
 /* 移除旧的扫描线效果 */
@@ -718,7 +570,8 @@ watch(() => props.introActive, async (active) => {
   height: 0.8em;
   background: #f59e42;
   margin-left: 0.1em;
-  animation: cursor-blink 1s step-end infinite;
+  /* display:none 元素仍会在时间轴上推进无限动画，纯浪费——移除 */
+  animation: none;
   vertical-align: middle;
 }
 
@@ -911,18 +764,6 @@ watch(() => props.introActive, async (active) => {
 .hero__signature:hover .hero__signature-mark::before {
   opacity: 1 !important;
   animation: none;
-}
-
-/* 光晕旋转动画 */
-@keyframes glow-rotate {
-  0% {
-    transform: rotate(0deg);
-    filter: blur(10px) hue-rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-    filter: blur(10px) hue-rotate(360deg);
-  }
 }
 
 /* 图标点击涟漪效果 */
@@ -1159,7 +1000,7 @@ watch(() => props.introActive, async (active) => {
   .hero__welcome-text {
     background: linear-gradient(100deg, #f59e42 0%, #ffb3a7 48%, #ce93d8 100%) !important;
     background-size: 280% 100% !important;
-    animation: hero-title-flow 13s linear infinite !important;
+    animation: none !important;
     -webkit-background-clip: text !important;
     -webkit-text-fill-color: transparent !important;
     background-clip: text !important;
@@ -1207,14 +1048,6 @@ watch(() => props.introActive, async (active) => {
   .hero__signature-text {
     display: block !important;
     opacity: 1 !important;
-  }
-
-  .floating-shape {
-    opacity: 0.08;
-  }
-
-  .hero__glow {
-    opacity: 0.25;
   }
 }
 
@@ -1293,7 +1126,8 @@ watch(() => props.introActive, async (active) => {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  animation: hero-title-flow 13s linear infinite;
+  /* 空元素（aria-hidden + title=''）：关闭动画，见基础规则注释 */
+  animation: none;
 }
 
 :global([data-theme="dark"] .hero__subtitle){
@@ -1407,17 +1241,6 @@ watch(() => props.introActive, async (active) => {
 .hero-marquee { opacity: .36; }
 @media (max-width: 768px) { .hero { width: calc(100% - 36px); padding: 0; }.hero__content { padding-left: 0; }.hero__welcome { font-size: clamp(3.6rem, 17vw, 6rem); }.hero__subtitle { font-size: .9rem; }.hero-marquee { display: none; } }
 
-:global([data-theme="dark"] .hero__glow){
-  background: radial-gradient(circle, rgba(255, 179, 105, 0.12), transparent 70%);
-}
-
-:global([data-theme="dark"] .floating-shape){
-  background: linear-gradient(135deg, 
-    rgba(255, 179, 105, 0.05), 
-    rgba(225, 190, 231, 0.05));
-  border-color: rgba(255, 179, 105, 0.1);
-}
-
 :global([data-theme="dark"] .hero__badge) {
   background: linear-gradient(135deg, rgba(255, 179, 105, 0.18), rgba(255, 179, 167, 0.14)) !important;
   border-color: rgba(255, 179, 105, 0.34) !important;
@@ -1471,7 +1294,8 @@ watch(() => props.introActive, async (active) => {
   -webkit-text-fill-color: #fff8ee !important;
   background-clip: initial !important;
   color: #fff8ee !important;
-  animation: hero-title-color-flow 11s linear infinite !important;
+  /* 空元素（aria-hidden + title=''）：关闭动画，见基础规则注释 */
+  animation: none !important;
   filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.36));
   text-shadow:
     0 0 1px rgba(255, 248, 238, 0.92),
@@ -1502,21 +1326,6 @@ watch(() => props.introActive, async (active) => {
   border-color: rgba(255, 208, 163, 0.22) !important;
   color: #fff8f0 !important;
   -webkit-text-fill-color: #fff8f0 !important;
-}
-
-@keyframes hero-title-color-flow {
-  0%, 100% {
-    color: #fff8ee;
-    -webkit-text-fill-color: #fff8ee;
-  }
-  34% {
-    color: #ffd0a3;
-    -webkit-text-fill-color: #ffd0a3;
-  }
-  68% {
-    color: #e9c2ff;
-    -webkit-text-fill-color: #e9c2ff;
-  }
 }
 
 /* Keep open hero treatment authoritative in both themes. */

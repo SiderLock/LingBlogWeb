@@ -229,6 +229,7 @@ onUnmounted(() => {
   height: 100%;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
 }
 
 .kinetic-string__vibration-core {
@@ -256,9 +257,14 @@ onUnmounted(() => {
   animation: string-vibrate 0.12s ease-in-out infinite alternate;
 }
 
+.kinetic-string__vibration--active .kinetic-string__vibration-aura {
+  animation: string-vibrate-aura 0.18s ease-in-out infinite alternate;
+}
+
 /* animation-play-state 不会从父节点继承，必须命中实际动画节点；
    页面静止或离开时不保留常驻 CSS 动画线程。 */
-.kinetic-string__vibration--paused .kinetic-string__vibration-core {
+.kinetic-string__vibration--paused .kinetic-string__vibration-core,
+.kinetic-string__vibration--paused .kinetic-string__vibration-aura {
   animation-play-state: paused;
 }
 
@@ -275,9 +281,10 @@ onUnmounted(() => {
     rgba(255, 180, 50, calc(var(--aura-opacity, 0.12) * 0.3)) 45%,
     transparent 70%
   );
-  filter: blur(10px);
+  /* 去掉 filter: blur(10px)：径向渐变自带 70% 羽化，实时模糊是不必要的 GPU 开销 */
   transition: height 0.12s ease-out, opacity 0.12s ease-out;
-  animation: string-vibrate-aura 0.18s ease-in-out infinite alternate;
+  /* 空载时完全不跑动画，仅在滚动激活（--active）时振动 */
+  animation: none;
 }
 
 @keyframes string-vibrate {

@@ -14,6 +14,7 @@ import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useSound } from '../composables/useSound';
 import { useLenis } from '../composables/useLenis';
+import { useAuroraScroll } from '../composables/useAuroraScroll';
 import { TRACKS } from '../data/tracks';
 import type Lenis from 'lenis';
 
@@ -70,6 +71,12 @@ const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpd
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
+// 滚动联动分区极光：光斑位置随轨道进度插值，静止时零动画零开销
+const auroraOrb1 = ref<HTMLElement | null>(null);
+const auroraOrb2 = ref<HTMLElement | null>(null);
+const auroraOrb3 = ref<HTMLElement | null>(null);
+const auroraScroll = useAuroraScroll(scrollContainer, scrollTop, windowHeight, [auroraOrb1, auroraOrb2, auroraOrb3]);
+
 // 只挂载首屏和相邻的个人信息轨道；其余轨道在切换开始时预热并永久保留。
 const mountedTracks = ref([true, true, false, false, false]);
 let globalUiPrewarmTimer: number | undefined;
@@ -90,6 +97,11 @@ function activateTrack(index: number) {
   if (index === 2) void loadBlogPreviewPanel();
   if (index === 3) void loadHomeHighlights();
 }
+
+// 轨道内容异步挂载会改变各 snap-section 高度，极光进度映射需要重建几何缓存。
+watch(mountedTracks, () => {
+  void nextTick(() => auroraScroll.refreshGeometry());
+}, { deep: true });
 
 function prefetchTrack(index: number) {
   if (index === 2) void loadBlogPreviewPanel();
@@ -601,10 +613,10 @@ watch(heroTitle, () => {
     }"
   >
     <div class="aurora-bg">
-      <div class="aurora-orb aurora-orb--1" data-animate></div>
-      <div class="aurora-orb aurora-orb--2" data-animate></div>
-      <div class="aurora-orb aurora-orb--3" data-animate></div>
-      <div class="aurora-orb aurora-orb--4" data-animate></div>
+      <!-- 滚动联动分区光场：无 CSS 动画，位置由 useAuroraScroll 随滚动插值写入 -->
+      <div ref="auroraOrb1" class="aurora-orb aurora-orb--1"></div>
+      <div ref="auroraOrb2" class="aurora-orb aurora-orb--2"></div>
+      <div ref="auroraOrb3" class="aurora-orb aurora-orb--3"></div>
       <div
         v-for="track in TRACKS"
         :key="track.id"
@@ -653,7 +665,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div v-if="store.loading" class="home-skeleton home-skeleton--profile" aria-hidden="true"></div>
+        <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
       </section>
 
@@ -661,7 +673,7 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">BL.___.OG</div>
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen">
-          <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+          <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
             <BlogPreviewPanel
               :posts="store.publishedPosts"
@@ -680,7 +692,7 @@ watch(heroTitle, () => {
       <section class="snap-section">
         <div class="track-watermark" aria-hidden="true">FRI__ENDS</div>
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen">
-          <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
+          <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
             <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
             <template #fallback>
@@ -799,38 +811,41 @@ watch(heroTitle, () => {
   pointer-events: none;
   contain: layout style paint;
 }
+/* 光斑不再跑常驻 CSS 动画：位置/缩放/透明度由 useAuroraScroll 随滚动写入。
+   初始移出视口 + 透明，避免 JS 首帧落位前的闪现。 */
 .aurora-orb {
   position: absolute;
+  left: 0;
+  top: 0;
   border-radius: 50%;
+  opacity: 0;
+  transform: translate3d(-50vw, -50vh, 0);
+  will-change: transform, opacity;
 }
 .aurora-orb--1 {
-  top: 10%; left: 15%; width: 40vw; height: 40vw;
-  background: radial-gradient(circle, var(--aurora-1), transparent 85%);
-  animation: aurora-flow-1 25s ease-in-out infinite alternate;
+  width: 44vw; height: 44vw;
+  background: radial-gradient(circle, var(--aurora-1) 0%, transparent 72%);
 }
 .aurora-orb--2 {
-  top: 40%; right: 5%; width: 45vw; height: 45vw;
-  background: radial-gradient(circle, var(--aurora-2), transparent 85%);
-  animation: aurora-flow-2 30s ease-in-out infinite alternate-reverse;
+  width: 40vw; height: 40vw;
+  background: radial-gradient(circle, var(--aurora-2) 0%, transparent 72%);
 }
 .aurora-orb--3 {
-  bottom: -5%; left: 35%; width: 35vw; height: 35vw;
-  background: radial-gradient(circle, var(--aurora-3), transparent 85%);
-  animation: aurora-flow-3 20s ease-in-out infinite alternate;
-}
-.aurora-orb--4 {
-  top: 15%; right: 40%; width: 38vw; height: 38vw;
-  background: radial-gradient(circle, var(--aurora-4), transparent 85%);
-  animation: aurora-flow-4 28s ease-in-out infinite alternate-reverse;
+  width: 34vw; height: 34vw;
+  background: radial-gradient(circle, var(--aurora-3) 0%, transparent 72%);
 }
 
-/* 轨道色场：跨轨连续性的主载体，切轨时在主题色之间交叉淡化 */
+/* 轨道色场：跨轨连续性的主载体，切轨时在主题色之间交叉淡化。
+   非激活层 visibility: hidden 彻底退出合成/绘制，只保留当前与正在淡出的那一层。 */
 .track-color-layer {
   position: absolute;
   inset: 0;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 1.1s var(--ease-out-expo);
+  transition:
+    opacity 1.1s var(--ease-out-expo),
+    visibility 0s linear 1.1s;
   background:
     radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) 32%, transparent), transparent 46%),
     radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 52%);
@@ -838,34 +853,10 @@ watch(heroTitle, () => {
 
 .track-color-layer.is-active {
   opacity: 1;
-}
-
-@keyframes aurora-flow-1 {
-  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
-  33%  { transform: scale(1.1) translate(4vw, 2vh) rotate(8deg); }
-  66%  { transform: scale(0.95) translate(-2vw, 4vh) rotate(-5deg); }
-  100% { transform: scale(1.15) translate(5vw, -4vh) rotate(15deg); }
-}
-
-@keyframes aurora-flow-2 {
-  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
-  33%  { transform: scale(1.08) translate(-3vw, -3vh) rotate(-10deg); }
-  66%  { transform: scale(1.12) translate(4vw, 2vh) rotate(6deg); }
-  100% { transform: scale(0.9) translate(-5vw, 3vh) rotate(-15deg); }
-}
-
-@keyframes aurora-flow-3 {
-  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
-  33%  { transform: scale(1.05) translate(3vw, -2vh) rotate(5deg); }
-  66%  { transform: scale(1.1) translate(-4vw, -3vh) rotate(-8deg); }
-  100% { transform: scale(0.95) translate(3vw, 4vh) rotate(10deg); }
-}
-
-@keyframes aurora-flow-4 {
-  0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
-  33%  { transform: scale(0.92) translate(-3vw, 3vh) rotate(-7deg); }
-  66%  { transform: scale(1.08) translate(2vw, -4vh) rotate(10deg); }
-  100% { transform: scale(1.12) translate(4vw, 2vh) rotate(-12deg); }
+  visibility: visible;
+  transition:
+    opacity 1.1s var(--ease-out-expo),
+    visibility 0s;
 }
 
 .noise-overlay {
@@ -1188,9 +1179,9 @@ watch(heroTitle, () => {
 
 /* 移动端响应式 */
 @media (max-width: 768px) {
-  /* 极光背景降级：降低模糊半径、隐藏 3/4 号球 */
-  .aurora-bg { filter: blur(15px); }
-  .aurora-orb--3, .aurora-orb--4 { display: none; }
+  /* 极光背景降级：只保留两个光斑（渐变自带 72% 羽化，无需整层 blur——
+     对动画中的图层做整层模糊会让 GPU 逐帧重栅格化，已移除） */
+  .aurora-orb--3 { display: none; }
 
   /* 滚动容器全宽 */
   .scroll-container { width: 100%; }
