@@ -1210,6 +1210,239 @@
  ],
  "entries": [
   {
+   "id": "159",
+   "git": {
+    "sha": "acb20194710eea3179ace714ae4b54762bde425d",
+    "subject": "首页背景改为滚动联动分区光场",
+    "date": "2026-08-21",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "首页背景改为滚动联动分区光场",
+    "summary": "四个常驻无限动画光斑重构为三个滚动驱动光斑：每轨道定义光区（位置/缩放/透明度），随滚动进度插值漂移，静止即完全静止零 GPU 开销；轨道色层非激活时退出合成。",
+    "detail": "新增 useAuroraScroll：Catmull-Rom 样条插值光区、offsetTop 几何缓存滚动期间零布局读取、rAF 合并写入；移动端去掉对动画图层整层 blur 的做法；KineticString 光环仅滚动激活时播放并移除 blur 滤镜。实测空载主线程开销与样式重算大幅下降，GPU 空载归零。",
+    "highlights": [
+     "分区光场：滚动驱动、静止零开销",
+     "几何缓存零布局读取",
+     "移动端去整层 blur、色层 visibility 门控"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.0",
+    "icon": "sun",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "158",
+   "git": {
+    "sha": "bfe828fafe962b053fec8b5d98790ca8cc681dc4",
+    "subject": "修复滚动联动光区不平滑",
+    "date": "2026-08-21",
+    "type": "fix",
+    "source": "git"
+   },
+   "content": {
+    "title": "修复滚动联动光区不平滑",
+    "summary": "光斑更新原先经二次 rAF 调度永远落后内容一帧，且 smoothstep 与 Lenis 缓动双重叠加造成起步滞后中段猛追；改 sync watcher 同帧落位 + 线性映射，路径改 Catmull-Rom 样条。",
+    "detail": "scrollTop 更新用 flush:sync watcher 在 Lenis rAF 同帧内直接写入光斑 transform，消除一帧拖影；去掉二次缓动让光区严格跟随内容速度；光斑路径以 Catmull-Rom 样条穿过各轨光区停点且一阶导连续，跨多轨直达也无折角。实测滚轮转场中光斑与 scrollTop 逐帧同拍位移。",
+    "highlights": [
+     "同帧同步落位消除拖影",
+     "线性映射严格跟随内容",
+     "样条路径跨轨无折角"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.0",
+    "icon": "zap",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "157",
+   "git": {
+    "sha": "a0588666e2bc9574126de5467ecde3631edda794",
+    "subject": "修复快翻后轨道动画消失 + 主题色平滑混合",
+    "date": "2026-08-21",
+    "type": "fix",
+    "source": "git"
+   },
+   "content": {
+    "title": "修复快翻后轨道动画消失 + 主题色平滑混合",
+    "summary": "容器显隐改 CSS is-shown 类声明式驱动，motion 只负责位移细节——任何中断不再留下内容不可见残留；入场由用户动作显式发起，跨轨跳转不再触发过路动画风暴；轨道主题色随光区滚动连续混合。",
+    "detail": "根因是 JS 动画被打断后行内透明度无兜底：改由 targetTrackIndex 驱动的 is-shown 类承担显隐（CSS transition 天然可打断自愈），stopTrackAnimations 逐 control try/catch 防级联失败；顺带修复深链直达 #blog/#friends/#chronicle 时内容永久不可见的旧 bug。色层透明度由 useAuroraScroll 按滚动进度逐帧写入实现主题色随光区连续混合。",
+    "highlights": [
+     "is-shown 类声明式显隐兜底",
+     "动作驱动动画消灭过路风暴",
+     "深链直达不可见旧 bug 一并修复"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.0",
+    "icon": "wrench",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "148",
+   "git": {
+    "sha": "76e87b08d9bd8e13fd47858624547bcc57f990e6",
+    "subject": "优化上翻动效：轻抬曲线",
+    "date": "2026-08-21",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "优化上翻动效：轻抬曲线",
+    "summary": "上翻缓动 easeOutCubic 改 easeOutExpo（快释放软着陆），时长 0.82→0.76s；入场行程缩短且弹簧近临界阻尼不回弹；淡入淡出非对称化。",
+    "detail": "实测 83ms 完成 37% 行程（旧 cubic 同期约 16%）、250ms 到达 99.8% 后亚像素收拢；上翻入场 -44px 短回落配刚度 210 近临界阻尼弹簧软着陆，退场 +40px 加速下坠与页面抬升形成方向对比；快捷舱上跳同步换 expo 并把 settle 冷却收紧到 120ms。下翻保持 quart 沉降重量感，一轻一沉方向有了性格。",
+    "highlights": [
+     "expo 快释放：83ms 完成 37% 行程",
+     "临界阻尼软着陆无回弹",
+     "退场加速下坠形成方向对比"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.0",
+    "icon": "zap",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "155",
+   "git": {
+    "sha": "dadf00b136e7c42e8992bb2c48937b0205c528d7",
+    "subject": "修复首次滚动高概率卡顿：消灭逐帧强制布局",
+    "date": "2026-08-21",
+    "type": "perf",
+    "source": "git"
+   },
+   "content": {
+    "title": "修复首次滚动高概率卡顿：消灭逐帧强制布局",
+    "summary": "timeline trace 定位首滚帧 rAF 20.9ms 含 17.5ms 强制布局：逐帧管线 getTrackBounds 的 7 次 rect 读撞上同帧 aurora 样式写入。轨道几何缓存化后首滚最坏帧降至 5.7ms。",
+    "detail": "useKineticScroll 增加 boundsCache：逐帧轨道判定读缓存零布局读取，resize/轨道内容挂载时失效重建；motion 模块提前到 setup 加载移出首滚关键路径；prewarmGlobalUi 检测转场进行中自动让路；音效预载并入 prewarm（该服务后续已整体移除）。",
+    "highlights": [
+     "boundsCache 消灭逐帧强制布局",
+     "motion/chunk/音效预载全部移出首滚路径",
+     "首滚最坏帧 20.9ms→5.7ms"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.1",
+    "icon": "zap",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "143",
+   "git": {
+    "sha": "09dff4633c51c12c14b750f13d4093a51c3680ed",
+    "subject": "移除音效功能",
+    "date": "2026-08-21",
+    "type": "refactor",
+    "source": "git"
+   },
+   "content": {
+    "title": "移除音效功能",
+    "summary": "useSound/Howler 全链路下线：删除音效 composable、顶栏音量开关、切轨播放逻辑；音频文件本就未入库，音效实际从未响过。",
+    "detail": "删除 src/composables/useSound.ts 与 HomeView 的切轨音效 watcher、prewarm 音效预载；SiteTopBar 移除两处音量开关按钮与 Volume2/VolumeX 图标；CustomCursor 交互选择器移除 .sound-toggle；AGENTS.md/CLAUDE.md 同步清理。package.json 的 howler 依赖暂保留。",
+    "highlights": [
+     "全链路下线：composable/UI/预载/文档",
+     "顺带减去首滚路径上的一次 HEAD 请求与 howler 动态 import"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.1",
+    "icon": "wrench",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "154",
+   "git": {
+    "sha": "532888f8946e97416f49a6960dbadbd889d22b3a",
+    "subject": "修复上下翻页异常卡顿：转场期挂起 backdrop-filter",
+    "date": "2026-08-21",
+    "type": "perf",
+    "source": "git"
+   },
+   "content": {
+    "title": "修复上下翻页异常卡顿：转场期挂起 backdrop-filter",
+    "summary": "翻页时背景在动，叠在其上的所有 backdrop-filter 玻璃每帧重采样模糊后方区域——A/B 实测挂起模糊 13.2fps vs 保持 1.8fps（软光栅 7.4 倍差距）。",
+    "detail": "isTransitioning 切换 html.home-moving 类全局挂起 backdrop-filter，落定自动恢复；玻璃半透明底色保留，像素 diff 整体差异 0% 视觉无感。同时 KineticString 的 scrollTop 由解包 number 改 ref 直传、振动变量直写 DOM，HomeView 与 KineticString 不再每帧 vdom diff。",
+    "highlights": [
+     "home-moving 全局挂起玻璃重采样",
+     "像素 diff 0% 视觉无感",
+     "scrollTop 退出逐帧响应式渲染图"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.1",
+    "icon": "zap",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "153",
+   "git": {
+    "sha": "8edf6537e976e74a98d46ca0139fafbef6050b76",
+    "subject": "消除首滚冷启动：开屏隐形彩排 + 几何缓存预热 + chunk 预取",
+    "date": "2026-08-21",
+    "type": "perf",
+    "source": "git"
+   },
+   "content": {
+    "title": "消除首滚冷启动：开屏隐形彩排 + 几何缓存预热 + chunk 预取",
+    "summary": "首滚比热态多 6-7 倍开销且全部是一次性冷启动：开屏不透明期间真实执行 0→1→0 彩排预热全管线，几何缓存挂载即预热，异步 chunk 提前到加载期拉取。",
+    "detail": "差分 trace 定位首滚专属成本：JIT 冷（JS 93ms vs 热态 13ms）、几何缓存冷（首帧 rect 读撞脏样式触发 9.7ms 强制布局）、异步 chunk 懒加载砸在切轨中间。修复后首滚 JS 30ms/重算 24ms/Layout 3ms，与热态持平；彩排带 fail-safe 与揭幕急停，任何路径不留输入锁。",
+    "highlights": [
+     "开屏隐形彩排预热全管线",
+     "几何缓存挂载预热 + fonts.ready 失效重建",
+     "chunk 预取移出首滚关键路径"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.3.1",
+    "icon": "rocket",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "147",
+   "git": {
+    "sha": "886cddd1bfdf26cb3f089f309efc6c49ed36ebc4",
+    "subject": "欢迎/关于我两轨补齐切换动效与标志物",
+    "date": "2026-08-21",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "欢迎/关于我两轨补齐切换动效与标志物",
+    "summary": "两轨新增 WEL__COME/AB___OUT 巨型水印锚点；data-stagger 子元素级联入场（徽章/问候/副标题/签名卡与身份头/叙事/工具箱），退场仅 transform 无残留风险。",
+    "detail": "playTrackTransition 覆盖轨道 0/1：子元素以 70ms 间隔弹簧级联入场（opacity+y+scale 显式关键帧），退场只做 y/scale 不碰透明度——任何中断路径都不可能留下内容不可见残留。水印与 2/3 轨同族，切换时给出明确视觉锚点。",
+    "highlights": [
+     "两轨水印标志物与既有轨道同族",
+     "子元素级联弹簧入场",
+     "退场 transform-only 结构性防残留"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.0",
+    "icon": "sparkles",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
    "id": "139",
    "git": {
     "sha": "8072d9b7f0af8eb0a4f0059c037668f044917da7",
@@ -1236,6 +1469,32 @@
    }
   },
   {
+   "id": "146",
+   "git": {
+    "sha": "0677f09823ae8114bf333f1c40ae378fff3e7e75",
+    "subject": "轨道水印描边重设计 + 分轨差异化入场动效",
+    "date": "2026-08-21",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "轨道水印描边重设计 + 分轨差异化入场动效",
+    "summary": "水印从填充字改为描边字并加 TRACK 题注；五轨入场动效各自有了性格——博客级联沉降、友链弹跳 pop、编年史左右合拢。",
+    "detail": "水印改 -webkit-text-stroke 描边字（13vw、主题感知色），attr() 注入 TRACK 0X 题注，五轨高低错落布局，编年史轨恢复水印；分轨入场：博客标题淡入加卡片自下级联（软弹簧 190/24）、友链胶囊弹跳 pop（320/17 带过冲）、编年史终端自左与右栏自右水平合拢（200/26）。入场显式 opacity 关键帧可自愈中断。",
+    "highlights": [
+     "描边水印 + TRACK 题注 + 五轨高低错落",
+     "三种入场性格：级联/pop/合拢",
+     "显式关键帧保证中断自愈"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.0",
+    "icon": "palette",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
    "id": "140",
    "git": {
     "sha": "15d631f1587afca8d5982cb2c020cd9c884e4c4c",
@@ -1252,6 +1511,33 @@
      "轨道指示胶囊 hash 实时同步",
      "公共页逐秒时钟 tabular-nums",
      "三岛布局消除顶栏空白"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.1",
+    "icon": "layout",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "142",
+   "git": {
+    "sha": "07e777d466177fc9cad5e40ec974443cc2a9567d",
+    "subject": "五轨布局审查与优化",
+    "date": "2026-08-21",
+    "type": "update",
+    "source": "git"
+   },
+   "content": {
+    "title": "五轨布局审查与优化",
+    "summary": "视觉审查 + DOM 几何实测驱动：跑马灯贴底、关于我头像放大与叙事行宽限制、博客卡比例再平衡、友链网格居中、编年史左右比例修正。",
+    "detail": "逐轨截图配合 getBoundingClientRect 实测定位问题：欢迎轨 hero-wrapper 因 height:100% 无法解析导致跑马灯悬空，改靠 align-self:stretch 撑满后磁带贴底、内容精确垂直居中；关于我头像 72→96px、叙事文本加 72ch 行宽上限；博客特色卡与列表比例 65:35 调至 59:41、间距 16→22px；友链网格限宽 980px 居中；编年史终端卡与右栏比例 64:36 调至 57:43。",
+    "highlights": [
+     "跑马灯贴底：修复 height:100% 与 stretch 的冲突",
+     "关于我：头像 96px + 叙事 72ch 行宽",
+     "博客/编年史网格比例再平衡",
+     "友链网格限宽居中"
     ]
    },
    "presentation": {
@@ -1288,233 +1574,27 @@
    }
   },
   {
-   "id": "142",
+   "id": "156",
    "git": {
-    "sha": "07e777d466177fc9cad5e40ec974443cc2a9567d",
-    "subject": "五轨布局审查与优化",
-    "date": "2026-08-21",
-    "type": "update",
-    "source": "git"
-   },
-   "content": {
-    "title": "五轨布局审查与优化",
-    "summary": "视觉审查 + DOM 几何实测驱动：跑马灯贴底、关于我头像放大与叙事行宽限制、博客卡比例再平衡、友链网格居中、编年史左右比例修正。",
-    "detail": "逐轨截图配合 getBoundingClientRect 实测定位问题：欢迎轨 hero-wrapper 因 height:100% 无法解析导致跑马灯悬空，改靠 align-self:stretch 撑满后磁带贴底、内容精确垂直居中；关于我头像 72→96px、叙事文本加 72ch 行宽上限；博客特色卡与列表比例 65:35 调至 59:41、间距 16→22px；友链网格限宽 980px 居中；编年史终端卡与右栏比例 64:36 调至 57:43。",
-    "highlights": [
-     "跑马灯贴底：修复 height:100% 与 stretch 的冲突",
-     "关于我：头像 96px + 叙事 72ch 行宽",
-     "博客/编年史网格比例再平衡",
-     "友链网格限宽居中"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.1",
-    "icon": "layout",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "143",
-   "git": {
-    "sha": "09dff4633c51c12c14b750f13d4093a51c3680ed",
-    "subject": "移除音效功能",
-    "date": "2026-08-21",
-    "type": "refactor",
-    "source": "git"
-   },
-   "content": {
-    "title": "移除音效功能",
-    "summary": "useSound/Howler 全链路下线：删除音效 composable、顶栏音量开关、切轨播放逻辑；音频文件本就未入库，音效实际从未响过。",
-    "detail": "删除 src/composables/useSound.ts 与 HomeView 的切轨音效 watcher、prewarm 音效预载；SiteTopBar 移除两处音量开关按钮与 Volume2/VolumeX 图标；CustomCursor 交互选择器移除 .sound-toggle；AGENTS.md/CLAUDE.md 同步清理。package.json 的 howler 依赖暂保留。",
-    "highlights": [
-     "全链路下线：composable/UI/预载/文档",
-     "顺带减去首滚路径上的一次 HEAD 请求与 howler 动态 import"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.1",
-    "icon": "wrench",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "144",
-   "git": {
-    "sha": "73cecbb5895947e8349e117def13d37721630053",
-    "subject": "点击动画精修 + 跨界面光标适配",
+    "sha": "85d395d41e800e070261d1ff1e6bca5640e90653",
+    "subject": "背景光区追赶模型 + 欢迎轨光球呼吸",
     "date": "2026-08-21",
     "type": "feature",
     "source": "git"
    },
    "content": {
-    "title": "点击动画精修 + 跨界面光标适配",
-    "summary": "单段涟漪升级为外环扩散加内芯迸发的双段水花；精准点改 difference 混合在任何表面自动反色；data-cursor-label 接线扩展到博客卡/友链胶囊/开屏跳过。",
-    "detail": "点击涟漪拆为两层时间差：外环 520ms 扩散消散、内芯实心盘 300ms 迸发，形成按下水面的层次触感，两组各 3 个预建节点轮转零 DOM 增删。精准点与文本条改 difference 混合加白芯，在封面图/头像/玻璃/明暗主题等任何表面上自动反色。data-cursor-label 扩展点接线到博客特色卡与堆叠卡（阅读）、友链胶囊（访问）、开屏跳过按钮（进入）。",
+    "title": "背景光区追赶模型 + 欢迎轨光球呼吸",
+    "summary": "滚动只更新目标进度，光区以帧间 lerp 平滑追赶目标（约 1.4s 收敛），切轨时页面先就位、光区继续滑行收尾；欢迎轨光球附加 26s 呼吸动画；水印文字精修。",
+    "detail": "追赶循环收敛后自停回到零开销；欢迎轨光球渐变移至 ::before 承载呼吸动画（与 JS 定位 transform 解耦），仅欢迎轨运行其余轨道 paused 零开销；水印删除全部下划线占位符并将字距放宽到 0.08em。",
     "highlights": [
-     "双段水花涟漪：外环 + 内芯两段时间差",
-     "difference 混合：任意表面自动反色",
-     "三处界面的悬停标签接线"
+     "追赶模型：滑行收尾不受切轨时长绑死",
+     "光球呼吸仅欢迎轨运行",
+     "水印去占位符 + 字距放宽"
     ]
    },
    "presentation": {
-    "releaseId": "v5.4.0",
-    "icon": "zap",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "145",
-   "git": {
-    "sha": "d8b26bcd3019369bc18887829899e248fde5e321",
-    "subject": "自定义鼠标全面重做：三层光标系统",
-    "date": "2026-08-21",
-    "type": "feature",
-    "source": "git"
-   },
-   "content": {
-    "title": "自定义鼠标全面重做：三层光标系统",
-    "summary": "单层圆点升级为精准点/拖尾环/文本条三层架构，配状态语言（默认/悬停/文本/聚光/按压）与点击涟漪；形变全部走 transform 合成器。",
-    "detail": "精准点 0.55 平滑近即时跟随，拖尾环 0.18 lerp 制造滑行感；状态形变全部用 transform scale 替代旧实现的 width/height 过渡（后者逐帧触发布局）。渲染循环静止收敛 45 帧后自停保持零空转；点击涟漪为 3 节点轮转的 WAAPI 动画；reduced-motion 下拖尾改瞬时、涟漪不生成；顺带修复 scroll 监听器匿名函数导致的 removeEventListener 泄漏。",
-    "highlights": [
-     "三层架构：点/环/文本条独立定位层",
-     "五种状态语言 + data-cursor-label 扩展点",
-     "WAAPI 涟漪池 + 循环空闲自停"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.0",
-    "icon": "sparkles",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "146",
-   "git": {
-    "sha": "0677f09823ae8114bf333f1c40ae378fff3e7e75",
-    "subject": "轨道水印描边重设计 + 分轨差异化入场动效",
-    "date": "2026-08-21",
-    "type": "feature",
-    "source": "git"
-   },
-   "content": {
-    "title": "轨道水印描边重设计 + 分轨差异化入场动效",
-    "summary": "水印从填充字改为描边字并加 TRACK 题注；五轨入场动效各自有了性格——博客级联沉降、友链弹跳 pop、编年史左右合拢。",
-    "detail": "水印改 -webkit-text-stroke 描边字（13vw、主题感知色），attr() 注入 TRACK 0X 题注，五轨高低错落布局，编年史轨恢复水印；分轨入场：博客标题淡入加卡片自下级联（软弹簧 190/24）、友链胶囊弹跳 pop（320/17 带过冲）、编年史终端自左与右栏自右水平合拢（200/26）。入场显式 opacity 关键帧可自愈中断。",
-    "highlights": [
-     "描边水印 + TRACK 题注 + 五轨高低错落",
-     "三种入场性格：级联/pop/合拢",
-     "显式关键帧保证中断自愈"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.0",
-    "icon": "palette",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "147",
-   "git": {
-    "sha": "886cddd1bfdf26cb3f089f309efc6c49ed36ebc4",
-    "subject": "欢迎/关于我两轨补齐切换动效与标志物",
-    "date": "2026-08-21",
-    "type": "feature",
-    "source": "git"
-   },
-   "content": {
-    "title": "欢迎/关于我两轨补齐切换动效与标志物",
-    "summary": "两轨新增 WEL__COME/AB___OUT 巨型水印锚点；data-stagger 子元素级联入场（徽章/问候/副标题/签名卡与身份头/叙事/工具箱），退场仅 transform 无残留风险。",
-    "detail": "playTrackTransition 覆盖轨道 0/1：子元素以 70ms 间隔弹簧级联入场（opacity+y+scale 显式关键帧），退场只做 y/scale 不碰透明度——任何中断路径都不可能留下内容不可见残留。水印与 2/3 轨同族，切换时给出明确视觉锚点。",
-    "highlights": [
-     "两轨水印标志物与既有轨道同族",
-     "子元素级联弹簧入场",
-     "退场 transform-only 结构性防残留"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.0",
-    "icon": "sparkles",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "148",
-   "git": {
-    "sha": "76e87b08d9bd8e13fd47858624547bcc57f990e6",
-    "subject": "优化上翻动效：轻抬曲线",
-    "date": "2026-08-21",
-    "type": "feature",
-    "source": "git"
-   },
-   "content": {
-    "title": "优化上翻动效：轻抬曲线",
-    "summary": "上翻缓动 easeOutCubic 改 easeOutExpo（快释放软着陆），时长 0.82→0.76s；入场行程缩短且弹簧近临界阻尼不回弹；淡入淡出非对称化。",
-    "detail": "实测 83ms 完成 37% 行程（旧 cubic 同期约 16%）、250ms 到达 99.8% 后亚像素收拢；上翻入场 -44px 短回落配刚度 210 近临界阻尼弹簧软着陆，退场 +40px 加速下坠与页面抬升形成方向对比；快捷舱上跳同步换 expo 并把 settle 冷却收紧到 120ms。下翻保持 quart 沉降重量感，一轻一沉方向有了性格。",
-    "highlights": [
-     "expo 快释放：83ms 完成 37% 行程",
-     "临界阻尼软着陆无回弹",
-     "退场加速下坠形成方向对比"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.4.0",
-    "icon": "zap",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "149",
-   "git": {
-    "sha": "2f807461b7e60f7812ff35521aec6852999acf82",
-    "subject": "修复 CURRENT SIGNALS 数字序号光效",
-    "date": "2026-08-21",
-    "type": "fix",
-    "source": "git"
-   },
-   "content": {
-    "title": "修复 CURRENT SIGNALS 数字序号光效",
-    "summary": "悬停时数字背后糊出椭圆橙色色块（基础圆形徽章样式在 auto 尺寸覆写下走形）；静息数字 22% 透明度几乎不可见。改 mono 序号静息可读、悬停点亮主题色。",
-    "detail": "story 作用域显式 background:transparent + border-radius:0 压掉基础规则残留，并以更高优先级覆盖悬停背景；数字改 JetBrains Mono 1.15rem 半透明灰、悬停过渡为主题色，与面板 terminal 视觉语言统一。",
-    "highlights": [
-     "压掉椭圆色块残留",
-     "mono 序号静息可读、悬停点亮"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.1",
-    "icon": "wrench",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "150",
-   "git": {
-    "sha": "d2e9c8161ef085186f197c8f651414ef1f4bbe02",
-    "subject": "修复 CURRENT SIGNALS 聚光灯光效",
-    "date": "2026-08-21",
-    "type": "fix",
-    "source": "git"
-   },
-   "content": {
-    "title": "修复 CURRENT SIGNALS 聚光灯光效",
-    "summary": "光斑半径 25vmax 对 300px 标签卡过大（整片橙罩而非聚焦光斑）；行内 --spotlight-opacity 在翻页离开时残留。改 closest-side 自适应半径，显隐交给纯 CSS :hover。",
-    "detail": "radial-gradient 改 circle closest-side——半径自适应光标到卡片最近边的距离，小卡聚焦大卡自然放大，所有 spotlight-card 一并受益；ProfileBanner 标签卡只写 --mouse-x/--mouse-y 坐标，显隐完全由 .spotlight-card:hover CSS 规则驱动，任何离开路径都天然清除，结构上不可能再残留。",
-    "highlights": [
-     "closest-side 自适应光斑几何",
-     "纯 CSS 显隐杜绝行内残留"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.1",
-    "icon": "wrench",
+    "releaseId": "v5.3.0",
+    "icon": "sun",
     "featured": false,
     "visibility": "public"
    }
@@ -1571,183 +1651,103 @@
    }
   },
   {
-   "id": "153",
+   "id": "150",
    "git": {
-    "sha": "8edf6537e976e74a98d46ca0139fafbef6050b76",
-    "subject": "消除首滚冷启动：开屏隐形彩排 + 几何缓存预热 + chunk 预取",
-    "date": "2026-08-21",
-    "type": "perf",
-    "source": "git"
-   },
-   "content": {
-    "title": "消除首滚冷启动：开屏隐形彩排 + 几何缓存预热 + chunk 预取",
-    "summary": "首滚比热态多 6-7 倍开销且全部是一次性冷启动：开屏不透明期间真实执行 0→1→0 彩排预热全管线，几何缓存挂载即预热，异步 chunk 提前到加载期拉取。",
-    "detail": "差分 trace 定位首滚专属成本：JIT 冷（JS 93ms vs 热态 13ms）、几何缓存冷（首帧 rect 读撞脏样式触发 9.7ms 强制布局）、异步 chunk 懒加载砸在切轨中间。修复后首滚 JS 30ms/重算 24ms/Layout 3ms，与热态持平；彩排带 fail-safe 与揭幕急停，任何路径不留输入锁。",
-    "highlights": [
-     "开屏隐形彩排预热全管线",
-     "几何缓存挂载预热 + fonts.ready 失效重建",
-     "chunk 预取移出首滚关键路径"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.1",
-    "icon": "rocket",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "154",
-   "git": {
-    "sha": "532888f8946e97416f49a6960dbadbd889d22b3a",
-    "subject": "修复上下翻页异常卡顿：转场期挂起 backdrop-filter",
-    "date": "2026-08-21",
-    "type": "perf",
-    "source": "git"
-   },
-   "content": {
-    "title": "修复上下翻页异常卡顿：转场期挂起 backdrop-filter",
-    "summary": "翻页时背景在动，叠在其上的所有 backdrop-filter 玻璃每帧重采样模糊后方区域——A/B 实测挂起模糊 13.2fps vs 保持 1.8fps（软光栅 7.4 倍差距）。",
-    "detail": "isTransitioning 切换 html.home-moving 类全局挂起 backdrop-filter，落定自动恢复；玻璃半透明底色保留，像素 diff 整体差异 0% 视觉无感。同时 KineticString 的 scrollTop 由解包 number 改 ref 直传、振动变量直写 DOM，HomeView 与 KineticString 不再每帧 vdom diff。",
-    "highlights": [
-     "home-moving 全局挂起玻璃重采样",
-     "像素 diff 0% 视觉无感",
-     "scrollTop 退出逐帧响应式渲染图"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.1",
-    "icon": "zap",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "155",
-   "git": {
-    "sha": "dadf00b136e7c42e8992bb2c48937b0205c528d7",
-    "subject": "修复首次滚动高概率卡顿：消灭逐帧强制布局",
-    "date": "2026-08-21",
-    "type": "perf",
-    "source": "git"
-   },
-   "content": {
-    "title": "修复首次滚动高概率卡顿：消灭逐帧强制布局",
-    "summary": "timeline trace 定位首滚帧 rAF 20.9ms 含 17.5ms 强制布局：逐帧管线 getTrackBounds 的 7 次 rect 读撞上同帧 aurora 样式写入。轨道几何缓存化后首滚最坏帧降至 5.7ms。",
-    "detail": "useKineticScroll 增加 boundsCache：逐帧轨道判定读缓存零布局读取，resize/轨道内容挂载时失效重建；motion 模块提前到 setup 加载移出首滚关键路径；prewarmGlobalUi 检测转场进行中自动让路；音效预载并入 prewarm（该服务后续已整体移除）。",
-    "highlights": [
-     "boundsCache 消灭逐帧强制布局",
-     "motion/chunk/音效预载全部移出首滚路径",
-     "首滚最坏帧 20.9ms→5.7ms"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.1",
-    "icon": "zap",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "156",
-   "git": {
-    "sha": "85d395d41e800e070261d1ff1e6bca5640e90653",
-    "subject": "背景光区追赶模型 + 欢迎轨光球呼吸",
-    "date": "2026-08-21",
-    "type": "feature",
-    "source": "git"
-   },
-   "content": {
-    "title": "背景光区追赶模型 + 欢迎轨光球呼吸",
-    "summary": "滚动只更新目标进度，光区以帧间 lerp 平滑追赶目标（约 1.4s 收敛），切轨时页面先就位、光区继续滑行收尾；欢迎轨光球附加 26s 呼吸动画；水印文字精修。",
-    "detail": "追赶循环收敛后自停回到零开销；欢迎轨光球渐变移至 ::before 承载呼吸动画（与 JS 定位 transform 解耦），仅欢迎轨运行其余轨道 paused 零开销；水印删除全部下划线占位符并将字距放宽到 0.08em。",
-    "highlights": [
-     "追赶模型：滑行收尾不受切轨时长绑死",
-     "光球呼吸仅欢迎轨运行",
-     "水印去占位符 + 字距放宽"
-    ]
-   },
-   "presentation": {
-    "releaseId": "v5.3.0",
-    "icon": "sun",
-    "featured": false,
-    "visibility": "public"
-   }
-  },
-  {
-   "id": "157",
-   "git": {
-    "sha": "a0588666e2bc9574126de5467ecde3631edda794",
-    "subject": "修复快翻后轨道动画消失 + 主题色平滑混合",
+    "sha": "d2e9c8161ef085186f197c8f651414ef1f4bbe02",
+    "subject": "修复 CURRENT SIGNALS 聚光灯光效",
     "date": "2026-08-21",
     "type": "fix",
     "source": "git"
    },
    "content": {
-    "title": "修复快翻后轨道动画消失 + 主题色平滑混合",
-    "summary": "容器显隐改 CSS is-shown 类声明式驱动，motion 只负责位移细节——任何中断不再留下内容不可见残留；入场由用户动作显式发起，跨轨跳转不再触发过路动画风暴；轨道主题色随光区滚动连续混合。",
-    "detail": "根因是 JS 动画被打断后行内透明度无兜底：改由 targetTrackIndex 驱动的 is-shown 类承担显隐（CSS transition 天然可打断自愈），stopTrackAnimations 逐 control try/catch 防级联失败；顺带修复深链直达 #blog/#friends/#chronicle 时内容永久不可见的旧 bug。色层透明度由 useAuroraScroll 按滚动进度逐帧写入实现主题色随光区连续混合。",
+    "title": "修复 CURRENT SIGNALS 聚光灯光效",
+    "summary": "光斑半径 25vmax 对 300px 标签卡过大（整片橙罩而非聚焦光斑）；行内 --spotlight-opacity 在翻页离开时残留。改 closest-side 自适应半径，显隐交给纯 CSS :hover。",
+    "detail": "radial-gradient 改 circle closest-side——半径自适应光标到卡片最近边的距离，小卡聚焦大卡自然放大，所有 spotlight-card 一并受益；ProfileBanner 标签卡只写 --mouse-x/--mouse-y 坐标，显隐完全由 .spotlight-card:hover CSS 规则驱动，任何离开路径都天然清除，结构上不可能再残留。",
     "highlights": [
-     "is-shown 类声明式显隐兜底",
-     "动作驱动动画消灭过路风暴",
-     "深链直达不可见旧 bug 一并修复"
+     "closest-side 自适应光斑几何",
+     "纯 CSS 显隐杜绝行内残留"
     ]
    },
    "presentation": {
-    "releaseId": "v5.3.0",
+    "releaseId": "v5.3.1",
     "icon": "wrench",
     "featured": false,
     "visibility": "public"
    }
   },
   {
-   "id": "158",
+   "id": "149",
    "git": {
-    "sha": "bfe828fafe962b053fec8b5d98790ca8cc681dc4",
-    "subject": "修复滚动联动光区不平滑",
+    "sha": "2f807461b7e60f7812ff35521aec6852999acf82",
+    "subject": "修复 CURRENT SIGNALS 数字序号光效",
     "date": "2026-08-21",
     "type": "fix",
     "source": "git"
    },
    "content": {
-    "title": "修复滚动联动光区不平滑",
-    "summary": "光斑更新原先经二次 rAF 调度永远落后内容一帧，且 smoothstep 与 Lenis 缓动双重叠加造成起步滞后中段猛追；改 sync watcher 同帧落位 + 线性映射，路径改 Catmull-Rom 样条。",
-    "detail": "scrollTop 更新用 flush:sync watcher 在 Lenis rAF 同帧内直接写入光斑 transform，消除一帧拖影；去掉二次缓动让光区严格跟随内容速度；光斑路径以 Catmull-Rom 样条穿过各轨光区停点且一阶导连续，跨多轨直达也无折角。实测滚轮转场中光斑与 scrollTop 逐帧同拍位移。",
+    "title": "修复 CURRENT SIGNALS 数字序号光效",
+    "summary": "悬停时数字背后糊出椭圆橙色色块（基础圆形徽章样式在 auto 尺寸覆写下走形）；静息数字 22% 透明度几乎不可见。改 mono 序号静息可读、悬停点亮主题色。",
+    "detail": "story 作用域显式 background:transparent + border-radius:0 压掉基础规则残留，并以更高优先级覆盖悬停背景；数字改 JetBrains Mono 1.15rem 半透明灰、悬停过渡为主题色，与面板 terminal 视觉语言统一。",
     "highlights": [
-     "同帧同步落位消除拖影",
-     "线性映射严格跟随内容",
-     "样条路径跨轨无折角"
+     "压掉椭圆色块残留",
+     "mono 序号静息可读、悬停点亮"
     ]
    },
    "presentation": {
-    "releaseId": "v5.3.0",
-    "icon": "zap",
+    "releaseId": "v5.3.1",
+    "icon": "wrench",
     "featured": false,
     "visibility": "public"
    }
   },
   {
-   "id": "159",
+   "id": "145",
    "git": {
-    "sha": "acb20194710eea3179ace714ae4b54762bde425d",
-    "subject": "首页背景改为滚动联动分区光场",
+    "sha": "d8b26bcd3019369bc18887829899e248fde5e321",
+    "subject": "自定义鼠标全面重做：三层光标系统",
     "date": "2026-08-21",
     "type": "feature",
     "source": "git"
    },
    "content": {
-    "title": "首页背景改为滚动联动分区光场",
-    "summary": "四个常驻无限动画光斑重构为三个滚动驱动光斑：每轨道定义光区（位置/缩放/透明度），随滚动进度插值漂移，静止即完全静止零 GPU 开销；轨道色层非激活时退出合成。",
-    "detail": "新增 useAuroraScroll：Catmull-Rom 样条插值光区、offsetTop 几何缓存滚动期间零布局读取、rAF 合并写入；移动端去掉对动画图层整层 blur 的做法；KineticString 光环仅滚动激活时播放并移除 blur 滤镜。实测空载主线程开销与样式重算大幅下降，GPU 空载归零。",
+    "title": "自定义鼠标全面重做：三层光标系统",
+    "summary": "单层圆点升级为精准点/拖尾环/文本条三层架构，配状态语言（默认/悬停/文本/聚光/按压）与点击涟漪；形变全部走 transform 合成器。",
+    "detail": "精准点 0.55 平滑近即时跟随，拖尾环 0.18 lerp 制造滑行感；状态形变全部用 transform scale 替代旧实现的 width/height 过渡（后者逐帧触发布局）。渲染循环静止收敛 45 帧后自停保持零空转；点击涟漪为 3 节点轮转的 WAAPI 动画；reduced-motion 下拖尾改瞬时、涟漪不生成；顺带修复 scroll 监听器匿名函数导致的 removeEventListener 泄漏。",
     "highlights": [
-     "分区光场：滚动驱动、静止零开销",
-     "几何缓存零布局读取",
-     "移动端去整层 blur、色层 visibility 门控"
+     "三层架构：点/环/文本条独立定位层",
+     "五种状态语言 + data-cursor-label 扩展点",
+     "WAAPI 涟漪池 + 循环空闲自停"
     ]
    },
    "presentation": {
-    "releaseId": "v5.3.0",
-    "icon": "sun",
+    "releaseId": "v5.4.0",
+    "icon": "sparkles",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "144",
+   "git": {
+    "sha": "73cecbb5895947e8349e117def13d37721630053",
+    "subject": "点击动画精修 + 跨界面光标适配",
+    "date": "2026-08-21",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "点击动画精修 + 跨界面光标适配",
+    "summary": "单段涟漪升级为外环扩散加内芯迸发的双段水花；精准点改 difference 混合在任何表面自动反色；data-cursor-label 接线扩展到博客卡/友链胶囊/开屏跳过。",
+    "detail": "点击涟漪拆为两层时间差：外环 520ms 扩散消散、内芯实心盘 300ms 迸发，形成按下水面的层次触感，两组各 3 个预建节点轮转零 DOM 增删。精准点与文本条改 difference 混合加白芯，在封面图/头像/玻璃/明暗主题等任何表面上自动反色。data-cursor-label 扩展点接线到博客特色卡与堆叠卡（阅读）、友链胶囊（访问）、开屏跳过按钮（进入）。",
+    "highlights": [
+     "双段水花涟漪：外环 + 内芯两段时间差",
+     "difference 混合：任意表面自动反色",
+     "三处界面的悬停标签接线"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.4.0",
+    "icon": "zap",
     "featured": false,
     "visibility": "public"
    }
