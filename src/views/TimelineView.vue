@@ -2,21 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import timelineData from '../../data/timeline.json';
-import ClassicTimelineBoard from '../components/chronicle/ClassicTimelineBoard.vue';
-import TimelineEventDetail from '../components/chronicle/TimelineEventDetail.vue';
+import ClassicTimelineBoard, { type ReleaseGroup } from '../components/chronicle/ClassicTimelineBoard.vue';
+import ReleaseDetail from '../components/chronicle/ReleaseDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
-import { groupTimelineByMonth } from '../utils/timeline';
 import { normalizeTimelineDocument } from '../utils/timelineDocument.ts';
-import {
-  parseTimelineRestoration,
-  readTimelineEventQuery,
-  resolveTimelineEntryState,
-  serializeTimelineRestoration,
-  TIMELINE_STATE_STORAGE_KEY,
-  type TimelineRestorationState,
-  type TimelineStage,
-} from '../utils/timelineView';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 
@@ -27,68 +17,115 @@ const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 
 const timelineDocument = normalizeTimelineDocument(timelineData);
-const months = computed(() => groupTimelineByMonth(timelineDocument));
-const events = computed(() => months.value.flatMap(month => month.events));
 const pageCopy = computed(() => appStore.resolvedPageCopy.chronicle);
 
-const stage = ref<TimelineStage>('score');
-const activeMonthKey = ref(months.value[0]?.key ?? '');
-const selectedId = ref<string | null>(null);
+// === 版本分组：一卡 = 一个 release，组内提交按时间升序 ===
+interface ReleaseGroupWithEvents extends ReleaseGroup {
+  events: TimelineEvent[];
+}
+
+function semverKey(version: string | null): number {
+  if (!version) return -1;
+  const [major = 0, minor = 0, patch = 0] = version.replace(/^v/, '').split('.').map(Number);
+  return major * 1000000 + minor * 1000 + patch;
+}
+
+const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
+  const releases = Array.isArray(timelineDocument.releases) ? timelineDocument.releases : [];
+  const releaseMeta = new Map(releases.map(release => [release.id, release]));
+  const buckets = new Map<string, TimelineEvent[]>();
+  const loose: TimelineEvent[] = [];
+
+  (timelineDocument.entries ?? []).forEach(entry => {
+    const event = normalizeEntry(entry);
+    if (!event) return;
+    const rid = event.releaseId;
+    if (!rid) {
+      loose.push(event);
+      return;
+    }
+    const bucket = buckets.get(rid) ?? [];
+    bucket.push(event);
+    buckets.set(rid, bucket);
+  });
+
+  const groups: ReleaseGroupWithEvents[] = [];
+  buckets.forEach((bucketEvents, releaseId) => {
+    const meta = releaseMeta.get(releaseId);
+    const ordered = [...bucketEvents].sort((a, b) => a.date.localeCompare(b.date));
+    const latest = ordered[ordered.length - 1];
+    const typeCounts = new Map<TimelineEvent['type'], number>();
+    ordered.forEach(event => typeCounts.set(event.type, (typeCounts.get(event.type) ?? 0) + 1));
+    groups.push({
+      id: releaseId,
+      version: releaseId,
+      kind: meta?.kind ?? 'patch',
+      title: meta?.title || ordered[0]?.title || releaseId,
+      summary: meta?.summary || '',
+      date: latest?.date ?? '',
+      commitCount: ordered.length,
+      typeCounts: [...typeCounts.entries()]
+        .sort(([, left], [, right]) => right - left)
+        .map(([type, count]) => ({ type, label: type, color: '', count })),
+      events: ordered,
+    });
+  });
+
+  if (loose.length > 0) {
+    const ordered = [...loose].sort((a, b) => a.date.localeCompare(b.date));
+    groups.push({
+      id: 'unreleased',
+      version: null,
+      kind: 'unreleased',
+      title: '未发布改动',
+      summary: '尚未归入版本的记录。',
+      date: ordered[ordered.length - 1]?.date ?? '',
+      commitCount: ordered.length,
+      typeCounts: [],
+      events: ordered,
+    });
+  }
+
+  return groups.sort((left, right) => semverKey(right.version) - semverKey(left.version));
+});
+
+function normalizeEntry(entry: unknown): TimelineEvent | null {
+  if (typeof entry !== 'object' || entry === null) return null;
+  const record = entry as Record<string, unknown>;
+  const git = record.git as Record<string, unknown> | undefined;
+  const content = record.content as Record<string, unknown> | undefined;
+  const presentation = record.presentation as Record<string, unknown> | undefined;
+  if (!git || !content || !presentation) return null;
+  const date = typeof git.date === 'string' ? git.date : '';
+  if (!date) return null;
+  const type = typeof git.type === 'string' ? git.type as TimelineEvent['type'] : 'update';
+  return {
+    id: String(record.id ?? sha6(date + String(record.id ?? ''))),
+    date,
+    title: typeof content.title === 'string' && content.title ? content.title : String(git.subject ?? ''),
+    description: typeof content.summary === 'string' && content.summary ? content.summary : String(git.subject ?? ''),
+    type,
+    icon: typeof presentation.icon === 'string' ? presentation.icon : 'history',
+    releaseId: typeof presentation.releaseId === 'string' ? presentation.releaseId : null,
+    gitSha: typeof git.sha === 'string' ? git.sha : null,
+  };
+}
+
+function sha6(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = Math.imul(31, hash) + seed.charCodeAt(i) | 0;
+  return Math.abs(hash).toString(16).slice(0, 6);
+}
+
+const totalCommits = computed(() => releaseGroups.value.reduce((sum, group) => sum + group.commitCount, 0));
+
+const stage = ref<'score' | 'detail'>('score');
+const selectedReleaseId = ref<string | null>(null);
 const statusMessage = ref('');
 const reducedMotion = computed(() => motionLifecycle.reducedMotion.value);
 const cardLifting = ref(false);
-const restoredFocusId = ref<string | undefined>();
-const sourceRestoration = ref<TimelineRestorationState | null>(null);
 let transitionTimer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
-
-const activeMonth = computed(() => months.value.find(month => month.key === activeMonthKey.value) ?? months.value[0] ?? null);
-const selectedEvent = computed(() => selectedId.value ? events.value.find(event => event.id === selectedId.value) ?? null : null);
-const selectedEventMonth = computed(() => selectedEvent.value ? months.value.find(month => month.events.some(event => event.id === selectedEvent.value?.id)) ?? activeMonth.value : activeMonth.value);
-const selectedEventIndex = computed(() => selectedEvent.value ? events.value.findIndex(event => event.id === selectedEvent.value?.id) : -1);
-const previousEvent = computed(() => selectedEventIndex.value >= 0 ? events.value[selectedEventIndex.value + 1] ?? null : null);
-const nextEvent = computed(() => selectedEventIndex.value > 0 ? events.value[selectedEventIndex.value - 1] ?? null : null);
-
-function queryEventValue() { return readTimelineEventQuery(route.query.event); }
-
-function clearEventQuery() {
-  const query = { ...route.query };
-  delete query.event;
-  void router.replace({ name: 'Timeline', query });
-}
-
-function writeRestoration(state: TimelineRestorationState) {
-  if (typeof window === 'undefined' || !state.monthKey) return;
-  try {
-    window.sessionStorage.setItem(TIMELINE_STATE_STORAGE_KEY, serializeTimelineRestoration(state));
-  } catch {
-    // Private browsing and disabled storage should not prevent the chronicle from opening.
-  }
-}
-
-function persistRestoration(focusId?: string) {
-  if (typeof window === 'undefined' || !activeMonthKey.value) return;
-  writeRestoration({
-    monthKey: activeMonthKey.value,
-    focusId: focusId ?? (document.activeElement instanceof HTMLElement ? document.activeElement.id : undefined),
-    scrollY: window.scrollY,
-  });
-}
-
-function restoreState() {
-  if (typeof window === 'undefined') return;
-  try {
-    const stored = parseTimelineRestoration(window.sessionStorage.getItem(TIMELINE_STATE_STORAGE_KEY));
-    if (!stored || queryEventValue()) return;
-    if (months.value.some(month => month.key === stored.monthKey)) {
-      activeMonthKey.value = stored.monthKey;
-      stage.value = 'score';
-      restoredFocusId.value = stored.focusId;
-    }
-  } catch {
-    // Ignore storage access errors.
-  }
-}
 
 function clearTransitionTimer() {
   if (transitionTimer !== undefined) {
@@ -97,130 +134,119 @@ function clearTransitionTimer() {
   }
 }
 
-function closeScore() {
+const selectedGroup = computed(() => selectedReleaseId.value
+  ? releaseGroups.value.find(group => group.id === selectedReleaseId.value) ?? null
+  : null);
+const selectedIndex = computed(() => selectedReleaseId.value
+  ? releaseGroups.value.findIndex(group => group.id === selectedReleaseId.value)
+  : -1);
+const previousGroup = computed(() => selectedIndex.value >= 0 ? releaseGroups.value[selectedIndex.value + 1] ?? null : null);
+const nextGroup = computed(() => selectedIndex.value > 0 ? releaseGroups.value[selectedIndex.value - 1] ?? null : null);
+
+function queryReleaseValue() {
+  const candidate = Array.isArray(route.query.release) ? route.query.release[0] : route.query.release;
+  return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : null;
+}
+
+function clearReleaseQuery() {
+  const query = { ...route.query };
+  delete query.release;
+  void router.replace({ name: 'Timeline', query });
+}
+
+function persistScroll() {
+  try {
+    window.sessionStorage.setItem('chronicle:release-scroll', String(window.scrollY));
+  } catch { /* 忽略 */ }
+}
+
+function restoreScroll() {
+  try {
+    const stored = window.sessionStorage.getItem('chronicle:release-scroll');
+    if (stored) window.scrollTo({ top: Number(stored) || 0, behavior: 'auto' });
+  } catch { /* 忽略 */ }
+}
+
+function closeBoard() {
   clearTransitionTimer();
   cardLifting.value = false;
-  selectedId.value = null;
+  selectedReleaseId.value = null;
   statusMessage.value = '';
-  persistRestoration();
-  if (queryEventValue()) clearEventQuery();
+  persistScroll();
+  if (queryReleaseValue()) clearReleaseQuery();
   void router.push('/');
 }
 
-function selectEvent(event: TimelineEvent) {
-  sourceRestoration.value = {
-    monthKey: activeMonthKey.value,
-    focusId: `timeline-card-${event.id}`,
-    scrollY: typeof window === 'undefined' ? 0 : window.scrollY,
-  };
-  writeRestoration(sourceRestoration.value);
-  activeMonthKey.value = months.value.find(month => month.events.some(candidate => candidate.id === event.id))?.key ?? activeMonthKey.value;
-  selectedId.value = event.id;
+function selectRelease(group: ReleaseGroup) {
+  sourceState.value = { releaseId: group.id, scrollY: window.scrollY };
+  persistScroll();
+  selectedReleaseId.value = group.id;
   cardLifting.value = true;
   clearTransitionTimer();
   transitionTimer = setTimeout(() => {
     cardLifting.value = false;
-    void router.push({ name: 'Timeline', query: { event: event.id } });
+    void router.push({ name: 'Timeline', query: { release: group.id } });
     transitionTimer = undefined;
   }, reducedMotion.value ? 0 : 180);
 }
 
-function showEvent(event: TimelineEvent) {
-  activeMonthKey.value = months.value.find(month => month.events.some(candidate => candidate.id === event.id))?.key ?? activeMonthKey.value;
-  selectedId.value = event.id;
-  void router.push({ name: 'Timeline', query: { event: event.id } });
+function navigateToRelease(group: ReleaseGroup) {
+  sourceState.value = { releaseId: group.id, scrollY: 0 };
+  selectedReleaseId.value = group.id;
+  void router.push({ name: 'Timeline', query: { release: group.id } });
+  void nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
 }
 
-function selectDetailMonth(key: string) {
-  if (!months.value.some(month => month.key === key)) return;
-  activeMonthKey.value = key;
-  selectedId.value = null;
-  cardLifting.value = false;
-  stage.value = 'score';
-  statusMessage.value = '';
-  persistRestoration();
-  if (queryEventValue()) clearEventQuery();
-}
-
-function getSourceRestoration() {
-  if (sourceRestoration.value) return sourceRestoration.value;
-  if (typeof window === 'undefined') return null;
-  try {
-    return parseTimelineRestoration(window.sessionStorage.getItem(TIMELINE_STATE_STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function returnToMonth() {
+function backToBoard() {
   clearTransitionTimer();
-  const source = getSourceRestoration();
-  if (source && months.value.some(month => month.key === source.monthKey)) {
-    activeMonthKey.value = source.monthKey;
-  }
-  selectedId.value = null;
-  cardLifting.value = false;
+  const source = sourceState.value;
+  selectedReleaseId.value = null;
   stage.value = 'score';
   statusMessage.value = '';
-  if (source) writeRestoration(source);
-  if (queryEventValue()) clearEventQuery();
+  if (queryReleaseValue()) clearReleaseQuery();
   void nextTick(() => {
     if (disposed) return;
-    if (typeof window !== 'undefined' && source) window.scrollTo({ top: source.scrollY, behavior: 'auto' });
-    if (source?.focusId) document.getElementById(source.focusId)?.focus();
+    if (source?.scrollY) window.scrollTo({ top: source.scrollY, behavior: 'auto' });
   });
 }
 
+const sourceState = ref<{ releaseId: string; scrollY: number } | null>(null);
+
 function syncQuery() {
-  const resolved = resolveTimelineEntryState(months.value, route.query.event, activeMonthKey.value);
-  if (resolved.invalidEventId) {
-    selectedId.value = null;
-    statusMessage.value = '该记录不存在或已移动';
-    if (stage.value === 'detail') stage.value = 'score';
-    clearEventQuery();
+  const rid = queryReleaseValue();
+  if (!rid) {
+    if (stage.value === 'detail') backToBoard();
     return;
   }
-  if (resolved.event) {
-    clearTransitionTimer();
-    activeMonthKey.value = resolved.monthKey;
-    selectedId.value = resolved.event.id;
-    stage.value = 'detail';
-    statusMessage.value = '';
-    void nextTick(() => {
-      if (!disposed) document.getElementById('timeline-detail-title')?.focus();
-    });
+  const group = releaseGroups.value.find(candidate => candidate.id === rid);
+  if (!group) {
+    selectedReleaseId.value = null;
+    statusMessage.value = '该版本不存在或已移动';
+    stage.value = 'score';
+    clearReleaseQuery();
     return;
   }
-  selectedId.value = null;
-  if (stage.value === 'detail') returnToMonth();
+  selectedReleaseId.value = rid;
+  stage.value = 'detail';
+  statusMessage.value = '';
 }
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
-  if (stage.value === 'detail') returnToMonth();
-  else if (stage.value === 'score') closeScore();
+  if (stage.value === 'detail') backToBoard();
+  else if (stage.value === 'score') closeBoard();
 }
 
-watch(() => route.query.event, syncQuery, { immediate: true });
+watch(() => route.query.release, syncQuery, { immediate: true });
 
 onMounted(() => {
   setPageMeta({ title: '网站编年史', description: '翎巡的个人网站编年史与版本记录', type: 'website' });
-  restoreState();
+  restoreScroll();
   window.addEventListener('keydown', handleKeydown);
-  try {
-    const stored = parseTimelineRestoration(window.sessionStorage.getItem(TIMELINE_STATE_STORAGE_KEY));
-    if (stored?.scrollY && !queryEventValue()) void nextTick(() => window.scrollTo({ top: stored.scrollY, behavior: 'auto' }));
-    if (restoredFocusId.value) void nextTick(() => document.getElementById(restoredFocusId.value ?? '')?.focus());
-  } catch {
-    // Ignore storage access errors.
-  }
 });
 
 onUnmounted(() => {
   disposed = true;
-  const source = stage.value === 'detail' ? getSourceRestoration() : null;
-  if (source) writeRestoration(source);
-  else persistRestoration();
   clearTransitionTimer();
   window.removeEventListener('keydown', handleKeydown);
   motionLifecycle.stop();
@@ -228,32 +254,29 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="timeline-view" :class="{ 'timeline-view--card-lifting': cardLifting, 'timeline-view--empty': !months.length }" :data-stage="stage">
+  <main class="timeline-view" :class="{ 'timeline-view--card-lifting': cardLifting, 'timeline-view--empty': !releaseGroups.length }" :data-stage="stage">
     <div class="timeline-view__wash" aria-hidden="true"></div>
     <div class="timeline-view__container">
       <span class="timeline-view__kinetic-string" aria-hidden="true"></span>
 
       <ClassicTimelineBoard
         v-if="stage === 'score'"
-        :events="events"
+        :groups="releaseGroups"
+        :total-commits="totalCommits"
         :title="pageCopy.scoreTitle"
         :intro="pageCopy.coverIntro"
-        :lifting-event-id="cardLifting ? selectedId : null"
-        @select="selectEvent"
-        @back="closeScore"
+        :lifting-group-id="cardLifting ? selectedReleaseId : null"
+        @select="selectRelease"
+        @back="closeBoard"
       />
 
-      <TimelineEventDetail
-        v-if="stage === 'detail' && selectedEvent && selectedEventMonth"
-        :event="selectedEvent"
-        :month="selectedEventMonth"
-        :months="months"
-        :active-month-key="activeMonthKey"
-        :previous="previousEvent"
-        :next="nextEvent"
-        @back="returnToMonth"
-        @select="showEvent"
-        @select-month="selectDetailMonth"
+      <ReleaseDetail
+        v-if="stage === 'detail' && selectedGroup"
+        :group="selectedGroup"
+        :previous="previousGroup"
+        :next="nextGroup"
+        @back="backToBoard"
+        @navigate="navigateToRelease"
       />
 
       <p v-if="statusMessage" class="timeline-view__status" role="status" aria-live="polite">{{ statusMessage }}</p>
@@ -263,7 +286,18 @@ onUnmounted(() => {
 
 <style scoped>
 .timeline-view { position: relative; min-height: 100vh; overflow: clip; padding: clamp(86px, 10vw, 124px) 24px 80px; color: var(--text-main); background: transparent; }
-.timeline-view__wash { position: fixed; z-index: -1; inset: 0; pointer-events: none; opacity: .7; background: radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 28rem), radial-gradient(circle at 86% 40%, color-mix(in srgb, #aa86a9 10%, transparent), transparent 32rem); }
+.timeline-view__wash {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .85;
+  background:
+    radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 28rem),
+    radial-gradient(circle at 86% 40%, color-mix(in srgb, #aa86a9 10%, transparent), transparent 32rem),
+    radial-gradient(circle at 46% 108%, color-mix(in srgb, var(--color-primary) 9%, transparent), transparent 42rem),
+    linear-gradient(180deg, transparent 78%, color-mix(in srgb, var(--text-main) 5%, transparent));
+}
 .timeline-view__container { position: relative; z-index: 1; width: 100%; }
 .timeline-view__kinetic-string { position: absolute; z-index: 3; top: clamp(236px, 33vh, 340px); left: 8%; right: 8%; display: block; height: 2px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 64%, var(--surface-card-border)) 12%, color-mix(in srgb, var(--accent) 36%, var(--surface-card-border)) 88%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 24%, transparent); opacity: 0; transform-origin: left center; transition: top .62s var(--ease-out-expo), opacity .25s var(--ease-standard), transform .62s var(--ease-out-expo); }
 .timeline-view[data-stage='cover'] .timeline-view__kinetic-string { opacity: .12; transform: scaleX(.34); }
