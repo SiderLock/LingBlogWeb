@@ -11,6 +11,7 @@ import { useThemeStore } from '../../stores/theme';
 import { useFocusModeStore } from '../../stores/focusMode';
 import { useViewTransition } from '../../composables/useViewTransition';
 import { resolveTopBarLayout, resolveTopBarMode } from '../../utils/topBar';
+import { TRACKS } from '../../data/tracks';
 import type { SceneMode } from '../../types/models';
 import { useSceneStore } from '../../stores/scene';
 
@@ -50,6 +51,25 @@ const activeRoute = computed(() => {
   return '';
 });
 
+// 中央胶囊：首页显示当前轨道（URL hash 与首页滚动保持同步），
+// 其他页面显示实时时钟——填补顶栏中部的大片空白。
+const homeTrackIndex = ref(0);
+function syncHomeTrackFromHash() {
+  const slug = window.location.hash.replace(/^#/, '');
+  const idx = TRACKS.findIndex((track) => track.slug === slug);
+  homeTrackIndex.value = idx >= 0 ? idx : 0;
+}
+const homeTrack = computed(() => TRACKS[homeTrackIndex.value]);
+
+const clockTime = ref('');
+const clockDate = ref('');
+let clockTimer: number | undefined;
+function tickClock() {
+  const now = new Date();
+  clockTime.value = now.toLocaleTimeString('zh-CN', { hour12: false });
+  clockDate.value = now.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', weekday: 'short' });
+}
+
 let scrollRaf: number | undefined;
 function handleScroll() {
   if (scrollRaf !== undefined) return;
@@ -77,14 +97,20 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   handleScroll();
+  syncHomeTrackFromHash();
+  tickClock();
   window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('hashchange', syncHomeTrackFromHash);
+  clockTimer = window.setInterval(tickClock, 1000);
 });
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
   window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('hashchange', syncHomeTrackFromHash);
   if (scrollRaf !== undefined) cancelAnimationFrame(scrollRaf);
+  if (clockTimer !== undefined) window.clearInterval(clockTimer);
 });
 </script>
 
@@ -113,7 +139,17 @@ onUnmounted(() => {
           <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
           <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
         </div>
-        <span class="site-topbar__bridge" aria-hidden="true"></span>
+        <div class="site-topbar__bridge">
+          <div v-if="activeRoute === 'home'" class="site-topbar__track-chip" :title="`当前轨道：${homeTrack?.title ?? ''}`">
+            <span class="site-topbar__track-index">{{ String(homeTrackIndex + 1).padStart(2, '0') }}</span>
+            <span class="site-topbar__track-name">{{ homeTrack?.title }}</span>
+            <span class="site-topbar__track-kaomoji" aria-hidden="true">{{ homeTrack?.kaomoji }}</span>
+          </div>
+          <div v-else class="site-topbar__clock" aria-label="当前时间">
+            <span class="site-topbar__clock-date">{{ clockDate }}</span>
+            <span class="site-topbar__clock-time">{{ clockTime }}</span>
+          </div>
+        </div>
         <div class="site-topbar__island site-topbar__island--trailing" aria-label="首页状态控制">
           <div class="site-topbar__steam" aria-label="Steam 状态"><SteamBento /></div>
           <FocusModeToggle />
@@ -128,7 +164,7 @@ onUnmounted(() => {
         <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
         <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
         <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
-        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><FocusModeToggle compact /><ThemeToggle /></div>
+        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><span class="site-topbar__public-clock" aria-label="当前时间">{{ clockTime }}</span><FocusModeToggle compact /><ThemeToggle /></div>
       </nav>
     </div>
 
@@ -144,7 +180,7 @@ onUnmounted(() => {
 @keyframes site-topbar-swap-in { from { opacity: 0; } to { opacity: 1; } }
 .site-topbar__home { width: min(1240px, calc(100vw - 32px)); }
 .site-topbar__public { width: min(920px, calc(100vw - 32px)); }
-.site-topbar__home { display: grid; grid-template-columns: 50fr 18fr 32fr; gap: 0; }
+.site-topbar__home { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content); gap: 0; }
 .site-topbar__public { display: flex; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 86%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
 .site-topbar__island { display: flex; align-items: center; min-width: 0; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
 /* 滚动态：不再位移/缩放（几何变化会让 backdrop-filter 逐帧重采样），改为玻璃密度加深这一纯绘制提示。 */
@@ -153,8 +189,16 @@ onUnmounted(() => {
 .site-topbar--focused .site-topbar__frame { opacity: 0; pointer-events: none; }
 .site-topbar__island--leading { border-radius: 18px 8px 8px 18px; gap: 12px; }
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
-.site-topbar__bridge { position: relative; align-self: center; height: 10px; margin-inline: -1px; background: linear-gradient(180deg, transparent 36%, color-mix(in srgb, var(--accent) 36%, transparent) 42%, color-mix(in srgb, var(--accent) 36%, transparent) 58%, transparent 64%); opacity: .78; }
-.site-topbar__bridge::after { content: ''; position: absolute; inset: 0 14%; border-top: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); transform: translateY(-3px); }
+.site-topbar__bridge { display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 10px; }
+/* 轨道指示胶囊（首页）：hash 与滚动同步，翻页时实时更新 */
+.site-topbar__track-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); white-space: nowrap; overflow: hidden; }
+.site-topbar__track-index { font-family: 'JetBrains Mono', monospace; font-size: .78rem; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
+.site-topbar__track-name { font-size: .8rem; font-weight: 600; color: var(--text-main); }
+.site-topbar__track-kaomoji { font-size: .72rem; color: var(--text-muted); }
+/* 时钟胶囊（非首页）：逐秒走字，填充顶栏中部 */
+.site-topbar__clock { display: inline-flex; align-items: baseline; gap: 9px; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+.site-topbar__clock-date { font-size: .72rem; color: var(--text-muted); }
+.site-topbar__clock-time { font-family: 'JetBrains Mono', monospace; font-size: .8rem; font-weight: 600; letter-spacing: .06em; color: var(--text-main); font-variant-numeric: tabular-nums; }
 .site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
@@ -174,10 +218,11 @@ onUnmounted(() => {
 .site-topbar__theme-wrap { position: relative; display: flex; align-items: center; }
 .site-topbar__hint { position: absolute; top: calc(100% + 8px); right: 0; padding: 7px 10px; border: 1px solid var(--border-glass); border-radius: 10px; background: var(--bg-glass-strong); color: var(--text-muted); font-size: .7rem; white-space: nowrap; pointer-events: none; }
 .site-topbar__public-tools { display: flex; align-items: center; gap: 3px; margin-left: 8px; padding-left: 5px; border-left: 1px solid var(--border-glass); }
+.site-topbar__public-clock { padding-inline: 5px; font-family: 'JetBrains Mono', monospace; font-size: .74rem; font-weight: 600; letter-spacing: .05em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .site-topbar__focus-peek { position: fixed; top: 12px; left: 50%; z-index: calc(var(--z-fixed) + 1); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); border-radius: var(--radius-full); background: var(--bg-glass-strong); color: var(--text-main); transform: translateX(-50%); cursor: pointer; font-size: .75rem; pointer-events: auto; }
 .site-topbar__focus-peek kbd { padding: 2px 5px; border: 1px solid var(--border-glass); border-radius: 4px; color: var(--text-muted); font-size: .65rem; }
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
-@media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__home { grid-template-columns: minmax(0, 1fr) 10px minmax(0, auto); } .site-topbar__island--leading { gap: 6px; } }
+@media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__island--leading { gap: 6px; } }
 @media (max-width: 768px) {
   .site-topbar__frame { inset: 8px 8px auto; height: 44px; }
   .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
@@ -193,6 +238,7 @@ onUnmounted(() => {
   .site-topbar__island--trailing .site-topbar__theme-wrap { flex: 0 0 62px; }
   .site-topbar__public { padding: 2px 4px; gap: 1px; }
   .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
+  .site-topbar__public-clock { display: none; }
   .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
   .site-topbar__public-tools { flex: 0 0 auto; margin-left: 0; padding-left: 0; border-left: 0; }
 }
@@ -203,7 +249,7 @@ onUnmounted(() => {
 @media (min-width: 1101px) {
   .site-topbar__home {
     width: min(1400px, calc(100vw - 48px));
-    grid-template-columns: minmax(0, 1.35fr) clamp(56px, 5vw, 78px) minmax(300px, .9fr);
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
   }
 
   .site-topbar__island { padding-inline: 18px; }
@@ -211,14 +257,13 @@ onUnmounted(() => {
   .site-topbar__island--trailing { gap: 5px; }
   .site-topbar__brand { font-size: clamp(.94rem, .86rem + .18vw, 1.06rem); font-weight: 600; }
   .site-topbar__link { min-width: 46px; padding-inline: 8px; font-size: clamp(.86rem, .82rem + .12vw, .94rem); font-weight: 500; }
-  .site-topbar__bridge { height: 8px; }
   .site-topbar__steam { max-width: 210px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 210px; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
   .site-topbar__home {
     width: calc(100vw - 32px);
-    grid-template-columns: minmax(0, 1.1fr) 44px minmax(315px, .85fr);
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
   }
 
   .site-topbar__island { padding-inline: 12px; }
@@ -226,6 +271,8 @@ onUnmounted(() => {
   .site-topbar__island--trailing { gap: 4px; }
   .site-topbar__brand { font-size: .9rem; font-weight: 600; }
   .site-topbar__link { min-width: 44px; padding-inline: 6px; font-size: .82rem; font-weight: 500; }
+  .site-topbar__track-chip, .site-topbar__clock { padding-inline: 12px; }
+  .site-topbar__track-kaomoji { display: none; }
   .site-topbar__steam { max-width: 178px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 178px; }
 }
