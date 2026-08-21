@@ -36,7 +36,7 @@ function handleMouseMove(e: MouseEvent) {
 </script>
 
 <template>
-  <a v-if="safeHref" class="capsule spotlight-card" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
+  <a v-if="safeHref" class="capsule spotlight-card" data-cursor-label="访问" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">

@@ -98,6 +98,7 @@ onMounted(() => {
         v-for="post in stack"
         :key="post.slug"
         class="blog-stack-item spotlight-card"
+        data-cursor-label="阅读"
         @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
         @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
         @click="handleStackClick(post.slug)"

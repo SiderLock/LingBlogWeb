@@ -117,27 +117,48 @@ function ensureLoop() {
 const RIPPLE_COUNT = 3;
 let rippleIndex = 0;
 const rippleEls: HTMLElement[] = [];
+const coreEls: HTMLElement[] = [];
 
 function spawnRipple(x: number, y: number) {
   if (reducedMotion) return;
   const host = rippleHost.value;
   if (!host) return;
-  let el = rippleEls[rippleIndex % RIPPLE_COUNT];
+  const slot = rippleIndex % RIPPLE_COUNT;
+  rippleIndex += 1;
+
+  let el = rippleEls[slot];
   if (!el) {
     el = document.createElement('span');
     el.className = 'cursor-ripple';
     host.appendChild(el);
-    rippleEls[rippleIndex % RIPPLE_COUNT] = el;
+    rippleEls[slot] = el;
   }
-  rippleIndex += 1;
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   el.animate(
     [
-      { transform: 'translate(-50%, -50%) scale(0.35)', opacity: 0.55 },
+      { transform: 'translate(-50%, -50%) scale(0.35)', opacity: 0.6 },
       { transform: 'translate(-50%, -50%) scale(1.6)', opacity: 0 },
     ],
-    { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
+
+  // 内芯：实心小盘快速迸发后消失，给点击"按下水面"的触感
+  let core = coreEls[slot];
+  if (!core) {
+    core = document.createElement('span');
+    core.className = 'cursor-ripple-core';
+    host.appendChild(core);
+    coreEls[slot] = core;
+  }
+  core.style.left = `${x}px`;
+  core.style.top = `${y}px`;
+  core.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(0.4)', opacity: 0.85 },
+      { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 },
+    ],
+    { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
   );
 }
 
@@ -293,14 +314,15 @@ onUnmounted(() => {
     border-color 0.18s ease;
 }
 
-/* 精准点：主题感知高对比核心 */
+/* 精准点：difference 混合 + 白芯——在任何表面上（图片/封面/玻璃/
+   明暗主题）都自动反色，保证指针精度可见性 */
 .cursor-dot {
   width: 7px;
   height: 7px;
   margin: -3.5px 0 0 -3.5px;
   border-radius: 50%;
-  background: var(--text-main);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-main) 18%, transparent);
+  background: #fff;
+  mix-blend-mode: difference;
 }
 
 /* 拖尾环：44px 基准，默认缩至 28px 观感 */
@@ -314,13 +336,14 @@ onUnmounted(() => {
   background: transparent;
 }
 
-/* 文本条：默认隐藏，text 态与环交叉淡替 */
+/* 文本条：默认隐藏，text 态与环交叉淡替；difference 保证压图可读 */
 .cursor-textbar {
   width: 2.5px;
   height: 21px;
   margin: -10.5px 0 0 -1.25px;
   border-radius: 2px;
-  background: var(--text-main);
+  background: #fff;
+  mix-blend-mode: difference;
   opacity: 0;
   transform: scale(0.6);
 }
@@ -352,9 +375,9 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-/* 按压：点与环同步收缩（叠加在任意状态上） */
+/* 按压：点与环同步收缩加深（叠加在任意状态上） */
 .cursor--press .cursor-dot {
-  transform: scale(0.62);
+  transform: scale(0.55);
 }
 .cursor--press .cursor-ring {
   transform: scale(0.8);
@@ -379,7 +402,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* 点击涟漪 */
+/* 点击涟漪：外环扩散 + 内芯迸发（双段水花） */
 .cursor-ripples {
   position: absolute;
   inset: 0;
@@ -390,6 +413,15 @@ onUnmounted(() => {
   height: 52px;
   border-radius: 50%;
   border: 1.5px solid var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+.cursor-ripple-core {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-primary) 55%, transparent);
   opacity: 0;
   pointer-events: none;
 }

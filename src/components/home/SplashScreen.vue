@@ -144,7 +144,7 @@ onUnmounted(clearTimers);
           <span></span><span></span><span></span><span></span><span></span>
         </div>
 
-        <button type="button" class="splash-skip-btn" aria-label="立即进入主页" @click.stop="handleSkip">
+        <button type="button" class="splash-skip-btn" data-cursor-label="进入" aria-label="立即进入主页" @click.stop="handleSkip">
           <span>进入主页</span>
           <ArrowRight :size="19" />
         </button>
