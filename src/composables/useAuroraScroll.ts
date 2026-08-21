@@ -99,9 +99,9 @@ export function useAuroraScroll(
     );
     trackTops = sections.map((section) => section.offsetTop);
     maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
-    // 几何变化后强制重写一帧
+    // 几何变化后强制重写一帧并直接落位（不做追赶）
     lastProgress = -1;
-    apply(scrollTop.value);
+    setTarget(scrollTop.value, true);
   }
 
   /**
@@ -127,9 +127,8 @@ export function useAuroraScroll(
     return Math.min(index + local, lastIndex);
   }
 
-  function apply(scrollY: number) {
+  function render(progress: number) {
     if (!trackTops.length) return;
-    const progress = progressAt(scrollY);
     if (Math.abs(progress - lastProgress) < 0.0004) return; // 静止时零写入
     lastProgress = progress;
 
@@ -147,7 +146,7 @@ export function useAuroraScroll(
       const zones = ORB_ZONES[orbIndex];
       if (!el || !zones) return;
       const p0 = stopAt(zones, fromIndex - 1);
-      const p1 = stopAt(zones, fromIndex);
+      const p1 = zones[fromIndex];
       const p2 = stopAt(zones, fromIndex + 1);
       const p3 = stopAt(zones, fromIndex + 2);
       const x = catmullRom(p0.x, p1.x, p2.x, p3.x, f) * viewportWidth + offsetWidth;
@@ -175,18 +174,54 @@ export function useAuroraScroll(
     }
   }
 
-  // 滚动是唯一驱动力：scrollTop 由 Lenis rAF 每帧写入，这里用 sync watcher
-  // 在同一帧内直接落位光斑——不再经过二次 rAF 调度，避免光区永远落后
-  // 内容一帧造成的拖影/顿挫感。静止时没有 scroll 写入，也就没有任何计算。
+  // === 追赶模型：滚动只更新"目标进度"，光区以自己的节奏平滑收敛 ===
+  // 切轨时页面 ~0.8s 就位，光区不必被绑死在这个时长上——用帧间 lerp
+  // 追赶目标（约 1.4s 收敛 99%），滑行感更足，终点必然落在目标位置。
+  let targetProgress = 0;
+  let displayedProgress = 0;
+  let chaseRafId: number | null = null;
+
+  function cancelChase() {
+    if (chaseRafId !== null) {
+      cancelAnimationFrame(chaseRafId);
+      chaseRafId = null;
+    }
+  }
+
+  function chaseStep() {
+    chaseRafId = null;
+    const diff = targetProgress - displayedProgress;
+    if (Math.abs(diff) < 0.0015) {
+      displayedProgress = targetProgress;
+      render(displayedProgress);
+      return; // 已收敛：停止循环，回到零开销状态
+    }
+    displayedProgress += diff * 0.055;
+    render(displayedProgress);
+    chaseRafId = requestAnimationFrame(chaseStep);
+  }
+
+  function setTarget(scrollY: number, immediate = false) {
+    targetProgress = progressAt(scrollY);
+    if (immediate || lifecycle.reducedMotion.value) {
+      cancelChase();
+      displayedProgress = targetProgress;
+      render(displayedProgress);
+      return;
+    }
+    if (chaseRafId === null) chaseRafId = requestAnimationFrame(chaseStep);
+  }
+
+  // 滚动只推进目标进度；sync watcher 保证目标当帧更新，
+  // 光区的实际落位交给追赶循环（收敛后自动停，静止零开销）。
   watch(scrollTop, (val) => {
     if (!lifecycle.documentVisible.value) return;
-    apply(val);
+    setTarget(val);
   }, { flush: 'sync' });
 
   // 页面恢复可见 / reduced-motion 切换后，把光斑摆回当前进度。
   watch([lifecycle.documentVisible, lifecycle.reducedMotion], () => {
-    lastProgress = -1;
-    apply(scrollTop.value);
+    setTarget(scrollTop.value, true);
   });
 
   // 视口高度变化（resize / 移动端地址栏收放）需要重建几何与坐标。
@@ -194,9 +229,11 @@ export function useAuroraScroll(
     refreshGeometry();
   });
 
+  lifecycle.registerCleanup(cancelChase);
+
   onMounted(() => {
     refreshGeometry();
   });
 
-  return { refreshGeometry, apply };
+  return { refreshGeometry };
 }

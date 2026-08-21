@@ -758,8 +758,9 @@ watch(heroTitle, () => {
       'home-layout--motion-paused': motionPaused,
     }"
   >
-    <div class="aurora-bg">
-      <!-- 滚动联动分区光场：无 CSS 动画，位置由 useAuroraScroll 随滚动插值写入 -->
+    <div class="aurora-bg" :class="{ 'aurora-bg--alive': currentTrackIndex === 0 }">
+      <!-- 滚动联动分区光场：位置由 useAuroraScroll 追赶写入；
+           欢迎轨时光球附加缓慢呼吸（::before 承载，不与定位 transform 冲突） -->
       <div ref="auroraOrb1" class="aurora-orb aurora-orb--1"></div>
       <div ref="auroraOrb2" class="aurora-orb aurora-orb--2"></div>
       <div ref="auroraOrb3" class="aurora-orb aurora-orb--3"></div>
@@ -798,7 +799,7 @@ watch(heroTitle, () => {
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
-        <div class="track-watermark track-watermark--high" data-caption="TRACK 01 · WELCOME" aria-hidden="true">WEL__COME</div>
+        <div class="track-watermark track-watermark--high" data-caption="TRACK 01 · WELCOME" aria-hidden="true">WELCOME</div>
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -813,14 +814,14 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">AB___OUT</div>
+        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">ABOUT</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
-        <div class="track-watermark track-watermark--high" data-caption="TRACK 03 · BLOG" aria-hidden="true">BL.___.OG</div>
+        <div class="track-watermark track-watermark--high" data-caption="TRACK 03 · BLOG" aria-hidden="true">BLOG</div>
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -839,7 +840,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
-        <div class="track-watermark track-watermark--low" data-caption="TRACK 04 · FRIENDS" aria-hidden="true">FRI__ENDS</div>
+        <div class="track-watermark track-watermark--low" data-caption="TRACK 04 · FRIENDS" aria-hidden="true">FRIENDS</div>
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -853,7 +854,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <div class="track-watermark" data-caption="TRACK 05 · CHRONICLE" aria-hidden="true">CHRO__NICLE</div>
+        <div class="track-watermark" data-caption="TRACK 05 · CHRONICLE" aria-hidden="true">CHRONICLE</div>
         <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
@@ -974,15 +975,40 @@ watch(heroTitle, () => {
 }
 .aurora-orb--1 {
   width: 44vw; height: 44vw;
-  background: radial-gradient(circle, var(--aurora-1) 0%, transparent 72%);
+  --orb-g: radial-gradient(circle, var(--aurora-1) 0%, transparent 72%);
 }
 .aurora-orb--2 {
   width: 40vw; height: 40vw;
-  background: radial-gradient(circle, var(--aurora-2) 0%, transparent 72%);
+  --orb-g: radial-gradient(circle, var(--aurora-2) 0%, transparent 72%);
 }
 .aurora-orb--3 {
   width: 34vw; height: 34vw;
-  background: radial-gradient(circle, var(--aurora-3) 0%, transparent 72%);
+  --orb-g: radial-gradient(circle, var(--aurora-3) 0%, transparent 72%);
+}
+/* 渐变由 ::before 承载：JS 定位写在元素 transform 上，呼吸动画写在
+   ::before 上，两者互不打架。仅欢迎轨（.aurora-bg--alive）运行，
+   其余轨道 paused 零开销；splash/reduced-motion 由既有暂停规则覆盖。 */
+.aurora-orb::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--orb-g);
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: orb-breathe 26s ease-in-out infinite alternate;
+  animation-play-state: paused;
+  will-change: transform;
+}
+.aurora-bg--alive .aurora-orb::before {
+  animation-play-state: running;
+}
+.aurora-orb--2::before { animation-delay: -9s; }
+.aurora-orb--3::before { animation-delay: -18s; }
+
+@keyframes orb-breathe {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, -3%, 0) scale(1.06); }
+  100% { transform: translate3d(-2%, 2.5%, 0) scale(0.96); }
 }
 
 /* 轨道色场：跨轨连续性的主载体。透明度由 useAuroraScroll 按滚动进度逐帧
@@ -1141,7 +1167,8 @@ watch(heroTitle, () => {
 }
 
 /* 巨型轨道水印：描边字 + TRACK 题注——每轨的视觉锚点。
-   描边而非填充：更"印刷感"，浅暗主题下都不糊；题注用 attr() 注入。 */
+   描边而非填充：更"印刷感"，浅暗主题下都不糊；题注用 attr() 注入。
+   字距放宽到 0.08em：巨型 mono 文本需要空气感，挤在一起会显笨重。 */
 .track-watermark {
   position: absolute;
   top: 50%;
@@ -1150,7 +1177,8 @@ watch(heroTitle, () => {
   font-size: 13vw;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  margin-right: -0.08em; /* 抵消末字符字距造成的视觉偏移 */
   color: transparent;
   -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text-main) 40%, transparent);
   opacity: 0.16;
