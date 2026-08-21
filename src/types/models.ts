@@ -162,6 +162,8 @@ export interface TimelineEvent {
   type: 'milestone' | 'feature' | 'update' | 'launch' | 'optimization' | 'fix' | 'refactor' | 'perf';
   icon: string;
   releaseId?: string | null;
+  /** 真实 git 提交哈希（旧 legacy 数据可能为空） */
+  gitSha?: string | null;
 }
 
 export type TimelineReleaseKind = 'major' | 'minor' | 'patch' | 'milestone';
