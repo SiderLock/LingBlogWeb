@@ -547,13 +547,24 @@ function handleTagSpotlight(e: MouseEvent) {
   padding: 12px 0 10px;
 }
 
+/* 数字序号：mono 体呼应面板的 terminal 语言（CURRENT SIGNALS/TOOLBOX 眉线），
+   静息半透明可读，悬停点亮为主题色；显式压掉基础规则残留的
+   椭圆橙色背景（border-radius:50% 徽章样式在 auto 尺寸下会走形） */
 .profile-story .tag-card__number {
   width: auto;
   height: auto;
   justify-content: flex-start;
   background: transparent;
-  color: color-mix(in srgb, var(--text-main) 22%, transparent);
-  font: 500 1.25rem/1 var(--font-family-display-serif);
+  border-radius: 0;
+  color: color-mix(in srgb, var(--text-main) 48%, transparent);
+  font: 600 1.15rem/1.6 'JetBrains Mono', monospace;
+  letter-spacing: 0.04em;
+  transition: color 0.25s ease;
+}
+
+.profile-story .tag-card:hover .tag-card__number {
+  background: transparent;
+  color: var(--color-primary);
 }
 
 .profile-story .tag-card__title {
