@@ -52,12 +52,19 @@ const TRACK_COUNT = ORB_ZONES[0].length;
 /** .aurora-bg 的 inset: -10% 使容器原点位于视口 (-10%, -10%)，坐标需补偿。 */
 const CONTAINER_INSET_RATIO = 0.1;
 
-function smoothstep(t: number): number {
-  return t * t * (3 - 2 * t);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+/**
+ * Catmull-Rom 样条插值：光斑路径穿过全部轨道光区停点且一阶导连续。
+ * 单轨切换与跨多轨跳转（灵动快捷舱直达）都不会出现路径折角或速度突变。
+ */
+function catmullRom(p0: number, p1: number, p2: number, p3: number, f: number): number {
+  const f2 = f * f;
+  const f3 = f2 * f;
+  return 0.5 * (
+    2 * p1
+    + (p2 - p0) * f
+    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2
+    + (3 * p1 - p0 - 3 * p2 + p3) * f3
+  );
 }
 
 export function useAuroraScroll(
@@ -71,7 +78,6 @@ export function useAuroraScroll(
 
   let trackTops: number[] = [];
   let maxScrollTop = 0;
-  let rafId: number | null = null;
   let lastProgress = -1;
 
   /**
@@ -95,7 +101,12 @@ export function useAuroraScroll(
     apply(scrollTop.value);
   }
 
-  /** scrollTop → 轨道单位进度（0~4），相邻轨道间用 smoothstep 过渡。 */
+  /**
+   * scrollTop → 轨道单位进度（0~4）。
+   * 线性映射、不加二次缓动：Lenis 的 scrollTo 自带 easeOutQuart 阻尼，
+   * 这里若再叠一层 smoothstep，光斑会与页面错位（起步滞后、中段猛追），
+   * 观感就是"不平滑"。光区严格与内容同帧同速。
+   */
   function progressAt(scrollY: number): number {
     const count = trackTops.length;
     if (!count) return 0;
@@ -110,7 +121,7 @@ export function useAuroraScroll(
     const start = trackTops[index];
     const end = index < lastIndex ? trackTops[index + 1] : Math.max(start + 1, maxScrollTop);
     const local = Math.min(Math.max((scrollY - start) / (end - start), 0), 1);
-    return Math.min(index + smoothstep(local), lastIndex);
+    return Math.min(index + local, lastIndex);
   }
 
   function apply(scrollY: number) {
@@ -125,42 +136,33 @@ export function useAuroraScroll(
     const offsetHeight = viewportHeight * CONTAINER_INSET_RATIO;
     const fromIndex = Math.min(Math.floor(progress), TRACK_COUNT - 2);
     const f = progress - fromIndex;
+    // 样条取样索引：端点外做钳制，保证首尾轨道也能取到四个控制点。
+    const stopAt = (zones: AuroraStop[], k: number) => zones[Math.min(Math.max(k, 0), TRACK_COUNT - 1)];
 
     orbRefs.forEach((orbRef, orbIndex) => {
       const el = orbRef.value;
       const zones = ORB_ZONES[orbIndex];
       if (!el || !zones) return;
-      const from = zones[fromIndex];
-      const to = zones[fromIndex + 1];
-      const x = lerp(from.x, to.x, f) * viewportWidth + offsetWidth;
-      const y = lerp(from.y, to.y, f) * viewportHeight + offsetHeight;
-      const scale = lerp(from.scale, to.scale, f);
-      const opacity = lerp(from.opacity, to.opacity, f);
+      const p0 = stopAt(zones, fromIndex - 1);
+      const p1 = stopAt(zones, fromIndex);
+      const p2 = stopAt(zones, fromIndex + 1);
+      const p3 = stopAt(zones, fromIndex + 2);
+      const x = catmullRom(p0.x, p1.x, p2.x, p3.x, f) * viewportWidth + offsetWidth;
+      const y = catmullRom(p0.y, p1.y, p2.y, p3.y, f) * viewportHeight + offsetHeight;
+      const scale = Math.max(0.2, catmullRom(p0.scale, p1.scale, p2.scale, p3.scale, f));
+      const opacity = Math.min(1, Math.max(0, catmullRom(p0.opacity, p1.opacity, p2.opacity, p3.opacity, f)));
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
       el.style.opacity = opacity.toFixed(3);
     });
   }
 
-  function cancelFrame() {
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-  }
-
-  function scheduleApply() {
-    if (rafId !== null) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = null;
-      apply(scrollTop.value);
-    });
-  }
-
-  // 滚动是唯一驱动力：没有 scroll 事件就没有任何写入。
-  watch(scrollTop, () => {
+  // 滚动是唯一驱动力：scrollTop 由 Lenis rAF 每帧写入，这里用 sync watcher
+  // 在同一帧内直接落位光斑——不再经过二次 rAF 调度，避免光区永远落后
+  // 内容一帧造成的拖影/顿挫感。静止时没有 scroll 写入，也就没有任何计算。
+  watch(scrollTop, (val) => {
     if (!lifecycle.documentVisible.value) return;
-    scheduleApply();
-  });
+    apply(val);
+  }, { flush: 'sync' });
 
   // 页面恢复可见 / reduced-motion 切换后，把光斑摆回当前进度。
   watch([lifecycle.documentVisible, lifecycle.reducedMotion], () => {
@@ -173,11 +175,9 @@ export function useAuroraScroll(
     refreshGeometry();
   });
 
-  lifecycle.registerCleanup(cancelFrame);
-
   onMounted(() => {
     refreshGeometry();
   });
 
-  return { refreshGeometry };
+  return { refreshGeometry, apply };
 }
