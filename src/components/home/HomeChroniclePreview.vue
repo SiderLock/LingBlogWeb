@@ -623,10 +623,19 @@ function formatMonth(month: (typeof months)[number]): string {
 @container (max-width: 460px) {
   .home-chronicle__masthead { align-items: flex-start; flex-direction: column; gap: 8px; }
   .home-chronicle__stats { justify-content: flex-start; }
-  .home-chronicle__grid { grid-template-columns: 1fr; grid-template-rows: auto auto; min-height: 0; }
-  .home-chronicle__terminal { grid-row: auto; min-height: 355px; }
-  .home-chronicle__activity,
-  .home-chronicle__latest { min-height: 140px; }
+  .home-chronicle__grid { grid-template-columns: 1fr; grid-template-rows: auto auto; min-height: 0; gap: 12px; }
+  /* 手机上收敛为「终端入口 + 最新条目」双卡：ACTIVITY 月度脉冲在窄屏里把
+     三卡总高压到一屏之外（实测 ~900px > 686px 可视预算），且其信息在
+     /timeline 完整版中更有阅读价值，隐藏比压缩更能保住每张卡的完整性。 */
+  .home-chronicle__activity { display: none; }
+  /* 终端卡翻面是绝对定位面，高度全靠 min-height 提供：值必须 ≥ 内容实高，
+     否则提交列表/类型分布会被无声裁掉（实测 355px 时内容 518px，裁 165px）。
+     配合限流提交条数把内容收回 ~450px 内。 */
+  .home-chronicle__commit:nth-child(n + 7) { display: none; }
+  .home-chronicle__terminal { grid-row: auto; min-height: 452px; }
+  .home-chronicle__flip-face { padding: 16px; }
+  .home-chronicle__latest { grid-row: auto; min-height: 0; }
+  .home-chronicle__latest-desc { -webkit-line-clamp: 2; }
 }
 
 @media (min-width: 769px) {

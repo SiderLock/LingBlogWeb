@@ -462,21 +462,24 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__tech .tech-tags::-webkit-scrollbar { display: none; }
 @media (max-width: 768px) {
   .profile-panel { padding: 0 2px; }
-  .profile-identity { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
-  .profile-identity .profile-panel__avatar { grid-row: span 2; align-self: start; }
+  /* 纵向预算收紧：关于我卡在 360x740 一档实测 703px 高（可视预算 ~582px），
+     TOOLBOX 行被压出首屏。这里把非信息性留白与固定尺寸收回一档。 */
+  .profile-identity { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 11px; padding-bottom: 12px; }
+  .profile-identity .profile-panel__avatar { grid-row: span 2; align-self: start; width: 76px; height: 76px; }
   .profile-identity .profile-panel__name { grid-column: 2; min-width: 0; }
   .profile-identity:has(.profile-status) .profile-panel__name { padding-right: min(40%, 88px); }
   .profile-status { position: absolute; top: 0; right: 0; max-width: 40%; }
   .profile-panel__identity-details { display: grid; min-width: 0; gap: 2px; }
   .profile-panel__title,
   .profile-panel__email { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding: 12px 0 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-left: 0; scrollbar-width: none; }
+  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding: 10px 0 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-left: 0; scrollbar-width: none; }
   .profile-links::-webkit-scrollbar { display: none; }
   .profile-link { flex: 0 0 auto; }
   .profile-story { grid-template-columns: 1fr; gap: 20px; }
-  .profile-story { padding-inline: 0; }
+  .profile-story { padding-block: 14px 16px; padding-inline: 0; }
+  .profile-story .profile-panel__bio { line-height: 1.3; }
   .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .profile-panel__tech { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .profile-panel__tech { align-items: flex-start; flex-direction: column; gap: 8px; padding-top: 10px; }
 }
 @media (min-width: 1200px) {
   .profile-story { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); }
@@ -606,6 +609,12 @@ function handleTagSpotlight(e: MouseEvent) {
 
   .profile-panel__tech .tech-tags {
     width: 100%;
+  }
+
+  /* 纵向预算收尾：这两条必须排在基础 .profile-story .tag-card 规则之后才能生效 */
+  .profile-story .tag-card {
+    min-height: 52px;
+    padding: 10px 0 8px;
   }
 }
 
