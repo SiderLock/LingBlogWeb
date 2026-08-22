@@ -387,34 +387,133 @@ function handleDiscreteWheel(e: WheelEvent) {
   }
 }
 
-// 劫持移动端触摸
-let touchStartY = 0;
+// === 移动端触摸手势引擎 ===
+// 与 .scroll-container 的 touch-action: pan-x pinch-zoom 配合分工：
+// 浏览器只接管横向平移与捏合缩放，竖向滚动完全归本引擎。
+// 1) 首次越过死区即锁定轴向：横滑交还原生（轨道内横向滚动区可用）；
+// 2) 竖滑先"跟手"——轨道内容高于视口时在本轨内逐帧滚动，抬手按速度
+//    惯性外推（Lenis 执行并夹紧在本轨边界内）；
+// 3) 拖到轨道边界继续拉才累积切轨意图，轻弹（速度达标）可提前触发；
+// 4) 双指捏合完全放行，缩放是无障碍能力，不劫持。
+const TOUCH_AXIS_SLOP = 10;       // px：轴向判定死区，过滤轻微误触
+const TOUCH_SWITCH_DISTANCE = 56; // px：边界外继续拖拽触发切轨的距离
+const TOUCH_FLICK_VELOCITY = 0.5; // px/ms：轻弹切轨的速度阈值
+const TOUCH_COOLDOWN_MS = 480;    // 触屏冷却：比滚轮短，连续翻页更跟手
+
+interface TouchGesture {
+  startX: number;
+  startY: number;
+  lastY: number;
+  axis: 'undecided' | 'vertical' | 'horizontal';
+  inTrack: boolean;      // 本段手势是否发生过轨道内跟手滚动
+  edgeDistance: number;  // 触到轨道边界后继续拖拽的累计位移
+  samples: Array<{ t: number; y: number }>; // 抬手速度采样窗口
+}
+let touchGesture: TouchGesture | null = null;
+let lastTouchSwitchTime = 0;
+
+function getRecentFlickVelocity(gesture: TouchGesture): number {
+  const now = performance.now();
+  // 只看最近 ~120ms 的采样：早期慢速移动不该稀释松手瞬间的速度
+  const recent = gesture.samples.filter((sample) => now - sample.t <= 120);
+  if (recent.length < 2) return 0;
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  const dt = last.t - first.t;
+  return dt > 0 ? (first.y - last.y) / dt : 0; // 正值 = 向上轻弹
+}
+
 function handleTouchStart(e: TouchEvent) {
-  touchStartY = e.touches[0].clientY;
+  // 双指落下：让位给捏合缩放，当前手势作废
+  if (e.touches.length > 1) {
+    touchGesture = null;
+    return;
+  }
+  // 新触摸立即冻结进行中的惯性滑行，避免旧动画吃掉新手势的首段位移
+  if (lenisRef.value && scrollContainer.value && !isRestoring.value && !isTransitioning.value && !isBouncing.value) {
+    lenisRef.value.scrollTo(scrollContainer.value.scrollTop, { immediate: true });
+  }
+  const touch = e.touches[0];
+  touchGesture = {
+    startX: touch.clientX,
+    startY: touch.clientY,
+    lastY: touch.clientY,
+    axis: 'undecided',
+    inTrack: false,
+    edgeDistance: 0,
+    samples: [{ t: performance.now(), y: touch.clientY }],
+  };
   wheelAccumulator = 0;
 }
+
 function handleTouchMove(e: TouchEvent) {
+  if (!touchGesture || e.touches.length > 1) return;
+  const gesture = touchGesture;
+  const touch = e.touches[0];
+  const dx = touch.clientX - gesture.startX;
+  const dy = touch.clientY - gesture.startY;
+
+  // 轴向锁定：越过死区前不表态，之后整段手势固定轴向
+  if (gesture.axis === 'undecided') {
+    if (Math.abs(dx) < TOUCH_AXIS_SLOP && Math.abs(dy) < TOUCH_AXIS_SLOP) return;
+    gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
+  }
+  if (gesture.axis === 'horizontal') return; // 横向平移交还浏览器
+
+  // 竖向由本引擎全权接管（touch-action 已禁原生竖向滚动，此处兜底）
+  e.preventDefault();
   if (!lenisRef.value || isBouncing.value || isRestoring.value || isTransitioning.value) return;
 
-  const touchY = e.touches[0].clientY;
-  const deltaY = touchStartY - touchY;
+  const now = performance.now();
+  gesture.samples.push({ t: now, y: touch.clientY });
+  if (gesture.samples.length > 6) gesture.samples.shift();
 
-  // 当前轨道内容高于视口时，先在轨道内滚动，避免一滑就切轨。
-  if (scrollWithinTrack(deltaY)) {
-    touchStartY = touchY;
+  const stepDelta = gesture.lastY - touch.clientY; // 正值 = 手指上滑
+  gesture.lastY = touch.clientY;
+
+  // 轨道内容高于视口：先在本轨内跟手滚动
+  if (scrollWithinTrack(stepDelta)) {
+    gesture.inTrack = true;
+    gesture.edgeDistance = 0;
     return;
   }
 
-  const now = performance.now();
-  // 同样加入触摸的硬性冷却期
-  if (now - lastWheelTime < 800) return;
-
-  // 结合滑动距离和时间，判断是否为有效滑动，而不是轻微误触
-  if (Math.abs(deltaY) > 40) {
-    touchStartY = touchY;
-    lastWheelTime = now;
-    executeTrackSwitch(deltaY > 0 ? 1 : -1);
+  // 已在轨道边界：继续拖拽累积切轨意图；轻弹（速度达标）可提前触发
+  if (now - lastTouchSwitchTime < TOUCH_COOLDOWN_MS) return;
+  gesture.edgeDistance += stepDelta;
+  const velocity = getRecentFlickVelocity(gesture);
+  const distanceReached = Math.abs(gesture.edgeDistance) >= TOUCH_SWITCH_DISTANCE;
+  const flickReached = Math.abs(velocity) >= TOUCH_FLICK_VELOCITY && Math.abs(gesture.edgeDistance) >= 18;
+  if (distanceReached || flickReached) {
+    lastTouchSwitchTime = now;
+    touchGesture = null; // 手势已消费，同段触摸不再重复切轨
+    executeTrackSwitch(gesture.edgeDistance > 0 ? 1 : -1);
   }
+}
+
+function handleTouchEnd(e: TouchEvent) {
+  const gesture = touchGesture;
+  touchGesture = null;
+  if (!gesture || gesture.axis !== 'vertical' || e.touches.length > 0) return;
+  // 轨道内跟手滚动结束后：按抬手速度惯性外推，夹紧在本轨范围内滑行
+  if (!gesture.inTrack || !lenisRef.value || !scrollContainer.value) return;
+  if (isTransitioning.value || isBouncing.value || isRestoring.value) return;
+
+  const range = getCurrentTrackScrollRange();
+  if (!range || !range.scrollable) return;
+  const velocity = getRecentFlickVelocity(gesture);
+  if (Math.abs(velocity) < 0.25) return; // 停住再松手：无需惯性
+
+  // 物理外推 v²/2a（a ≈ 2.4 px/ms²），落点夹紧在本轨边界内
+  const projected = scrollContainer.value.scrollTop + (velocity * Math.abs(velocity)) / (2 * 2.4);
+  const target = Math.min(range.max, Math.max(range.min, projected));
+  if (Math.abs(target - scrollContainer.value.scrollTop) < 2) return;
+  lenisRef.value.scrollTo(target, { duration: 0.55, easing: easeOutQuart });
+  startLenisRaf();
+}
+
+function handleTouchCancel() {
+  touchGesture = null;
 }
 
 // 快捷舱导航
@@ -552,7 +651,7 @@ onMounted(() => {
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
   // 开屏彩排：splash 揭幕（~1.9s）前完成，用户第一次滚动零冷启动。
   rehearseTimer = window.setTimeout(rehearseScrollPipeline, 700);
-  // 离散轨道引擎：wheel/touch 事件通过模板 @wheel.prevent / @touchmove.prevent 绑定
+  // 离散轨道引擎：wheel 劫持 + 触摸手势引擎通过模板事件绑定（触摸为非被动监听）
 });
 
 watch(currentTrackIndex, (index) => prepareTrack(index));
@@ -795,7 +894,9 @@ watch(heroTitle, () => {
       class="scroll-container"
       @wheel.prevent="handleDiscreteWheel"
       @touchstart="handleTouchStart"
-      @touchmove.prevent="handleTouchMove"
+      @touchmove="handleTouchMove"
+      @touchend="handleTouchEnd"
+      @touchcancel="handleTouchCancel"
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
@@ -1122,6 +1223,10 @@ watch(heroTitle, () => {
   /* scroll-snap-type 已移除，由 Lenis JS 吸附逻辑接管 */
   z-index: 10;
   scrollbar-width: none;
+  /* 触摸手势分工：浏览器只接管横向平移与捏合缩放（轨道内横滑区/无障碍缩放可用），
+     竖向滚动禁掉原生行为，完全交给 HomeView 的触摸手势引擎驱动。
+     子元素的 touch-action 会与本值取交集：交互元素上的 manipulation 不冲突。 */
+  touch-action: pan-x pinch-zoom;
 }
 .scroll-container::-webkit-scrollbar { display: none; }
 

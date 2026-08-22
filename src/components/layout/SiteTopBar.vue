@@ -224,7 +224,7 @@ onUnmounted(() => {
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__island--leading { gap: 6px; } }
 @media (max-width: 768px) {
-  .site-topbar__frame { inset: 8px 8px auto; height: 44px; }
+  .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; height: 44px; }
   .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
   .site-topbar__home { display: flex; gap: 0; padding: 3px 4px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
   .site-topbar__home .site-topbar__bridge { display: none; }

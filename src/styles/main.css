@@ -14,6 +14,24 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  /* 去除 iOS/Android 点按时的系统灰色高亮：
+     按压反馈统一交给组件自己的 :active 态，视觉更干净 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== 移动端触控基础体验 ===== */
+/* 交互元素启用 manipulation：消除移动端双击缩放手势带来的点按判定延迟，
+   滚动与捏合缩放不受影响。子元素的 touch-action 与滚动容器取交集，
+   首页 .scroll-container 的 pan-x pinch-zoom 分工不被破坏。 */
+a,
+button,
+[role='button'],
+input,
+select,
+textarea,
+label,
+summary {
+  touch-action: manipulation;
 }
 
 body {

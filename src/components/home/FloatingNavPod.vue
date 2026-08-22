@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
 
+const navPodRoot = ref<HTMLElement | null>(null);
 const isHovering = ref(false);
 // 移动端点击展开（桌面端用 hover，移动端无 hover 需点击切换）
 const isMobileExpanded = ref(false);
@@ -178,7 +179,26 @@ watch(() => props.isScrolling, (scrolling) => {
   }
 });
 
+// 移动端菜单展开后：点按舱体外任意位置自动收起（捕获阶段监听，
+// 即使点按目标是会 preventDefault 的元素也能先收到）。
+// 不再要求用户精确点回小胶囊才能收起，这是触屏菜单的基本闭环。
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (!isMobileExpanded.value) return;
+  const root = navPodRoot.value;
+  if (root && event.target instanceof Node && root.contains(event.target)) return;
+  isMobileExpanded.value = false;
+}
+
+watch(isMobileExpanded, (expanded) => {
+  if (expanded) {
+    document.addEventListener('pointerdown', handleDocumentPointerDown, true);
+  } else {
+    document.removeEventListener('pointerdown', handleDocumentPointerDown, true);
+  }
+});
+
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown, true);
   if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
   if (navigationTimer) clearTimeout(navigationTimer);
   if (arrivalTimer) clearTimeout(arrivalTimer);
@@ -189,6 +209,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    ref="navPodRoot"
     class="nav-pod"
     :class="{ 'nav-pod--expanded': isExpanded }"
     aria-label="快捷导航菜单"
@@ -618,13 +639,13 @@ onBeforeUnmount(() => {
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
   .nav-pod__collapsed {
-    height: 40px;
+    height: 44px;
     padding: 8px 16px;
-    min-width: 80px;
+    min-width: 88px;
   }
   .nav-pod__item {
-    min-height: 40px;
-    padding: 8px 10px;
+    min-height: 44px;
+    padding: 10px;
   }
 
   .nav-pod__menu-shell {
