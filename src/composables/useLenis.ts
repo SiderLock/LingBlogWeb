@@ -8,9 +8,11 @@ import { useMotionLifecycle } from './useMotionLifecycle';
  * Lenis 使用原生 scrollTop（非 transform），原生 scroll 事件正常触发。
  * 本 composable 仅管理 Lenis 生命周期 + rAF 循环。
  *
- * 重要：prevent: () => true 禁止 Lenis 监听 wheel/touch 事件，
- * Lenis 仅作为程序化 scrollTo 的物理执行器（lerp 阻尼插值），
- * 滚轮/触摸由 HomeView 的离散轨道引擎 handleDiscreteWheel 劫持。
+ * 重要：创建后立即 stop()——Lenis 的 wheel/touch 监听全部失效，
+ * 它只作为程序化 scrollTo 的物理执行器（lerp 阻尼插值）。
+ * 滚轮/触摸由 HomeView 的离散轨道引擎全权接管。
+ * 注意：stop() 之后所有程序化 scrollTo 必须带 { force: true }，
+ * 否则会被 isStopped 守卫静默丢弃（见 lenis 源码 scrollTo 入口）。
  *
  * @param scrollContainerRef 滚动容器元素 ref（必须保持 overflow-y: scroll/auto）
  * @param lenisRef 外部 ref，用于跨 composable 共享 Lenis 实例
@@ -36,7 +38,7 @@ export function useLenis(
   function settleWithoutMotion() {
     if (!instance || !lifecycle.reducedMotion.value) return;
     // reduced-motion 保留目标状态，但跳过 Lenis 的连续插值帧。
-    instance.scrollTo(instance.targetScroll, { immediate: true });
+    instance.scrollTo(instance.targetScroll, { immediate: true, force: true });
     onRaf?.(instance.scroll);
   }
 
@@ -90,10 +92,11 @@ export function useLenis(
       gestureOrientation: 'vertical',
       smoothWheel: true,
       syncTouch: true,
-      // 关键：禁止 Lenis 监听 wheel/touch 事件
-      // Lenis 仅作为 scrollTo() 的物理执行器，滚轮/触摸由离散轨道引擎劫持
-      prevent: () => true,
     });
+
+    // 彻底停用 Lenis 的原生气输入消费：stop() 后其 wheel/touch 监听
+    // 在入口处直接返回，不再与离散轨道引擎抢方向盘。
+    instance.stop();
 
     lenisRef.value = instance;
     onRaf?.(instance.scroll);

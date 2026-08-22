@@ -164,7 +164,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
       }
       const target = getTrackTop(idx);
       if (lenisRef?.value) {
-        lenisRef.value.scrollTo(target, { immediate: true });
+        lenisRef.value.scrollTo(target, { immediate: true, force: true });
       } else {
         scrollContainer.value.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });
       }

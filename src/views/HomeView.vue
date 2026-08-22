@@ -300,12 +300,17 @@ function executeTrackSwitch(direction: number) {
 
   if (nextTrack >= 0 && nextTrack <= 4) {
     prepareTrack(nextTrack);
+    // 目标几何必须现测：bounds 缓存可能在懒挂载/字体/图片落定前生成，
+    // 过期值会把切轨送到错误位置（实测曾把轨道 1 算成 168px）。
+    // 用户手势级离散切换每次多一次布局读取，相对动画成本可忽略。
+    invalidateTrackBounds();
     clearTransitionSettleTimer();
     isTransitioning.value = true;
     targetTrackIndex.value = nextTrack;
     playTrackTransition(nextTrack, currentTrackIndex.value);
     const isMovingUp = direction < 0;
     lenisRef.value.scrollTo(getTrackTop(nextTrack), {
+      force: true, // Lenis 已 stop()，程序化滚动必须显式 force
       // 上翻"轻抬"：expo 快释放 + 软着陆，比下翻更迅捷，无迟滞感；
       // 下翻保持 quart 的"沉降"重量感。
       duration: isMovingUp ? 0.76 : 0.94,
@@ -323,6 +328,7 @@ function executeTrackSwitch(direction: number) {
     targetTrackIndex.value = 0;
     playTrackTransition(0, currentTrackIndex.value);
     lenisRef.value.scrollTo(0, {
+      force: true,
       duration: 1.2,
       easing: easeOutBack,
       onComplete: () => {
@@ -431,7 +437,7 @@ function handleTouchStart(e: TouchEvent) {
   }
   // 新触摸立即冻结进行中的惯性滑行，避免旧动画吃掉新手势的首段位移
   if (lenisRef.value && scrollContainer.value && !isRestoring.value && !isTransitioning.value && !isBouncing.value) {
-    lenisRef.value.scrollTo(scrollContainer.value.scrollTop, { immediate: true });
+    lenisRef.value.scrollTo(scrollContainer.value.scrollTop, { immediate: true, force: true });
   }
   const touch = e.touches[0];
   touchGesture = {
@@ -443,6 +449,8 @@ function handleTouchStart(e: TouchEvent) {
     edgeDistance: 0,
     samples: [{ t: performance.now(), y: touch.clientY }],
   };
+  // 手势起点重测轨道几何：轨内滚动范围与切轨边界都依赖它
+  invalidateTrackBounds();
   wheelAccumulator = 0;
 }
 
@@ -508,7 +516,7 @@ function handleTouchEnd(e: TouchEvent) {
   const projected = scrollContainer.value.scrollTop + (velocity * Math.abs(velocity)) / (2 * 2.4);
   const target = Math.min(range.max, Math.max(range.min, projected));
   if (Math.abs(target - scrollContainer.value.scrollTop) < 2) return;
-  lenisRef.value.scrollTo(target, { duration: 0.55, easing: easeOutQuart });
+  lenisRef.value.scrollTo(target, { duration: 0.55, easing: easeOutQuart, force: true });
   startLenisRaf();
 }
 
@@ -522,6 +530,8 @@ function scrollToTrack(index: number) {
   const direction = Math.sign(index - currentTrackIndex.value);
   if (direction === 0) return;
   prepareTrack(index);
+  // 同 executeTrackSwitch：跨轨跳跃目标必须基于现测几何
+  invalidateTrackBounds();
   clearTransitionSettleTimer();
   isTransitioning.value = true;
   targetTrackIndex.value = index;
@@ -529,6 +539,7 @@ function scrollToTrack(index: number) {
   const distance = Math.abs(index - currentTrackIndex.value);
   const isMovingUp = direction < 0;
   lenisRef.value.scrollTo(getTrackTop(index), {
+    force: true,
     duration: Math.min(1.08, (isMovingUp ? 0.68 : 0.86) + Math.max(0, distance - 1) * 0.1),
     easing: isMovingUp ? easeOutExpo : easeOutQuart,
     onComplete: () => { settleTrackTransition(isMovingUp ? 120 : 220); },
@@ -558,10 +569,12 @@ function rehearseScrollPipeline() {
     isTransitioning.value = false;
   }, 2600);
   lenisRef.value.scrollTo(target, {
+    force: true,
     duration: covered ? 0.4 : 0.3,
     easing: easeOutExpo,
     onComplete: () => {
       lenisRef.value?.scrollTo(0, {
+        force: true,
         duration: covered ? 0.5 : 0.2,
         easing: easeOutExpo,
         onComplete: () => {
@@ -581,7 +594,7 @@ function rehearseScrollPipeline() {
 // 揭幕提前（用户跳过 splash）时，未完成的彩排立即归零，避免被看见
 watch(splashRevealing, (revealing) => {
   if (!revealing || rehearseFailSafe === undefined) return;
-  lenisRef.value?.scrollTo(0, { immediate: true });
+  lenisRef.value?.scrollTo(0, { immediate: true, force: true });
   onScrollUpdate(0);
 });
 
