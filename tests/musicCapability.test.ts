@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import test from 'node:test';
 
 import {
@@ -9,6 +12,13 @@ import {
 
 const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
 const officialSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
+const capabilityRecordPath = path.resolve(process.cwd(), 'data/music-capability.json');
+const capabilityCliPath = './scripts/verify-music-capability.mjs';
+
+function readCheckedInCapabilityRecord() {
+  assert.equal(existsSync(capabilityRecordPath), true, 'checked-in music capability record is required');
+  return JSON.parse(readFileSync(capabilityRecordPath, 'utf8'));
+}
 
 function makeRecord(
   overrides: Record<string, { passed: boolean; evidence: Array<{ source: string; note: string }> }> = {},
@@ -25,6 +35,47 @@ function makeRecord(
 
   return { schemaVersion: 1, provider: 'synthetic', criteria };
 }
+
+test('checked-in music capability record is safe and blocked', () => {
+  const record = readCheckedInCapabilityRecord();
+
+  assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
+  assert.equal(evaluateMusicCapability(record).status, 'blocked');
+});
+
+test('checked-in music capability record contains no sensitive raw terms', () => {
+  assert.doesNotMatch(readFileSync(capabilityRecordPath, 'utf8'), /AppSecret|PrivateKey|MIIE|cookie|token/i);
+});
+
+test('capability CLI emits the blocked result as one JSON line', () => {
+  const record = readCheckedInCapabilityRecord();
+  const expected = evaluateMusicCapability(record);
+  const result = spawnSync(process.execPath, [capabilityCliPath], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  });
+
+  assert.equal(result.status, 2);
+  assert.equal(result.stderr, '');
+  const lines = result.stdout.trimEnd().split('\n');
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(lines[0]), {
+    status: 'blocked',
+    checkedAt: record.checkedAt,
+    missingCriteria: expected.missingCriteria,
+  });
+});
+
+test('capability CLI hides invalid-record details', () => {
+  const result = spawnSync(process.execPath, [capabilityCliPath, 'data/does-not-exist.json'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  });
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+});
 
 test('returns every unmet criterion in declaration order and fails closed', () => {
   const record = makeRecord({

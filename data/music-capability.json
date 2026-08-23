@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-08-24T00:00:00.000Z",
+  "status": "blocked",
+  "provider": "NetEase Cloud Music",
+  "package": {
+    "name": "@music163/ncm-cli",
+    "version": "0.1.6"
+  },
+  "criteria": {
+    "anonymousServerRetransmission": {
+      "passed": false,
+      "evidence": []
+    },
+    "sharedPlaybackTerms": {
+      "passed": false,
+      "evidence": []
+    },
+    "rangeAndSeek": {
+      "passed": false,
+      "evidence": []
+    },
+    "expiryRenewal": {
+      "passed": false,
+      "evidence": []
+    },
+    "playableClassification": {
+      "passed": true,
+      "evidence": [
+        {
+          "source": "https://www.npmjs.com/package/@music163/ncm-cli",
+          "note": "受控官方 CLI 0.1.6 每日推荐输出包含 visible 与 playFlag，不包含账号信息。"
+        }
+      ]
+    },
+    "publicExternalUrl": {
+      "passed": true,
+      "evidence": [
+        {
+          "source": "https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md",
+          "note": "官方 skill 记录了公开歌曲链接格式。"
+        }
+      ]
+    },
+    "browserSecretIsolation": {
+      "passed": false,
+      "evidence": []
+    }
+  },
+  "findings": [
+    "官方 CLI 文档仅说明 local mpv playback。",
+    "未记录 browser media URL、anonymous server retransmission、Range/renewal/shared terms。"
+  ],
+  "sources": [
+    "https://www.npmjs.com/package/@music163/ncm-cli",
+    "https://github.com/NetEase/skills",
+    "https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL"
+  ]
+}
