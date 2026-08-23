@@ -134,6 +134,129 @@ test('blocked capability rejects a Howler playback and sound-proxy chain by comb
   }
 });
 
+test('blocked capability rejects a native audio playback and server streaming proxy chain', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'src/composables/useSound.ts': [
+      'export const useSound = (element: { play: () => Promise<void> }) => ({',
+      '  play: () => element.play(),',
+      '});',
+      '',
+    ].join('\n'),
+    'src/components/layout/SoundControls.vue': [
+      '<template>',
+      '  <audio ref="element" controls />',
+      '</template>',
+      '',
+    ].join('\n'),
+    'server/sound-proxy.js': [
+      "import { Readable } from 'node:stream';",
+      'export async function proxySound(req, res) {',
+      '  const upstream = await fetch(req.query.source);',
+      "  res.setHeader('Content-Type', 'audio/mpeg');",
+      "  res.setHeader('Accept-Ranges', 'bytes');",
+      '  Readable.fromWeb(upstream.body).pipe(res);',
+      '}',
+      '',
+    ].join('\n'),
+    'server/index.js': [
+      "import { proxySound } from './sound-proxy.js';",
+      "app.get('/api/listen', proxySound);",
+      '',
+    ].join('\n'),
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-marker', path: 'server/index.js' },
+      { rule: 'forbidden-music-implementation-path', path: 'server/sound-proxy.js' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/components/layout/SoundControls.vue' },
+      { rule: 'forbidden-music-marker', path: 'src/composables/useSound.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability recognizes native browser audio behavior outside obvious filenames', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'src/components/layout/Transport.vue': '<template><audio controls /></template>\n',
+    'src/utils/context.ts': 'export const context = new AudioContext();\n',
+    'src/utils/domElement.ts': "export const element = document.createElement('audio');\n",
+    'src/utils/nativeElement.ts': "export const element = new Audio('/placeholder');\n",
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-marker', path: 'src/components/layout/Transport.vue' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/context.ts' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/domElement.ts' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/nativeElement.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability recognizes server media relays by outbound and streaming behavior combinations', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'server/fetchRelay.js': [
+      'export async function relay(req, res) {',
+      '  const upstream = await fetch(req.query.source);',
+      '  const body = await upstream.arrayBuffer();',
+      "  res.setHeader('Content-Range', upstream.headers.get('content-range'));",
+      '  res.end(Buffer.from(body));',
+      '}',
+      '',
+    ].join('\n'),
+    'server/axiosRelay.js': [
+      "import axios from 'axios';",
+      'export async function relay(req, res) {',
+      "  const upstream = await axios.get(req.query.source, { responseType: 'stream' });",
+      "  res.setHeader('Accept-Ranges', 'bytes');",
+      '  upstream.data.pipe(res);',
+      '}',
+      '',
+    ].join('\n'),
+    'server/undiciRelay.js': [
+      "import { request } from 'undici';",
+      'export async function relay(req, res) {',
+      '  const upstream = await request(req.query.source);',
+      "  res.setHeader('Content-Type', 'audio/mpeg');",
+      '  upstream.body.pipe(res);',
+      '}',
+      '',
+    ].join('\n'),
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-marker', path: 'server/axiosRelay.js' },
+      { rule: 'forbidden-music-marker', path: 'server/fetchRelay.js' },
+      { rule: 'forbidden-music-marker', path: 'server/undiciRelay.js' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('blocked capability recognizes common audio proxy filename separators', async () => {
   const proxyNames = ['audio-proxy.js', 'audio_proxy.js', 'audio.proxy.js', 'audioProxy.js'];
 
@@ -189,6 +312,29 @@ test('full-tree marker scan preserves existing image media routes and browser me
     await writeFile(
       path.join(root, 'server/index.js'),
       "app.use('/media-cache', express.static(cacheDir));\napp.get('/api/media/github-heatmap', handler);\n",
+      'utf8',
+    );
+    await mkdir(path.join(root, 'src/utils'), { recursive: true });
+    await writeFile(
+      path.join(root, 'src/utils/playerScore.ts'),
+      'export const playerScore = (player: { score: number }) => player.score;\n',
+      'utf8',
+    );
+    await writeFile(
+      path.join(root, 'src/utils/domControl.ts'),
+      'export const start = (element: { play: () => void }) => element.play();\n',
+      'utf8',
+    );
+    await writeFile(
+      path.join(root, 'server/githubRelay.js'),
+      [
+        'export async function load(url, res) {',
+        '  const response = await fetch(url);',
+        "  res.setHeader('Content-Type', 'application/json');",
+        '  return response.arrayBuffer();',
+        '}',
+        '',
+      ].join('\n'),
       'utf8',
     );
 

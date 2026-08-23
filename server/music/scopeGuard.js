@@ -26,13 +26,24 @@ const DEPENDENCY_SECTIONS = Object.freeze([
   'peerDependencies',
 ]);
 
-const IMPLEMENTATION_FILE_NAME_PATTERN = /music|playback|(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller)/i;
+const IMPLEMENTATION_FILE_NAME_PATTERN = /music|playback|(?:audio|media|sound|listen|player|stream|song|track)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller|controls?|view)/i;
+const MEDIA_SEMANTIC_PATH_PATTERN = /music|audio|sound|listen|playback|player|stream|song|track/i;
 const PROVIDER_SOURCE_PATTERN = /@music163\/ncm-cli|NetEase\s+Cloud\s+Music|developer\.music\.163\.com|music\.163\.com|NetEase\/skills/i;
-const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|playback|howler|(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver))[^'"]*['"]/i;
-const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|sound|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
+const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|playback|howler|(?:audio|media|sound|listen|player|stream|song|track)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller|controls?))[^'"]*['"]/i;
+const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|sound|listen|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|sound|listen|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
 const IMPLEMENTATION_IDENTIFIER_PATTERN = /\b(?:use|global|admin)?music(?:player|view|route|api|store|service|engine|proxy|controller|resolver)\b|\bplayback(?:controls?|player|engine|service|store|controller|route|view)\b|\b(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|controller)\b|\bsignedMediaUrl\b|\bnew\s+Audio\s*\(|\b(?:AudioContext|HTMLAudioElement)\b/i;
 const HOWLER_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"]howler['"]/i;
 const HOWL_CONSTRUCTION_PATTERN = /\bnew\s+Howl\s*\(/;
+const HTML_AUDIO_PATTERN = /<audio(?:\s|\/?>)/i;
+const CREATE_AUDIO_ELEMENT_PATTERN = /\bcreateElement\s*\(\s*['"]audio['"]\s*\)/i;
+const ELEMENT_PLAY_PATTERN = /\b[A-Za-z_$][\w$]*(?:\?\.)?\.play\s*\(/;
+const OUTBOUND_FETCH_PATTERN = /\bfetch\s*\(/;
+const OUTBOUND_AXIOS_PATTERN = /\baxios(?:\s*\.\s*(?:get|request)|\s*)\s*\(/i;
+const UNDICI_IMPORT_PATTERN = /(?:\bfrom\s*|\brequire\s*\()\s*['"]undici['"]/i;
+const UNDICI_REQUEST_PATTERN = /\b(?:request|fetch)\s*\(/;
+const STREAM_TRANSFER_PATTERN = /\.pipe\s*\(|\.arrayBuffer\s*\(|\bresponseType\s*:\s*['"]stream['"]|\bReadable\.fromWeb\s*\(/i;
+const AUDIO_MEDIA_TYPE_SIGNAL_PATTERN = /['"](?:Content-Type|Accept)['"][^\r\n]{0,120}['"]audio\/[A-Za-z0-9.+-]+['"]/i;
+const BYTE_RANGE_HEADER_PATTERN = /\b(?:setHeader|getHeader|header|get)\s*\(\s*['"](?:Accept-Ranges|Content-Range|Range)['"]|\bheaders?\s*\[\s*['"](?:Accept-Ranges|Content-Range|Range)['"]\s*\]/i;
 const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
 
 function toRepositoryPath(value) {
@@ -95,11 +106,38 @@ function isMusicImplementationPath(relativePath) {
   return IMPLEMENTATION_FILE_NAME_PATTERN.test(path.posix.basename(relativePath));
 }
 
-function containsMusicImplementationMarker(source) {
+function containsNativeAudioBehavior(source) {
+  return HTML_AUDIO_PATTERN.test(source)
+    || CREATE_AUDIO_ELEMENT_PATTERN.test(source)
+    || /\bnew\s+Audio\s*\(/i.test(source)
+    || /\b(?:AudioContext|webkitAudioContext|HTMLAudioElement)\b/i.test(source);
+}
+
+function containsServerMediaRelay(source, relativePath) {
+  if (!relativePath.toLowerCase().startsWith('server/')) {
+    return false;
+  }
+
+  const hasOutboundRequest = OUTBOUND_FETCH_PATTERN.test(source)
+    || OUTBOUND_AXIOS_PATTERN.test(source)
+    || (UNDICI_IMPORT_PATTERN.test(source) && UNDICI_REQUEST_PATTERN.test(source));
+  const hasMediaSignal = AUDIO_MEDIA_TYPE_SIGNAL_PATTERN.test(source)
+    || BYTE_RANGE_HEADER_PATTERN.test(source)
+    || IMPLEMENTATION_ROUTE_PATTERN.test(source);
+
+  return hasOutboundRequest
+    && STREAM_TRANSFER_PATTERN.test(source)
+    && hasMediaSignal;
+}
+
+function containsMusicImplementationMarker(source, relativePath) {
   return PROVIDER_SOURCE_PATTERN.test(source)
     || IMPLEMENTATION_IMPORT_PATTERN.test(source)
     || IMPLEMENTATION_ROUTE_PATTERN.test(source)
     || IMPLEMENTATION_IDENTIFIER_PATTERN.test(source)
+    || containsNativeAudioBehavior(source)
+    || (ELEMENT_PLAY_PATTERN.test(source) && MEDIA_SEMANTIC_PATH_PATTERN.test(relativePath))
+    || containsServerMediaRelay(source, relativePath)
     || (HOWLER_IMPORT_PATTERN.test(source) && HOWL_CONSTRUCTION_PATTERN.test(source));
 }
 
@@ -148,7 +186,7 @@ export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
     }
 
     const source = await readOptionalFile(repoRoot, relativePath);
-    if (source !== null && containsMusicImplementationMarker(source)) {
+    if (source !== null && containsMusicImplementationMarker(source, relativePath)) {
       addViolation(violations, 'forbidden-music-marker', relativePath);
     }
   }
