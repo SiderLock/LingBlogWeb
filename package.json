@@ -14,6 +14,8 @@
     "dev:full": "concurrently \"npm:server\" \"npm:dev:client\"",
     "build": "vue-tsc -b && vite build",
     "image-cache:refresh": "node ./server/refresh-image-cache.js",
+    "music:capability": "node ./scripts/verify-music-capability.mjs",
+    "test:music-capability": "node --test tests/musicCapability.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
