@@ -15,6 +15,7 @@ import {
 
 const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
 const officialSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
+const officialSkillSource = 'https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const capabilityRecordPath = path.join(repoRoot, 'data/music-capability.json');
 const capabilityCliPath = path.join(repoRoot, 'scripts/verify-music-capability.mjs');
@@ -70,6 +71,13 @@ test('checked-in music capability record is safe and blocked', () => {
 
   assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
   assert.equal(evaluateMusicCapability(record).status, 'blocked');
+});
+
+test('checked-in passed criteria use the fixed official skill evidence source', () => {
+  const record = readCheckedInCapabilityRecord();
+
+  assert.equal(record.criteria.playableClassification.evidence[0].source, officialSkillSource);
+  assert.equal(record.criteria.publicExternalUrl.evidence[0].source, officialSkillSource);
 });
 
 test('checked-in music capability record contains no sensitive raw terms', () => {

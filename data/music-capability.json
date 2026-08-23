@@ -28,7 +28,7 @@
       "passed": true,
       "evidence": [
         {
-          "source": "https://www.npmjs.com/package/@music163/ncm-cli",
+          "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
           "note": "官方说明 visible=false 表示无法播放。"
         }
       ]
