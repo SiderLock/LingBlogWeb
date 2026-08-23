@@ -225,7 +225,7 @@ Expected: PASS for task files; unrelated existing working-tree changes remain un
 - [ ] **Step 4: Commit**
 
 ```bash
-git add package.json
+git add package.json server/music/scopeGuard.js scripts/verify-music-scope.mjs tests/musicScopeGuard.test.ts
 git commit -m "接入网易云媒体能力检查命令"
 ```
 

@@ -26,11 +26,13 @@ const DEPENDENCY_SECTIONS = Object.freeze([
   'peerDependencies',
 ]);
 
-const IMPLEMENTATION_FILE_NAME_PATTERN = /music|(?:audio|media)(?:stream|player|proxy|engine|resolver|service|api|store|controller)/i;
+const IMPLEMENTATION_FILE_NAME_PATTERN = /music|playback|(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller)/i;
 const PROVIDER_SOURCE_PATTERN = /@music163\/ncm-cli|NetEase\s+Cloud\s+Music|developer\.music\.163\.com|music\.163\.com|NetEase\/skills/i;
-const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|(?:audio|media)(?:stream|player|proxy|engine|resolver))[^'"]*['"]/i;
-const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
-const IMPLEMENTATION_IDENTIFIER_PATTERN = /\b(?:use|global|admin)?music(?:player|view|route|api|store|service|engine|proxy|controller|resolver)\b|\b(?:audio|media)(?:stream|player|proxy|engine|resolver|service|api|controller)\b|\bsignedMediaUrl\b|\bnew\s+Audio\s*\(|\b(?:AudioContext|HTMLAudioElement)\b/i;
+const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|playback|howler|(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver))[^'"]*['"]/i;
+const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|sound|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
+const IMPLEMENTATION_IDENTIFIER_PATTERN = /\b(?:use|global|admin)?music(?:player|view|route|api|store|service|engine|proxy|controller|resolver)\b|\bplayback(?:controls?|player|engine|service|store|controller|route|view)\b|\b(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|controller)\b|\bsignedMediaUrl\b|\bnew\s+Audio\s*\(|\b(?:AudioContext|HTMLAudioElement)\b/i;
+const HOWLER_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"]howler['"]/i;
+const HOWL_CONSTRUCTION_PATTERN = /\bnew\s+Howl\s*\(/;
 const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
 
 function toRepositoryPath(value) {
@@ -97,7 +99,8 @@ function containsMusicImplementationMarker(source) {
   return PROVIDER_SOURCE_PATTERN.test(source)
     || IMPLEMENTATION_IMPORT_PATTERN.test(source)
     || IMPLEMENTATION_ROUTE_PATTERN.test(source)
-    || IMPLEMENTATION_IDENTIFIER_PATTERN.test(source);
+    || IMPLEMENTATION_IDENTIFIER_PATTERN.test(source)
+    || (HOWLER_IMPORT_PATTERN.test(source) && HOWL_CONSTRUCTION_PATTERN.test(source));
 }
 
 function hasForbiddenMusicDependency(packageRecord) {

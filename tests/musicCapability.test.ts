@@ -304,6 +304,20 @@ test('does not confuse explanatory media-URL text with an actual locator', () =>
   assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
 });
 
+test('accepts security prose that names absent authentication mechanisms without credential values', () => {
+  const safeFindings = [
+    'Bearer authentication remains unsupported.',
+    'Authorization: unavailable for anonymous visitors.',
+    'Login token handling remains server-side.',
+  ];
+
+  for (const finding of safeFindings) {
+    const record = cloneRecord();
+    record.findings = [finding];
+    assert.doesNotThrow(() => assertSafeCapabilityRecord(record), finding);
+  }
+});
+
 test('rejects sensitive key variants and unsafe official-source URL forms recursively', () => {
   const sensitiveRecord = cloneRecord();
   sensitiveRecord.criteria.playableClassification.evidence[0].safeContainer = { session_id: 'placeholder' };

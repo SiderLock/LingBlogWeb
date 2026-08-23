@@ -4,12 +4,9 @@ const FIXED_INTERFACE_VERSION = `NetEase/skills@${FIXED_SKILL_COMMIT}`;
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
 const SAFE_AUDIT_KEYS = new Set(['browserReceivesSignedMediaUrl']);
 const CREDENTIAL_ASSIGNMENT_PATTERN = /(?:app[\s_-]*id|app[\s_-]*secret|private[\s_-]*key|cookie|token|session(?:[\s_-]*id)?)[\s]*[:=][\s]*\S+/i;
-const AUTHORIZATION_HEADER_PATTERN = /\bauthorization\s*[:=]\s*(?:bearer\s+)?\S+/i;
-const BEARER_VALUE_PATTERN = /\bbearer\s+[A-Za-z0-9._~+/=-]{8,}/i;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\b/;
 const NETEASE_COOKIE_PATTERN = /\b(?:MUSIC_U|MUSIC_A|MUSIC_R_T|MUSIC_R_W|NMTID|__csrf)\s*=\s*[^\s;,]{8,}/i;
 const COOKIE_HEADER_PATTERN = /\bcookie\s*:\s*[^\r\n]*=[^\s;]+/i;
-const NATURAL_LOGIN_TOKEN_PATTERN = /\blogin[\s_-]+token\s+[A-Za-z0-9._~+/=-]{8,}/i;
 const PEM_KEY_PATTERN = /-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----/i;
 const MIIE_KEY_PATTERN = /\bMIIE[A-Za-z0-9+/=]*/;
 const LONG_BASE64_PATTERN = /(?:^|[^A-Za-z0-9+/])(?:[A-Za-z0-9+/]{80,}={0,2})(?:$|[^A-Za-z0-9+/=])/;
@@ -99,17 +96,67 @@ function isArrayIndexKey(key) {
   return Number.isSafeInteger(index) && index >= 0 && index < 2 ** 32 - 1;
 }
 
+function tokenEntropy(value) {
+  const counts = new Map();
+  for (const character of value) {
+    counts.set(character, (counts.get(character) ?? 0) + 1);
+  }
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const probability = count / value.length;
+    entropy -= probability * Math.log2(probability);
+  }
+  return entropy;
+}
+
+function looksLikeCredentialToken(value) {
+  if (typeof value !== 'string' || value.length < 12) {
+    return false;
+  }
+  if (JWT_PATTERN.test(value) || /[0-9._~+/=-]/.test(value)) {
+    return true;
+  }
+  return value.length >= 24 && tokenEntropy(value) >= 3.5;
+}
+
+function containsBearerCredential(value) {
+  for (const match of value.matchAll(/\bbearer\s+([^\s,;]+)/gi)) {
+    if (looksLikeCredentialToken(match[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsAuthorizationCredential(value) {
+  for (const match of value.matchAll(/\bauthorization\s*([:=])\s*(?:bearer\s+)?([^\s,;]+)/gi)) {
+    if (match[1] === '=' || looksLikeCredentialToken(match[2])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsNaturalLoginToken(value) {
+  for (const match of value.matchAll(/\blogin[\s_-]+token\s+([^\s,;]+)/gi)) {
+    if (looksLikeCredentialToken(match[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertSafeFreeText(value, path) {
   if (PEM_KEY_PATTERN.test(value) || MIIE_KEY_PATTERN.test(value) || LONG_BASE64_PATTERN.test(value)) {
     throw new TypeError(`${path} contains private key material`);
   }
   if (CREDENTIAL_ASSIGNMENT_PATTERN.test(value)
-    || AUTHORIZATION_HEADER_PATTERN.test(value)
-    || BEARER_VALUE_PATTERN.test(value)
+    || containsAuthorizationCredential(value)
+    || containsBearerCredential(value)
     || JWT_PATTERN.test(value)
     || NETEASE_COOKIE_PATTERN.test(value)
     || COOKIE_HEADER_PATTERN.test(value)
-    || NATURAL_LOGIN_TOKEN_PATTERN.test(value)) {
+    || containsNaturalLoginToken(value)) {
     throw new TypeError(`${path} contains a credential assignment`);
   }
   if (MEDIA_LOCATOR_PATTERN.test(value)) {

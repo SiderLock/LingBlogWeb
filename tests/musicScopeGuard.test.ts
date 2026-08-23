@@ -98,6 +98,58 @@ test('blocked capability rejects common music and audio implementation layouts a
   }
 });
 
+test('blocked capability rejects a Howler playback and sound-proxy chain by combined behavior signals', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'src/composables/usePlayback.ts': [
+      "import { Howl } from 'howler';",
+      "export const usePlayback = () => new Howl({ src: ['placeholder'] });",
+      '',
+    ].join('\n'),
+    'src/components/layout/PlaybackControls.vue': '<template><nav>controls</nav></template>\n',
+    'src/utils/engine.ts': "import { Howl } from 'howler';\nexport const engine = new Howl({ src: ['placeholder'] });\n",
+    'server/audio-proxy.js': 'export const proxySound = (_req, res) => res.end();\n',
+    'server/index.js': [
+      "import { proxySound } from './audio-proxy.js';",
+      "app.get('/api/sound', proxySound);",
+      '',
+    ].join('\n'),
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-implementation-path', path: 'server/audio-proxy.js' },
+      { rule: 'forbidden-music-marker', path: 'server/index.js' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/components/layout/PlaybackControls.vue' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/composables/usePlayback.ts' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/engine.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability recognizes common audio proxy filename separators', async () => {
+  const proxyNames = ['audio-proxy.js', 'audio_proxy.js', 'audio.proxy.js', 'audioProxy.js'];
+
+  for (const proxyName of proxyNames) {
+    const root = await makeTemporaryRepo();
+    try {
+      await writeFile(path.join(root, 'server', proxyName), 'export const proxy = true;\n', 'utf8');
+      assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+        { rule: 'forbidden-music-implementation-path', path: `server/${proxyName}` },
+      ], proxyName);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test('blocked capability scans provider imports and playback identifiers in all source and related script files', async () => {
   const root = await makeTemporaryRepo();
   const files = {
@@ -253,4 +305,13 @@ test('implementation plan documents the scope guard files and complete npm wirin
     assert.match(plan, new RegExp(entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), entry);
   }
   assert.doesNotMatch(plan, /Add exactly:/i);
+});
+
+test('implementation plan stages every scope guard and package wiring file', () => {
+  const plan = readFileSync(implementationPlanPath, 'utf8');
+
+  assert.match(
+    plan,
+    /git add package\.json server\/music\/scopeGuard\.js scripts\/verify-music-scope\.mjs tests\/musicScopeGuard\.test\.ts/,
+  );
 });
