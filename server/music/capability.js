@@ -1,4 +1,5 @@
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
+const DEVELOPER_PATHS = new Set(['/st/developer/apply/account']);
 
 export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   anonymousServerRetransmission: 'Officially permits server fetch and retransmission to anonymous visitors',
@@ -37,10 +38,6 @@ function decodeUriPart(value, path, part) {
   } catch {
     throw new TypeError(`${path} contains an undecodable ${part}`);
   }
-}
-
-function isDeveloperDocumentPath(pathname) {
-  return /^\/st\/developer\/.+/.test(pathname);
 }
 
 function assertDataProperty(value, key, path) {
@@ -174,7 +171,7 @@ function assertHttpsUrl(value, path) {
     throw new TypeError(`${path} contains a sensitive fragment marker`);
   }
 
-  const isDeveloperSource = hostname === 'developer.music.163.com' && isDeveloperDocumentPath(decodedPath);
+  const isDeveloperSource = hostname === 'developer.music.163.com' && DEVELOPER_PATHS.has(decodedPath);
   const isNetEaseGithubRoot = hostname === 'github.com'
     && (decodedPath === '/NetEase/skills' || decodedPath === '/NetEase/skills/');
   const isNetEaseGithubBlob = hostname === 'github.com'

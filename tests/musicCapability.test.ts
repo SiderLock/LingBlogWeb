@@ -103,9 +103,8 @@ test('declares all seven criteria in order and freezes the criteria map', () => 
 
 test('accepts only documented official evidence source URL forms', () => {
   const allowedSources = [
-    'https://developer.music.163.com/st/developer/apply',
     'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL',
-    'https://developer.music.163.com/st/developer/docs/capability',
+    'https://developer.music.163.com/st/developer/apply/account',
     'https://www.npmjs.com/package/@music163/ncm-cli',
     'https://npmjs.com/package/@music163/ncm-cli',
     'https://npmjs.com/package/@music163/ncm-cli/',
@@ -135,6 +134,10 @@ test('rejects non-official, credentialed, non-default-port, sensitive-query, and
     'https://music.163.com/audio/song.mp3',
     'https://music.163.com/audio/song%2Emp3',
     'https://music.163.com/audio/song',
+    'https://developer.music.163.com/st/developer/audio/song.mp3',
+    'https://developer.music.163.com/st/developer/audio/song%2Emp3',
+    'https://developer.music.163.com/st/developer/audio/song',
+    'https://developer.music.163.com/st/developer/not-a-documented-source',
     'https://github.com/OtherOrg/ncm-cli/blob/main/README.md',
     'https://github.com/NetEase/ncm-cli/issues/1',
     'https://github.com/NetEase/skills/issues/1',
