@@ -199,6 +199,33 @@ function assertHttpsUrl(value, path) {
   }
 }
 
+function assertNonEmptyString(value, path) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new TypeError(`${path} must be a non-empty string`);
+  }
+}
+
+function assertCanonicalTimestamp(value, path) {
+  assertNonEmptyString(value, path);
+
+  let canonicalValue;
+  try {
+    canonicalValue = new Date(value).toISOString();
+  } catch {
+    throw new TypeError(`${path} must be a canonical UTC ISO timestamp`);
+  }
+  if (value !== canonicalValue) {
+    throw new TypeError(`${path} must be a canonical UTC ISO timestamp`);
+  }
+}
+
+function getMissingCriteria(criteria) {
+  return CRITERION_KEYS.filter((key) => {
+    const criterion = criteria[key];
+    return !Object.hasOwn(criterion, 'passed') || criterion.passed !== true || criterion.evidence.length === 0;
+  });
+}
+
 export function assertSafeCapabilityRecord(record) {
   assertPlainObject(record, 'record');
   assertJsonValue(record, 'record', new Set());
@@ -206,6 +233,38 @@ export function assertSafeCapabilityRecord(record) {
   if (assertDataProperty(record, 'schemaVersion', 'record') !== 1) {
     throw new TypeError('record.schemaVersion must equal 1');
   }
+
+  const checkedAt = assertDataProperty(record, 'checkedAt', 'record');
+  assertCanonicalTimestamp(checkedAt, 'record.checkedAt');
+
+  const status = assertDataProperty(record, 'status', 'record');
+  if (status !== 'passed' && status !== 'blocked') {
+    throw new TypeError('record.status must be passed or blocked');
+  }
+
+  const provider = assertDataProperty(record, 'provider', 'record');
+  assertNonEmptyString(provider, 'record.provider');
+
+  const packageRecord = assertDataProperty(record, 'package', 'record');
+  assertPlainObject(packageRecord, 'record.package');
+  assertNonEmptyString(assertDataProperty(packageRecord, 'name', 'record.package'), 'record.package.name');
+  assertNonEmptyString(assertDataProperty(packageRecord, 'version', 'record.package'), 'record.package.version');
+
+  const findings = assertDataProperty(record, 'findings', 'record');
+  if (!Array.isArray(findings)) {
+    throw new TypeError('record.findings must be an array');
+  }
+  findings.forEach((finding, index) => {
+    assertNonEmptyString(finding, `record.findings[${index}]`);
+  });
+
+  const sources = assertDataProperty(record, 'sources', 'record');
+  if (!Array.isArray(sources)) {
+    throw new TypeError('record.sources must be an array');
+  }
+  sources.forEach((source, index) => {
+    assertHttpsUrl(source, `record.sources[${index}]`);
+  });
 
   const criteria = assertDataProperty(record, 'criteria', 'record');
   assertPlainObject(criteria, 'record.criteria');
@@ -235,16 +294,19 @@ export function assertSafeCapabilityRecord(record) {
     });
   });
 
+  const missingCriteria = getMissingCriteria(criteria);
+  const expectedStatus = missingCriteria.length === 0 ? 'passed' : 'blocked';
+  if (status !== expectedStatus) {
+    throw new TypeError('record.status must match criteria evaluation');
+  }
+
   return record;
 }
 
 export function evaluateMusicCapability(record) {
   assertSafeCapabilityRecord(record);
 
-  const missingCriteria = CRITERION_KEYS.filter((key) => {
-    const criterion = record.criteria[key];
-    return !Object.hasOwn(criterion, 'passed') || criterion.passed !== true || criterion.evidence.length === 0;
-  });
+  const missingCriteria = getMissingCriteria(record.criteria);
 
   return {
     status: missingCriteria.length === 0 ? 'passed' : 'blocked',

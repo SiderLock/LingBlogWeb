@@ -29,7 +29,7 @@
       "evidence": [
         {
           "source": "https://www.npmjs.com/package/@music163/ncm-cli",
-          "note": "受控官方 CLI 0.1.6 每日推荐输出包含 visible 与 playFlag，不包含账号信息。"
+          "note": "官方说明 visible=false 表示无法播放。"
         }
       ]
     },
@@ -37,7 +37,7 @@
       "passed": true,
       "evidence": [
         {
-          "source": "https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md",
+          "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
           "note": "官方 skill 记录了公开歌曲链接格式。"
         }
       ]

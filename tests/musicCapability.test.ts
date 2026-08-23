@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   MUSIC_CAPABILITY_CRITERIA,
@@ -14,8 +15,9 @@ import {
 
 const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
 const officialSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
-const capabilityRecordPath = path.resolve(process.cwd(), 'data/music-capability.json');
-const capabilityCliPath = './scripts/verify-music-capability.mjs';
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const capabilityRecordPath = path.join(repoRoot, 'data/music-capability.json');
+const capabilityCliPath = path.join(repoRoot, 'scripts/verify-music-capability.mjs');
 
 function readCheckedInCapabilityRecord() {
   assert.equal(existsSync(capabilityRecordPath), true, 'checked-in music capability record is required');
@@ -35,7 +37,32 @@ function makeRecord(
     ]),
   );
 
-  return { schemaVersion: 1, provider: 'synthetic', criteria };
+  const status = criterionKeys.every((key) => criteria[key].passed === true && criteria[key].evidence.length > 0)
+    ? 'passed'
+    : 'blocked';
+
+  return {
+    schemaVersion: 1,
+    checkedAt: '2026-08-24T00:00:00.000Z',
+    status,
+    provider: 'synthetic',
+    package: { name: '@music163/ncm-cli', version: '0.1.6' },
+    criteria,
+    findings: ['Synthetic validation finding'],
+    sources: [officialSource],
+  };
+}
+
+function makeCompleteRecord() {
+  const record = makeRecord();
+  return {
+    ...record,
+    checkedAt: '2026-08-24T00:00:00.000Z',
+    status: 'passed',
+    package: { name: '@music163/ncm-cli', version: '0.1.6' },
+    findings: ['Synthetic validation finding'],
+    sources: [officialSource],
+  };
 }
 
 test('checked-in music capability record is safe and blocked', () => {
@@ -53,7 +80,7 @@ test('capability CLI emits the blocked result as one JSON line', () => {
   const record = readCheckedInCapabilityRecord();
   const expected = evaluateMusicCapability(record);
   const result = spawnSync(process.execPath, [capabilityCliPath], {
-    cwd: process.cwd(),
+    cwd: repoRoot,
     encoding: 'utf8',
   });
 
@@ -70,13 +97,90 @@ test('capability CLI emits the blocked result as one JSON line', () => {
 
 test('capability CLI hides invalid-record details', () => {
   const result = spawnSync(process.execPath, [capabilityCliPath, 'data/does-not-exist.json'], {
-    cwd: process.cwd(),
+    cwd: repoRoot,
     encoding: 'utf8',
   });
 
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+});
+
+test('requires canonical v1 metadata and rejects metadata drift', () => {
+  const invalidCases = [
+    {
+      name: 'missing checkedAt',
+      mutate: (record: Record<string, unknown>) => { delete record.checkedAt; },
+      message: /checkedAt/i,
+    },
+    {
+      name: 'invalid checkedAt',
+      mutate: (record: Record<string, unknown>) => { record.checkedAt = '2026-08-24T00:00:00+00:00'; },
+      message: /checkedAt/i,
+    },
+    {
+      name: 'typed checkedAt',
+      mutate: (record: Record<string, unknown>) => { record.checkedAt = 20260824; },
+      message: /checkedAt/i,
+    },
+    {
+      name: 'status mismatch',
+      mutate: (record: Record<string, unknown>) => { record.status = 'blocked'; },
+      message: /status/i,
+    },
+    {
+      name: 'bad provider',
+      mutate: (record: Record<string, unknown>) => { record.provider = ''; },
+      message: /provider/i,
+    },
+    {
+      name: 'bad package',
+      mutate: (record: Record<string, unknown>) => { record.package = {}; },
+      message: /package/i,
+    },
+    {
+      name: 'bad findings',
+      mutate: (record: Record<string, unknown>) => { record.findings = ['']; },
+      message: /findings/i,
+    },
+    {
+      name: 'bad sources',
+      mutate: (record: Record<string, unknown>) => { record.sources = ['https://example.com/not-approved']; },
+      message: /source|official/i,
+    },
+  ];
+
+  for (const invalidCase of invalidCases) {
+    const record = JSON.parse(JSON.stringify(makeCompleteRecord())) as Record<string, unknown>;
+    invalidCase.mutate(record);
+    assert.throws(() => assertSafeCapabilityRecord(record), invalidCase.message, invalidCase.name);
+  }
+});
+
+test('capability CLI accepts a complete passing record with exit 0', async () => {
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-passing-'));
+  const recordPath = path.join(temporaryDirectory, 'record.json');
+  const record = makeCompleteRecord();
+
+  try {
+    await writeFile(recordPath, JSON.stringify(record), 'utf8');
+    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    const expectedOutput = {
+      status: 'passed',
+      checkedAt: record.checkedAt,
+      missingCriteria: [],
+    };
+
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, '');
+    assert.equal(result.stdout, `${JSON.stringify(expectedOutput)}\n`);
+    assert.deepEqual(JSON.parse(result.stdout), expectedOutput);
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
 });
 
 test('capability CLI hides invalid JSON parse details', async () => {
@@ -86,7 +190,7 @@ test('capability CLI hides invalid JSON parse details', async () => {
   try {
     await writeFile(recordPath, '{ invalid json', 'utf8');
     const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
-      cwd: process.cwd(),
+      cwd: repoRoot,
       encoding: 'utf8',
     });
 
@@ -105,7 +209,7 @@ test('capability CLI hides validation failure details', async () => {
   try {
     await writeFile(recordPath, '{}', 'utf8');
     const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
-      cwd: process.cwd(),
+      cwd: repoRoot,
       encoding: 'utf8',
     });
 
@@ -140,6 +244,7 @@ test('fails closed when a passed criterion has no evidence', () => {
   const record = makeRecord({
     rangeAndSeek: { passed: true, evidence: [] },
   });
+  record.status = 'blocked';
 
   assert.deepEqual(evaluateMusicCapability(record), {
     status: 'blocked',
