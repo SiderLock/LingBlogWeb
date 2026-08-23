@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { findMusicScopeViolations, scopeGuardExitCode } from '../server/music/scopeGuard.js';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const scopeGuardCliPath = path.join(repoRoot, 'scripts/verify-music-scope.mjs');
+const implementationPlanPath = path.join(repoRoot, 'docs/superpowers/plans/2026-08-24-netease-music-capability-gate.md');
+
+async function makeTemporaryRepo() {
+  const root = await mkdtemp(path.join(tmpdir(), 'music-scope-guard-'));
+  await mkdir(path.join(root, 'server/music'), { recursive: true });
+  await writeFile(path.join(root, 'server/music/capability.js'), 'export const capability = true;\n', 'utf8');
+  await writeFile(path.join(root, 'server/music/scopeGuard.js'), 'export const guard = true;\n', 'utf8');
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({
+    name: 'scope-fixture',
+    private: true,
+    dependencies: {},
+  }), 'utf8');
+  return root;
+}
+
+test('blocked capability allows a clean Stage 0-only temporary repository', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability rejects files beyond the allowed server music guard modules', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await writeFile(path.join(root, 'server/music/mediaProxy.js'), 'export const proxy = true;\n', 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-server-music-file', path: 'server/music/mediaProxy.js' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability rejects declared Stage 2-8 frontend files', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await mkdir(path.join(root, 'src/components/music'), { recursive: true });
+    await mkdir(path.join(root, 'src/services'), { recursive: true });
+    await writeFile(path.join(root, 'src/components/music/MusicPlayer.vue'), '<template />\n', 'utf8');
+    await writeFile(path.join(root, 'src/services/musicApi.ts'), 'export const musicApi = {};\n', 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-implementation-path', path: 'src/components/music/MusicPlayer.vue' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/services/musicApi.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability rejects music dependencies and route markers', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@music163/ncm-cli': '0.1.6' },
+    }), 'utf8');
+    await mkdir(path.join(root, 'src/router'), { recursive: true });
+    await writeFile(
+      path.join(root, 'src/router/index.ts'),
+      "const route = { path: '/music', component: () => import('../views/MusicView.vue') };\n",
+      'utf8',
+    );
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-dependency', path: 'package.json' },
+      { rule: 'forbidden-music-marker', path: 'src/router/index.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('passed capability policy branch allows implementation paths without weakening production evidence', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await writeFile(path.join(root, 'server/music/mediaProxy.js'), 'export const proxy = true;\n', 'utf8');
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@music163/ncm-cli': '0.1.6' },
+    }), 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'passed' }), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('scope violations map to stable exit 3 without exposing file contents', () => {
+  assert.equal(scopeGuardExitCode([]), 0);
+  assert.equal(scopeGuardExitCode([
+    { rule: 'forbidden-music-implementation-path', path: 'src/services/musicApi.ts' },
+  ]), 3);
+});
+
+test('current blocked Stage 0 repository passes the scope guard CLI with sanitized JSON', () => {
+  const result = spawnSync(process.execPath, [scopeGuardCliPath], {
+    cwd: tmpdir(),
+    encoding: 'utf8',
+  });
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  assert.equal(result.stdout, `${JSON.stringify({ status: 'blocked', violations: [] })}\n`);
+});
+
+test('build and focused capability tests are wired through the scope guard', () => {
+  const packageRecord = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+
+  assert.equal(packageRecord.scripts['music:guard'], 'node ./scripts/verify-music-scope.mjs');
+  assert.equal(packageRecord.scripts.prebuild, 'npm run music:guard');
+  assert.equal(
+    packageRecord.scripts['test:music-capability'],
+    'node --test tests/musicCapability.test.ts tests/musicScopeGuard.test.ts',
+  );
+});
+
+test('implementation plan stop condition names all five missing hard gates', () => {
+  const plan = readFileSync(implementationPlanPath, 'utf8');
+
+  assert.match(plan, /five missing criteria/i);
+  assert.doesNotMatch(plan, /four missing criteria/i);
+});

@@ -222,4 +222,4 @@ git commit -m "接入网易云媒体能力检查命令"
 
 ## Stop Condition
 
-After Task 3, stop with `BLOCKED_BY_OFFICIAL_MEDIA_CAPABILITY`. Do not create the player implementation plan until the user supplies official evidence satisfying the four missing criteria and the checked-in gate exits 0.
+After Task 3, stop with `BLOCKED_BY_OFFICIAL_MEDIA_CAPABILITY`. Do not create the player implementation plan until the user supplies official evidence satisfying the five missing criteria and the checked-in gate exits 0.

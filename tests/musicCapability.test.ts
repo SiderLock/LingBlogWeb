@@ -13,286 +13,119 @@ import {
   evaluateMusicCapability,
 } from '../server/music/capability.js';
 
-const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
-const officialSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
-const officialSkillSource = 'https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md';
+const fixedSkillSource = 'https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md';
+const genericApplicationSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
+const interfaceVersion = 'NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004';
+const checkedAt = '2026-08-24T00:00:00.000Z';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const capabilityRecordPath = path.join(repoRoot, 'data/music-capability.json');
 const capabilityCliPath = path.join(repoRoot, 'scripts/verify-music-capability.mjs');
+const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
+const mediaCriterionKeys = [
+  'anonymousServerRetransmission',
+  'sharedPlaybackTerms',
+  'rangeAndSeek',
+  'expiryRenewal',
+  'browserSecretIsolation',
+] as const;
+
+const documentationCapabilityNames = Object.freeze({
+  playableClassification: 'track-playable-classification',
+  publicExternalUrl: 'public-song-link-format',
+});
+
+const mediaCapabilityNames = Object.freeze({
+  anonymousServerRetransmission: 'anonymous-server-retransmission',
+  sharedPlaybackTerms: 'shared-playback-terms',
+  rangeAndSeek: 'single-range-and-seek',
+  expiryRenewal: 'media-expiry-renewal',
+  browserSecretIsolation: 'browser-secret-isolation',
+});
+
+function documentationEvidence(key: keyof typeof documentationCapabilityNames) {
+  return {
+    kind: 'official-documentation',
+    checkedAt,
+    validUntil: null,
+    capabilityName: documentationCapabilityNames[key],
+    interfaceVersion,
+    source: fixedSkillSource,
+    note: `Official documentation for ${key}`,
+  };
+}
+
+function mediaEvidence(key: typeof mediaCriterionKeys[number]) {
+  const common = {
+    kind: 'official-media-authorization',
+    checkedAt,
+    validUntil: '2027-08-24T00:00:00.000Z',
+    capabilityName: mediaCapabilityNames[key],
+    interfaceVersion: 'NetEase-open-platform@2026-08-24',
+    source: genericApplicationSource,
+    note: `Synthetic authorization audit for ${key}`,
+    termsReference: 'website-playback-terms-v1',
+    applicationFingerprintSha256: 'a'.repeat(64),
+    authorizationDigestSha256: 'b'.repeat(64),
+    registeredDomains: ['https://example.com'],
+  };
+
+  switch (key) {
+    case 'anonymousServerRetransmission':
+      return { ...common, anonymousVisitors: true, serverRetransmission: true };
+    case 'sharedPlaybackTerms':
+      return { ...common, sharedPlayback: true };
+    case 'rangeAndSeek':
+      return { ...common, singleRange: true, httpStatuses: [200, 206, 416] };
+    case 'expiryRenewal':
+      return { ...common, expirySignal: 'expires-at', renewalBeforeHeaders: true };
+    case 'browserSecretIsolation':
+      return {
+        ...common,
+        browserReceivesAccountState: false,
+        browserReceivesApplicationSecrets: false,
+        browserReceivesSignedMediaUrl: false,
+      };
+  }
+}
+
+function makeRecord() {
+  return {
+    schemaVersion: 1,
+    checkedAt,
+    status: 'blocked',
+    provider: 'NetEase Cloud Music Open Platform',
+    package: { name: '@music163/ncm-cli', version: '0.1.6' },
+    criteria: {
+      anonymousServerRetransmission: { passed: false, evidence: [] },
+      sharedPlaybackTerms: { passed: false, evidence: [] },
+      rangeAndSeek: { passed: false, evidence: [] },
+      expiryRenewal: { passed: false, evidence: [] },
+      playableClassification: { passed: true, evidence: [documentationEvidence('playableClassification')] },
+      publicExternalUrl: { passed: true, evidence: [documentationEvidence('publicExternalUrl')] },
+      browserSecretIsolation: { passed: false, evidence: [] },
+    },
+    findings: [
+      'Official CLI documentation covers local playback only.',
+      '未记录 browser media URL；媒体与安全门槛仍需不可变授权证据。',
+    ],
+    sources: [
+      'https://www.npmjs.com/package/@music163/ncm-cli',
+      'https://github.com/NetEase/skills',
+      genericApplicationSource,
+    ],
+  };
+}
+
+function cloneRecord() {
+  return JSON.parse(JSON.stringify(makeRecord()));
+}
 
 function readCheckedInCapabilityRecord() {
   assert.equal(existsSync(capabilityRecordPath), true, 'checked-in music capability record is required');
   return JSON.parse(readFileSync(capabilityRecordPath, 'utf8'));
 }
 
-function makeRecord(
-  overrides: Record<string, { passed: boolean; evidence: Array<{ source: string; note: string }> }> = {},
-) {
-  const criteria = Object.fromEntries(
-    criterionKeys.map((key) => [
-      key,
-      overrides[key] ?? {
-        passed: true,
-        evidence: [{ source: officialSource, note: `Evidence for ${key}` }],
-      },
-    ]),
-  );
-
-  const status = criterionKeys.every((key) => criteria[key].passed === true && criteria[key].evidence.length > 0)
-    ? 'passed'
-    : 'blocked';
-
-  return {
-    schemaVersion: 1,
-    checkedAt: '2026-08-24T00:00:00.000Z',
-    status,
-    provider: 'synthetic',
-    package: { name: '@music163/ncm-cli', version: '0.1.6' },
-    criteria,
-    findings: ['Synthetic validation finding'],
-    sources: [officialSource],
-  };
-}
-
-function makeCompleteRecord() {
-  const record = makeRecord();
-  return {
-    ...record,
-    checkedAt: '2026-08-24T00:00:00.000Z',
-    status: 'passed',
-    package: { name: '@music163/ncm-cli', version: '0.1.6' },
-    findings: ['Synthetic validation finding'],
-    sources: [officialSource],
-  };
-}
-
-test('checked-in music capability record is safe and blocked', () => {
-  const record = readCheckedInCapabilityRecord();
-
-  assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
-  assert.equal(evaluateMusicCapability(record).status, 'blocked');
-});
-
-test('checked-in passed criteria use the fixed official skill evidence source', () => {
-  const record = readCheckedInCapabilityRecord();
-
-  assert.equal(record.criteria.playableClassification.evidence[0].source, officialSkillSource);
-  assert.equal(record.criteria.publicExternalUrl.evidence[0].source, officialSkillSource);
-});
-
-test('checked-in music capability record contains no sensitive raw terms', () => {
-  assert.doesNotMatch(readFileSync(capabilityRecordPath, 'utf8'), /AppSecret|PrivateKey|MIIE|cookie|token/i);
-});
-
-test('capability CLI emits the blocked result as one JSON line', () => {
-  const record = readCheckedInCapabilityRecord();
-  const expected = evaluateMusicCapability(record);
-  const result = spawnSync(process.execPath, [capabilityCliPath], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  });
-
-  assert.equal(result.status, 2);
-  assert.equal(result.stderr, '');
-  const expectedOutput = {
-    status: 'blocked',
-    checkedAt: record.checkedAt,
-    missingCriteria: expected.missingCriteria,
-  };
-  assert.equal(result.stdout, `${JSON.stringify(expectedOutput)}\n`);
-  assert.deepEqual(JSON.parse(result.stdout), expectedOutput);
-});
-
-test('capability CLI hides invalid-record details', () => {
-  const result = spawnSync(process.execPath, [capabilityCliPath, 'data/does-not-exist.json'], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  });
-
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
-});
-
-test('requires canonical v1 metadata and rejects metadata drift', () => {
-  const invalidCases = [
-    {
-      name: 'missing checkedAt',
-      mutate: (record: Record<string, unknown>) => { delete record.checkedAt; },
-      message: /checkedAt/i,
-    },
-    {
-      name: 'invalid checkedAt',
-      mutate: (record: Record<string, unknown>) => { record.checkedAt = '2026-08-24T00:00:00+00:00'; },
-      message: /checkedAt/i,
-    },
-    {
-      name: 'typed checkedAt',
-      mutate: (record: Record<string, unknown>) => { record.checkedAt = 20260824; },
-      message: /checkedAt/i,
-    },
-    {
-      name: 'status mismatch',
-      mutate: (record: Record<string, unknown>) => { record.status = 'blocked'; },
-      message: /status/i,
-    },
-    {
-      name: 'bad provider',
-      mutate: (record: Record<string, unknown>) => { record.provider = ''; },
-      message: /provider/i,
-    },
-    {
-      name: 'bad package',
-      mutate: (record: Record<string, unknown>) => { record.package = {}; },
-      message: /package/i,
-    },
-    {
-      name: 'bad findings',
-      mutate: (record: Record<string, unknown>) => { record.findings = ['']; },
-      message: /findings/i,
-    },
-    {
-      name: 'bad sources',
-      mutate: (record: Record<string, unknown>) => { record.sources = ['https://example.com/not-approved']; },
-      message: /source|official/i,
-    },
-  ];
-
-  for (const invalidCase of invalidCases) {
-    const record = JSON.parse(JSON.stringify(makeCompleteRecord())) as Record<string, unknown>;
-    invalidCase.mutate(record);
-    assert.throws(() => assertSafeCapabilityRecord(record), invalidCase.message, invalidCase.name);
-  }
-});
-
-test('capability CLI accepts a complete passing record with exit 0', async () => {
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-passing-'));
-  const recordPath = path.join(temporaryDirectory, 'record.json');
-  const record = makeCompleteRecord();
-
-  try {
-    await writeFile(recordPath, JSON.stringify(record), 'utf8');
-    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-    const expectedOutput = {
-      status: 'passed',
-      checkedAt: record.checkedAt,
-      missingCriteria: [],
-    };
-
-    assert.equal(result.status, 0);
-    assert.equal(result.stderr, '');
-    assert.equal(result.stdout, `${JSON.stringify(expectedOutput)}\n`);
-    assert.deepEqual(JSON.parse(result.stdout), expectedOutput);
-  } finally {
-    await rm(temporaryDirectory, { recursive: true, force: true });
-  }
-});
-
-test('capability CLI hides invalid JSON parse details', async () => {
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-invalid-json-'));
-  const recordPath = path.join(temporaryDirectory, 'record.json');
-
-  try {
-    await writeFile(recordPath, '{ invalid json', 'utf8');
-    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-
-    assert.equal(result.status, 1);
-    assert.equal(result.stdout, '');
-    assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
-  } finally {
-    await rm(temporaryDirectory, { recursive: true, force: true });
-  }
-});
-
-test('capability CLI hides validation failure details', async () => {
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-invalid-record-'));
-  const recordPath = path.join(temporaryDirectory, 'record.json');
-
-  try {
-    await writeFile(recordPath, '{}', 'utf8');
-    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-
-    assert.equal(result.status, 1);
-    assert.equal(result.stdout, '');
-    assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
-  } finally {
-    await rm(temporaryDirectory, { recursive: true, force: true });
-  }
-});
-
-test('returns every unmet criterion in declaration order and fails closed', () => {
-  const record = makeRecord({
-    sharedPlaybackTerms: { passed: false, evidence: [{ source: officialSource, note: 'Not granted' }] },
-    playableClassification: { passed: false, evidence: [] },
-  });
-
-  assert.deepEqual(evaluateMusicCapability(record), {
-    status: 'blocked',
-    missingCriteria: ['sharedPlaybackTerms', 'playableClassification'],
-  });
-});
-
-test('passes only when every criterion is true and has evidence', () => {
-  assert.deepEqual(evaluateMusicCapability(makeRecord()), {
-    status: 'passed',
-    missingCriteria: [],
-  });
-});
-
-test('fails closed when a passed criterion has no evidence', () => {
-  const record = makeRecord({
-    rangeAndSeek: { passed: true, evidence: [] },
-  });
-  record.status = 'blocked';
-
-  assert.deepEqual(evaluateMusicCapability(record), {
-    status: 'blocked',
-    missingCriteria: ['rangeAndSeek'],
-  });
-});
-
-test('rejects secret-shaped keys recursively', () => {
-  const record = makeRecord();
-  record.criteria.anonymousServerRetransmission.evidence[0].details = {
-    nestedMediaUrl: 'https://example.com/audio.mp3',
-  };
-
-  assert.throws(() => assertSafeCapabilityRecord(record), /sensitive field|media.?url/i);
-});
-
-test('rejects malformed schema and criterion keys', () => {
-  const wrongVersion = makeRecord();
-  wrongVersion.schemaVersion = 2;
-  assert.throws(() => assertSafeCapabilityRecord(wrongVersion), /schemaVersion/i);
-
-  const extraCriterion = makeRecord();
-  extraCriterion.criteria.unexpected = {
-    passed: true,
-    evidence: [{ source: officialSource, note: 'Unexpected' }],
-  };
-  assert.throws(() => assertSafeCapabilityRecord(extraCriterion), /criterion|criteria/i);
-});
-
-test('requires HTTPS source and non-empty evidence note', () => {
-  const invalidSource = makeRecord();
-  invalidSource.criteria.rangeAndSeek.evidence[0].source = 'http://music.163.com/terms';
-  assert.throws(() => assertSafeCapabilityRecord(invalidSource), /HTTPS|source/i);
-
-  const invalidNote = makeRecord();
-  invalidNote.criteria.rangeAndSeek.evidence[0].note = '   ';
-  assert.throws(() => assertSafeCapabilityRecord(invalidNote), /note/i);
-});
-
-test('declares all seven criteria in order and freezes the criteria map', () => {
+test('declares all seven criteria in stable order and freezes the map', () => {
   assert.deepEqual(criterionKeys, [
     'anonymousServerRetransmission',
     'sharedPlaybackTerms',
@@ -305,182 +138,267 @@ test('declares all seven criteria in order and freezes the criteria map', () => 
   assert.equal(Object.isFrozen(MUSIC_CAPABILITY_CRITERIA), true);
 });
 
-test('accepts only documented official evidence source URL forms', () => {
-  const allowedSources = [
-    'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL',
-    'https://developer.music.163.com/st/developer/apply/account',
-    'https://www.npmjs.com/package/@music163/ncm-cli',
-    'https://npmjs.com/package/@music163/ncm-cli',
-    'https://npmjs.com/package/@music163/ncm-cli/',
-    'https://github.com/NetEase/skills',
-    'https://github.com/NetEase/skills/',
-    'https://github.com/NetEase/skills/blob/master/README.md',
-    'https://github.com/NetEase/skills/blob/0123456789abcdef0123456789abcdef01234567/README.md',
+test('checked-in record is valid, blocked, and reports all five hard-gate criteria', () => {
+  const record = readCheckedInCapabilityRecord();
+
+  assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
+  assert.deepEqual(evaluateMusicCapability(record), {
+    status: 'blocked',
+    missingCriteria: [...mediaCriterionKeys],
+  });
+  assert.equal(record.provider, 'NetEase Cloud Music Open Platform');
+});
+
+test('checked-in documentation evidence carries criterion-specific immutable audit metadata', () => {
+  const record = readCheckedInCapabilityRecord();
+
+  for (const key of Object.keys(documentationCapabilityNames) as Array<keyof typeof documentationCapabilityNames>) {
+    assert.deepEqual(record.criteria[key].evidence[0], documentationEvidence(key));
+  }
+});
+
+test('checked-in record contains no raw secrets or media locator schemes', () => {
+  const raw = readFileSync(capabilityRecordPath, 'utf8');
+
+  assert.doesNotMatch(raw, /-----BEGIN|MIIE[A-Za-z0-9+/=]|(?:app.?id|app.?secret|private.?key|cookie|token|session)\s*[:=]/i);
+  assert.doesNotMatch(raw, /data:audio|blob:/i);
+});
+
+test('generic application evidence cannot fabricate an all-passed record', () => {
+  const record = cloneRecord();
+  for (const key of mediaCriterionKeys) {
+    record.criteria[key] = {
+      passed: true,
+      evidence: [{ source: genericApplicationSource, note: `Generic note for ${key}` }],
+    };
+  }
+  record.status = 'passed';
+
+  assert.throws(() => assertSafeCapabilityRecord(record), /authorization|audit|approved|status|kind/i);
+});
+
+test('well-formed future media audits remain blocked while the approved digest policy is empty', () => {
+  const record = cloneRecord();
+  for (const key of mediaCriterionKeys) {
+    record.criteria[key] = { passed: true, evidence: [mediaEvidence(key)] };
+  }
+
+  assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
+  assert.deepEqual(evaluateMusicCapability(record), {
+    status: 'blocked',
+    missingCriteria: [...mediaCriterionKeys],
+  });
+});
+
+test('documentation evidence is exact and criterion-specific', () => {
+  const invalidCases = [
+    ['kind', 'generic-documentation'],
+    ['checkedAt', '2026-08-24T00:00:00+00:00'],
+    ['capabilityName', 'generic-capability'],
+    ['interfaceVersion', ''],
+    ['validUntil', checkedAt],
+    ['source', genericApplicationSource],
+  ] as const;
+
+  for (const key of Object.keys(documentationCapabilityNames) as Array<keyof typeof documentationCapabilityNames>) {
+    for (const [field, value] of invalidCases) {
+      const record = cloneRecord();
+      record.criteria[key].evidence[0][field] = value;
+      assert.throws(
+        () => assertSafeCapabilityRecord(record),
+        /kind|checkedAt|capabilityName|interfaceVersion|validUntil|source|official|immutable/i,
+        `${key}.${field}`,
+      );
+    }
+  }
+});
+
+test('future media evidence requires the common authorization audit schema', () => {
+  const requiredFields = [
+    'kind',
+    'checkedAt',
+    'validUntil',
+    'capabilityName',
+    'interfaceVersion',
+    'termsReference',
+    'applicationFingerprintSha256',
+    'authorizationDigestSha256',
+    'registeredDomains',
+  ];
+
+  for (const field of requiredFields) {
+    const record = cloneRecord();
+    const evidence = mediaEvidence('rangeAndSeek');
+    delete evidence[field];
+    record.criteria.rangeAndSeek = { passed: true, evidence: [evidence] };
+    assert.throws(
+      () => assertSafeCapabilityRecord(record),
+      /authorization|audit|checkedAt|validUntil|capability|interface|terms|fingerprint|digest|domain|source|kind/i,
+      field,
+    );
+  }
+});
+
+test('future media evidence enforces criterion-specific affirmative capabilities', () => {
+  const mutations = {
+    anonymousServerRetransmission: (evidence) => { evidence.serverRetransmission = false; },
+    sharedPlaybackTerms: (evidence) => { evidence.sharedPlayback = false; },
+    rangeAndSeek: (evidence) => { evidence.httpStatuses = [200, 206]; },
+    expiryRenewal: (evidence) => { evidence.expirySignal = ''; },
+    browserSecretIsolation: (evidence) => { evidence.browserReceivesSignedMediaUrl = true; },
+  };
+
+  for (const key of mediaCriterionKeys) {
+    const record = cloneRecord();
+    const evidence = mediaEvidence(key);
+    mutations[key](evidence);
+    record.criteria[key] = { passed: true, evidence: [evidence] };
+    assert.throws(() => assertSafeCapabilityRecord(record), /criterion|authorization|range|status|expiry|browser|retransmission|playback/i, key);
+  }
+});
+
+test('requires the exact provider, package name, and a semver-like package version', () => {
+  const invalidCases = [
+    ['provider', 'NetEase Cloud Music'],
+    ['package.name', 'ncm-cli'],
+    ['package.version', 'latest'],
+  ] as const;
+
+  for (const [field, value] of invalidCases) {
+    const record = cloneRecord();
+    if (field === 'provider') record.provider = value;
+    if (field === 'package.name') record.package.name = value;
+    if (field === 'package.version') record.package.version = value;
+    assert.throws(() => assertSafeCapabilityRecord(record), /provider|package|version/i, field);
+  }
+});
+
+test('rejects sensitive material hidden in findings, notes, and safely named fields', () => {
+  const cases = [
+    (record) => { record.findings[0] = 'appId = placeholder-credential'; },
+    (record) => { record.criteria.playableClassification.evidence[0].note = '-----BEGIN PRIVATE KEY----- placeholder'; },
+    (record) => { record.audit = { summary: `MIIE${'A'.repeat(32)}` }; },
+    (record) => { record.audit = { summary: 'A'.repeat(96) }; },
+    (record) => { record.audit = { summary: 'https://cdn.example.invalid/audio.mp3' }; },
+    (record) => { record.audit = { summary: 'data:audio/mpeg;base64,AAAA' }; },
+    (record) => { record.audit = { summary: 'blob:https://example.com/placeholder' }; },
+  ];
+
+  for (const mutate of cases) {
+    const record = cloneRecord();
+    mutate(record);
+    assert.throws(() => assertSafeCapabilityRecord(record), /sensitive|credential|secret|key material|media URL/i);
+  }
+});
+
+test('does not confuse explanatory media-URL text with an actual locator', () => {
+  const record = cloneRecord();
+  record.findings = ['未记录 browser media URL，也没有将签名地址发送到浏览器。'];
+
+  assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
+});
+
+test('rejects sensitive key variants and unsafe official-source URL forms recursively', () => {
+  const sensitiveRecord = cloneRecord();
+  sensitiveRecord.criteria.playableClassification.evidence[0].safeContainer = { session_id: 'placeholder' };
+  assert.throws(() => assertSafeCapabilityRecord(sensitiveRecord), /sensitive field/i);
+
+  const rejectedSources = [
+    'http://github.com/NetEase/skills',
+    'https://example.com/NetEase/skills',
+    'https://user:password@github.com/NetEase/skills',
+    'https://github.com:8443/NetEase/skills',
+    'https://github.com/NetEase/skills?token=placeholder',
     'https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md',
-    'https://github.com/NetEase/skills/blob/master/ncm-cli-setup/SKILL.md',
   ];
-
-  for (const source of allowedSources) {
-    const record = makeRecord();
-    record.criteria.rangeAndSeek.evidence[0].source = source;
-    assert.doesNotThrow(() => assertSafeCapabilityRecord(record), source);
-  }
-});
-
-test('rejects non-official, credentialed, non-default-port, sensitive-query, and media URLs', () => {
-  const rejectedSources = [
-    'https://example.com/official',
-    'https://music.163.com/song?id=1',
-    'https://developer.music.163.com/docs/capability',
-    'https://user:password@music.163.com/docs',
-    'https://music.163.com:8443/docs',
-    'https://music.163.com/song?id=1&token=secret',
-    'https://music.163.com/audio/song.mp3',
-    'https://music.163.com/audio/song%2Emp3',
-    'https://music.163.com/audio/song',
-    'https://developer.music.163.com/st/developer/audio/song.mp3',
-    'https://developer.music.163.com/st/developer/audio/song%2Emp3',
-    'https://developer.music.163.com/st/developer/audio/song',
-    'https://developer.music.163.com/st/developer/not-a-documented-source',
-    'https://github.com/OtherOrg/ncm-cli/blob/main/README.md',
-    'https://github.com/NetEase/ncm-cli/issues/1',
-    'https://github.com/NetEase/skills/issues/1',
-    'https://github.com/NetEase/skills/discussions/1',
-    'https://github.com/NetEase/skills/pull/1',
-    'https://github.com/NetEase/skills/blob/main/README.md',
-    'https://github.com/NetEase/skills/blob/0123456789abcdef0123456789abcdef0123456/README.md',
-    'https://github.com/NetEase/skills/blob/master/CONTRIBUTING.md',
-    'https://npmjs.com/package/other-package',
-  ];
-
   for (const source of rejectedSources) {
-    const record = makeRecord();
-    record.criteria.rangeAndSeek.evidence[0].source = source;
-    assert.throws(() => assertSafeCapabilityRecord(record), /official|HTTPS|URL|sensitive|media|credential|port/i, source);
+    const record = cloneRecord();
+    record.sources[0] = source;
+    assert.throws(() => assertSafeCapabilityRecord(record), /official|HTTPS|URL|credential|port|query|sensitive/i, source);
   }
 });
 
-test('rejects sensitive fragment markers after decoding', () => {
-  const sensitiveFragments = ['appId', 'app%2Dsecret', 'privateKey', 'cookie', 'token', 'qrCodePayload', 'session_id', 'login-state', 'mediaUrl'];
-
-  for (const fragment of sensitiveFragments) {
-    const record = makeRecord();
-    record.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#section-${fragment}`;
-    assert.throws(() => assertSafeCapabilityRecord(record), /sensitive|fragment/i, fragment);
-  }
-
-  const safeFragment = makeRecord();
-  safeFragment.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#type-individual`;
-  assert.doesNotThrow(() => assertSafeCapabilityRecord(safeFragment));
-
-  const malformedFragment = makeRecord();
-  malformedFragment.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#bad%ZZ`;
-  assert.throws(() => assertSafeCapabilityRecord(malformedFragment), /decode|URL|fragment/i);
-});
-
-test('enforces per-source query schemas', () => {
-  const rejectedSources = [
-    'https://developer.music.163.com/st/developer/apply/account?redirect=https%3A%2F%2Fevil.example%2Faudio.mp3',
-    'https://developer.music.163.com/st/developer/apply/account?type=demo-token-value',
-    'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL&type=INDIVIDUAL',
-    'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL&extra=1',
-    'https://developer.music.163.com/st/developer/docs?type=INDIVIDUAL',
-    'https://npmjs.com/package/@music163/ncm-cli?download=1',
-    'https://github.com/NetEase/skills?ref=master',
-  ];
-
-  for (const source of rejectedSources) {
-    const record = makeRecord();
-    record.criteria.rangeAndSeek.evidence[0].source = source;
-    assert.throws(() => assertSafeCapabilityRecord(record), /query|parameter|type|official/i, source);
-  }
-
-  const allowedSources = [
-    'https://developer.music.163.com/st/developer/apply/account',
-    'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL',
-  ];
-  for (const source of allowedSources) {
-    const record = makeRecord();
-    record.criteria.rangeAndSeek.evidence[0].source = source;
-    assert.doesNotThrow(() => assertSafeCapabilityRecord(record), source);
-  }
-});
-
-test('rejects malformed percent-encoded official paths', () => {
-  const record = makeRecord();
-  record.criteria.rangeAndSeek.evidence[0].source = 'https://developer.music.163.com/st/developer/apply%ZZ?type=INDIVIDUAL';
-  assert.throws(() => assertSafeCapabilityRecord(record), /decode|URL|path/i);
-});
-
-test('rejects every sensitive key variant at root, object, and array depth', () => {
-  const sensitiveKeys = [
-    'appId', 'app_id', 'app-id', 'appSecret', 'privateKey', 'cookie', 'token',
-    'qrPayload', 'qr_code_payload', 'qrCodePayload', 'sessionId', 'loginState', 'mediaUrl',
-  ];
-
-  for (const key of sensitiveKeys) {
-    const rootRecord = makeRecord();
-    rootRecord[key] = 'secret';
-    assert.throws(() => assertSafeCapabilityRecord(rootRecord), /sensitive field/i, `root ${key}`);
-
-    const objectRecord = makeRecord();
-    objectRecord.findings = { nested: { [key]: 'secret' } };
-    assert.throws(() => assertSafeCapabilityRecord(objectRecord), /sensitive field/i, `object ${key}`);
-
-    const arrayRecord = makeRecord();
-    arrayRecord.sources = [{ nested: { [key]: 'secret' } }];
-    assert.throws(() => assertSafeCapabilityRecord(arrayRecord), /sensitive field/i, `array ${key}`);
-  }
-});
-
-test('rejects sparse, accessor, symbol, and extra-property arrays', () => {
-  const sparseRecord = makeRecord();
-  sparseRecord.criteria.rangeAndSeek.evidence = new Array(1);
+test('rejects malformed JSON object shapes before semantic validation', () => {
+  const sparseRecord = cloneRecord();
+  sparseRecord.criteria.playableClassification.evidence = new Array(1);
   assert.throws(() => assertSafeCapabilityRecord(sparseRecord), /dense|own|array/i);
 
-  const extraPropertyRecord = makeRecord();
-  extraPropertyRecord.criteria.rangeAndSeek.evidence.extra = 'unexpected';
-  assert.throws(() => assertSafeCapabilityRecord(extraPropertyRecord), /array|property/i);
-
-  const symbolRecord = makeRecord();
-  symbolRecord.criteria.rangeAndSeek.evidence[Symbol('extra')] = 'unexpected';
-  assert.throws(() => assertSafeCapabilityRecord(symbolRecord), /Symbol|array/i);
-
-  const accessorRecord = makeRecord();
-  Object.defineProperty(accessorRecord.criteria.rangeAndSeek.evidence, 0, {
+  const accessorRecord = cloneRecord();
+  Object.defineProperty(accessorRecord, 'checkedAt', {
     configurable: true,
     enumerable: true,
-    get: () => ({ source: officialSource, note: 'Accessor evidence' }),
+    get: () => checkedAt,
   });
-  assert.throws(() => assertSafeCapabilityRecord(accessorRecord), /accessor|data|array/i);
-});
+  assert.throws(() => assertSafeCapabilityRecord(accessorRecord), /accessor|data|JSON/i);
 
-test('rejects null, custom prototypes, and non-JSON object properties', () => {
-  const nullCriterion = makeRecord();
-  nullCriterion.criteria.rangeAndSeek = null;
-  assert.throws(() => assertSafeCapabilityRecord(nullCriterion), /plain object/i);
-
-  const customPrototype = makeRecord();
+  const customPrototype = cloneRecord();
   Object.setPrototypeOf(customPrototype.criteria.rangeAndSeek, { inherited: true });
   assert.throws(() => assertSafeCapabilityRecord(customPrototype), /plain object/i);
+});
 
-  const customArrayPrototype = makeRecord();
-  Object.setPrototypeOf(customArrayPrototype.criteria.rangeAndSeek.evidence, { inherited: true });
-  assert.throws(() => assertSafeCapabilityRecord(customArrayPrototype), /plain object|array/i);
+test('capability CLI resolves its default record from the repository, not caller cwd', async () => {
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-cwd-'));
 
-  const accessorObject = makeRecord();
-  Object.defineProperty(accessorObject, 'checkedAt', {
-    configurable: true,
-    enumerable: true,
-    get: () => '2026-08-24T00:00:00.000Z',
+  try {
+    const result = spawnSync(process.execPath, [capabilityCliPath], {
+      cwd: temporaryDirectory,
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 2);
+    assert.equal(result.stderr, '');
+    assert.equal(JSON.parse(result.stdout).status, 'blocked');
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test('capability CLI keeps explicit relative record paths relative to caller cwd', async () => {
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-explicit-'));
+  const recordPath = path.join(temporaryDirectory, 'record.json');
+
+  try {
+    await writeFile(recordPath, JSON.stringify(makeRecord()), 'utf8');
+    const result = spawnSync(process.execPath, [capabilityCliPath, 'record.json'], {
+      cwd: temporaryDirectory,
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 2);
+    assert.equal(result.stderr, '');
+    assert.equal(JSON.parse(result.stdout).status, 'blocked');
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test('capability CLI emits one sanitized blocked JSON line and hides invalid details', () => {
+  const record = readCheckedInCapabilityRecord();
+  const expected = evaluateMusicCapability(record);
+  const blocked = spawnSync(process.execPath, [capabilityCliPath], { cwd: repoRoot, encoding: 'utf8' });
+
+  assert.equal(blocked.status, 2);
+  assert.equal(blocked.stderr, '');
+  assert.equal(blocked.stdout, `${JSON.stringify({
+    status: 'blocked',
+    checkedAt: record.checkedAt,
+    missingCriteria: expected.missingCriteria,
+  })}\n`);
+
+  const invalid = spawnSync(process.execPath, [capabilityCliPath, 'does-not-exist.json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
   });
-  assert.throws(() => assertSafeCapabilityRecord(accessorObject), /accessor|data|JSON/i);
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, '');
+  assert.equal(invalid.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+});
 
-  const hiddenObjectProperty = makeRecord();
-  Object.defineProperty(hiddenObjectProperty, 'findings', {
-    configurable: true,
-    enumerable: false,
-    value: [],
-  });
-  assert.throws(() => assertSafeCapabilityRecord(hiddenObjectProperty), /enumerable|JSON|property/i);
+test('status-to-exit mapping is independently testable without a fabricated passed record', async () => {
+  const capabilityModule = await import('../server/music/capability.js') as Record<string, unknown>;
+  const mapStatus = capabilityModule.capabilityStatusToExitCode;
+
+  assert.equal(typeof mapStatus, 'function');
+  assert.equal(mapStatus('passed'), 0);
+  assert.equal(mapStatus('blocked'), 2);
 });

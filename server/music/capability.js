@@ -1,5 +1,15 @@
+const FIXED_SKILL_COMMIT = '58ff0771d6977feb847d6bfe322280eec4bec004';
+const FIXED_SKILL_SOURCE = `https://github.com/NetEase/skills/blob/${FIXED_SKILL_COMMIT}/netease-music-cli/SKILL.md`;
+const FIXED_INTERFACE_VERSION = `NetEase/skills@${FIXED_SKILL_COMMIT}`;
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
-const DEVELOPER_PATHS = new Set(['/st/developer/apply/account']);
+const SAFE_AUDIT_KEYS = new Set(['browserReceivesSignedMediaUrl']);
+const CREDENTIAL_ASSIGNMENT_PATTERN = /(?:app[\s_-]*id|app[\s_-]*secret|private[\s_-]*key|cookie|token|session(?:[\s_-]*id)?)[\s]*[:=][\s]*\S+/i;
+const PEM_KEY_PATTERN = /-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----/i;
+const MIIE_KEY_PATTERN = /\bMIIE[A-Za-z0-9+/=]*/;
+const LONG_BASE64_PATTERN = /(?:^|[^A-Za-z0-9+/])(?:[A-Za-z0-9+/]{80,}={0,2})(?:$|[^A-Za-z0-9+/=])/;
+const MEDIA_LOCATOR_PATTERN = /(?:https?:\/\/|data:audio(?:\/|;|,)|blob:)/i;
+const SEMVER_LIKE_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/i;
 
 export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   anonymousServerRetransmission: 'Officially permits server fetch and retransmission to anonymous visitors',
@@ -12,6 +22,27 @@ export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
 });
 
 const CRITERION_KEYS = Object.freeze(Object.keys(MUSIC_CAPABILITY_CRITERIA));
+const DOCUMENTATION_CAPABILITIES = Object.freeze({
+  playableClassification: 'track-playable-classification',
+  publicExternalUrl: 'public-song-link-format',
+});
+const MEDIA_CAPABILITIES = Object.freeze({
+  anonymousServerRetransmission: 'anonymous-server-retransmission',
+  sharedPlaybackTerms: 'shared-playback-terms',
+  rangeAndSeek: 'single-range-and-seek',
+  expiryRenewal: 'media-expiry-renewal',
+  browserSecretIsolation: 'browser-secret-isolation',
+});
+
+// Each future entry must be added through code review as an exact immutable
+// NetEase authorization source plus its reviewed document digest.
+export const APPROVED_MEDIA_AUTHORIZATION_POLICY = Object.freeze({
+  anonymousServerRetransmission: Object.freeze([]),
+  sharedPlaybackTerms: Object.freeze([]),
+  rangeAndSeek: Object.freeze([]),
+  expiryRenewal: Object.freeze([]),
+  browserSecretIsolation: Object.freeze([]),
+});
 
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -29,6 +60,9 @@ function assertPlainObject(value, path) {
 }
 
 function isSensitiveKey(key) {
+  if (SAFE_AUDIT_KEYS.has(key)) {
+    return false;
+  }
   return SENSITIVE_KEY_PATTERN.test(key.replace(/[^a-z0-9]/gi, '').toLowerCase());
 }
 
@@ -59,7 +93,19 @@ function isArrayIndexKey(key) {
   return Number.isSafeInteger(index) && index >= 0 && index < 2 ** 32 - 1;
 }
 
-function assertJsonArray(value, path, ancestors) {
+function assertSafeFreeText(value, path) {
+  if (PEM_KEY_PATTERN.test(value) || MIIE_KEY_PATTERN.test(value) || LONG_BASE64_PATTERN.test(value)) {
+    throw new TypeError(`${path} contains private key material`);
+  }
+  if (CREDENTIAL_ASSIGNMENT_PATTERN.test(value)) {
+    throw new TypeError(`${path} contains a credential assignment`);
+  }
+  if (MEDIA_LOCATOR_PATTERN.test(value)) {
+    throw new TypeError(`${path} contains an actual media URL`);
+  }
+}
+
+function assertJsonArray(value, path, ancestors, stringKind) {
   if (Object.getPrototypeOf(value) !== Array.prototype) {
     throw new TypeError(`${path} must use a plain array prototype`);
   }
@@ -95,13 +141,24 @@ function assertJsonArray(value, path, ancestors) {
       throw new TypeError(`${path} must be dense with own array elements`);
     }
     const item = assertDataProperty(value, key, path);
-    assertJsonValue(item, `${path}[${index}]`, ancestors);
+    assertJsonValue(item, `${path}[${index}]`, ancestors, stringKind);
   }
   ancestors.delete(value);
 }
 
-function assertJsonValue(value, path, ancestors) {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+function assertJsonValue(value, path, ancestors, stringKind = 'free-text') {
+  if (value === null || typeof value === 'boolean') {
+    return;
+  }
+
+  if (typeof value === 'string') {
+    if (stringKind === 'official-source') {
+      assertOfficialSourceUrl(value, path);
+    } else if (stringKind === 'registered-domain') {
+      assertHttpsOrigin(value, path);
+    } else {
+      assertSafeFreeText(value, path);
+    }
     return;
   }
 
@@ -113,7 +170,7 @@ function assertJsonValue(value, path, ancestors) {
   }
 
   if (Array.isArray(value)) {
-    assertJsonArray(value, path, ancestors);
+    assertJsonArray(value, path, ancestors, stringKind);
     return;
   }
 
@@ -131,7 +188,12 @@ function assertJsonValue(value, path, ancestors) {
         throw new TypeError(`${path}.${key} is a sensitive field`);
       }
       const child = assertDataProperty(value, key, path);
-      assertJsonValue(child, `${path}.${key}`, ancestors);
+      const childStringKind = key === 'source' || key === 'sources'
+        ? 'official-source'
+        : key === 'registeredDomains'
+          ? 'registered-domain'
+          : 'free-text';
+      assertJsonValue(child, `${path}.${key}`, ancestors, childStringKind);
     }
     ancestors.delete(value);
     return;
@@ -140,7 +202,7 @@ function assertJsonValue(value, path, ancestors) {
   throw new TypeError(`${path} must contain JSON values`);
 }
 
-function assertHttpsUrl(value, path) {
+function assertOfficialSourceUrl(value, path) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new TypeError(`${path} must be a non-empty HTTPS URL`);
   }
@@ -158,6 +220,9 @@ function assertHttpsUrl(value, path) {
   if (url.username !== '' || url.password !== '' || url.port !== '') {
     throw new TypeError(`${path} must not contain credentials or a non-default port`);
   }
+  if (url.hash !== '') {
+    throw new TypeError(`${path} must not contain a fragment`);
+  }
   for (const key of url.searchParams.keys()) {
     if (isSensitiveKey(key)) {
       throw new TypeError(`${path} contains a sensitive query key`);
@@ -166,36 +231,47 @@ function assertHttpsUrl(value, path) {
 
   const hostname = url.hostname.toLowerCase();
   const decodedPath = decodeUriPart(url.pathname, path, 'path');
-  const decodedFragment = decodeUriPart(url.hash.slice(1), path, 'fragment');
-  if (isSensitiveKey(decodedFragment)) {
-    throw new TypeError(`${path} contains a sensitive fragment marker`);
-  }
-
-  const isDeveloperSource = hostname === 'developer.music.163.com' && DEVELOPER_PATHS.has(decodedPath);
+  const isDeveloperSource = hostname === 'developer.music.163.com'
+    && decodedPath === '/st/developer/apply/account';
   const isNetEaseGithubRoot = hostname === 'github.com'
     && (decodedPath === '/NetEase/skills' || decodedPath === '/NetEase/skills/');
-  const isNetEaseGithubBlob = hostname === 'github.com'
-    && /^\/NetEase\/skills\/blob\/(?:master|[0-9a-fA-F]{40})\/(?:README\.md|netease-music-cli\/SKILL\.md|ncm-cli-setup\/SKILL\.md)$/.test(decodedPath);
+  const isFixedNetEaseGithubBlob = hostname === 'github.com'
+    && decodedPath === `/NetEase/skills/blob/${FIXED_SKILL_COMMIT}/netease-music-cli/SKILL.md`;
   const npmPath = decodedPath.replace(/\/+$/, '');
   const isNpmPackage = (hostname === 'npmjs.com' || hostname === 'www.npmjs.com')
     && npmPath === '/package/@music163/ncm-cli';
-  if (!isDeveloperSource && !isNetEaseGithubRoot && !isNetEaseGithubBlob && !isNpmPackage) {
-    throw new TypeError(`${path} must point to an official source`);
+  if (!isDeveloperSource && !isNetEaseGithubRoot && !isFixedNetEaseGithubBlob && !isNpmPackage) {
+    throw new TypeError(`${path} must point to an official immutable source`);
   }
 
   const queryEntries = [...url.searchParams.entries()];
-  if (isNpmPackage || isNetEaseGithubRoot || isNetEaseGithubBlob) {
-    if (queryEntries.length > 0) {
-      throw new TypeError(`${path} does not permit query parameters for this source`);
-    }
-  } else if (isDeveloperSource && queryEntries.length > 0) {
-    const isAccountApplyPath = decodedPath === '/st/developer/apply/account';
-    const isAllowedTypeQuery = queryEntries.length === 1
-      && queryEntries[0][0] === 'type'
-      && queryEntries[0][1] === 'INDIVIDUAL';
-    if (!isAccountApplyPath || !isAllowedTypeQuery) {
+  if (isDeveloperSource) {
+    const allowed = queryEntries.length === 0
+      || (queryEntries.length === 1 && queryEntries[0][0] === 'type' && queryEntries[0][1] === 'INDIVIDUAL');
+    if (!allowed) {
       throw new TypeError(`${path} contains an unsupported query parameter schema`);
     }
+  } else if (queryEntries.length > 0) {
+    throw new TypeError(`${path} does not permit query parameters for this source`);
+  }
+}
+
+function assertHttpsOrigin(value, path) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new TypeError(`${path} must be a non-empty HTTPS origin`);
+  }
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new TypeError(`${path} must be a valid HTTPS origin`);
+  }
+  if (url.protocol !== 'https:' || url.hostname === '' || url.username !== '' || url.password !== '') {
+    throw new TypeError(`${path} must be a valid HTTPS origin`);
+  }
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '' || value !== url.origin) {
+    throw new TypeError(`${path} must be a canonical HTTPS origin`);
   }
 }
 
@@ -219,11 +295,122 @@ function assertCanonicalTimestamp(value, path) {
   }
 }
 
+function assertValidityWindow(checkedAt, validUntil, path) {
+  if (validUntil === null) {
+    return;
+  }
+  assertCanonicalTimestamp(validUntil, path);
+  if (Date.parse(validUntil) <= Date.parse(checkedAt)) {
+    throw new TypeError(`${path} must be later than checkedAt`);
+  }
+}
+
+function assertEvidenceCommon(evidence, path, expectedKind, expectedCapabilityName) {
+  if (assertDataProperty(evidence, 'kind', path) !== expectedKind) {
+    throw new TypeError(`${path}.kind must equal ${expectedKind}`);
+  }
+  const evidenceCheckedAt = assertDataProperty(evidence, 'checkedAt', path);
+  assertCanonicalTimestamp(evidenceCheckedAt, `${path}.checkedAt`);
+  const validUntil = assertDataProperty(evidence, 'validUntil', path);
+  assertValidityWindow(evidenceCheckedAt, validUntil, `${path}.validUntil`);
+  if (assertDataProperty(evidence, 'capabilityName', path) !== expectedCapabilityName) {
+    throw new TypeError(`${path}.capabilityName does not match its criterion`);
+  }
+  assertNonEmptyString(assertDataProperty(evidence, 'interfaceVersion', path), `${path}.interfaceVersion`);
+  assertOfficialSourceUrl(assertDataProperty(evidence, 'source', path), `${path}.source`);
+  assertNonEmptyString(assertDataProperty(evidence, 'note', path), `${path}.note`);
+}
+
+function assertDocumentationEvidence(key, evidence, path) {
+  assertEvidenceCommon(evidence, path, 'official-documentation', DOCUMENTATION_CAPABILITIES[key]);
+  if (evidence.interfaceVersion !== FIXED_INTERFACE_VERSION) {
+    throw new TypeError(`${path}.interfaceVersion must identify the fixed official skill commit`);
+  }
+  if (evidence.source !== FIXED_SKILL_SOURCE) {
+    throw new TypeError(`${path}.source must equal the fixed official skill source`);
+  }
+}
+
+function assertSha256(value, path) {
+  if (typeof value !== 'string' || !SHA256_PATTERN.test(value)) {
+    throw new TypeError(`${path} must be a 64-character SHA-256 digest`);
+  }
+}
+
+function assertMediaEvidence(key, evidence, path) {
+  assertEvidenceCommon(evidence, path, 'official-media-authorization', MEDIA_CAPABILITIES[key]);
+  assertNonEmptyString(assertDataProperty(evidence, 'termsReference', path), `${path}.termsReference`);
+  assertSha256(
+    assertDataProperty(evidence, 'applicationFingerprintSha256', path),
+    `${path}.applicationFingerprintSha256`,
+  );
+  assertSha256(
+    assertDataProperty(evidence, 'authorizationDigestSha256', path),
+    `${path}.authorizationDigestSha256`,
+  );
+
+  const registeredDomains = assertDataProperty(evidence, 'registeredDomains', path);
+  if (!Array.isArray(registeredDomains) || registeredDomains.length === 0) {
+    throw new TypeError(`${path}.registeredDomains must be a non-empty array of HTTPS origins`);
+  }
+  registeredDomains.forEach((domain, index) => assertHttpsOrigin(domain, `${path}.registeredDomains[${index}]`));
+
+  if (key === 'anonymousServerRetransmission') {
+    if (assertDataProperty(evidence, 'anonymousVisitors', path) !== true
+      || assertDataProperty(evidence, 'serverRetransmission', path) !== true) {
+      throw new TypeError(`${path} must affirm anonymous visitors and server retransmission`);
+    }
+  } else if (key === 'sharedPlaybackTerms') {
+    if (assertDataProperty(evidence, 'sharedPlayback', path) !== true) {
+      throw new TypeError(`${path} must affirm shared playback`);
+    }
+  } else if (key === 'rangeAndSeek') {
+    if (assertDataProperty(evidence, 'singleRange', path) !== true) {
+      throw new TypeError(`${path} must affirm one HTTP Range`);
+    }
+    const statuses = assertDataProperty(evidence, 'httpStatuses', path);
+    if (!Array.isArray(statuses) || statuses.length !== 3
+      || statuses[0] !== 200 || statuses[1] !== 206 || statuses[2] !== 416) {
+      throw new TypeError(`${path}.httpStatuses must equal 200, 206, 416`);
+    }
+  } else if (key === 'expiryRenewal') {
+    assertNonEmptyString(assertDataProperty(evidence, 'expirySignal', path), `${path}.expirySignal`);
+    if (assertDataProperty(evidence, 'renewalBeforeHeaders', path) !== true) {
+      throw new TypeError(`${path} must affirm renewal before response headers`);
+    }
+  } else if (key === 'browserSecretIsolation') {
+    const falseFields = [
+      'browserReceivesAccountState',
+      'browserReceivesApplicationSecrets',
+      'browserReceivesSignedMediaUrl',
+    ];
+    for (const field of falseFields) {
+      if (assertDataProperty(evidence, field, path) !== false) {
+        throw new TypeError(`${path}.${field} must be false for browser isolation`);
+      }
+    }
+  }
+}
+
+function isApprovedMediaEvidence(key, evidence) {
+  return APPROVED_MEDIA_AUTHORIZATION_POLICY[key].some((approval) => (
+    approval.source === evidence.source
+      && approval.authorizationDigestSha256 === evidence.authorizationDigestSha256
+  ));
+}
+
+function criterionHasApprovedEvidence(key, criterion) {
+  if (criterion.passed !== true || criterion.evidence.length === 0) {
+    return false;
+  }
+  if (Object.hasOwn(DOCUMENTATION_CAPABILITIES, key)) {
+    return true;
+  }
+  return criterion.evidence.some((evidence) => isApprovedMediaEvidence(key, evidence));
+}
+
 function getMissingCriteria(criteria) {
-  return CRITERION_KEYS.filter((key) => {
-    const criterion = criteria[key];
-    return !Object.hasOwn(criterion, 'passed') || criterion.passed !== true || criterion.evidence.length === 0;
-  });
+  return CRITERION_KEYS.filter((key) => !criterionHasApprovedEvidence(key, criteria[key]));
 }
 
 export function assertSafeCapabilityRecord(record) {
@@ -234,37 +421,39 @@ export function assertSafeCapabilityRecord(record) {
     throw new TypeError('record.schemaVersion must equal 1');
   }
 
-  const checkedAt = assertDataProperty(record, 'checkedAt', 'record');
-  assertCanonicalTimestamp(checkedAt, 'record.checkedAt');
+  const recordCheckedAt = assertDataProperty(record, 'checkedAt', 'record');
+  assertCanonicalTimestamp(recordCheckedAt, 'record.checkedAt');
 
   const status = assertDataProperty(record, 'status', 'record');
   if (status !== 'passed' && status !== 'blocked') {
     throw new TypeError('record.status must be passed or blocked');
   }
 
-  const provider = assertDataProperty(record, 'provider', 'record');
-  assertNonEmptyString(provider, 'record.provider');
+  if (assertDataProperty(record, 'provider', 'record') !== 'NetEase Cloud Music Open Platform') {
+    throw new TypeError('record.provider must equal NetEase Cloud Music Open Platform');
+  }
 
   const packageRecord = assertDataProperty(record, 'package', 'record');
   assertPlainObject(packageRecord, 'record.package');
-  assertNonEmptyString(assertDataProperty(packageRecord, 'name', 'record.package'), 'record.package.name');
-  assertNonEmptyString(assertDataProperty(packageRecord, 'version', 'record.package'), 'record.package.version');
+  if (assertDataProperty(packageRecord, 'name', 'record.package') !== '@music163/ncm-cli') {
+    throw new TypeError('record.package.name must equal @music163/ncm-cli');
+  }
+  const packageVersion = assertDataProperty(packageRecord, 'version', 'record.package');
+  if (typeof packageVersion !== 'string' || !SEMVER_LIKE_PATTERN.test(packageVersion)) {
+    throw new TypeError('record.package.version must be semver-like');
+  }
 
   const findings = assertDataProperty(record, 'findings', 'record');
   if (!Array.isArray(findings)) {
     throw new TypeError('record.findings must be an array');
   }
-  findings.forEach((finding, index) => {
-    assertNonEmptyString(finding, `record.findings[${index}]`);
-  });
+  findings.forEach((finding, index) => assertNonEmptyString(finding, `record.findings[${index}]`));
 
   const sources = assertDataProperty(record, 'sources', 'record');
   if (!Array.isArray(sources)) {
     throw new TypeError('record.sources must be an array');
   }
-  sources.forEach((source, index) => {
-    assertHttpsUrl(source, `record.sources[${index}]`);
-  });
+  sources.forEach((source, index) => assertOfficialSourceUrl(source, `record.sources[${index}]`));
 
   const criteria = assertDataProperty(record, 'criteria', 'record');
   assertPlainObject(criteria, 'record.criteria');
@@ -278,6 +467,10 @@ export function assertSafeCapabilityRecord(record) {
   CRITERION_KEYS.forEach((key) => {
     const criterion = assertDataProperty(criteria, key, 'record.criteria');
     assertPlainObject(criterion, `record.criteria.${key}`);
+    const passed = assertDataProperty(criterion, 'passed', `record.criteria.${key}`);
+    if (typeof passed !== 'boolean') {
+      throw new TypeError(`record.criteria.${key}.passed must be boolean`);
+    }
     const evidence = assertDataProperty(criterion, 'evidence', `record.criteria.${key}`);
     if (!Array.isArray(evidence)) {
       throw new TypeError(`record.criteria.${key}.evidence must be an array`);
@@ -286,10 +479,10 @@ export function assertSafeCapabilityRecord(record) {
     evidence.forEach((evidenceItem, index) => {
       const evidencePath = `record.criteria.${key}.evidence[${index}]`;
       assertPlainObject(evidenceItem, evidencePath);
-      assertHttpsUrl(assertDataProperty(evidenceItem, 'source', evidencePath), `${evidencePath}.source`);
-      const note = assertDataProperty(evidenceItem, 'note', evidencePath);
-      if (typeof note !== 'string' || note.trim() === '') {
-        throw new TypeError(`${evidencePath}.note must be non-empty`);
+      if (Object.hasOwn(DOCUMENTATION_CAPABILITIES, key)) {
+        assertDocumentationEvidence(key, evidenceItem, evidencePath);
+      } else {
+        assertMediaEvidence(key, evidenceItem, evidencePath);
       }
     });
   });
@@ -297,7 +490,7 @@ export function assertSafeCapabilityRecord(record) {
   const missingCriteria = getMissingCriteria(criteria);
   const expectedStatus = missingCriteria.length === 0 ? 'passed' : 'blocked';
   if (status !== expectedStatus) {
-    throw new TypeError('record.status must match criteria evaluation');
+    throw new TypeError('record.status must match approved criterion evidence');
   }
 
   return record;
@@ -305,11 +498,20 @@ export function assertSafeCapabilityRecord(record) {
 
 export function evaluateMusicCapability(record) {
   assertSafeCapabilityRecord(record);
-
   const missingCriteria = getMissingCriteria(record.criteria);
 
   return {
     status: missingCriteria.length === 0 ? 'passed' : 'blocked',
     missingCriteria,
   };
+}
+
+export function capabilityStatusToExitCode(status) {
+  if (status === 'passed') {
+    return 0;
+  }
+  if (status === 'blocked') {
+    return 2;
+  }
+  throw new TypeError('unknown music capability status');
 }

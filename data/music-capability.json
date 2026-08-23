@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "checkedAt": "2026-08-24T00:00:00.000Z",
   "status": "blocked",
-  "provider": "NetEase Cloud Music",
+  "provider": "NetEase Cloud Music Open Platform",
   "package": {
     "name": "@music163/ncm-cli",
     "version": "0.1.6"
@@ -28,8 +28,13 @@
       "passed": true,
       "evidence": [
         {
+          "kind": "official-documentation",
+          "checkedAt": "2026-08-24T00:00:00.000Z",
+          "validUntil": null,
+          "capabilityName": "track-playable-classification",
+          "interfaceVersion": "NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004",
           "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
-          "note": "官方说明 visible=false 表示无法播放。"
+          "note": "Official documentation for playableClassification"
         }
       ]
     },
@@ -37,8 +42,13 @@
       "passed": true,
       "evidence": [
         {
+          "kind": "official-documentation",
+          "checkedAt": "2026-08-24T00:00:00.000Z",
+          "validUntil": null,
+          "capabilityName": "public-song-link-format",
+          "interfaceVersion": "NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004",
           "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
-          "note": "官方 skill 记录了公开歌曲链接格式。"
+          "note": "Official documentation for publicExternalUrl"
         }
       ]
     },
@@ -48,8 +58,8 @@
     }
   },
   "findings": [
-    "官方 CLI 文档仅说明 local mpv playback。",
-    "未记录 browser media URL、anonymous server retransmission、Range/renewal/shared terms。"
+    "Official CLI documentation covers local playback only.",
+    "未记录 browser media URL；媒体与安全门槛仍需不可变授权证据。"
   ],
   "sources": [
     "https://www.npmjs.com/package/@music163/ncm-cli",

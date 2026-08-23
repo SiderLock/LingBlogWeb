@@ -12,10 +12,12 @@
     "dev:client": "vite",
     "server": "nodemon --watch server --ext js,json --exec node ./server/index.js",
     "dev:full": "concurrently \"npm:server\" \"npm:dev:client\"",
+    "prebuild": "npm run music:guard",
     "build": "vue-tsc -b && vite build",
     "image-cache:refresh": "node ./server/refresh-image-cache.js",
     "music:capability": "node ./scripts/verify-music-capability.mjs",
-    "test:music-capability": "node --test tests/musicCapability.test.ts",
+    "music:guard": "node ./scripts/verify-music-scope.mjs",
+    "test:music-capability": "node --test tests/musicCapability.test.ts tests/musicScopeGuard.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
