@@ -1,5 +1,4 @@
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
-const DEVELOPER_PATHS = new Set(['/st/developer/apply', '/st/developer/apply/account']);
 
 export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   anonymousServerRetransmission: 'Officially permits server fetch and retransmission to anonymous visitors',
@@ -38,6 +37,10 @@ function decodeUriPart(value, path, part) {
   } catch {
     throw new TypeError(`${path} contains an undecodable ${part}`);
   }
+}
+
+function isDeveloperDocumentPath(pathname) {
+  return /^\/st\/developer\/.+/.test(pathname);
 }
 
 function assertDataProperty(value, key, path) {
@@ -171,8 +174,7 @@ function assertHttpsUrl(value, path) {
     throw new TypeError(`${path} contains a sensitive fragment marker`);
   }
 
-  const developerPath = decodedPath.replace(/\/+$/, '') || '/';
-  const isDeveloperSource = hostname === 'developer.music.163.com' && DEVELOPER_PATHS.has(developerPath);
+  const isDeveloperSource = hostname === 'developer.music.163.com' && isDeveloperDocumentPath(decodedPath);
   const isNetEaseGithubRoot = hostname === 'github.com'
     && (decodedPath === '/NetEase/skills' || decodedPath === '/NetEase/skills/');
   const isNetEaseGithubBlob = hostname === 'github.com'
@@ -182,6 +184,21 @@ function assertHttpsUrl(value, path) {
     && npmPath === '/package/@music163/ncm-cli';
   if (!isDeveloperSource && !isNetEaseGithubRoot && !isNetEaseGithubBlob && !isNpmPackage) {
     throw new TypeError(`${path} must point to an official source`);
+  }
+
+  const queryEntries = [...url.searchParams.entries()];
+  if (isNpmPackage || isNetEaseGithubRoot || isNetEaseGithubBlob) {
+    if (queryEntries.length > 0) {
+      throw new TypeError(`${path} does not permit query parameters for this source`);
+    }
+  } else if (isDeveloperSource && queryEntries.length > 0) {
+    const isAccountApplyPath = decodedPath === '/st/developer/apply/account';
+    const isAllowedTypeQuery = queryEntries.length === 1
+      && queryEntries[0][0] === 'type'
+      && queryEntries[0][1] === 'INDIVIDUAL';
+    if (!isAccountApplyPath || !isAllowedTypeQuery) {
+      throw new TypeError(`${path} contains an unsupported query parameter schema`);
+    }
   }
 }
 
