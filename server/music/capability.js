@@ -1,5 +1,5 @@
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
-const MEDIA_FILE_PATTERN = /\.(?:3gp|aac|aiff|alac|amr|ape|avi|caf|flac|m4a|mka|mkv|m3u8|mp3|mp4|mpeg?|mov|oga|ogg|opus|wav|webm|weba|wma)(?:$|\/)/i;
+const DEVELOPER_PATHS = new Set(['/st/developer/apply', '/st/developer/apply/account']);
 
 export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   anonymousServerRetransmission: 'Officially permits server fetch and retransmission to anonymous visitors',
@@ -30,6 +30,14 @@ function assertPlainObject(value, path) {
 
 function isSensitiveKey(key) {
   return SENSITIVE_KEY_PATTERN.test(key.replace(/[^a-z0-9]/gi, '').toLowerCase());
+}
+
+function decodeUriPart(value, path, part) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new TypeError(`${path} contains an undecodable ${part}`);
+  }
 }
 
 function assertDataProperty(value, key, path) {
@@ -155,17 +163,24 @@ function assertHttpsUrl(value, path) {
       throw new TypeError(`${path} contains a sensitive query key`);
     }
   }
-  if (MEDIA_FILE_PATTERN.test(url.pathname)) {
-    throw new TypeError(`${path} must not point to a media file`);
-  }
 
   const hostname = url.hostname.toLowerCase();
-  const isMusicHost = hostname === 'music.163.com' || hostname.endsWith('.music.163.com');
-  const isNetEaseGithub = hostname === 'github.com' && /^\/NetEase\/[^/]+(?:\/|$)/.test(url.pathname);
-  const npmPath = url.pathname.replace(/\/+$/, '');
+  const decodedPath = decodeUriPart(url.pathname, path, 'path');
+  const decodedFragment = decodeUriPart(url.hash.slice(1), path, 'fragment');
+  if (isSensitiveKey(decodedFragment)) {
+    throw new TypeError(`${path} contains a sensitive fragment marker`);
+  }
+
+  const developerPath = decodedPath.replace(/\/+$/, '') || '/';
+  const isDeveloperSource = hostname === 'developer.music.163.com' && DEVELOPER_PATHS.has(developerPath);
+  const isNetEaseGithubRoot = hostname === 'github.com'
+    && (decodedPath === '/NetEase/skills' || decodedPath === '/NetEase/skills/');
+  const isNetEaseGithubBlob = hostname === 'github.com'
+    && /^\/NetEase\/skills\/blob\/(?:master|[0-9a-fA-F]{40})\/(?:README\.md|netease-music-cli\/SKILL\.md|ncm-cli-setup\/SKILL\.md)$/.test(decodedPath);
+  const npmPath = decodedPath.replace(/\/+$/, '');
   const isNpmPackage = (hostname === 'npmjs.com' || hostname === 'www.npmjs.com')
     && npmPath === '/package/@music163/ncm-cli';
-  if (!isMusicHost && !isNetEaseGithub && !isNpmPackage) {
+  if (!isDeveloperSource && !isNetEaseGithubRoot && !isNetEaseGithubBlob && !isNpmPackage) {
     throw new TypeError(`${path} must point to an official source`);
   }
 }

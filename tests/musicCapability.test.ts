@@ -8,7 +8,7 @@ import {
 } from '../server/music/capability.js';
 
 const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
-const officialSource = 'https://developer.music.163.com/docs/capability';
+const officialSource = 'https://developer.music.163.com/st/developer/apply?type=INDIVIDUAL';
 
 function makeRecord(
   overrides: Record<string, { passed: boolean; evidence: Array<{ source: string; note: string }> }> = {},
@@ -28,7 +28,7 @@ function makeRecord(
 
 test('returns every unmet criterion in declaration order and fails closed', () => {
   const record = makeRecord({
-    sharedPlaybackTerms: { passed: false, evidence: [{ source: 'https://music.163.com/terms', note: 'Not granted' }] },
+    sharedPlaybackTerms: { passed: false, evidence: [{ source: officialSource, note: 'Not granted' }] },
     playableClassification: { passed: false, evidence: [] },
   });
 
@@ -103,12 +103,17 @@ test('declares all seven criteria in order and freezes the criteria map', () => 
 
 test('accepts only documented official evidence source URL forms', () => {
   const allowedSources = [
-    'https://music.163.com/song?id=1',
-    'https://developer.music.163.com/docs/capability',
-    'https://docs.music.163.com/api/reference',
-    'https://github.com/NetEase/ncm-cli/blob/main/README.md',
+    'https://developer.music.163.com/st/developer/apply?type=INDIVIDUAL',
+    'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL',
     'https://www.npmjs.com/package/@music163/ncm-cli',
     'https://npmjs.com/package/@music163/ncm-cli',
+    'https://npmjs.com/package/@music163/ncm-cli/',
+    'https://github.com/NetEase/skills',
+    'https://github.com/NetEase/skills/',
+    'https://github.com/NetEase/skills/blob/master/README.md',
+    'https://github.com/NetEase/skills/blob/0123456789abcdef0123456789abcdef01234567/README.md',
+    'https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md',
+    'https://github.com/NetEase/skills/blob/master/ncm-cli-setup/SKILL.md',
   ];
 
   for (const source of allowedSources) {
@@ -121,11 +126,23 @@ test('accepts only documented official evidence source URL forms', () => {
 test('rejects non-official, credentialed, non-default-port, sensitive-query, and media URLs', () => {
   const rejectedSources = [
     'https://example.com/official',
+    'https://music.163.com/song?id=1',
+    'https://developer.music.163.com/docs/capability',
+    'https://developer.music.163.com/st/developer',
     'https://user:password@music.163.com/docs',
     'https://music.163.com:8443/docs',
     'https://music.163.com/song?id=1&token=secret',
-    'https://music.163.com/audio/song.mp3',
+    'https://developer.music.163.com/st/developer/audio/song.mp3',
+    'https://developer.music.163.com/st/developer/audio/song%2Emp3',
+    'https://developer.music.163.com/st/developer/audio/song',
     'https://github.com/OtherOrg/ncm-cli/blob/main/README.md',
+    'https://github.com/NetEase/ncm-cli/issues/1',
+    'https://github.com/NetEase/skills/issues/1',
+    'https://github.com/NetEase/skills/discussions/1',
+    'https://github.com/NetEase/skills/pull/1',
+    'https://github.com/NetEase/skills/blob/main/README.md',
+    'https://github.com/NetEase/skills/blob/0123456789abcdef0123456789abcdef0123456/README.md',
+    'https://github.com/NetEase/skills/blob/master/CONTRIBUTING.md',
     'https://npmjs.com/package/other-package',
   ];
 
@@ -134,6 +151,30 @@ test('rejects non-official, credentialed, non-default-port, sensitive-query, and
     record.criteria.rangeAndSeek.evidence[0].source = source;
     assert.throws(() => assertSafeCapabilityRecord(record), /official|HTTPS|URL|sensitive|media|credential|port/i, source);
   }
+});
+
+test('rejects sensitive fragment markers after decoding', () => {
+  const sensitiveFragments = ['appId', 'app%2Dsecret', 'privateKey', 'cookie', 'token', 'qrCodePayload', 'session_id', 'login-state', 'mediaUrl'];
+
+  for (const fragment of sensitiveFragments) {
+    const record = makeRecord();
+    record.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#section-${fragment}`;
+    assert.throws(() => assertSafeCapabilityRecord(record), /sensitive|fragment/i, fragment);
+  }
+
+  const safeFragment = makeRecord();
+  safeFragment.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#type-individual`;
+  assert.doesNotThrow(() => assertSafeCapabilityRecord(safeFragment));
+
+  const malformedFragment = makeRecord();
+  malformedFragment.criteria.rangeAndSeek.evidence[0].source = `${officialSource}#bad%ZZ`;
+  assert.throws(() => assertSafeCapabilityRecord(malformedFragment), /decode|URL|fragment/i);
+});
+
+test('rejects malformed percent-encoded official paths', () => {
+  const record = makeRecord();
+  record.criteria.rangeAndSeek.evidence[0].source = 'https://developer.music.163.com/st/developer/apply%ZZ?type=INDIVIDUAL';
+  assert.throws(() => assertSafeCapabilityRecord(record), /decode|URL|path/i);
 });
 
 test('rejects every sensitive key variant at root, object, and array depth', () => {
