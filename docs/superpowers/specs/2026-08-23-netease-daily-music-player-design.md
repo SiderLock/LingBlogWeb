@@ -65,16 +65,19 @@
 
 完整播放器实施前，必须使用正式应用和当前账号完成一次受控能力验证。验证结果需要保存为不含密钥的测试记录。
 
-通过条件：
+当前设计只覆盖“服务端解析并同源转发音频”这一条路径。通过条件必须同时满足：
 
-1. 官方开放能力能返回浏览器可消费的音频响应、短期媒体地址或正式 Web 播放 SDK；
-2. 能在已登记网站域名下合法使用；
-3. 支持 HTTP Range 或等价 seek 能力；
-4. 能处理地址过期与重新解析；
-5. 能明确判断歌曲不可播放；
-6. 不需要把账号登录态或私钥下发到浏览器。
+1. 官方开放平台文档、控制台授权说明或书面答复明确允许服务端获取媒体，并向已登记网站上的匿名访客转发；
+2. 条款允许该共享播放场景，而不是仅允许账号本人、原生客户端或官方播放器内播放；
+3. 服务端媒体能力支持单段 HTTP Range/seek，且能明确区分完整响应、分段响应和不可满足范围；
+4. 官方能力提供地址过期信号或等价错误分类，允许服务端在尚未输出响应字节时重新解析；
+5. 能明确判断歌曲不可播放，并提供经过官方验证的公开歌曲跳转地址规则；
+6. 不需要把账号登录态、AppSecret、PrivateKey 或上游签名媒体地址下发到浏览器；
+7. 验证记录包含授权能力名称、适用应用、域名、接口/SDK 版本、条款依据、Range 实测和有效期。
 
-任何一项无法确认，都将本项目标记为 `BLOCKED_BY_OFFICIAL_MEDIA_CAPABILITY`，停止后续播放器开发。不得以非官方方案绕过。
+若官方最终只提供“浏览器直接接入的正式 Web 播放 SDK”，本设计仍标记为 `BLOCKED_BY_OFFICIAL_MEDIA_CAPABILITY`；届时必须另写一份 SDK 架构设计，重新评估访客授权、凭证边界、生命周期和 UI 集成，不能直接套用本文的服务端流代理方案。
+
+任何一项无法确认，都停止后续播放器开发。不得以非官方 Cookie、逆向协议或第三方兼容接口绕过。
 
 ## 5. 总体架构
 
@@ -87,8 +90,9 @@
 
 公开访客
   ├─ GET /api/music/daily
-  │   └─ Music Service ── 北京时间每日元数据缓存
-  └─ GET /api/music/stream/:trackId
+  │   ├─ Music Service ── 北京时间每日元数据缓存
+  │   └─ 签发短期匿名音乐会话 Cookie
+  └─ GET /api/music/stream/:playlistRevision/:trackId
       └─ 官方媒体解析器 ── 官方媒体/CDN
 
 Vue App
@@ -108,6 +112,7 @@ Vue App
 - `music/ncmCliAdapter.js`：安全调用本地项目依赖中的官方 CLI；
 - `music/mediaProvider.js`：官方媒体解析接口，验收前保持禁用；
 - `music/cache.js`：元数据缓存读写和北京时间日期计算；
+- `music/revisionStore.js`：服务端私有的版本映射、保留窗口和清理；
 - `music/normalize.js`：将官方响应转换为稳定的站内模型；
 - `music/errors.js`：稳定错误码和可观测日志字段。
 
@@ -119,8 +124,7 @@ CLI 调用必须使用 `spawn`/`execFile` 的参数数组并禁止 shell 拼接�
 
 ```ts
 interface MusicTrack {
-  trackId: string;          // 官方加密 ID，作为本站播放标识
-  originalId: number;       // 仅用于生成网易云公开跳转地址
+  trackId: string;          // 当前版本内生成的 URL-safe 不透明标识
   name: string;
   artists: string[];
   album: string;
@@ -133,6 +137,7 @@ interface MusicTrack {
 
 interface DailyMusicResponse {
   date: string;             // Asia/Shanghai 的 YYYY-MM-DD
+  playlistRevision: string; // URL-safe 不透明版本号
   fetchedAt: string;
   stale: boolean;
   streamCapability: 'ready' | 'blocked' | 'unknown';
@@ -140,41 +145,71 @@ interface DailyMusicResponse {
 }
 ```
 
-不得返回原始 CLI 响应、账号昵称、登录令牌、签名材料、上游媒体地址或请求追踪中的敏感字段。
+不得返回网易云歌曲 ID、原始 CLI 响应、账号昵称、登录令牌、签名材料、上游媒体地址或请求追踪中的敏感字段。`externalUrl` 只能由第零阶段确认过的官方公开链接规则生成；若该规则无法得到官方依据，则第零阶段不通过，不能用推测 URL 上线。
 
-缓存只保存归一化元数据，建议位于现有 `data/cache/` 运行时目录并继续保持 Git 忽略。缓存键使用 `Asia/Shanghai` 日期：
+公开缓存只保存归一化元数据。服务端另存私有 revision 索引，将 `(playlistRevision, trackId)` 映射到 provider 所需标识；两个文件均位于现有 `data/cache/` 运行时目录、保持 Git 忽略并使用原子写入。缓存键使用 `Asia/Shanghai` 日期：
 
 - 当天首次请求触发一次刷新；
 - 同一时刻的并发请求共享同一个刷新 Promise；
 - 刷新有明确超时；
 - 刷新失败时返回昨日缓存并标记 `stale: true`；
 - 没有任何可用缓存时返回稳定的不可用响应；
-- 后台立即刷新更新服务端缓存，但不强制替换已打开访客的当前队列。
+- 每次成功刷新生成新的 `playlistRevision` 和该版本内的新 `trackId`，不能从 provider ID 推导；
+- 当前版本始终保留，已被替换的版本从替换时起至少保留 8 小时，最多同时保留 32 个版本；达到上限且无法满足 8 小时窗口时拒绝新的手动刷新并返回限流错误，不能提前驱逐仍在窗口内的版本；
+- 后台立即刷新和北京时间跨日都只切换“当前版本”，已打开访客继续使用原 revision 播放，直到保留窗口结束；
+- revision 清理只删除过期的公开元数据与私有映射，不影响当前版本。
 
 ## 7. 本站 API 契约
+
+除音频字节响应和下文明确的 `204` 外，成功响应使用下文明确的 JSON 结构，失败统一为：
+
+```ts
+interface MusicApiError {
+  error: {
+    code: string;
+    message: string;
+    retryable: boolean;
+    retryAfterSeconds?: number;
+  };
+}
+```
+
+`MUSIC_AUTH_REQUIRED` 表示站点绑定的网易云登录失效，对公开访客返回 `503`，不能返回暗示访客登录的 `401`。
 
 ### 7.1 公开接口
 
 #### `GET /api/music/daily`
 
-返回 `DailyMusicResponse`。支持 ETag；短时间浏览器缓存可以存在，但服务端日期缓存是事实来源。
+无需管理员身份。行为与响应：
 
-#### `GET /api/music/stream/:trackId`
+- `200`：返回新鲜或 `stale: true` 的 `DailyMusicResponse`；旧缓存降级仍是成功响应；
+- `304`：仅当 `playlistRevision` 与 `stale` 状态均未变化且 `If-None-Match` 命中；
+- `503`：未配置、网易云登录失效、能力未通过且没有可读缓存，或上游失败且没有缓存；使用稳定错误码；
+- 响应设置 `Cache-Control: private, no-cache` 和由 revision、stale 状态共同生成的 ETag，不使用跨北京时间午夜的 `max-age`；
+- `200`/`304` 都续签有效期 30 分钟的 `music_stream_session` Cookie：HMAC 签名、`HttpOnly`、生产环境 `Secure`、`SameSite=Strict`、`Path=/api/music/stream`，不包含网易云账号信息；前端在上次校验超过 20 分钟或下一次播放前先条件请求 daily 续签，续签结果不能强制替换正在播放的旧 revision 队列。
+
+#### `GET /api/music/stream/:playlistRevision/:trackId`
 
 前置条件：
 
-- `trackId` 必须属于当前有效缓存；
+- revision 必须处于当前或 8 小时保留窗口，`trackId` 必须属于该 revision；
 - 对应歌曲必须为 `playable: true`；
 - 官方媒体能力状态必须为 `ready`。
+- 匿名音乐会话 Cookie 必须有效；缺失或无效返回 `403 MUSIC_STREAM_SESSION_REQUIRED`，这与网易云登录失效的 `503 MUSIC_AUTH_REQUIRED` 区分。
 
 行为：
 
 - 不把上游地址重定向给浏览器，优先由本站同源流式转发；
-- 透传合法 Range，并正确返回 `200`、`206` 或 `416`；
-- 只透传必要的 `Content-Type`、`Content-Length`、`Content-Range`、`Accept-Ranges`；
-- 上游地址过期时最多重新解析一次；
-- 应用单 IP 并发、请求速率、上游超时和全局熔断；
-- 不接受任意 URL，不记录带签名的上游 URL。
+- 只接受零个或一个 Range，支持 `start-end`、`start-` 和 suffix 形式；多段或语法非法的 Range 返回 `416`；
+- 无 Range 时上游必须返回 `200`，有 Range 时必须返回匹配的 `206` 或合法 `416`；上游忽略 Range、`Content-Range` 不匹配或长度矛盾时，在输出响应头之前返回 `502 MUSIC_UPSTREAM_PROTOCOL_ERROR`；
+- 只透传经过校验的 `Content-Type`、`Content-Length`、`Content-Range`、`Accept-Ranges`；`Content-Type` 必须属于允许的音频类型；
+- 仅当 provider 把错误分类为“媒体地址已过期”、且本站尚未发送响应头/字节时，允许重新解析一次，并使用完全相同的 Range 重试；一旦发送任何字节，禁止拼接第二个上游响应，失败时直接中止客户端连接；
+- 客户端断开时立即取消上游请求；使用 Node 流背压，不把完整音频缓冲进内存；
+- 只允许 HTTPS 和第零阶段记录的官方媒体/CDN 主机，最多跟随 2 次仍在白名单内的重定向；不接受客户端 URL，也不记录签名查询串；
+- 应用单 IP、匿名会话和全局三级并发、速率与字节预算，以及上游超时和全局熔断；
+- 在发送响应头之前发生的失败返回 `MusicApiError` JSON；发送响应头之后发生的失败只能中止连接，并记录不含敏感信息的关联 ID。
+
+响应状态至少包括 `200`、`206`、`403`、`404`、`416`、`429`、`502`、`503`。音频成功响应使用 `Cache-Control: private, no-store`。
 
 稳定错误码至少包含：
 
@@ -182,24 +217,59 @@ interface DailyMusicResponse {
 - `MUSIC_AUTH_REQUIRED`
 - `MUSIC_TRACK_NOT_FOUND`
 - `MUSIC_TRACK_UNPLAYABLE`
+- `MUSIC_STREAM_SESSION_REQUIRED`
 - `MUSIC_MEDIA_CAPABILITY_BLOCKED`
+- `MUSIC_RANGE_UNSUPPORTED`
+- `MUSIC_UPSTREAM_PROTOCOL_ERROR`
 - `MUSIC_UPSTREAM_RATE_LIMITED`
 - `MUSIC_UPSTREAM_UNAVAILABLE`
 
 ### 7.2 管理接口
 
-以下接口全部复用现有管理员 Bearer Token：
+以下接口全部复用现有管理员 Bearer Token，所有响应均设置 `Cache-Control: no-store`，失败使用统一错误包络：
 
-- `GET /api/music/admin/status`
-- `POST /api/music/admin/login/start`
-- `GET /api/music/admin/login/:loginId`
-- `POST /api/music/admin/login/cancel`
-- `POST /api/music/admin/logout`
-- `POST /api/music/admin/refresh`
+```ts
+interface AdminMusicStatusResponse {
+  configured: boolean;
+  loggedIn: boolean;
+  lastRefreshAt: string | null;
+  cacheDate: string | null;
+  playlistRevision: string | null;
+  trackCount: number;
+  streamCapability: 'ready' | 'blocked' | 'unknown';
+  lastError: { code: string; at: string } | null;
+}
 
-`login/start` 返回一次性 `loginId`、二维码 URL 和过期时间。同一时间只允许一个活动授权会话，最长约 5 分钟。状态查询只返回 `waiting`、`scanned`、`success`、`expired`、`failed` 及脱敏错误码。
+interface AdminLoginStartResponse {
+  loginId: string;
+  qrUrl: string;
+  expiresAt: string;
+  pollIntervalMs: 2000;
+}
 
-后台状态响应只展示：配置是否完整、网易云是否登录、最近刷新时间、缓存日期、歌曲数量、官方媒体能力状态和最近一次脱敏错误。
+interface AdminLoginPollResponse {
+  status: 'waiting' | 'scanned' | 'success' | 'failed';
+  expiresAt: string;
+  errorCode?: string;
+}
+
+interface AdminRefreshResponse {
+  date: string;
+  playlistRevision: string;
+  fetchedAt: string;
+  trackCount: number;
+  stale: false;
+}
+```
+
+- `GET /api/music/admin/status`：`200` 返回 `AdminMusicStatusResponse`；
+- `POST /api/music/admin/login/start`：请求体 `{}`；无活动会话时 `201`，同一管理员重复调用时 `200` 并返回同一个会话，另一个管理员已有活动会话时 `409`；响应为 `AdminLoginStartResponse`；
+- `GET /api/music/admin/login/:loginId`：`200` 返回 `AdminLoginPollResponse`；未知 ID 返回 `404`，已过期返回 `410 MUSIC_LOGIN_EXPIRED`；客户端不得快于 `pollIntervalMs`，超频返回 `429`；
+- `POST /api/music/admin/login/cancel`：请求体 `{ loginId }`；取消、重复取消和目标已结束均幂等返回 `204`，但不能取消另一管理员创建的会话；
+- `POST /api/music/admin/logout`：请求体 `{}`；已登出时仍幂等返回 `204`，同时使需要重新解析的媒体请求进入 `503 MUSIC_AUTH_REQUIRED`；
+- `POST /api/music/admin/refresh`：请求体 `{}`；成功 `200` 返回 `AdminRefreshResponse`；并发刷新共享同一任务，容量窗口不足返回 `429`，上游失败返回 `503`，失败不能替换当前版本。
+
+二维码授权会话最长 5 分钟，绑定创建它的管理员 Token，服务端在成功、取消或过期后立即清理二维码与 CLI 子进程状态。
 
 ## 8. 前端组件与状态
 
@@ -215,7 +285,9 @@ interface DailyMusicResponse {
 - `src/services/musicPlayerEngine.ts`
 - `src/types/music.ts`
 
-`MusicPlayerEngine` 是应用级 Howler 单例，负责加载、播放、暂停、seek、音量、结束事件和资源销毁。Howler 在首次播放时动态导入，避免增加首页初始关键资源。
+`MusicPlayerEngine` 是应用级 Howler 单例，负责加载、播放、暂停、seek、音量、结束事件和资源销毁。每日元数据加载后通过空闲任务动态导入 Howler 并预先安装解锁监听，但不得创建音频请求；播放按钮在引擎就绪前保持禁用。第一次“已启用”的点击必须在同一个用户手势调用栈中直接执行 `play()`，不能等二次点击。
+
+每首歌使用 `html5: true`、`preload: false`，避免 WebAudio 预下载并解码完整文件。任一时刻只允许一个活动 `Howl`；换歌、队列替换和应用卸载时显式 `unload()` 旧实例。暂停后继续同一首歌不重建实例。
 
 Pinia store 只保存可序列化 UI 状态：
 
@@ -225,6 +297,7 @@ Pinia store 只保存可序列化 UI 状态：
 - 控制台/抽屉开关；
 - 加载状态与稳定错误码；
 - 每日歌单日期、是否陈旧和能力状态。
+- 当前 `playlistRevision`，所有 stream URL 都同时携带 revision 与不透明 trackId。
 
 SPA 路由切换不销毁播放器引擎。页面刷新后保留音量偏好，但不恢复有声播放；用户必须再次点击播放。
 
@@ -295,12 +368,16 @@ AppID、PrivateKey 和 AppSecret 不允许在后台输入或回显。生产部�
 ## 12. 安全与隐私
 
 - 密钥只来自服务器环境变量；
+- 生产环境新增独立的 `MUSIC_SESSION_SECRET` 用于匿名音乐会话 HMAC，不能复用 AppSecret、管理员密码或管理员 Token 密钥；
 - CLI 登录态保存在运行 Express 的专用系统账号配置目录，不放入仓库；
 - `.gitignore` 在实施时补充本地环境文件和任何音乐运行时凭证路径；
-- 当前全局 `app.use(cors())` 需要收敛到 `CORS_ORIGIN` 白名单，音频接口强制同源；
+- 当前全局 `app.use(cors())` 需要收敛到 `CORS_ORIGIN` 白名单；stream 路由不返回跨域许可头，但 CORS 不能作为访问控制；
+- stream 校验短期签名匿名会话 Cookie；存在 `Origin` 时必须精确匹配 `SITE_URL`，存在 Fetch Metadata 时 `Sec-Fetch-Site` 必须为 `same-origin`，任何明确的跨站信号都拒绝；兼容不发送这些头的浏览器仍依赖签名 Cookie 与配额；
+- 无法从 HTTP 层证明 curl、脚本或服务器客户端来自真实网页，因此必须保留单 IP、单会话、全局并发和字节预算，按公开代理容量设计而不是假设“强制同源”即可防滥用；
 - 管理接口继续使用现有管理员 Token，并维持登录限流；
 - 二维码登录会话不可跨管理员 Token 使用；
 - 音频代理只代理白名单歌曲，不接受上游 URL；
+- provider 返回的 URL 在每次请求和每次重定向后都重新验证 HTTPS、主机白名单、端口和解析结果，防止 SSRF 与 DNS 重绑定；
 - 日志不记录二维码、登录态、私钥、AppSecret、签名查询串或完整上游 URL；
 - 封面 URL 统一为 HTTPS；
 - 音频不落盘，元数据缓存使用现有原子写入模式。
@@ -311,8 +388,14 @@ AppID、PrivateKey 和 AppSecret 不允许在后台输入或回显。生产部�
 
 - 使用 Node 内置 `node:test` 覆盖后端纯模块；
 - 覆盖北京时间日期切换、并发刷新合并、旧缓存降级和归一化；
-- 覆盖歌曲 ID 白名单、不可播判断和所有稳定错误码；
-- 覆盖 Range 完整请求、合法分段、非法 Range、超时和上游断连；
+- 覆盖 23:59→00:01 跨日、手动刷新条件请求、stale 状态改变时的 ETag 失效；
+- 覆盖 opaque trackId、revision 映射、8 小时保留、过期清理和容量上限；
+- 覆盖手动刷新与跨日后，旧队列在保留窗口内继续播放且不会串到新版本；
+- 覆盖不可播判断、公开模型不含 provider ID 和所有稳定错误码/HTTP 状态；
+- 覆盖无 Range、三种单段 Range、多个 Range、合法 `206`/`416`、上游忽略 Range、Content-Range 不匹配、超时和上游断连；
+- 覆盖仅在 headers 前对“地址过期”重试、首字节后绝不重试拼接、客户端断开取消上游与流背压；
+- 覆盖 HTTPS/CDN 白名单、重定向上限、SSRF 拒绝、匿名会话篡改/过期和 IP/会话/全局预算；
+- 覆盖登录轮询间隔、会话冲突/过期/取消幂等和刷新并发合并；
 - 检查所有公开 JSON，确保不存在敏感字段；
 - `vue-tsc -b` 与 Vite 生产构建通过；
 - `git diff --check` 通过。
@@ -335,8 +418,11 @@ AppID、PrivateKey 和 AppSecret 不允许在后台输入或回显。生产部�
 - 跨路由持续播放；
 - 刷新后不自动出声；
 - 键盘焦点、ARIA、Esc、移动抽屉与减少动效；
-- 首次点击播放前没有音频请求；
-- 浏览器网络面板只出现本站 `/api/music/*`，不出现上游签名地址。
+- Chromium、Safari 和 iOS Safari 冷启动时，播放按钮就绪后的第一次点击即可出声；
+- 首次点击播放前没有音频请求，Howler 使用 HTML5 流式模式且换歌后旧实例已释放；
+- 浏览器的音频请求只出现本站 `/api/music/stream/*`，不出现上游签名地址；封面可以使用第零阶段确认过的官方 HTTPS CDN；
+- 手动刷新和 23:59→00:01 跨日后，已打开队列继续播放旧 revision，新打开队列取得新 revision；
+- 篡改 revision/trackId/Cookie、跨站请求和超过配额均得到约定状态，不泄露 provider 标识。
 
 ### 13.3 交付证据
 
