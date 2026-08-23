@@ -1,11 +1,17 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const ALLOWED_SERVER_MUSIC_FILES = new Set([
+export const MUSIC_STAGE0_SOURCE_ALLOWLIST = Object.freeze([
   'server/music/capability.js',
-  'server/music/scopeguard.js',
+  'server/music/scopeGuard.js',
+  'scripts/verify-music-capability.mjs',
+  'scripts/verify-music-scope.mjs',
 ]);
 
+const STAGE0_SOURCE_ALLOWLIST = new Set(
+  MUSIC_STAGE0_SOURCE_ALLOWLIST.map((relativePath) => relativePath.toLowerCase()),
+);
+const SOURCE_SCAN_ROOTS = Object.freeze(['src', 'server', 'scripts']);
 const FORBIDDEN_IMPLEMENTATION_FILES = new Set([
   'src/stores/music.ts',
   'src/services/musicapi.ts',
@@ -13,23 +19,19 @@ const FORBIDDEN_IMPLEMENTATION_FILES = new Set([
   'src/types/music.ts',
   'src/views/admin/adminmusicview.vue',
 ]);
-
-const MUSIC_MARKER_FILES = new Set([
-  'server/index.js',
-  'src/router/index.ts',
-  'src/utils/topbar.ts',
-  'src/utils/adminworkspace.ts',
-  'src/components/layout/admintopbar.vue',
-  'src/views/admin/admindashboardview.vue',
-]);
-
-const MUSIC_MARKER_PATTERN = /@music163\/ncm-cli|\/api\/(?:netease-)?music(?:\/|['"`])|(?:path|to|href)\s*:\s*['"]\/(?:admin-guanli\/)?music(?:\/|['"])|\b(?:admin)?music(?:view|player|route)\b|components[\\/]music|services[\\/]music(?:api|playerengine)|stores[\\/]music|types[\\/]music|(?:id|name|kind)\s*:\s*['"][^'"]*music/i;
 const DEPENDENCY_SECTIONS = Object.freeze([
   'dependencies',
   'devDependencies',
   'optionalDependencies',
   'peerDependencies',
 ]);
+
+const IMPLEMENTATION_FILE_NAME_PATTERN = /music|(?:audio|media)(?:stream|player|proxy|engine|resolver|service|api|store|controller)/i;
+const PROVIDER_SOURCE_PATTERN = /@music163\/ncm-cli|NetEase\s+Cloud\s+Music|developer\.music\.163\.com|music\.163\.com|NetEase\/skills/i;
+const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|(?:audio|media)(?:stream|player|proxy|engine|resolver))[^'"]*['"]/i;
+const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
+const IMPLEMENTATION_IDENTIFIER_PATTERN = /\b(?:use|global|admin)?music(?:player|view|route|api|store|service|engine|proxy|controller|resolver)\b|\b(?:audio|media)(?:stream|player|proxy|engine|resolver|service|api|controller)\b|\bsignedMediaUrl\b|\bnew\s+Audio\s*\(|\b(?:AudioContext|HTMLAudioElement)\b/i;
+const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
 
 function toRepositoryPath(value) {
   return value.split(path.sep).join('/');
@@ -80,6 +82,37 @@ function sortViolations(violations) {
   ));
 }
 
+function isMusicImplementationPath(relativePath) {
+  const lowerPath = relativePath.toLowerCase();
+  if (FORBIDDEN_IMPLEMENTATION_FILES.has(lowerPath)) {
+    return true;
+  }
+  if (/(?:^|\/)music(?:\/|$)/i.test(relativePath)) {
+    return true;
+  }
+  return IMPLEMENTATION_FILE_NAME_PATTERN.test(path.posix.basename(relativePath));
+}
+
+function containsMusicImplementationMarker(source) {
+  return PROVIDER_SOURCE_PATTERN.test(source)
+    || IMPLEMENTATION_IMPORT_PATTERN.test(source)
+    || IMPLEMENTATION_ROUTE_PATTERN.test(source)
+    || IMPLEMENTATION_IDENTIFIER_PATTERN.test(source);
+}
+
+function hasForbiddenMusicDependency(packageRecord) {
+  return DEPENDENCY_SECTIONS.some((section) => {
+    const dependencies = packageRecord[section];
+    if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
+      return false;
+    }
+    return Object.entries(dependencies).some(([name, specifier]) => (
+      MUSIC_DEPENDENCY_PATTERN.test(name)
+        || (typeof specifier === 'string' && MUSIC_DEPENDENCY_PATTERN.test(specifier))
+    ));
+  });
+}
+
 export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
   if (capabilityStatus === 'passed') {
     return [];
@@ -92,44 +125,34 @@ export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
   }
 
   const violations = [];
-  const serverMusicFiles = await listFiles(repoRoot, 'server/music');
-  for (const relativePath of serverMusicFiles) {
-    if (!ALLOWED_SERVER_MUSIC_FILES.has(relativePath.toLowerCase())) {
-      addViolation(violations, 'forbidden-server-music-file', relativePath);
-    }
-  }
+  const sourceFiles = (
+    await Promise.all(SOURCE_SCAN_ROOTS.map((root) => listFiles(repoRoot, root)))
+  ).flat();
 
-  const sourceFiles = await listFiles(repoRoot, 'src');
   for (const relativePath of sourceFiles) {
     const lowerPath = relativePath.toLowerCase();
-    if (lowerPath.startsWith('src/components/music/') || FORBIDDEN_IMPLEMENTATION_FILES.has(lowerPath)) {
+    if (STAGE0_SOURCE_ALLOWLIST.has(lowerPath)) {
+      continue;
+    }
+
+    if (lowerPath.startsWith('server/music/')) {
+      addViolation(violations, 'forbidden-server-music-file', relativePath);
+      continue;
+    }
+    if (isMusicImplementationPath(relativePath)) {
       addViolation(violations, 'forbidden-music-implementation-path', relativePath);
+      continue;
+    }
+
+    const source = await readOptionalFile(repoRoot, relativePath);
+    if (source !== null && containsMusicImplementationMarker(source)) {
+      addViolation(violations, 'forbidden-music-marker', relativePath);
     }
   }
 
   const packageSource = await readOptionalFile(repoRoot, 'package.json');
-  if (packageSource !== null) {
-    const packageRecord = JSON.parse(packageSource);
-    const hasForbiddenDependency = DEPENDENCY_SECTIONS.some((section) => (
-      packageRecord[section]
-        && typeof packageRecord[section] === 'object'
-        && Object.hasOwn(packageRecord[section], '@music163/ncm-cli')
-    ));
-    if (hasForbiddenDependency) {
-      addViolation(violations, 'forbidden-music-dependency', 'package.json');
-    }
-  }
-
-  const markerCandidates = [...serverMusicFiles, ...sourceFiles, 'server/index.js'];
-  const uniqueMarkerCandidates = [...new Set(markerCandidates)];
-  for (const relativePath of uniqueMarkerCandidates) {
-    if (!MUSIC_MARKER_FILES.has(relativePath.toLowerCase())) {
-      continue;
-    }
-    const source = await readOptionalFile(repoRoot, relativePath);
-    if (source !== null && MUSIC_MARKER_PATTERN.test(source)) {
-      addViolation(violations, 'forbidden-music-marker', relativePath);
-    }
+  if (packageSource !== null && hasForbiddenMusicDependency(JSON.parse(packageSource))) {
+    addViolation(violations, 'forbidden-music-dependency', 'package.json');
   }
 
   return sortViolations(violations);

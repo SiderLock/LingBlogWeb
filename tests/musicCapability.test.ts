@@ -276,6 +276,12 @@ test('requires the exact provider, package name, and a semver-like package versi
 test('rejects sensitive material hidden in findings, notes, and safely named fields', () => {
   const cases = [
     (record) => { record.findings[0] = 'appId = placeholder-credential'; },
+    (record) => { record.findings[0] = 'Authorization: Bearer fake-header-credential'; },
+    (record) => { record.findings[0] = 'Bearer fake-standalone-credential'; },
+    (record) => { record.findings[0] = 'eyJmYWtlIjoidGVzdCJ9.ZmFrZS1wYXlsb2Fk.ZmFrZS1zaWduYXR1cmU'; },
+    (record) => { record.findings[0] = 'MUSIC_U=fake-netease-cookie-value'; },
+    (record) => { record.findings[0] = 'Cookie: MUSIC_U=fake-cookie-header-value'; },
+    (record) => { record.findings[0] = 'login token fake-natural-language-value'; },
     (record) => { record.criteria.playableClassification.evidence[0].note = '-----BEGIN PRIVATE KEY----- placeholder'; },
     (record) => { record.audit = { summary: `MIIE${'A'.repeat(32)}` }; },
     (record) => { record.audit = { summary: 'A'.repeat(96) }; },

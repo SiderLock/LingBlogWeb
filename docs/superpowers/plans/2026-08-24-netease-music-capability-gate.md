@@ -4,7 +4,7 @@
 
 **Goal:** Add an executable, secret-free repository gate that blocks the NetEase browser player until every official server-side anonymous retransmission criterion has affirmative evidence.
 
-**Architecture:** A small pure evaluator owns the required criteria and rejects malformed or secret-bearing records. A tracked JSON record captures the current official evidence, while a CLI turns the evaluation into a deterministic CI/deployment exit code without invoking NetEase or reading credentials.
+**Architecture:** A small pure evaluator owns the required criteria and rejects malformed or secret-bearing records. A tracked JSON record captures the current official evidence, while a CLI turns the evaluation into a deterministic CI/deployment exit code without invoking NetEase or reading credentials. A second pure scope guard scans `src/`, `server/`, related scripts, and package dependency declarations so a blocked record cannot be bypassed by adding Stage 2–8 implementation files.
 
 **Tech Stack:** Node.js 24 built-ins, ESM, `node:test`, JSON, npm scripts.
 
@@ -13,7 +13,7 @@
 - The gate starts as `blocked`; missing evidence never defaults to allowed.
 - Only official NetEase sources or written NetEase authorization can satisfy a criterion.
 - The record must not contain AppID, AppSecret, PrivateKey, cookies, login tokens, QR payloads, or media URLs.
-- Exit codes are `0=passed`, `1=invalid record/runtime error`, `2=blocked`.
+- Capability exit codes are `0=passed`, `1=invalid record/runtime error`, `2=blocked`; scope violations use exit code `3`.
 - No player, media resolver, proxy, admin login, or frontend code may be added while the gate is blocked.
 - Only task-related files are staged; existing dirty files remain untouched.
 
@@ -175,22 +175,27 @@ git add data/music-capability.json scripts/verify-music-capability.mjs tests/mus
 git commit -m "记录网易云媒体能力验收结论"
 ```
 
-### Task 3: Repository command and final verification
+### Task 3: Repository scope guard, command wiring, and final verification
 
 **Files:**
+- Create: `server/music/scopeGuard.js`
+- Create: `scripts/verify-music-scope.mjs`
+- Create: `tests/musicScopeGuard.test.ts`
 - Modify: `package.json`
 
 **Interfaces:**
-- Produces: `npm run music:capability` and `npm run test:music-capability`.
-- Consumes: the CLI and tests from Tasks 1–2.
+- Produces: `npm run music:capability`, `npm run music:guard`, the combined `npm run test:music-capability`, and a `prebuild` guard hook.
+- Consumes: the capability evaluator/CLI and a Stage 0 source allowlist.
 
-- [ ] **Step 1: Add package scripts**
+- [ ] **Step 1: Add the scope guard and package scripts**
 
-Add exactly:
+The scope guard permits the Stage 0 capability and guard modules, scans the remaining `src/`, `server/`, and related script trees for provider imports, playback identifiers, music/audio routes, and common implementation filenames, and checks dependency names plus npm alias values. Wire all repository commands as follows:
 
 ```json
+"prebuild": "npm run music:guard",
 "music:capability": "node ./scripts/verify-music-capability.mjs",
-"test:music-capability": "node --test tests/musicCapability.test.ts"
+"music:guard": "node ./scripts/verify-music-scope.mjs",
+"test:music-capability": "node --test tests/musicCapability.test.ts tests/musicScopeGuard.test.ts"
 ```
 
 - [ ] **Step 2: Run focused verification**
@@ -202,6 +207,10 @@ Expected: all tests PASS.
 Run: `npm run music:capability`
 
 Expected: blocked JSON and npm exits non-zero because the intentional gate exit code is 2.
+
+Run: `npm run music:guard`
+
+Expected: the current blocked-but-Stage-0-only repository reports no violations and exits 0. A blocked repository containing Stage 2–8 implementation markers exits 3.
 
 - [ ] **Step 3: Run repository checks**
 

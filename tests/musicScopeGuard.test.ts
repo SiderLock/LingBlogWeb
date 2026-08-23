@@ -68,6 +68,84 @@ test('blocked capability rejects declared Stage 2-8 frontend files', async () =>
   }
 });
 
+test('blocked capability rejects common music and audio implementation layouts across source trees', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'src/composables/useMusicPlayer.ts': 'export const useMusicPlayer = () => {};\n',
+    'src/views/MusicView.vue': '<template><main>player</main></template>\n',
+    'src/components/layout/GlobalMusicPlayer.vue': '<template><aside>player</aside></template>\n',
+    'src/services/audioStream.ts': 'export const audioStream = {};\n',
+    'server/musicProxy.js': 'export const musicProxy = {};\n',
+    'server/index.js': "app.get('/api/audio', (_req, res) => res.end());\n",
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-marker', path: 'server/index.js' },
+      { rule: 'forbidden-music-implementation-path', path: 'server/musicProxy.js' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/components/layout/GlobalMusicPlayer.vue' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/composables/useMusicPlayer.ts' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/services/audioStream.ts' },
+      { rule: 'forbidden-music-implementation-path', path: 'src/views/MusicView.vue' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability scans provider imports and playback identifiers in all source and related script files', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'src/utils/providerBootstrap.ts': "import provider from '@music163/ncm-cli';\nexport default provider;\n",
+    'src/utils/transport.ts': "export const audioStream = createSignedMediaUrl();\n",
+    'server/routes.js': "router.get('/api/audio/stream', streamTrack);\n",
+    'scripts/start-provider.mjs': "await import('@music163/ncm-cli');\n",
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-marker', path: 'scripts/start-provider.mjs' },
+      { rule: 'forbidden-music-marker', path: 'server/routes.js' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/providerBootstrap.ts' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/transport.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('full-tree marker scan preserves existing image media routes and browser media-query code', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await mkdir(path.join(root, 'src/data'), { recursive: true });
+    await writeFile(
+      path.join(root, 'src/data/homeMedia.ts'),
+      "export const HEATMAP_URL = '/api/media/github-heatmap';\nwindow.matchMedia('(max-width: 768px)');\n",
+      'utf8',
+    );
+    await writeFile(
+      path.join(root, 'server/index.js'),
+      "app.use('/media-cache', express.static(cacheDir));\napp.get('/api/media/github-heatmap', handler);\n",
+      'utf8',
+    );
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('blocked capability rejects music dependencies and route markers', async () => {
   const root = await makeTemporaryRepo();
 
@@ -85,6 +163,24 @@ test('blocked capability rejects music dependencies and route markers', async ()
     assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
       { rule: 'forbidden-music-dependency', path: 'package.json' },
       { rule: 'forbidden-music-marker', path: 'src/router/index.ts' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('blocked capability rejects npm aliases hidden in dependency values across install sections', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.6' },
+      devDependencies: { 'provider-dev-client': 'npm:@music163/ncm-cli@0.1.6' },
+      optionalDependencies: { 'provider-optional-client': 'npm:@music163/ncm-cli@0.1.6' },
+    }), 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
+      { rule: 'forbidden-music-dependency', path: 'package.json' },
     ]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -140,4 +236,21 @@ test('implementation plan stop condition names all five missing hard gates', () 
 
   assert.match(plan, /five missing criteria/i);
   assert.doesNotMatch(plan, /four missing criteria/i);
+});
+
+test('implementation plan documents the scope guard files and complete npm wiring', () => {
+  const plan = readFileSync(implementationPlanPath, 'utf8');
+  const requiredPlanEntries = [
+    'server/music/scopeGuard.js',
+    'scripts/verify-music-scope.mjs',
+    'tests/musicScopeGuard.test.ts',
+    '"prebuild": "npm run music:guard"',
+    '"music:guard": "node ./scripts/verify-music-scope.mjs"',
+    '"test:music-capability": "node --test tests/musicCapability.test.ts tests/musicScopeGuard.test.ts"',
+  ];
+
+  for (const entry of requiredPlanEntries) {
+    assert.match(plan, new RegExp(entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), entry);
+  }
+  assert.doesNotMatch(plan, /Add exactly:/i);
 });
