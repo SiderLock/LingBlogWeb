@@ -1,23 +1,20 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import timelineRaw from '../../../data/timeline.json';
-import { getPublicTimelineEntries, normalizeTimelineDocument, toTimelineEvent } from '../../utils/timelineDocument.ts';
+import { computed, ref, onMounted } from 'vue';
+import { getPublicTimelineEntries, toTimelineEvent } from '../../utils/timelineDocument.ts';
+import { useTimelineDocument } from '../../composables/useTimelineDocument';
 
 const isMobile = ref(false);
-const changelogs = ref<{ date: string; text: string }[]>([
-  { date: '加载中...', text: '' },
-]);
+// 编年史文档：构建期快照即时渲染，/api/timeline 运行时刷新后热替换。
+const timelineDocument = useTimelineDocument();
 
-onMounted(() => {
-  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
-  const limit = isMobile.value ? 3 : 6;
-
+const changelogs = computed<{ date: string; text: string }[]>(() => {
   try {
-    const document = normalizeTimelineDocument(timelineRaw);
+    const document = timelineDocument.value;
+    const limit = isMobile.value ? 3 : 6;
     const publicEntries = getPublicTimelineEntries(document);
     const featuredEntries = publicEntries.filter(entry => entry.presentation.featured);
     const selectedEntries = (featuredEntries.length > 0 ? featuredEntries : publicEntries).slice(0, limit);
-    changelogs.value = selectedEntries.map(entry => {
+    return selectedEntries.map(entry => {
       const event = toTimelineEvent(entry);
       if (!event) return { date: '——', text: '日期待补充' };
       const d = new Date(event.date);
@@ -29,8 +26,12 @@ onMounted(() => {
       return { date: dateStr, text };
     });
   } catch {
-    changelogs.value = [{ date: '——', text: '加载失败' }];
+    return [{ date: '——', text: '加载失败' }];
   }
+});
+
+onMounted(() => {
+  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
 });
 </script>
 

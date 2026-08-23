@@ -472,7 +472,8 @@ function scrollToHeading(id: string) {
 }
 
 function scrollToPosition(top: number) {
-  window.scrollTo({ top, behavior: 'smooth' });
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
 }
 
 /**
@@ -629,11 +630,26 @@ function refreshScrollMetrics() {
 
 function updateScrollEffects() {
   scrollEffectsRafId = null;
-  const progress = scrollRange > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollRange)) : 0;
+  const currentY = window.scrollY;
+  const progress = scrollRange > 0 ? Math.min(1, Math.max(0, currentY / scrollRange)) : 0;
   if (Math.abs(scrollProgress.value - progress) > 0.005 || progress === 0 || progress === 1) {
     scrollProgress.value = progress;
   }
 
+  // TOC 首尾锚定：视口贴住文章顶部/底部时，IntersectionObserver 的判定带内
+  // 往往没有任何标题，活跃章节会停留在旧值——表现为「目录高亮和当前阅读
+  // 位置不匹配」。这两个边界情形由滚动位置直接归位，中段仍交给 IO 追踪。
+  if (tocItems.value.length) {
+    const atTop = currentY <= 4;
+    const atBottom = window.innerHeight + currentY >= document.documentElement.scrollHeight - 4;
+    if (atTop) {
+      const firstId = tocItems.value[0].id;
+      if (activeSectionId.value !== firstId) activeSectionId.value = firstId;
+    } else if (atBottom) {
+      const lastId = tocItems.value[tocItems.value.length - 1].id;
+      if (activeSectionId.value !== lastId) activeSectionId.value = lastId;
+    }
+  }
 }
 
 function requestScrollEffectsUpdate() {
@@ -1055,11 +1071,11 @@ watch(
   border-radius: var(--surface-card-radius);
   background: var(--surface-card-bg-strong);
   box-shadow: var(--surface-card-shadow);
-  /* 浏览器跳过视口外 DOM 节点的样式计算和布局，
-     长文章滚动时减少 paint/layout 开销；
-     auto 关键字在首次渲染后记住实际高度，避免滚动条跳动 */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 1500px;
+  /* 注意：这里刻意不加 content-visibility: auto。
+     跳过屏外渲染时标题的几何位置是估算值，会导致
+     目录点击跳转落点漂移、IntersectionObserver 高亮章节与实际阅读位置错位、
+     以及移动端长文滚动中反复 relayout 带来的顿挫感——三者都指向同一根因。
+     正文性能由 v-memo（跳过 vnode diff）+ 图片懒加载承担。 */
 }
 
 .blog-detail__article::before {

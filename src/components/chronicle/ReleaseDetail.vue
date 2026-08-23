@@ -61,7 +61,7 @@ function typeLabel(type: TimelineEvent['type']): string {
         <span aria-hidden="true">$</span>
         git log {{ group.version ?? 'HEAD' }} --oneline
       </h2>
-      <ol class="release-detail__commit-list">
+      <ol v-if="group.events.length" class="release-detail__commit-list">
         <li v-for="event in group.events" :key="event.id" class="release-detail__commit">
           <span class="release-detail__commit-type" :data-type="event.type">{{ typeLabel(event.type) }}</span>
           <div class="release-detail__commit-main">
@@ -71,6 +71,9 @@ function typeLabel(type: TimelineEvent['type']): string {
           <span class="release-detail__commit-sha">{{ shortSha(event.gitSha ?? null) }}</span>
         </li>
       </ol>
+      <p v-else class="release-detail__commit-empty">
+        该版本的提交记录尚未同步进编年史，等待下一次 Git 归档后展示。
+      </p>
     </div>
 
     <nav class="release-detail__nav" aria-label="版本导航">
@@ -131,6 +134,15 @@ function typeLabel(type: TimelineEvent['type']): string {
 .release-detail__commits-label span:first-child { color: var(--color-mint); font-weight: 700; }
 
 .release-detail__commit-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.release-detail__commit-empty {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--surface-card-border, currentColor);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: .82rem;
+  line-height: 1.6;
+}
 /* 提交明细的迷你时间轴：类型徽章列背后一条竖线，串起版本内的提交 */
 .release-detail__commit-list::before {
   content: '';

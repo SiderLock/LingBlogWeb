@@ -99,7 +99,7 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/config.json` | Site config, hero text, backgrounds | No |
 | `data/profile.json` | Profile, contacts, friend links | No |
 | `data/posts.json` | Blog post metadata array | No |
-| `data/timeline.json` | Timeline events | No |
+| `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; static import only as build-time fallback) | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
 | `data/steam.json` | Steam API key & Steam ID config | **Yes** |
 | `data/analytics/*.json` | Visitor analytics runtime data | **Yes** |
@@ -152,7 +152,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 ## Performance optimizations
 
-- **content-visibility: auto**: Applied to `.snap-section`, `.blog-card`, `.blog-detail__article` with `contain-intrinsic-size: auto <height>`. Browser skips Layout/Paint/Composite for offscreen elements.
+- **content-visibility: auto**: Applied to `.snap-section`, `.blog-card` with `contain-intrinsic-size: auto <height>`. Browser skips Layout/Paint/Composite for offscreen elements.
+- **content-visibility is NOT used on `.blog-detail__article`**: skipped-content geometry is an estimate, which broke TOC jump targets/active-section highlight and caused mobile scroll jank on long posts. Article perf relies on `v-memo` + lazy images instead.
 - **v-memo**: `BlogDetailView` article content uses `v-memo="[renderedContent]"` to skip vnode diff when content hasn't changed (scroll, focus mode, etc.).
 - **CustomCursor rAF**: Mouse coordinates stored in plain variables (not Vue refs), position applied via `requestAnimationFrame` + `translate3d` direct DOM write. State ref only updated when value changes.
 - **CSS layer**: `cssLayer.order` is `'primevue'` (Tailwind was never installed; primeflex removed).

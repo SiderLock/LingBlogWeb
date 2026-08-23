@@ -231,7 +231,7 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 - **KaTeX 按需加载**：检测到 `$...$` 定界符才动态 import 插件 + CSS（260KB→仅公式文章加载）。
 
 **运行时渲染**：
-- **content-visibility: auto**：`.snap-section` / `.blog-card` / `.blog-detail__article` 启用浏览器原生视口外渲染跳过（Layout/Paint/Composite 三阶段）。
+- **content-visibility: auto**：`.snap-section` / `.blog-card` 启用浏览器原生视口外渲染跳过（Layout/Paint/Composite 三阶段）。博客正文容器刻意不启用——屏外几何为估算值，会漂移目录跳转落点与章节高亮（移动端滚动亦受影响）。
 - **v-memo**：博客文章内容区 `v-memo="[renderedContent]"` 跳过 vnode diff。
 - **CustomCursor rAF**：mousemove 坐标用普通变量存储 + `requestAnimationFrame` 合并 + `translate3d` 直接写 DOM，绕过 Vue 响应式。
 

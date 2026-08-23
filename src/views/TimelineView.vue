@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import timelineData from '../../data/timeline.json';
 import ClassicTimelineBoard, { type ReleaseGroup } from '../components/chronicle/ClassicTimelineBoard.vue';
 import ReleaseDetail from '../components/chronicle/ReleaseDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
-import { normalizeTimelineDocument } from '../utils/timelineDocument.ts';
+import { useTimelineDocument } from '../composables/useTimelineDocument';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 
@@ -16,7 +15,8 @@ const appStore = useAppStore();
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 
-const timelineDocument = normalizeTimelineDocument(timelineData);
+// 编年史文档：构建期快照先行渲染，挂载后由 /api/timeline 运行时热替换。
+const timelineDocument = useTimelineDocument();
 const pageCopy = computed(() => appStore.resolvedPageCopy.chronicle);
 
 // === 版本分组：一卡 = 一个 release，组内提交按时间升序 ===
@@ -31,12 +31,12 @@ function semverKey(version: string | null): number {
 }
 
 const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
-  const releases = Array.isArray(timelineDocument.releases) ? timelineDocument.releases : [];
+  const releases = Array.isArray(timelineDocument.value.releases) ? timelineDocument.value.releases : [];
   const releaseMeta = new Map(releases.map(release => [release.id, release]));
   const buckets = new Map<string, TimelineEvent[]>();
   const loose: TimelineEvent[] = [];
 
-  (timelineDocument.entries ?? []).forEach(entry => {
+  (timelineDocument.value.entries ?? []).forEach(entry => {
     const event = normalizeEntry(entry);
     if (!event) return;
     const rid = event.releaseId;
@@ -50,9 +50,15 @@ const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
   });
 
   const groups: ReleaseGroupWithEvents[] = [];
-  buckets.forEach((bucketEvents, releaseId) => {
+  // 一卡 = 一个 release。版本卡来自两路并集：
+  // a) entries 按 releaseId 归桶（有提交记录的版本）；
+  // b) meta.releases 里手工写入/刚发布但还没有挂入任何 commit 的版本——
+  //    过去这类「纯 meta 版本」被静默丢弃，用户写进 timeline.json 的新版本
+  //    在前端凭空消失，这里必须补齐为 0 commits 的空组。
+  const releaseIds = new Set<string>([...releaseMeta.keys(), ...buckets.keys()]);
+  releaseIds.forEach(releaseId => {
     const meta = releaseMeta.get(releaseId);
-    const ordered = [...bucketEvents].sort((a, b) => a.date.localeCompare(b.date));
+    const ordered = [...(buckets.get(releaseId) ?? [])].sort((a, b) => a.date.localeCompare(b.date));
     const latest = ordered[ordered.length - 1];
     const typeCounts = new Map<TimelineEvent['type'], number>();
     ordered.forEach(event => typeCounts.set(event.type, (typeCounts.get(event.type) ?? 0) + 1));
@@ -62,7 +68,7 @@ const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
       kind: meta?.kind ?? 'patch',
       title: meta?.title || ordered[0]?.title || releaseId,
       summary: meta?.summary || '',
-      date: latest?.date ?? '',
+      date: meta?.date || latest?.date || '',
       commitCount: ordered.length,
       typeCounts: [...typeCounts.entries()]
         .sort(([, left], [, right]) => right - left)

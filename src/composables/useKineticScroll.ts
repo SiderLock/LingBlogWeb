@@ -31,6 +31,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   // 避免 getBoundingClientRect 与同帧样式写入相撞触发强制同步布局
   // （首滚卡顿的主要来源）。resize / 轨道内容挂载后由外部失效重建。
   let boundsCache: TrackBounds[] | null = null;
+  let sectionResizeObserver: ResizeObserver | undefined;
 
   // 首页只需要视口高度，使用原生 resize 可避免为一个 ref 拉入整包 VueUse。
   const windowHeight = ref(window.innerHeight);
@@ -44,12 +45,36 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     });
   }
 
+  /**
+   * 监听每条轨道自身的高度变化。懒挂载组件、图片解码、GitHub 热力图等
+   * 异步内容落定都会让轨道几何漂移；只靠 resize/touchstart 失效缓存时，
+   * 这些静默变化会残留过期几何——轨道判定、快捷舱高亮与切轨落点随之
+   * 与真实位置错开。观察元素尺寸一变即失效，下一次读取自动现测。
+   */
+  function observeSectionSizes() {
+    if (typeof ResizeObserver === 'undefined') return;
+    sectionResizeObserver?.disconnect();
+    sectionResizeObserver = undefined;
+    const container = scrollContainer.value;
+    if (!container) return;
+    sectionResizeObserver = new ResizeObserver(() => {
+      boundsCache = null;
+    });
+    for (const section of container.children) {
+      if (section instanceof HTMLElement && section.classList.contains('snap-section')) {
+        sectionResizeObserver.observe(section);
+      }
+    }
+  }
+
   onMounted(() => {
     window.addEventListener('resize', handleResize, { passive: true });
     scrollContainer.value?.addEventListener('scroll', handleNativeScroll, { passive: true });
     // 空载时预热几何缓存：否则首滚第一帧的 rect 读取会撞上脏样式，
     // 触发强制同步布局（首滚卡顿来源之一）。
     getTrackBoundsCached();
+    // 轨道尺寸后续漂移（异步内容/图片/字体）由 RO 兜底失效缓存。
+    observeSectionSizes();
     // 字体加载完成后轨道高度可能变化，失效缓存令下次读取重建。
     try {
       void document.fonts.ready.then(() => {
@@ -181,6 +206,8 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   onBeforeUnmount(() => {
     window.removeEventListener('resize', handleResize);
     scrollContainer.value?.removeEventListener('scroll', handleNativeScroll);
+    sectionResizeObserver?.disconnect();
+    sectionResizeObserver = undefined;
     if (nativeScrollRafId !== undefined) cancelAnimationFrame(nativeScrollRafId);
     if (hashTimer !== undefined) clearTimeout(hashTimer);
     if (resizeRafId !== undefined) cancelAnimationFrame(resizeRafId);

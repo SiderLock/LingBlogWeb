@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
-import timelineData from '../../../data/timeline.json';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
-import { normalizeTimelineDocument } from '../../utils/timelineDocument';
+import { useTimelineDocument } from '../../composables/useTimelineDocument';
 import ArchiveCover from '../chronicle/ArchiveCover.vue';
 
 const props = defineProps<{
@@ -13,6 +12,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [];
 }>();
+
+// 编年史文档：构建期快照即时渲染，/api/timeline 运行时刷新后热替换。
+const timelineDocument = useTimelineDocument();
 
 const isFlipped = ref(false);
 let flipTimer: number | undefined;
@@ -32,13 +34,13 @@ onBeforeUnmount(() => {
   if (flipTimer !== undefined) window.clearTimeout(flipTimer);
 });
 
-const months = groupTimelineByMonth(normalizeTimelineDocument(timelineData));
-const scoreMonths = computed(() => [...months].slice(0, 5).reverse());
+const months = computed(() => groupTimelineByMonth(timelineDocument.value));
+const scoreMonths = computed(() => [...months.value].slice(0, 5).reverse());
 const maxScoreCount = computed(() => Math.max(1, ...scoreMonths.value.map((month) => month.eventCount)));
-const latestMonth = computed(() => months[0] ?? null);
+const latestMonth = computed(() => months.value[0] ?? null);
 const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? []);
-const totalEvents = computed(() => months.reduce((total, month) => total + month.eventCount, 0));
-const years = computed(() => Array.from(new Set(months.map((month) => month.year))));
+const totalEvents = computed(() => months.value.reduce((total, month) => total + month.eventCount, 0));
+const years = computed(() => Array.from(new Set(months.value.map((month) => month.year))));
 const latestEvent = computed(() => latestMonth.value?.events[0] ?? null);
 
 const typeLabels: Record<string, string> = {
@@ -54,7 +56,7 @@ const typeLabels: Record<string, string> = {
 
 const typeDistribution = computed(() => {
   const counts = new Map<string, number>();
-  for (const month of months) {
+  for (const month of months.value) {
     for (const event of month.events) {
       const type = event.type ?? 'update';
       counts.set(type, (counts.get(type) ?? 0) + 1);
@@ -73,7 +75,7 @@ function typeColor(type: string): string {
   return 'var(--color-accent)';
 }
 
-function formatMonth(month: (typeof months)[number]): string {
+function formatMonth(month: (typeof months.value)[number]): string {
   return `${month.year}.${String(month.month).padStart(2, '0')}`;
 }
 </script>

@@ -170,8 +170,13 @@ function scrollToHeading(id: string) {
   border-radius: var(--radius-lg, 16px);
   box-shadow: var(--shadow-glass);
   max-width: 260px;
-  max-height: 320px;
+  /* 长文目录在手机上 320px 会截掉大半：放宽到小半屏，
+     面板自身可滚动兜底超长目录 */
+  max-height: min(60dvh, 420px);
   overflow-y: auto;
+  /* 面板内滚动不外溢到页面，避免手机上目录滑到底带着正文一起橡皮筋 */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .reading-pod__toc-item {
