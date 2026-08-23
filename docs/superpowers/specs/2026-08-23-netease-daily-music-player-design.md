@@ -212,7 +212,7 @@ interface MusicApiError {
 - `304`：仅当规范化后的完整 `DailyMusicResponse` 表示未变化且 `If-None-Match` 命中；
 - `503`：未配置、网易云登录失效、能力未通过且没有可读缓存，或 daily 上游失败且没有缓存；分别使用上表的稳定错误码；
 - 响应设置 `Cache-Control: private, no-cache`；ETag 对规范化、字段顺序稳定的完整 `DailyMusicResponse` 做 SHA-256 摘要，因此 tracks、`fetchedAt`、`stale` 或 `streamCapability` 任一变化都会失效；不使用跨北京时间午夜的 `max-age`；
-- `200`/`304` 都续签有效期 30 分钟的 `music_stream_session` Cookie：HMAC 签名、`HttpOnly`、生产环境 `Secure`、`SameSite=Strict`、`Path=/api/music/stream`，不包含网易云账号信息；前端在上次校验超过 20 分钟或下一次播放前先条件请求 daily 续签，续签结果不能强制替换正在播放的旧 revision 队列。
+- `200`/`304` 都续签有效期 30 分钟的 `music_stream_session` Cookie：HMAC 签名、`HttpOnly`、生产环境 `Secure`、`SameSite=Strict`、`Path=/api/music`，不包含网易云账号信息；该 Path 只覆盖 music API，并确保浏览器同时向 stream 与 check 发送 Cookie；前端在上次校验超过 20 分钟或下一次播放前先条件请求 daily 续签，续签结果不能强制替换正在播放的旧 revision 队列。
 
 #### `GET /api/music/stream/:playlistRevision/:trackId`
 
@@ -239,7 +239,9 @@ interface MusicApiError {
 
 #### `GET /api/music/check/:playlistRevision/:trackId`
 
-这是同源 JSON 控制面诊断接口，仅在 HTML5 媒体加载失败后调用；它不返回媒体 URL、不输出音频字节，也不能替代实际 stream 配额。接口执行与 stream 相同的 session、revision、歌曲、登录、能力和 provider 可用性检查：可播放时返回 `200 { ready: true }`，否则按上表返回可解析的 `MusicApiError`。原始上游 `403/404` 不能直接解释成歌曲不可播；provider 只有在官方信号明确时才转换为 `422 MUSIC_TRACK_UNPLAYABLE`，地址过期则重新解析，无法分类时返回 `502 MUSIC_UPSTREAM_UNAVAILABLE`。
+这是同源 JSON 控制面诊断接口，仅在 HTML5 媒体加载失败后调用；它不返回媒体 URL、不输出音频字节，也不能替代实际 stream 配额。接口执行与 stream 相同的 session、revision、歌曲、登录、能力和 provider 可用性检查：可播放时返回 `200 { ready: true }`，否则按上表返回可解析的 `MusicApiError`。原始上游 `403/404` 不能直接解释成歌曲不可播；provider 只有在官方信号明确时才转换为 `422 MUSIC_TRACK_UNPLAYABLE`，地址过期则重新解析，无法分类时返回 `502 MUSIC_UPSTREAM_UNAVAILABLE`。所有 check 成功和错误响应都设置 `Cache-Control: private, no-store`。
+
+check 先执行不访问上游的本地检查；只有本地状态无法解释媒体错误时才调用 provider。每次调用都计入独立的 IP 与 `sid` 请求预算，默认分别为 20 次/分钟和 6 次/分钟；实际调用 provider 时还计入与 stream 共享的 provider 解析预算、上游并发上限和全局熔断。上述阈值可由服务端环境配置，但不能关闭全局上限；任一预算超限都返回 `429 MUSIC_UPSTREAM_RATE_LIMITED` 和 `Retry-After`，且不再访问 provider。
 
 Howler 的 HTML5 媒体元素无法可靠读取 stream 的 JSON 错误体，因此前端恢复流程固定为：
 
@@ -419,7 +421,7 @@ AppID、PrivateKey 和 AppSecret 不允许在后台输入或回显。生产部�
 - 当前全局 `app.use(cors())` 需要收敛到 `CORS_ORIGIN` 白名单；stream 路由不返回跨域许可头，但 CORS 不能作为访问控制；
 - `music_stream_session` token 格式固定为 `v1.<base64url(canonical-json-payload)>.<base64url(signature)>`，payload 为 `{ sid, iat, exp, kid }`：`sid` 使用 CSPRNG 生成至少 128 bit 的 URL-safe 随机值，时间为整数 Unix 秒；以 `HMAC-SHA-256` 对 `v1.<payload>` 签名并使用常量时间比较；未知 `kid`、签名错误、过期或未来时间异常均拒绝；
 - 密钥轮换后只给新会话签活动 `kid`，上一版密钥最多保留一个 30 分钟 Cookie 生命周期，宽限结束立即拒绝；服务端单会话预算以 `sid` 为键，状态在 `exp + 5 分钟` 后清理，进程重启导致会话预算清空时仍由 IP 与全局预算兜底；
-- stream/check 校验短期签名匿名会话 Cookie；存在 `Origin` 时必须精确匹配 `SITE_URL`，存在 Fetch Metadata 时 `Sec-Fetch-Site` 必须为 `same-origin`，任何明确的跨站信号都拒绝；兼容不发送这些头的浏览器仍依赖签名 Cookie 与配额；
+- stream/check 校验 `Path=/api/music` 的短期签名匿名会话 Cookie；存在 `Origin` 时必须精确匹配 `SITE_URL`，存在 Fetch Metadata 时 `Sec-Fetch-Site` 必须为 `same-origin`，任何明确的跨站信号都拒绝；兼容不发送这些头的浏览器仍依赖签名 Cookie 与配额；
 - 无法从 HTTP 层证明 curl、脚本或服务器客户端来自真实网页，因此必须保留单 IP、单会话、全局并发和字节预算，按公开代理容量设计而不是假设“强制同源”即可防滥用；
 - 管理接口继续使用现有管理员 Token，并维持登录限流；
 - 二维码登录会话不可跨管理员 Token 使用；
@@ -444,6 +446,8 @@ AppID、PrivateKey 和 AppSecret 不允许在后台输入或回显。生产部�
 - 真实 HTTP/socket 集成覆盖 Express/Node 的 `headersSent`、`200/206/416` 头、仅在 headers 前对“地址过期”重试、首字节后绝不重试拼接、客户端断开取消上游与流背压；
 - 覆盖 HTTPS/CDN 白名单、重定向上限、SSRF 拒绝、Cookie payload/篡改/过期、生产缺密钥、kid 轮换宽限和 IP/独立 sid/全局预算；
 - 覆盖 Howler 媒体错误后的 check 恢复：Cookie 过期与密钥轮换先续签并同曲重试、上游单曲明确不可播才跳过、登录/能力/未知上游错误均暂停；
+- 真实浏览器/HTTP Cookie 测试断言 `Path=/api/music` 的 Cookie 会发送给 stream 与 check，但不会发送给 `/api/steam-status` 等无关路径；
+- 覆盖 check 的 `private, no-store`、本地短路、独立 IP/sid 预算、共享 provider 预算/熔断，以及超限后不访问上游；
 - 覆盖登录轮询间隔、会话冲突/过期/取消幂等和刷新并发合并；
 - 检查所有公开 JSON，确保不存在敏感字段；
 - `vue-tsc -b` 与 Vite 生产构建通过；
