@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -57,13 +59,13 @@ test('capability CLI emits the blocked result as one JSON line', () => {
 
   assert.equal(result.status, 2);
   assert.equal(result.stderr, '');
-  const lines = result.stdout.trimEnd().split('\n');
-  assert.equal(lines.length, 1);
-  assert.deepEqual(JSON.parse(lines[0]), {
+  const expectedOutput = {
     status: 'blocked',
     checkedAt: record.checkedAt,
     missingCriteria: expected.missingCriteria,
-  });
+  };
+  assert.equal(result.stdout, `${JSON.stringify(expectedOutput)}\n`);
+  assert.deepEqual(JSON.parse(result.stdout), expectedOutput);
 });
 
 test('capability CLI hides invalid-record details', () => {
@@ -75,6 +77,44 @@ test('capability CLI hides invalid-record details', () => {
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+});
+
+test('capability CLI hides invalid JSON parse details', async () => {
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-invalid-json-'));
+  const recordPath = path.join(temporaryDirectory, 'record.json');
+
+  try {
+    await writeFile(recordPath, '{ invalid json', 'utf8');
+    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test('capability CLI hides validation failure details', async () => {
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'music-capability-invalid-record-'));
+  const recordPath = path.join(temporaryDirectory, 'record.json');
+
+  try {
+    await writeFile(recordPath, '{}', 'utf8');
+    const result = spawnSync(process.execPath, [capabilityCliPath, recordPath], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'MUSIC_CAPABILITY_RECORD_INVALID\n');
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
 });
 
 test('returns every unmet criterion in declaration order and fails closed', () => {
