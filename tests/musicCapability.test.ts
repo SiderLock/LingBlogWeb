@@ -8,6 +8,7 @@ import {
 } from '../server/music/capability.js';
 
 const criterionKeys = Object.keys(MUSIC_CAPABILITY_CRITERIA);
+const officialSource = 'https://developer.music.163.com/docs/capability';
 
 function makeRecord(
   overrides: Record<string, { passed: boolean; evidence: Array<{ source: string; note: string }> }> = {},
@@ -17,7 +18,7 @@ function makeRecord(
       key,
       overrides[key] ?? {
         passed: true,
-        evidence: [{ source: 'https://example.com/official', note: `Evidence for ${key}` }],
+        evidence: [{ source: officialSource, note: `Evidence for ${key}` }],
       },
     ]),
   );
@@ -27,7 +28,7 @@ function makeRecord(
 
 test('returns every unmet criterion in declaration order and fails closed', () => {
   const record = makeRecord({
-    sharedPlaybackTerms: { passed: false, evidence: [{ source: 'https://example.com/terms', note: 'Not granted' }] },
+    sharedPlaybackTerms: { passed: false, evidence: [{ source: 'https://music.163.com/terms', note: 'Not granted' }] },
     playableClassification: { passed: false, evidence: [] },
   });
 
@@ -72,17 +73,138 @@ test('rejects malformed schema and criterion keys', () => {
   const extraCriterion = makeRecord();
   extraCriterion.criteria.unexpected = {
     passed: true,
-    evidence: [{ source: 'https://example.com/official', note: 'Unexpected' }],
+    evidence: [{ source: officialSource, note: 'Unexpected' }],
   };
   assert.throws(() => assertSafeCapabilityRecord(extraCriterion), /criterion|criteria/i);
 });
 
 test('requires HTTPS source and non-empty evidence note', () => {
   const invalidSource = makeRecord();
-  invalidSource.criteria.rangeAndSeek.evidence[0].source = 'http://example.com/terms';
+  invalidSource.criteria.rangeAndSeek.evidence[0].source = 'http://music.163.com/terms';
   assert.throws(() => assertSafeCapabilityRecord(invalidSource), /HTTPS|source/i);
 
   const invalidNote = makeRecord();
   invalidNote.criteria.rangeAndSeek.evidence[0].note = '   ';
   assert.throws(() => assertSafeCapabilityRecord(invalidNote), /note/i);
+});
+
+test('declares all seven criteria in order and freezes the criteria map', () => {
+  assert.deepEqual(criterionKeys, [
+    'anonymousServerRetransmission',
+    'sharedPlaybackTerms',
+    'rangeAndSeek',
+    'expiryRenewal',
+    'playableClassification',
+    'publicExternalUrl',
+    'browserSecretIsolation',
+  ]);
+  assert.equal(Object.isFrozen(MUSIC_CAPABILITY_CRITERIA), true);
+});
+
+test('accepts only documented official evidence source URL forms', () => {
+  const allowedSources = [
+    'https://music.163.com/song?id=1',
+    'https://developer.music.163.com/docs/capability',
+    'https://docs.music.163.com/api/reference',
+    'https://github.com/NetEase/ncm-cli/blob/main/README.md',
+    'https://www.npmjs.com/package/@music163/ncm-cli',
+    'https://npmjs.com/package/@music163/ncm-cli',
+  ];
+
+  for (const source of allowedSources) {
+    const record = makeRecord();
+    record.criteria.rangeAndSeek.evidence[0].source = source;
+    assert.doesNotThrow(() => assertSafeCapabilityRecord(record), source);
+  }
+});
+
+test('rejects non-official, credentialed, non-default-port, sensitive-query, and media URLs', () => {
+  const rejectedSources = [
+    'https://example.com/official',
+    'https://user:password@music.163.com/docs',
+    'https://music.163.com:8443/docs',
+    'https://music.163.com/song?id=1&token=secret',
+    'https://music.163.com/audio/song.mp3',
+    'https://github.com/OtherOrg/ncm-cli/blob/main/README.md',
+    'https://npmjs.com/package/other-package',
+  ];
+
+  for (const source of rejectedSources) {
+    const record = makeRecord();
+    record.criteria.rangeAndSeek.evidence[0].source = source;
+    assert.throws(() => assertSafeCapabilityRecord(record), /official|HTTPS|URL|sensitive|media|credential|port/i, source);
+  }
+});
+
+test('rejects every sensitive key variant at root, object, and array depth', () => {
+  const sensitiveKeys = [
+    'appId', 'app_id', 'app-id', 'appSecret', 'privateKey', 'cookie', 'token',
+    'qrPayload', 'qr_code_payload', 'qrCodePayload', 'sessionId', 'loginState', 'mediaUrl',
+  ];
+
+  for (const key of sensitiveKeys) {
+    const rootRecord = makeRecord();
+    rootRecord[key] = 'secret';
+    assert.throws(() => assertSafeCapabilityRecord(rootRecord), /sensitive field/i, `root ${key}`);
+
+    const objectRecord = makeRecord();
+    objectRecord.findings = { nested: { [key]: 'secret' } };
+    assert.throws(() => assertSafeCapabilityRecord(objectRecord), /sensitive field/i, `object ${key}`);
+
+    const arrayRecord = makeRecord();
+    arrayRecord.sources = [{ nested: { [key]: 'secret' } }];
+    assert.throws(() => assertSafeCapabilityRecord(arrayRecord), /sensitive field/i, `array ${key}`);
+  }
+});
+
+test('rejects sparse, accessor, symbol, and extra-property arrays', () => {
+  const sparseRecord = makeRecord();
+  sparseRecord.criteria.rangeAndSeek.evidence = new Array(1);
+  assert.throws(() => assertSafeCapabilityRecord(sparseRecord), /dense|own|array/i);
+
+  const extraPropertyRecord = makeRecord();
+  extraPropertyRecord.criteria.rangeAndSeek.evidence.extra = 'unexpected';
+  assert.throws(() => assertSafeCapabilityRecord(extraPropertyRecord), /array|property/i);
+
+  const symbolRecord = makeRecord();
+  symbolRecord.criteria.rangeAndSeek.evidence[Symbol('extra')] = 'unexpected';
+  assert.throws(() => assertSafeCapabilityRecord(symbolRecord), /Symbol|array/i);
+
+  const accessorRecord = makeRecord();
+  Object.defineProperty(accessorRecord.criteria.rangeAndSeek.evidence, 0, {
+    configurable: true,
+    enumerable: true,
+    get: () => ({ source: officialSource, note: 'Accessor evidence' }),
+  });
+  assert.throws(() => assertSafeCapabilityRecord(accessorRecord), /accessor|data|array/i);
+});
+
+test('rejects null, custom prototypes, and non-JSON object properties', () => {
+  const nullCriterion = makeRecord();
+  nullCriterion.criteria.rangeAndSeek = null;
+  assert.throws(() => assertSafeCapabilityRecord(nullCriterion), /plain object/i);
+
+  const customPrototype = makeRecord();
+  Object.setPrototypeOf(customPrototype.criteria.rangeAndSeek, { inherited: true });
+  assert.throws(() => assertSafeCapabilityRecord(customPrototype), /plain object/i);
+
+  const customArrayPrototype = makeRecord();
+  Object.setPrototypeOf(customArrayPrototype.criteria.rangeAndSeek.evidence, { inherited: true });
+  assert.throws(() => assertSafeCapabilityRecord(customArrayPrototype), /plain object|array/i);
+
+  const accessorObject = makeRecord();
+  Object.defineProperty(accessorObject, 'checkedAt', {
+    configurable: true,
+    enumerable: true,
+    get: () => '2026-08-24T00:00:00.000Z',
+  });
+  assert.throws(() => assertSafeCapabilityRecord(accessorObject), /accessor|data|JSON/i);
+
+  const hiddenObjectProperty = makeRecord();
+  Object.defineProperty(hiddenObjectProperty, 'findings', {
+    configurable: true,
+    enumerable: false,
+    value: [],
+  });
+  assert.throws(() => assertSafeCapabilityRecord(hiddenObjectProperty), /enumerable|JSON|property/i);
 });

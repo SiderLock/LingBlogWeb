@@ -1,4 +1,5 @@
-const UNSAFE_KEY_PATTERN = /app.?secret|private.?key|cookie|token|qr.?payload|media.?url/i;
+const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
+const MEDIA_FILE_PATTERN = /\.(?:3gp|aac|aiff|alac|amr|ape|avi|caf|flac|m4a|mka|mkv|m3u8|mp3|mp4|mpeg?|mov|oga|ogg|opus|wav|webm|weba|wma)(?:$|\/)/i;
 
 export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   anonymousServerRetransmission: 'Officially permits server fetch and retransmission to anonymous visitors',
@@ -27,6 +28,70 @@ function assertPlainObject(value, path) {
   }
 }
 
+function isSensitiveKey(key) {
+  return SENSITIVE_KEY_PATTERN.test(key.replace(/[^a-z0-9]/gi, '').toLowerCase());
+}
+
+function assertDataProperty(value, key, path) {
+  if (!Object.hasOwn(value, key)) {
+    throw new TypeError(`${path}.${key} must be an own data property`);
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (!descriptor || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
+    throw new TypeError(`${path}.${key} must be an enumerable data property`);
+  }
+  return descriptor.value;
+}
+
+function isArrayIndexKey(key) {
+  if (!/^(?:0|[1-9][0-9]*)$/.test(key)) {
+    return false;
+  }
+  const index = Number(key);
+  return Number.isSafeInteger(index) && index >= 0 && index < 2 ** 32 - 1;
+}
+
+function assertJsonArray(value, path, ancestors) {
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw new TypeError(`${path} must use a plain array prototype`);
+  }
+  if (ancestors.has(value)) {
+    throw new TypeError(`${path} must not contain cycles`);
+  }
+
+  ancestors.add(value);
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
+  if (!lengthDescriptor || !Object.hasOwn(lengthDescriptor, 'value')) {
+    throw new TypeError(`${path}.length must be a data property`);
+  }
+
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key === 'symbol') {
+      throw new TypeError(`${path} must not contain Symbol properties`);
+    }
+    if (key === 'length') {
+      continue;
+    }
+    if (isSensitiveKey(key)) {
+      throw new TypeError(`${path}.${key} is a sensitive field`);
+    }
+    if (!isArrayIndexKey(key) || Number(key) >= value.length) {
+      throw new TypeError(`${path} must not contain extra array properties`);
+    }
+    assertDataProperty(value, key, path);
+  }
+
+  for (let index = 0; index < value.length; index += 1) {
+    const key = String(index);
+    if (!Object.hasOwn(value, key)) {
+      throw new TypeError(`${path} must be dense with own array elements`);
+    }
+    const item = assertDataProperty(value, key, path);
+    assertJsonValue(item, `${path}[${index}]`, ancestors);
+  }
+  ancestors.delete(value);
+}
+
 function assertJsonValue(value, path, ancestors) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return;
@@ -40,12 +105,7 @@ function assertJsonValue(value, path, ancestors) {
   }
 
   if (Array.isArray(value)) {
-    if (ancestors.has(value)) {
-      throw new TypeError(`${path} must not contain cycles`);
-    }
-    ancestors.add(value);
-    value.forEach((item, index) => assertJsonValue(item, `${path}[${index}]`, ancestors));
-    ancestors.delete(value);
+    assertJsonArray(value, path, ancestors);
     return;
   }
 
@@ -55,12 +115,16 @@ function assertJsonValue(value, path, ancestors) {
       throw new TypeError(`${path} must not contain cycles`);
     }
     ancestors.add(value);
-    Object.keys(value).forEach((key) => {
-      if (UNSAFE_KEY_PATTERN.test(key)) {
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key === 'symbol') {
+        throw new TypeError(`${path} must not contain Symbol properties`);
+      }
+      if (isSensitiveKey(key)) {
         throw new TypeError(`${path}.${key} is a sensitive field`);
       }
-      assertJsonValue(value[key], `${path}.${key}`, ancestors);
-    });
+      const child = assertDataProperty(value, key, path);
+      assertJsonValue(child, `${path}.${key}`, ancestors);
+    }
     ancestors.delete(value);
     return;
   }
@@ -83,36 +147,60 @@ function assertHttpsUrl(value, path) {
   if (url.protocol !== 'https:' || url.hostname === '') {
     throw new TypeError(`${path} must be a valid HTTPS URL`);
   }
+  if (url.username !== '' || url.password !== '' || url.port !== '') {
+    throw new TypeError(`${path} must not contain credentials or a non-default port`);
+  }
+  for (const key of url.searchParams.keys()) {
+    if (isSensitiveKey(key)) {
+      throw new TypeError(`${path} contains a sensitive query key`);
+    }
+  }
+  if (MEDIA_FILE_PATTERN.test(url.pathname)) {
+    throw new TypeError(`${path} must not point to a media file`);
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  const isMusicHost = hostname === 'music.163.com' || hostname.endsWith('.music.163.com');
+  const isNetEaseGithub = hostname === 'github.com' && /^\/NetEase\/[^/]+(?:\/|$)/.test(url.pathname);
+  const npmPath = url.pathname.replace(/\/+$/, '');
+  const isNpmPackage = (hostname === 'npmjs.com' || hostname === 'www.npmjs.com')
+    && npmPath === '/package/@music163/ncm-cli';
+  if (!isMusicHost && !isNetEaseGithub && !isNpmPackage) {
+    throw new TypeError(`${path} must point to an official source`);
+  }
 }
 
 export function assertSafeCapabilityRecord(record) {
   assertPlainObject(record, 'record');
   assertJsonValue(record, 'record', new Set());
 
-  if (record.schemaVersion !== 1) {
+  if (assertDataProperty(record, 'schemaVersion', 'record') !== 1) {
     throw new TypeError('record.schemaVersion must equal 1');
   }
 
-  assertPlainObject(record.criteria, 'record.criteria');
-  const actualKeys = Object.keys(record.criteria);
+  const criteria = assertDataProperty(record, 'criteria', 'record');
+  assertPlainObject(criteria, 'record.criteria');
+  const actualKeys = Object.keys(criteria);
   const unexpectedKeys = actualKeys.filter((key) => !CRITERION_KEYS.includes(key));
-  const missingKeys = CRITERION_KEYS.filter((key) => !Object.hasOwn(record.criteria, key));
+  const missingKeys = CRITERION_KEYS.filter((key) => !Object.hasOwn(criteria, key));
   if (unexpectedKeys.length > 0 || missingKeys.length > 0) {
     throw new TypeError('record.criteria must contain exactly the declared criteria');
   }
 
   CRITERION_KEYS.forEach((key) => {
-    const criterion = record.criteria[key];
+    const criterion = assertDataProperty(criteria, key, 'record.criteria');
     assertPlainObject(criterion, `record.criteria.${key}`);
-    if (!Array.isArray(criterion.evidence)) {
+    const evidence = assertDataProperty(criterion, 'evidence', `record.criteria.${key}`);
+    if (!Array.isArray(evidence)) {
       throw new TypeError(`record.criteria.${key}.evidence must be an array`);
     }
 
-    criterion.evidence.forEach((evidence, index) => {
+    evidence.forEach((evidenceItem, index) => {
       const evidencePath = `record.criteria.${key}.evidence[${index}]`;
-      assertPlainObject(evidence, evidencePath);
-      assertHttpsUrl(evidence.source, `${evidencePath}.source`);
-      if (typeof evidence.note !== 'string' || evidence.note.trim() === '') {
+      assertPlainObject(evidenceItem, evidencePath);
+      assertHttpsUrl(assertDataProperty(evidenceItem, 'source', evidencePath), `${evidencePath}.source`);
+      const note = assertDataProperty(evidenceItem, 'note', evidencePath);
+      if (typeof note !== 'string' || note.trim() === '') {
         throw new TypeError(`${evidencePath}.note must be non-empty`);
       }
     });
@@ -126,7 +214,7 @@ export function evaluateMusicCapability(record) {
 
   const missingCriteria = CRITERION_KEYS.filter((key) => {
     const criterion = record.criteria[key];
-    return criterion.passed !== true || criterion.evidence.length === 0;
+    return !Object.hasOwn(criterion, 'passed') || criterion.passed !== true || criterion.evidence.length === 0;
   });
 
   return {
