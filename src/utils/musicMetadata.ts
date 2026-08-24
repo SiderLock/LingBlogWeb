@@ -141,12 +141,15 @@ export interface MusicDailyRepository {
   refreshIfStale: typeof refreshMusicDailyIfStale;
   liveRotating: typeof liveRotating;
   liveTrackId: typeof liveTrackId;
+  livePaused: typeof livePaused;
   liveActiveTrack: typeof liveActiveTrack;
   liveSlotProgress: typeof liveSlotProgress;
   liveSlotRemainingMs: typeof liveSlotRemainingMs;
   liveToast: typeof liveToast;
   beginLiveTrial: typeof beginLiveTrial;
   skipLiveTrial: typeof skipLiveTrial;
+  prevLiveTrial: typeof prevLiveTrial;
+  toggleLivePause: typeof toggleLivePause;
   stopLiveTrial: typeof stopLiveTrial;
   claimMiniBar: typeof claimMiniBar;
   releaseMiniBar: typeof releaseMiniBar;
@@ -161,12 +164,15 @@ export function useMusicDaily(): MusicDailyRepository {
     refreshIfStale: refreshMusicDailyIfStale,
     liveRotating,
     liveTrackId,
+    livePaused,
     liveActiveTrack,
     liveSlotProgress,
     liveSlotRemainingMs,
     liveToast,
     beginLiveTrial,
     skipLiveTrial,
+    prevLiveTrial,
+    toggleLivePause,
     stopLiveTrial,
     claimMiniBar,
     releaseMiniBar,
@@ -182,6 +188,7 @@ const OUTCHAIN_PLAYER_BASE = 'https://music.163.com/outchain/player?type=2&';
 
 const liveRotating = ref(false);
 const liveTrackId = ref<string | null>(null);
+const livePaused = ref(false);
 const liveSlotTotalMs = ref(0);
 const liveSlotRemainingMs = ref(0);
 const liveToast = ref<string | null>(null);
@@ -249,6 +256,7 @@ function armLiveSlot(track: DailyMusicTrack) {
 export function beginLiveTrial(track: DailyMusicTrack): void {
   if (!track.playable) return;
   liveRotating.value = true;
+  livePaused.value = false;
   liveTrackId.value = track.trackId;
   armLiveSlot(track);
 }
@@ -275,13 +283,61 @@ export function skipLiveTrial(): void {
     showLiveToast('先点一首歌曲开始试听');
     return;
   }
+  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  const currentIndex = queue.findIndex((track) => track.trackId === liveTrackId.value);
+  const next = queue.slice(currentIndex + 1)[0];
+  if (!next) {
+    showLiveToast('已经是最后一首');
+    return;
+  }
+  liveTrackId.value = next.trackId;
+  // 暂听中切歌只换目标，不重新出声；续听时从新曲目开头开始。
+  if (livePaused.value) return;
   clearLiveSchedule();
-  advanceLiveTrial();
+  armLiveSlot(next);
+}
+
+export function prevLiveTrial(): void {
+  if (!liveRotating.value) return;
+  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  const currentIndex = queue.findIndex((track) => track.trackId === liveTrackId.value);
+  const prev = currentIndex > 0 ? queue[currentIndex - 1] : null;
+  if (!prev) {
+    showLiveToast('已经是第一首');
+    return;
+  }
+  liveTrackId.value = prev.trackId;
+  if (livePaused.value) return;
+  clearLiveSchedule();
+  armLiveSlot(prev);
+}
+
+/**
+ * 暂听：卸载官方 iframe（静音）并冻结槽位时钟；续听时同曲从头开始
+ * （跨域 iframe 无 seek，试听片段本就只有约 30 秒）。
+ */
+export function pauseLiveTrial(): void {
+  if (!liveRotating.value || livePaused.value) return;
+  livePaused.value = true;
+  clearLiveSchedule();
+}
+
+export function resumeLiveTrial(): void {
+  const track = liveActiveTrack.value;
+  if (!track || !livePaused.value) return;
+  livePaused.value = false;
+  armLiveSlot(track);
+}
+
+export function toggleLivePause(): void {
+  if (livePaused.value) resumeLiveTrial();
+  else pauseLiveTrial();
 }
 
 export function stopLiveTrial(reason: 'manual' | 'queue-end' = 'manual'): void {
   const wasRotating = liveRotating.value;
   liveRotating.value = false;
+  livePaused.value = false;
   clearLiveSchedule();
   liveSlotRemainingMs.value = 0;
   if (wasRotating && reason === 'manual') showLiveToast('已停止试听');

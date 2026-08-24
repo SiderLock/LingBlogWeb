@@ -105,6 +105,8 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /v-show="!isOpen"/);
   assert.match(component, /music-daily-embed__slot-fill/);
   assert.match(component, /skipLiveTrial/);
+  assert.match(component, /prevLiveTrial/);
+  assert.match(component, /toggleLivePause/);
   assert.match(component, /data-track-id="track\.trackId"/);
   // 动效：列表交错入场 + 换曲 out-in 跨淡（reduced-motion 全量降级）。
   assert.match(component, /music-row-in/);

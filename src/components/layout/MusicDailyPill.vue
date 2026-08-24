@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ExternalLink, ListMusic, Music2, Play, RefreshCw, SkipForward, X } from '@lucide/vue';
+import { ExternalLink, ListMusic, Music2, Pause, Play, RefreshCw, SkipBack, SkipForward, X } from '@lucide/vue';
 import type { DailyMusicTrack } from '../../types/models';
 import {
   buildOutchainEmbedUrl,
@@ -19,9 +19,9 @@ withDefaults(defineProps<{
 // 迷你条承载官方外链 iframe 持续出声，顶栏胶囊同步“试听中”状态。——
 const {
   state, document: dailyDocument, load: loadDailyMusic, refreshIfStale,
-  liveRotating, liveTrackId, liveActiveTrack,
+  liveRotating, liveTrackId, livePaused, liveActiveTrack,
   liveSlotProgress, liveSlotRemainingMs, liveToast,
-  beginLiveTrial, skipLiveTrial, stopLiveTrial,
+  beginLiveTrial, skipLiveTrial, prevLiveTrial, toggleLivePause, stopLiveTrial,
   claimMiniBar, releaseMiniBar, isMiniBarOwner,
 } = useMusicDaily();
 
@@ -53,17 +53,18 @@ const pillTitle = computed(() => {
 const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
 
 function handleActButton() {
-  // 停止后再点 = 从上次曲目继续；冷启动 = 从第一首可播歌曲开始。
-  const resumeTrack = liveRotating.value ? null : liveActiveTrack.value ?? firstPlayableTrack.value;
-  if (liveRotating.value || resumeTrack) {
-    if (liveRotating.value) {
-      skipLiveTrial();
-      return;
-    }
-    if (resumeTrack) beginLiveTrial(resumeTrack);
+  // 暂听中点它 = 续听；试听中 = 切下一首；空闲 = 从当前/首支可播歌曲开始。
+  if (livePaused.value) {
+    toggleLivePause();
     return;
   }
-  showToastFallback('今日暂无可试听歌曲');
+  if (liveRotating.value) {
+    skipLiveTrial();
+    return;
+  }
+  const resumeTrack = liveActiveTrack.value ?? firstPlayableTrack.value;
+  if (resumeTrack) beginLiveTrial(resumeTrack);
+  else showToastFallback('今日暂无可试听歌曲');
 }
 
 const activeBadgeLabel = computed(() => {
@@ -208,7 +209,7 @@ onUnmounted(() => {
         :aria-label="liveRotating ? `正在试听 ${pillTitle}，打开总体歌单` : '查看网易云每日推荐'"
         @click="togglePanel"
       >
-        <span class="music-daily-pill__icon" :class="{ 'is-eq': liveRotating }" aria-hidden="true">
+        <span class="music-daily-pill__icon" :class="{ 'is-eq': liveRotating, 'is-paused': livePaused }" aria-hidden="true">
           <img
             v-if="!liveRotating && pillThumb"
             class="music-daily-pill__icon-img"
@@ -221,7 +222,7 @@ onUnmounted(() => {
           <Music2 v-else :size="16" :stroke-width="1.8" />
         </span>
         <span class="music-daily-pill__copy">
-          <span class="music-daily-pill__eyebrow">{{ liveRotating ? '试听中' : presentation.label }}</span>
+          <span class="music-daily-pill__eyebrow">{{ liveRotating ? (livePaused ? '已暂听' : '试听中') : presentation.label }}</span>
           <span class="music-daily-pill__title">{{ pillTitle }}</span>
         </span>
         <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }}</span>
@@ -231,10 +232,10 @@ onUnmounted(() => {
         type="button"
         class="music-daily-pill__act"
         :disabled="state !== 'ready'"
-        :aria-label="liveRotating ? '跳到下一首' : '开始试听第一首可播歌曲'"
+        :aria-label="liveRotating ? (livePaused ? '接着试听' : '跳到下一首') : '开始试听第一首可播歌曲'"
         @click="handleActButton"
       >
-        <SkipForward v-if="liveRotating" :size="14" />
+        <SkipForward v-if="liveRotating && !livePaused" :size="14" />
         <Play v-else :size="14" />
       </button>
     </div>
@@ -291,10 +292,18 @@ onUnmounted(() => {
                 <span>{{ liveActiveTrack.artists.join(' / ') }}</span>
               </div>
               <span class="music-eq music-eq--card" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <button type="button" class="music-daily-embed__skip" @click="skipLiveTrial">
-                <span>下一首</span>
-                <SkipForward :size="13" aria-hidden="true" />
-              </button>
+              <div class="music-mini__controls music-mini__controls--card">
+                <button type="button" class="music-mini__btn" aria-label="上一首" @click="prevLiveTrial">
+                  <SkipBack :size="15" />
+                </button>
+                <button type="button" class="music-mini__btn is-main" :aria-label="livePaused ? '接着试听' : '先停一下'" @click="toggleLivePause">
+                  <Pause v-if="!livePaused" :size="15" />
+                  <Play v-else :size="15" />
+                </button>
+                <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
+                  <SkipForward :size="15" />
+                </button>
+              </div>
               <div class="music-daily-embed__slot" aria-hidden="true">
                 <div class="music-daily-embed__slot-fill" :style="{ transform: `scaleX(${liveSlotProgress})` }"></div>
               </div>
@@ -386,24 +395,48 @@ onUnmounted(() => {
           v-if="ownsMiniBar && liveRotating && liveEmbedUrl && liveActiveTrack"
           v-show="!isOpen"
           class="music-mini"
+          :class="{ 'is-paused': livePaused }"
           aria-label="顶栏试听条"
         >
-          <Transition name="music-embed" mode="out-in">
-            <iframe
-              :key="liveActiveTrack.trackId"
-              class="music-mini__frame"
-              :src="liveEmbedUrl"
-              :title="`${liveActiveTrack.name} 网易云试听`"
-              allow="autoplay; encrypted-media"
-              referrerpolicy="no-referrer"
-            ></iframe>
-          </Transition>
-          <div class="music-mini__side">
-            <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <button type="button" class="music-mini__btn" aria-label="跳到下一首" @click="skipLiveTrial">
+          <!-- 官方外链音源：仅作声源（1px 隐形容器），视觉与交互全部由我们的卡片承担 -->
+          <div class="music-mini__host" aria-hidden="true">
+            <Transition name="music-embed" mode="out-in">
+              <iframe
+                v-if="!livePaused"
+                :key="liveActiveTrack.trackId"
+                class="music-mini__frame"
+                :src="liveEmbedUrl"
+                :title="`${liveActiveTrack.name} 网易云试听`"
+                allow="autoplay; encrypted-media"
+                referrerpolicy="no-referrer"
+              ></iframe>
+            </Transition>
+          </div>
+          <img
+            v-if="liveActiveTrack.coverUrl"
+            class="music-mini__cover"
+            :src="liveActiveTrack.coverUrl"
+            :alt="`${liveActiveTrack.name} 封面`"
+            referrerpolicy="no-referrer"
+          />
+          <span v-else class="music-mini__cover music-daily-embed__cover--empty" aria-hidden="true"><Music2 :size="18" /></span>
+          <div class="music-mini__meta">
+            <strong>{{ liveActiveTrack.name }}</strong>
+            <span>{{ liveActiveTrack.artists.join(' / ') }}</span>
+          </div>
+          <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <div class="music-mini__controls">
+            <button type="button" class="music-mini__btn" aria-label="上一首" @click="prevLiveTrial">
+              <SkipBack :size="15" />
+            </button>
+            <button type="button" class="music-mini__btn is-main" :aria-label="livePaused ? '接着试听' : '先停一下'" @click="toggleLivePause">
+              <Pause v-if="!livePaused" :size="15" />
+              <Play v-else :size="15" />
+            </button>
+            <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
               <SkipForward :size="15" />
             </button>
-            <button type="button" class="music-mini__btn" aria-label="停止试听" @click="stopLiveTrial('manual')">
+            <button type="button" class="music-mini__btn" aria-label="结束试听" @click="stopLiveTrial('manual')">
               <X :size="15" />
             </button>
           </div>
@@ -433,6 +466,8 @@ onUnmounted(() => {
 .music-eq i:nth-child(4) { animation-duration: 1.08s; animation-delay: -.12s; }
 .music-eq i:nth-child(5) { animation-duration: .78s; animation-delay: -.5s; }
 @keyframes music-eq-bounce { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+/* 暂听：所有均衡器冻结在半程，视觉即刻安静 */
+.is-paused .music-eq i { animation-play-state: paused; opacity: .5; }
 .music-daily-pill__trigger.is-loading .music-daily-pill__icon { animation: music-pulse 1.5s ease-in-out infinite; }
 .music-daily-pill__trigger.is-error .music-daily-pill__icon { color: var(--text-muted); border-color: var(--border-glass); }
 .music-daily-pill__copy { display: grid; min-width: 0; line-height: 1.08; }
@@ -493,9 +528,7 @@ onUnmounted(() => {
 .music-daily-embed__meta strong { overflow: hidden; font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-embed__meta > span { overflow: hidden; color: var(--text-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
 .music-eq--card { flex: 0 0 auto; color: var(--accent); }
-.music-daily-embed__skip { position: absolute; top: 8px; right: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 3px 10px; border: 1px solid #ffffff2e; border-radius: var(--radius-full); background: #17120fd9; color: #fff8f1; cursor: pointer; font-size: .66rem; font-weight: 650; transition: background-color .16s var(--ease-standard), border-color .16s var(--ease-standard); }
-.music-daily-embed__skip:hover, .music-daily-embed__skip:focus-visible { background: #17120ff5; border-color: #ffffff52; }
-.music-daily-embed__slot { height: 2px; background: #ffffff1f; }
+.music-daily-embed__slot { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: #ffffff1f; }
 .music-daily-embed__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
 /* 内嵌区整体出入 + 换曲跨淡（out-in 隐藏 iframe 重载白闪） */
 .music-embed-panel-enter-active { transition: opacity .26s var(--ease-out-expo), transform .26s var(--ease-out-expo); }
@@ -530,13 +563,25 @@ onUnmounted(() => {
 .music-daily-toast { position: absolute; bottom: 58px; left: 50%; z-index: 2; translate: -50% 0; max-width: min(86%, 420px); overflow: hidden; padding: 8px 15px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .72rem; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .music-toast-enter-active, .music-toast-leave-active { transition: opacity .22s var(--ease-standard), translate .22s var(--ease-standard); }
 .music-toast-enter-from, .music-toast-leave-to { opacity: 0; translate: -50% -6px; }
-/* 常驻试听条：悬挂在顶栏音乐胶囊正下方居中；v-show 隐藏时 iframe 仍出声 */
-.music-mini { position: fixed; top: 76px; right: 0; left: 0; z-index: calc(var(--z-popover, 1000) + 3); display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-inline: auto; overflow: hidden; width: min(430px, calc(100vw - 24px)); border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, #201811 96%, transparent); box-shadow: 0 18px 48px rgba(20, 14, 10, .38); }
-.music-mini__frame { display: block; width: 100%; height: 80px; grid-column: 1; border: 0; }
-.music-mini__side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.music-mini__btn { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color .16s var(--ease-standard); }
-.music-mini__btn:hover, .music-mini__btn:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* 常驻试听条：悬挂在顶栏音乐胶囊正下方居中；我们的卡片负责全部视觉与交互，
+   官方 iframe 藏进 1px 隐形容器只出声（跨域无遥控 API，靠挂载/卸载/换 key 驱动） */
+.music-mini { position: fixed; top: 76px; right: 0; left: 0; z-index: calc(var(--z-popover, 1000) + 3); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; margin-inline: auto; padding: 10px 12px; overflow: hidden; width: min(430px, calc(100vw - 24px)); border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, #201811 96%, transparent); box-shadow: 0 18px 48px rgba(20, 14, 10, .38); }
+.music-mini.is-paused { opacity: .82; }
+.music-mini__host { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.music-mini__frame { display: block; width: 320px; height: 80px; border: 0; }
+.music-mini__cover { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: var(--bg-glass); }
+.music-mini__meta { display: grid; min-width: 0; gap: 2px; }
+.music-mini__meta strong { overflow: hidden; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
+.music-mini__meta > span { overflow: hidden; color: var(--text-muted); font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
+.music-mini__controls { display: flex; align-items: center; gap: 4px; }
+.music-mini__controls--card { margin-left: auto; }
+.music-mini__btn { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard); }
+.music-mini__btn:hover, .music-mini__btn:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.music-mini__btn:active { transform: scale(.9); }
+.music-mini__btn.is-main { width: 36px; height: 36px; background: var(--accent); color: #17120f; }
+.music-mini__btn.is-main:hover, .music-mini__btn.is-main:focus-visible { background: color-mix(in srgb, var(--accent) 82%, #ffffff); }
 .music-eq--mini { height: 12px; }
+.music-mini.is-paused .music-eq i { animation-play-state: paused; opacity: .45; }
 .music-mini__slot { grid-column: 1 / -1; height: 2px; background: #ffffff1f; }
 .music-mini__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
 .music-mini-enter-active { transition: opacity .3s var(--ease-out-expo), transform .3s var(--ease-out-expo); }
@@ -558,6 +603,9 @@ onUnmounted(() => {
   .music-daily-track__external span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .music-daily-sheet__footer { display: grid; gap: 3px; padding-inline: 16px; }
   .music-daily-toast { bottom: 92px; }
+  .music-mini { gap: 8px; padding: 8px 10px; }
+  .music-mini__meta > span { display: none; }
+  .music-eq--mini { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-daily-sheet__sync-icon { animation: none; }
