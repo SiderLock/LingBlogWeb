@@ -30,6 +30,7 @@ const TRACK_KEYS = Object.freeze([
   'coverUrl',
   'durationMs',
   'playable',
+  'fullPlay',
   'unavailableReason',
   'externalUrl',
 ]);
@@ -57,6 +58,7 @@ function isPublicTrack(track) {
     && Number.isFinite(track.durationMs)
     && track.durationMs > 0
     && typeof track.playable === 'boolean'
+    && typeof track.fullPlay === 'boolean'
     && ['not_visible', 'not_playable', null].includes(track.unavailableReason)
     && typeof track.externalUrl === 'string'
     && /^https:\/\/music\.163\.com\/#\/song\?id=\d+$/.test(track.externalUrl);

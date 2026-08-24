@@ -301,6 +301,8 @@ export interface DailyMusicTrack {
   coverUrl: string;
   durationMs: number;
   playable: boolean;
+  /** 官方 fee 判定：非会员也可整曲收听（0=免费，8=非会员可听）。字段缺失时为 false。 */
+  fullPlay: boolean;
   unavailableReason: MusicTrackUnavailableReason;
   externalUrl: string;
 }

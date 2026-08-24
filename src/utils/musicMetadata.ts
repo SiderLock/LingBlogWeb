@@ -238,7 +238,11 @@ function clearLiveSchedule() {
 
 function armLiveSlot(track: DailyMusicTrack) {
   clearLiveSchedule();
-  const total = Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
+  // 非会员可整曲的歌（官方 fee 判定）放全曲时长+缓冲；会员歌只有约 30 秒试听，
+  // 槽位取短值尽快切下一首。跨域 iframe 无结束事件，到点切换是唯一可行机制。
+  const total = track.fullPlay
+    ? Math.min(track.durationMs + 6_000, 720_000)
+    : Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
   liveSlotTotalMs.value = total;
   slotStartedAt = Date.now();
   liveSlotRemainingMs.value = total;

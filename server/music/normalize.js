@@ -113,6 +113,9 @@ export function normalizeDailyRecommendations(raw, {
     }
     const visible = track.visible === true;
     const playable = visible && Boolean(track.playFlag);
+    // fee 为网易惯例数值（0=免费，8=非会员可听全曲；1/4/12 等为会员/付费）。
+    // 字段缺失时保守视为仅试听，避免把会员歌误判成整曲。
+    const fullPlay = track.fee === 0 || track.fee === 8;
 
     return {
       trackId,
@@ -122,6 +125,7 @@ export function normalizeDailyRecommendations(raw, {
       coverUrl: normalizeCoverUrl(track.coverImgUrl),
       durationMs: Math.round(durationMs),
       playable,
+      fullPlay,
       unavailableReason: playable ? null : visible ? 'not_playable' : 'not_visible',
       externalUrl: `https://music.163.com/#/song?id=${encodeURIComponent(originalId)}`,
     };

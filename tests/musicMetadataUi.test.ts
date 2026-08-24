@@ -35,6 +35,7 @@ function documentFixture() {
         coverUrl: '',
         durationMs: 125000,
         playable: false,
+        fullPlay: false,
         unavailableReason: 'not_visible' as const,
         externalUrl: 'https://music.163.com/#/song?id=1',
       },
@@ -46,6 +47,7 @@ function documentFixture() {
         coverUrl: 'https://p1.music.126.net/example.jpg',
         durationMs: 245000,
         playable: true,
+        fullPlay: true,
         unavailableReason: null,
         externalUrl: 'https://music.163.com/#/song?id=2',
       },
@@ -97,12 +99,14 @@ test('metadata component is external-link only and implements accessible desktop
   // 试听走网易云官方外链播放器：iframe 宿主在顶栏下方的常驻试听条（仓库层持有 URL 规则），
   // 不允许出现任何自制音频链路；顶栏胶囊与页面氛围由共享会话驱动。
   // 胶囊即播放条：默认展示第一首可播歌曲，侧圆钮开始/切歌；试听条悬挂顶栏下方。
-  assert.match(component, /music-mini/);
+  // 试听走网易云官方外链播放器：会话期间顶栏胶囊原地变形为内嵌播放条
+  // （仓库层持有 URL 规则），不允许出现任何自制音频链路。
+  assert.match(component, /music-dock/);
   assert.match(component, /music-eq/);
   assert.match(component, /claimMiniBar/);
+  assert.match(component, /dockVisible/);
   assert.match(component, /music-daily-pill__act/);
   assert.match(component, /pillThumb/);
-  assert.match(component, /v-show="!isOpen"/);
   assert.match(component, /music-daily-embed__slot-fill/);
   assert.match(component, /skipLiveTrial/);
   assert.match(component, /prevLiveTrial/);

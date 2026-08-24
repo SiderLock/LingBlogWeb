@@ -64,6 +64,7 @@ function rawTrack(overrides: Record<string, unknown> = {}) {
     duration: 245000,
     visible: true,
     playFlag: true,
+    fee: 0,
     jumpUrl: 'orpheus://song/347230',
     openApiTraceInfo: 'provider-trace-placeholder',
     ...overrides,
@@ -170,6 +171,7 @@ test('normalizer emits the stable public model and removes provider-only fields'
       coverUrl: 'https://p1.music.126.net/example.jpg',
       durationMs: 245000,
       playable: true,
+      fullPlay: true,
       unavailableReason: null,
       externalUrl: 'https://music.163.com/#/song?id=347230',
     }],
@@ -233,6 +235,23 @@ function dailyDocument(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// 快照/缓存校验用的单首曲目（满足公开模型严格键集）
+function dailyTrack(overrides: Record<string, unknown> = {}) {
+  return {
+    trackId: 'track_cache',
+    name: '测试歌曲',
+    artists: ['测试歌手'],
+    album: '测试专辑',
+    coverUrl: '',
+    durationMs: 245000,
+    playable: true,
+    fullPlay: true,
+    unavailableReason: null,
+    externalUrl: 'https://music.163.com/#/song?id=347230',
+    ...overrides,
+  };
+}
+
 test('cache atomically persists and restores one safe daily document', async () => {
   const module = await loadCacheModule();
   assert.ok(module, 'cache module must exist');
@@ -258,7 +277,11 @@ test('cache retains only the newest three dated snapshots', async () => {
   try {
     const cache = module.createMusicMetadataCache({ directory });
     for (const day of ['2026-08-21', '2026-08-22', '2026-08-23', '2026-08-24']) {
-      await cache.writeCurrent(dailyDocument({ date: day, playlistRevision: `revision_${day}` }));
+      await cache.writeCurrent(dailyDocument({
+        date: day,
+        playlistRevision: `revision_${day}`,
+        tracks: [dailyTrack({ trackId: `track_${day}` })],
+      }));
     }
     assert.deepEqual((await readdir(directory)).sort(), [
       'daily.json',
