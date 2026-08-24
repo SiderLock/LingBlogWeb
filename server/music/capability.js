@@ -24,6 +24,19 @@ export const MUSIC_CAPABILITY_CRITERIA = Object.freeze({
   browserSecretIsolation: 'No account login state or application secret is sent to browsers',
 });
 
+export const MUSIC_METADATA_CRITERIA = Object.freeze([
+  'playableClassification',
+  'publicExternalUrl',
+]);
+
+export const MUSIC_STREAM_CRITERIA = Object.freeze([
+  'anonymousServerRetransmission',
+  'sharedPlaybackTerms',
+  'rangeAndSeek',
+  'expiryRenewal',
+  'browserSecretIsolation',
+]);
+
 const CRITERION_KEYS = Object.freeze(Object.keys(MUSIC_CAPABILITY_CRITERIA));
 const DOCUMENTATION_CAPABILITIES = Object.freeze({
   playableClassification: 'track-playable-classification',
@@ -468,8 +481,8 @@ function criterionHasApprovedEvidence(key, criterion) {
   return criterion.evidence.some((evidence) => isApprovedMediaEvidence(key, evidence));
 }
 
-function getMissingCriteria(criteria) {
-  return CRITERION_KEYS.filter((key) => !criterionHasApprovedEvidence(key, criteria[key]));
+function getMissingCriteria(criteria, keys = CRITERION_KEYS) {
+  return keys.filter((key) => !criterionHasApprovedEvidence(key, criteria[key]));
 }
 
 export function assertSafeCapabilityRecord(record) {
@@ -558,10 +571,16 @@ export function assertSafeCapabilityRecord(record) {
 export function evaluateMusicCapability(record) {
   assertSafeCapabilityRecord(record);
   const missingCriteria = getMissingCriteria(record.criteria);
+  const missingMetadataCriteria = getMissingCriteria(record.criteria, MUSIC_METADATA_CRITERIA);
+  const missingStreamCriteria = getMissingCriteria(record.criteria, MUSIC_STREAM_CRITERIA);
 
   return {
     status: missingCriteria.length === 0 ? 'passed' : 'blocked',
+    metadataStatus: missingMetadataCriteria.length === 0 ? 'passed' : 'blocked',
+    streamStatus: missingStreamCriteria.length === 0 ? 'passed' : 'blocked',
     missingCriteria,
+    missingMetadataCriteria,
+    missingStreamCriteria,
   };
 }
 

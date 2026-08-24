@@ -144,7 +144,11 @@ test('checked-in record is valid, blocked, and reports all five hard-gate criter
   assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
   assert.deepEqual(evaluateMusicCapability(record), {
     status: 'blocked',
+    metadataStatus: 'passed',
+    streamStatus: 'blocked',
     missingCriteria: [...mediaCriterionKeys],
+    missingMetadataCriteria: [],
+    missingStreamCriteria: [...mediaCriterionKeys],
   });
   assert.equal(record.provider, 'NetEase Cloud Music Open Platform');
 });
@@ -186,7 +190,11 @@ test('well-formed future media audits remain blocked while the approved digest p
   assert.doesNotThrow(() => assertSafeCapabilityRecord(record));
   assert.deepEqual(evaluateMusicCapability(record), {
     status: 'blocked',
+    metadataStatus: 'passed',
+    streamStatus: 'blocked',
     missingCriteria: [...mediaCriterionKeys],
+    missingMetadataCriteria: [],
+    missingStreamCriteria: [...mediaCriterionKeys],
   });
 });
 

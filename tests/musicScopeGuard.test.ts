@@ -385,6 +385,66 @@ test('blocked capability rejects npm aliases hidden in dependency values across 
   }
 });
 
+test('passed metadata capability allows only audited metadata files and the exact official CLI dependency', async () => {
+  const root = await makeTemporaryRepo();
+  const files = {
+    'server/music/ncmCliAdapter.js': "const packageName = '@music163/ncm-cli';\nexport const adapter = { packageName };\n",
+    'server/music/normalize.js': "export const externalUrl = 'https://music.163.com/#/song?id=placeholder';\n",
+    'server/music/cache.js': 'export const cache = {};\n',
+    'server/music/service.js': 'export const service = {};\n',
+    'server/music/router.js': "export const route = '/api/music/daily';\n",
+    'src/components/layout/MusicDailyPill.vue': '<template><button>每日推荐</button></template>\n',
+    'src/utils/musicMetadata.ts': "export const metadataLabel = '每日推荐';\n",
+  };
+
+  try {
+    for (const [relativePath, source] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
+      await writeFile(path.join(root, relativePath), source, 'utf8');
+    }
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@music163/ncm-cli': '0.1.6' },
+    }), 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({
+      repoRoot: root,
+      capabilityStatus: 'blocked',
+      metadataStatus: 'passed',
+      streamStatus: 'blocked',
+    }), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('metadata allowance rejects playback behavior and non-exact provider dependencies', async () => {
+  const root = await makeTemporaryRepo();
+
+  try {
+    await mkdir(path.join(root, 'src/components/layout'), { recursive: true });
+    await writeFile(
+      path.join(root, 'src/components/layout/MusicDailyPill.vue'),
+      '<template><audio controls /></template>\n',
+      'utf8',
+    );
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.6' },
+    }), 'utf8');
+
+    assert.deepEqual(await findMusicScopeViolations({
+      repoRoot: root,
+      capabilityStatus: 'blocked',
+      metadataStatus: 'passed',
+      streamStatus: 'blocked',
+    }), [
+      { rule: 'forbidden-music-dependency', path: 'package.json' },
+      { rule: 'forbidden-stream-marker', path: 'src/components/layout/MusicDailyPill.vue' },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('passed capability policy branch allows implementation paths without weakening production evidence', async () => {
   const root = await makeTemporaryRepo();
 
@@ -407,7 +467,7 @@ test('scope violations map to stable exit 3 without exposing file contents', () 
   ]), 3);
 });
 
-test('current blocked Stage 0 repository passes the scope guard CLI with sanitized JSON', () => {
+test('current metadata-ready repository passes the scope guard CLI with sanitized split status JSON', () => {
   const result = spawnSync(process.execPath, [scopeGuardCliPath], {
     cwd: tmpdir(),
     encoding: 'utf8',
@@ -415,7 +475,12 @@ test('current blocked Stage 0 repository passes the scope guard CLI with sanitiz
 
   assert.equal(result.status, 0);
   assert.equal(result.stderr, '');
-  assert.equal(result.stdout, `${JSON.stringify({ status: 'blocked', violations: [] })}\n`);
+  assert.equal(result.stdout, `${JSON.stringify({
+    status: 'blocked',
+    metadataStatus: 'passed',
+    streamStatus: 'blocked',
+    violations: [],
+  })}\n`);
 });
 
 test('build and focused capability tests are wired through the scope guard', () => {

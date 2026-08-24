@@ -11,6 +11,22 @@ export const MUSIC_STAGE0_SOURCE_ALLOWLIST = Object.freeze([
 const STAGE0_SOURCE_ALLOWLIST = new Set(
   MUSIC_STAGE0_SOURCE_ALLOWLIST.map((relativePath) => relativePath.toLowerCase()),
 );
+export const MUSIC_METADATA_SOURCE_ALLOWLIST = Object.freeze([
+  'server/music/ncmCliAdapter.js',
+  'server/music/normalize.js',
+  'server/music/cache.js',
+  'server/music/service.js',
+  'server/music/router.js',
+  'server/index.js',
+  'src/components/layout/MusicDailyPill.vue',
+  'src/components/layout/SiteTopBar.vue',
+  'src/utils/musicMetadata.ts',
+  'src/services/api.ts',
+  'src/types/models.ts',
+]);
+const METADATA_SOURCE_ALLOWLIST = new Set(
+  MUSIC_METADATA_SOURCE_ALLOWLIST.map((relativePath) => relativePath.toLowerCase()),
+);
 const SOURCE_SCAN_ROOTS = Object.freeze(['src', 'server', 'scripts']);
 const FORBIDDEN_IMPLEMENTATION_FILES = new Set([
   'src/stores/music.ts',
@@ -45,6 +61,11 @@ const STREAM_TRANSFER_PATTERN = /\.pipe\s*\(|\.arrayBuffer\s*\(|\bresponseType\s
 const AUDIO_MEDIA_TYPE_SIGNAL_PATTERN = /['"](?:Content-Type|Accept)['"][^\r\n]{0,120}['"]audio\/[A-Za-z0-9.+-]+['"]/i;
 const BYTE_RANGE_HEADER_PATTERN = /\b(?:setHeader|getHeader|header|get)\s*\(\s*['"](?:Accept-Ranges|Content-Range|Range)['"]|\bheaders?\s*\[\s*['"](?:Accept-Ranges|Content-Range|Range)['"]\s*\]/i;
 const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
+const EXACT_METADATA_DEPENDENCY = Object.freeze({
+  name: '@music163/ncm-cli',
+  version: '0.1.6',
+});
+const STREAM_ROUTE_PATTERN = /\/api\/music\/(?:stream|check|play|pause|resume|seek|volume|queue|media)(?:\/|['"`])/i;
 
 function toRepositoryPath(value) {
   return value.split(path.sep).join('/');
@@ -141,20 +162,40 @@ function containsMusicImplementationMarker(source, relativePath) {
     || (HOWLER_IMPORT_PATTERN.test(source) && HOWL_CONSTRUCTION_PATTERN.test(source));
 }
 
-function hasForbiddenMusicDependency(packageRecord) {
+function containsForbiddenStreamMarker(source, relativePath) {
+  return containsNativeAudioBehavior(source)
+    || containsServerMediaRelay(source, relativePath)
+    || HOWLER_IMPORT_PATTERN.test(source)
+    || HOWL_CONSTRUCTION_PATTERN.test(source)
+    || STREAM_ROUTE_PATTERN.test(source)
+    || IMPLEMENTATION_IDENTIFIER_PATTERN.test(source)
+    || (ELEMENT_PLAY_PATTERN.test(source) && MEDIA_SEMANTIC_PATH_PATTERN.test(relativePath));
+}
+
+function hasForbiddenMusicDependency(packageRecord, allowMetadataDependency) {
   return DEPENDENCY_SECTIONS.some((section) => {
     const dependencies = packageRecord[section];
     if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
       return false;
     }
-    return Object.entries(dependencies).some(([name, specifier]) => (
-      MUSIC_DEPENDENCY_PATTERN.test(name)
-        || (typeof specifier === 'string' && MUSIC_DEPENDENCY_PATTERN.test(specifier))
-    ));
+    return Object.entries(dependencies).some(([name, specifier]) => {
+      if (allowMetadataDependency
+        && name === EXACT_METADATA_DEPENDENCY.name
+        && specifier === EXACT_METADATA_DEPENDENCY.version) {
+        return false;
+      }
+      return MUSIC_DEPENDENCY_PATTERN.test(name)
+        || (typeof specifier === 'string' && MUSIC_DEPENDENCY_PATTERN.test(specifier));
+    });
   });
 }
 
-export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
+export async function findMusicScopeViolations({
+  repoRoot,
+  capabilityStatus,
+  metadataStatus = capabilityStatus,
+  streamStatus = capabilityStatus,
+}) {
   if (capabilityStatus === 'passed') {
     return [];
   }
@@ -163,6 +204,15 @@ export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
   }
   if (typeof repoRoot !== 'string' || repoRoot.trim() === '') {
     throw new TypeError('repoRoot must be a non-empty path');
+  }
+  if (metadataStatus !== 'passed' && metadataStatus !== 'blocked') {
+    throw new TypeError('metadataStatus must be passed or blocked');
+  }
+  if (streamStatus !== 'passed' && streamStatus !== 'blocked') {
+    throw new TypeError('streamStatus must be passed or blocked');
+  }
+  if (streamStatus === 'passed') {
+    return [];
   }
 
   const violations = [];
@@ -173,6 +223,14 @@ export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
   for (const relativePath of sourceFiles) {
     const lowerPath = relativePath.toLowerCase();
     if (STAGE0_SOURCE_ALLOWLIST.has(lowerPath)) {
+      continue;
+    }
+
+    if (metadataStatus === 'passed' && METADATA_SOURCE_ALLOWLIST.has(lowerPath)) {
+      const source = await readOptionalFile(repoRoot, relativePath);
+      if (source !== null && containsForbiddenStreamMarker(source, relativePath)) {
+        addViolation(violations, 'forbidden-stream-marker', relativePath);
+      }
       continue;
     }
 
@@ -192,7 +250,10 @@ export async function findMusicScopeViolations({ repoRoot, capabilityStatus }) {
   }
 
   const packageSource = await readOptionalFile(repoRoot, 'package.json');
-  if (packageSource !== null && hasForbiddenMusicDependency(JSON.parse(packageSource))) {
+  if (packageSource !== null && hasForbiddenMusicDependency(
+    JSON.parse(packageSource),
+    metadataStatus === 'passed',
+  )) {
     addViolation(violations, 'forbidden-music-dependency', 'package.json');
   }
 

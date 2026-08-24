@@ -16,10 +16,14 @@ try {
   const violations = await findMusicScopeViolations({
     repoRoot,
     capabilityStatus: capability.status,
+    metadataStatus: capability.metadataStatus,
+    streamStatus: capability.streamStatus,
   });
 
   process.stdout.write(`${JSON.stringify({
     status: capability.status,
+    metadataStatus: capability.metadataStatus,
+    streamStatus: capability.streamStatus,
     violations,
   })}\n`);
   process.exitCode = scopeGuardExitCode(violations);
