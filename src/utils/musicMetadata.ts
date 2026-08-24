@@ -141,9 +141,7 @@ export interface MusicDailyRepository {
   refreshIfStale: typeof refreshMusicDailyIfStale;
   liveRotating: typeof liveRotating;
   liveTrackId: typeof liveTrackId;
-  livePaused: typeof livePaused;
-  dockExpanded: typeof dockExpanded;
-  setDockExpanded: typeof setDockExpanded;
+  livePaused: typeof livePaused;
   liveActiveTrack: typeof liveActiveTrack;
   liveSlotProgress: typeof liveSlotProgress;
   liveSlotRemainingMs: typeof liveSlotRemainingMs;
@@ -167,8 +165,6 @@ export function useMusicDaily(): MusicDailyRepository {
     liveRotating,
     liveTrackId,
     livePaused,
-    dockExpanded,
-    setDockExpanded,
     liveActiveTrack,
     liveSlotProgress,
     liveSlotRemainingMs,
@@ -194,7 +190,6 @@ const liveRotating = ref(false);
 const liveTrackId = ref<string | null>(null);
 const livePaused = ref(false);
 // 沉浸式顶栏条的展开态：开始试听自动展开；可收起回胶囊（声源独立宿主不受影响）
-const dockExpanded = ref(true);
 const liveSlotTotalMs = ref(0);
 const liveSlotRemainingMs = ref(0);
 const liveToast = ref<string | null>(null);
@@ -266,8 +261,7 @@ function armLiveSlot(track: DailyMusicTrack) {
 export function beginLiveTrial(track: DailyMusicTrack): void {
   if (!track.playable) return;
   liveRotating.value = true;
-  livePaused.value = false;
-  dockExpanded.value = true;
+  livePaused.value = false;
   liveTrackId.value = track.trackId;
   armLiveSlot(track);
 }
@@ -358,9 +352,6 @@ export function claimMiniBar(token: symbol): void {
   miniBarOwner.value = token;
 }
 
-export function setDockExpanded(value: boolean): void {
-  dockExpanded.value = value;
-}
 
 export function releaseMiniBar(token: symbol): void {
   if (miniBarOwner.value === token) miniBarOwner.value = null;

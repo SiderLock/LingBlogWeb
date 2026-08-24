@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ChevronDown, ChevronUp, ExternalLink, ListMusic, Music2, Pause, Play, RefreshCw, SkipBack, SkipForward, X } from '@lucide/vue';
+import { ChevronDown, ExternalLink, ListMusic, Music2, Pause, Play, RefreshCw, SkipBack, SkipForward, X } from '@lucide/vue';
 import type { DailyMusicTrack } from '../../types/models';
 import {
   buildOutchainEmbedUrl,
@@ -16,11 +16,11 @@ withDefaults(defineProps<{
 });
 
 // —— 试听会话由共享仓库驱动：关闭弹窗、切换路由都不中断；
-// 迷你条承载官方外链 iframe 持续出声，顶栏胶囊同步“试听中”状态。——
+// 甲板承载官方外链 iframe 持续出声，⌄ 一键弹出总体歌单。——
 const {
   state, document: dailyDocument, load: loadDailyMusic, refreshIfStale,
-  liveRotating, liveTrackId, livePaused, dockExpanded, setDockExpanded,
-  liveActiveTrack, liveSlotProgress, liveSlotRemainingMs, liveToast,
+  liveRotating, liveTrackId, livePaused, liveActiveTrack,
+  liveSlotProgress, liveSlotRemainingMs, liveToast,
   beginLiveTrial, skipLiveTrial, prevLiveTrial, toggleLivePause, stopLiveTrial,
   claimMiniBar, releaseMiniBar, isMiniBarOwner,
 } = useMusicDaily();
@@ -38,12 +38,6 @@ const ownsMiniBar = isMiniBarOwner(selfToken);
 // 顶栏内嵌试听条：会话进行时由持有者实例原地替换胶囊
 const dockVisible = computed(() => liveRotating.value && ownsMiniBar.value && !!liveActiveTrack.value);
 
-const remainingLabel = computed(() => {
-  const seconds = Math.ceil(liveSlotRemainingMs.value / 1000);
-  if (seconds >= 60) return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  return `${seconds}s`;
-});
-
 const firstPlayableTrack = computed(() =>
   dailyDocument.value?.tracks.find((track) => track.playable) ?? null,
 );
@@ -53,26 +47,15 @@ const liveEmbedUrl = computed(() => {
   return track ? buildOutchainEmbedUrl(track) : null;
 });
 
-const pillTitle = computed(() => {
-  if (liveRotating.value && liveActiveTrack.value) return liveActiveTrack.value.name;
-  return presentation.value.title;
-});
+const pillTitle = computed(() => presentation.value.title);
 
 // 胶囊默认展示歌单里第一首可播歌曲的封面（无则回退音符图标）。
 const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
 
 function handleActButton() {
-  // 暂听中点它 = 续听；试听中 = 切下一首；空闲 = 从当前/首支可播歌曲开始。
-  if (livePaused.value) {
-    toggleLivePause();
-    return;
-  }
-  if (liveRotating.value) {
-    skipLiveTrial();
-    return;
-  }
-  const resumeTrack = liveActiveTrack.value ?? firstPlayableTrack.value;
-  if (resumeTrack) beginLiveTrial(resumeTrack);
+  // 空闲态侧圆钮：从上次曲目或首支可播歌曲开始。
+  const startTrack = liveActiveTrack.value ?? firstPlayableTrack.value;
+  if (startTrack) beginLiveTrial(startTrack);
   else showToastFallback('今日暂无可试听歌曲');
 }
 
@@ -230,7 +213,7 @@ onUnmounted(() => {
     <Transition name="music-dock" mode="out-in">
       <!-- 试听会话（展开态）：中桥胶囊位原地变为试听甲板，与顶栏玻璃一体 -->
       <div
-        v-if="dockVisible && dockExpanded"
+        v-if="dockVisible"
         key="dock"
         class="music-dock"
         :class="{ 'is-paused': livePaused }"
@@ -246,7 +229,7 @@ onUnmounted(() => {
         <span v-else class="music-dock__cover music-daily-embed__cover--empty" aria-hidden="true"><Music2 :size="18" /></span>
         <span class="music-dock__meta">
           <strong>{{ liveActiveTrack?.name }}</strong>
-          <span>{{ livePaused ? '已暂听 · ' : '' }}{{ remainingLabel }}<template v-if="liveActiveTrack?.artists.length"> · {{ liveActiveTrack.artists.join(' / ') }}</template></span>
+          <span>{{ liveActiveTrack?.artists.join(' / ') }}</span>
         </span>
         <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <div class="music-mini__controls">
@@ -260,7 +243,7 @@ onUnmounted(() => {
           <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
             <SkipForward :size="14" />
           </button>
-          <button type="button" class="music-mini__btn" aria-label="收起为胶囊" @click="setDockExpanded(false)">
+          <button type="button" class="music-mini__btn" aria-label="打开总体歌单" @click="openPanel">
             <ChevronDown :size="14" />
           </button>
           <button type="button" class="music-mini__btn" aria-label="结束试听" @click="stopLiveTrial('manual')">
@@ -272,32 +255,31 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- 空闲/收起态：胶囊本体（默认展示第一首可播歌曲；会话收起时显示律动与续听） -->
+      <!-- 空闲态：胶囊本体（默认展示第一首可播歌曲） -->
       <div v-else key="pill" class="music-daily-pill__trigger-group">
       <button
         ref="triggerRef"
         type="button"
         class="music-daily-pill__trigger"
-        :class="[`is-${state}`, { 'is-live': liveRotating }]"
+        :class="[`is-${state}`]"
         :aria-expanded="isOpen"
         aria-haspopup="dialog"
-        :aria-label="liveRotating ? `正在试听 ${pillTitle}，打开总体歌单` : '查看网易云每日推荐'"
+        aria-label="查看网易云每日推荐"
         @click="togglePanel"
       >
-        <span class="music-daily-pill__icon" :class="{ 'is-eq': liveRotating, 'is-paused': livePaused }" aria-hidden="true">
+        <span class="music-daily-pill__icon" aria-hidden="true">
           <img
-            v-if="!liveRotating && pillThumb"
+            v-if="pillThumb"
             class="music-daily-pill__icon-img"
             :src="pillThumb"
             alt=""
             loading="lazy"
             referrerpolicy="no-referrer"
           />
-          <span v-else-if="liveRotating" class="music-eq"><i></i><i></i><i></i><i></i><i></i></span>
           <Music2 v-else :size="16" :stroke-width="1.8" />
         </span>
         <span class="music-daily-pill__copy">
-          <span class="music-daily-pill__eyebrow">{{ liveRotating ? (livePaused ? '已暂听' : '试听中') : presentation.label }}</span>
+          <span class="music-daily-pill__eyebrow">{{ presentation.label }}</span>
           <span class="music-daily-pill__title">{{ pillTitle }}</span>
         </span>
         <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }}</span>
@@ -307,20 +289,10 @@ onUnmounted(() => {
         type="button"
         class="music-daily-pill__act"
         :disabled="state !== 'ready'"
-        :aria-label="liveRotating ? (livePaused ? '接着试听' : '跳到下一首') : '开始试听第一首可播歌曲'"
+        aria-label="开始试听第一首可播歌曲"
         @click="handleActButton"
       >
-        <SkipForward v-if="liveRotating && !livePaused" :size="14" />
-        <Play v-else :size="14" />
-      </button>
-      <button
-        v-if="liveRotating && !dockExpanded && !compact"
-        type="button"
-        class="music-daily-pill__act"
-        aria-label="展开沉浸试听条"
-        @click="setDockExpanded(true)"
-      >
-        <ChevronUp :size="14" />
+        <Play :size="14" />
       </button>
       </div>
     </Transition>
