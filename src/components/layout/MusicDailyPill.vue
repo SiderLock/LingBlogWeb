@@ -312,24 +312,28 @@ onUnmounted(() => {
             </button>
           </header>
 
-          <div v-if="rotating && activeEmbedUrl && activeTrack" class="music-daily-embed">
-            <iframe
-              :key="activeTrack.trackId"
-              class="music-daily-embed__frame"
-              :src="activeEmbedUrl"
-              :title="`${activeTrack.name} 网易云试听`"
-              allow="autoplay; encrypted-media"
-              referrerpolicy="no-referrer"
-              loading="lazy"
-            ></iframe>
-            <button type="button" class="music-daily-embed__skip" @click="skipToNext">
-              <span>下一首</span>
-              <SkipForward :size="13" aria-hidden="true" />
-            </button>
-            <div class="music-daily-embed__slot" aria-hidden="true">
-              <div class="music-daily-embed__slot-fill" :style="{ transform: `scaleX(${slotProgress})` }"></div>
+          <Transition name="music-embed-panel">
+            <div v-if="rotating && activeEmbedUrl && activeTrack" class="music-daily-embed">
+              <Transition name="music-embed" mode="out-in">
+                <iframe
+                  :key="activeTrack.trackId"
+                  class="music-daily-embed__frame"
+                  :src="activeEmbedUrl"
+                  :title="`${activeTrack.name} 网易云试听`"
+                  allow="autoplay; encrypted-media"
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                ></iframe>
+              </Transition>
+              <button type="button" class="music-daily-embed__skip" @click="skipToNext">
+                <span>下一首</span>
+                <SkipForward :size="13" aria-hidden="true" />
+              </button>
+              <div class="music-daily-embed__slot" aria-hidden="true">
+                <div class="music-daily-embed__slot-fill" :style="{ transform: `scaleX(${slotProgress})` }"></div>
+              </div>
             </div>
-          </div>
+          </Transition>
 
           <Transition name="music-toast">
             <p v-if="toastMessage" class="music-daily-toast" role="status" aria-live="polite">{{ toastMessage }}</p>
@@ -358,6 +362,7 @@ onUnmounted(() => {
               class="music-daily-track"
               :class="{ 'is-active': rotating && track.trackId === activeTrackId, 'is-playable': track.playable }"
               :data-track-id="track.trackId"
+              :style="{ '--row-i': index }"
               :title="track.playable ? '点击试听' : '在网易云打开'"
               @click="handleTrackActivate(track, $event)"
             >
@@ -455,7 +460,7 @@ onUnmounted(() => {
 .music-daily-track__meta strong, .music-daily-track__meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-track__meta strong { font-size: .84rem; }
 .music-daily-track__meta > span { color: var(--text-muted); font-size: .71rem; }
-.music-daily-track__availability { padding: 4px 7px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-size: .64rem; white-space: nowrap; }
+.music-daily-track__availability { padding: 4px 7px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-size: .64rem; white-space: nowrap; transition: background-color .18s var(--ease-standard), color .18s var(--ease-standard); }
 .music-daily-track__availability.is-ready { background: color-mix(in srgb, #3aa66f 12%, transparent); color: color-mix(in srgb, #2d8b5b 86%, var(--text-main)); }
 .music-daily-track__external { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 6px 10px; border-radius: var(--radius-full); color: var(--accent); font-size: .7rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .music-daily-track__external:hover, .music-daily-track__external:focus-visible { background: color-mix(in srgb, var(--accent) 11%, transparent); }
@@ -463,10 +468,19 @@ onUnmounted(() => {
 /* 官方外链试听区 */
 .music-daily-embed { position: relative; border-bottom: 1px solid var(--border-glass); background: color-mix(in srgb, #241b14 55%, transparent); }
 .music-daily-embed__frame { display: block; width: 100%; height: 86px; border: 0; }
-.music-daily-embed__skip { position: absolute; top: 8px; right: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 3px 10px; border: 1px solid #ffffff2e; border-radius: var(--radius-full); background: #17120fd9; color: #fff8f1; cursor: pointer; font-size: .66rem; font-weight: 650; }
+.music-daily-embed__skip { position: absolute; top: 8px; right: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 3px 10px; border: 1px solid #ffffff2e; border-radius: var(--radius-full); background: #17120fd9; color: #fff8f1; cursor: pointer; font-size: .66rem; font-weight: 650; transition: background-color .16s var(--ease-standard), border-color .16s var(--ease-standard); }
 .music-daily-embed__skip:hover, .music-daily-embed__skip:focus-visible { background: #17120ff5; border-color: #ffffff52; }
 .music-daily-embed__slot { height: 2px; background: #ffffff1f; }
 .music-daily-embed__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
+/* 内嵌区整体出入 + 换曲跨淡（out-in 隐藏 iframe 重载白闪） */
+.music-embed-panel-enter-active { transition: opacity .26s var(--ease-out-expo), transform .26s var(--ease-out-expo); }
+.music-embed-panel-leave-active { transition: opacity .18s var(--ease-standard), transform .18s var(--ease-standard); }
+.music-embed-panel-enter-from { opacity: 0; transform: translateY(-6px); }
+.music-embed-panel-leave-to { opacity: 0; transform: translateY(-4px); }
+.music-embed-enter-active { transition: opacity .2s var(--ease-out-expo), transform .24s var(--ease-out-expo); }
+.music-embed-leave-active { transition: opacity .14s var(--ease-standard); }
+.music-embed-enter-from { opacity: 0; transform: scale(.985); }
+.music-embed-leave-to { opacity: 0; }
 .music-daily-track__index { position: relative; display: grid; width: 24px; place-items: center; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
 .music-daily-track__duration { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
 .music-daily-track__index-cue { position: absolute; color: var(--accent); opacity: 0; transform: translateX(-2px); transition: opacity .16s var(--ease-standard), transform .16s var(--ease-standard); }
@@ -474,6 +488,14 @@ onUnmounted(() => {
 .music-daily-track.is-playable:hover .music-daily-track__index-cue, .music-daily-track.is-active .music-daily-track__index-cue { opacity: 1; transform: none; }
 .music-daily-track.is-active .music-daily-track__index-cue { animation: music-cue 1.1s ease-in-out infinite; }
 @keyframes music-cue { 50% { opacity: .45; } }
+/* 切歌瞬间的高亮落点闪光（一次性） */
+.music-daily-track.is-active { animation: music-row-flash .55s var(--ease-out-expo); }
+@keyframes music-row-flash { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+/* 列表交错入场：前 13 行逐个浮现，其后统一到位 */
+.music-daily-sheet__list .music-daily-track { animation: music-row-in .34s var(--ease-out-expo) backwards; animation-delay: calc(min(var(--row-i, 0), 12) * 26ms); }
+@keyframes music-row-in { from { opacity: 0; transform: translateY(7px); } }
+/* 按压反馈 */
+.music-daily-sheet__close:active, .music-daily-sheet__retry:active, .music-daily-sheet__rotate:active:not(:disabled), .music-daily-embed__skip:active, .music-daily-track__external:active { transform: scale(.95); }
 .music-daily-track.is-active { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
 .music-daily-track__availability.is-live { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
 .music-daily-sheet__rotate { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 7px; padding: 3px 11px; border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); border-radius: var(--radius-full); background: transparent; color: var(--accent); cursor: pointer; font-size: .66rem; font-weight: 650; }
@@ -508,5 +530,9 @@ onUnmounted(() => {
   .music-toast-enter-active, .music-toast-leave-active { transition: none; }
   .music-daily-embed__slot-fill { transition: none; }
   .music-daily-track.is-active .music-daily-track__index-cue { animation: none; }
+  .music-daily-sheet__list .music-daily-track { animation: none; }
+  .music-daily-track.is-active { animation: none; }
+  .music-embed-panel-enter-active, .music-embed-panel-leave-active,
+  .music-embed-enter-active, .music-embed-leave-active { transition: none; }
 }
 </style>

@@ -101,6 +101,9 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /music-daily-embed__slot-fill/);
   assert.match(component, /skipToNext/);
   assert.match(component, /data-track-id="track\.trackId"/);
+  // 动效：列表交错入场 + 换曲 out-in 跨淡（reduced-motion 全量降级）。
+  assert.match(component, /music-row-in/);
+  assert.match(component, /mode="out-in"/);
   assert.doesNotMatch(component, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
   assert.doesNotMatch(component, /播放|暂停|进度|音量/);
 });
