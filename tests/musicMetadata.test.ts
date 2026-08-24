@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -40,6 +39,14 @@ async function loadServiceModule() {
 async function loadRouterModule() {
   try {
     return await import('../server/music/router.js');
+  } catch {
+    return null;
+  }
+}
+
+async function loadSchedulerModule() {
+  try {
+    return await import('../server/music/scheduler.js');
   } catch {
     return null;
   }
@@ -236,7 +243,41 @@ test('cache atomically persists and restores one safe daily document', async () 
     assert.equal(await cache.readCurrent(), null);
     await cache.writeCurrent(dailyDocument());
     assert.deepEqual(await cache.readCurrent(), dailyDocument());
-    assert.deepEqual((await readdir(directory)).sort(), ['daily.json']);
+    // 双写：current 指针 + 当日不可变快照。
+    assert.deepEqual((await readdir(directory)).sort(), ['daily.json', 'snapshot.2026-08-24.json']);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('cache retains only the newest three dated snapshots', async () => {
+  const module = await loadCacheModule();
+  assert.ok(module, 'cache module must exist');
+  const directory = await mkdtemp(path.join(tmpdir(), 'music-metadata-cache-retention-'));
+
+  try {
+    const cache = module.createMusicMetadataCache({ directory });
+    for (const day of ['2026-08-21', '2026-08-22', '2026-08-23', '2026-08-24']) {
+      await cache.writeCurrent(dailyDocument({ date: day, playlistRevision: `revision_${day}` }));
+    }
+    assert.deepEqual((await readdir(directory)).sort(), [
+      'daily.json',
+      'snapshot.2026-08-22.json',
+      'snapshot.2026-08-23.json',
+      'snapshot.2026-08-24.json',
+    ]);
+
+    const recent = await (cache as {
+      readRecentSnapshot(options?: { now?: Date }): Promise<{ date: string } | null>;
+    }).readRecentSnapshot({ now: new Date('2026-08-24T12:00:00.000Z') });
+    assert.equal(recent?.date, '2026-08-24');
+
+    // 窗口收紧到 2 天时，最老的可见快照随之变化；损坏的快照文件被跳过而非中断。
+    await writeFile(path.join(directory, 'snapshot.2026-08-24.json'), '{ broken', 'utf8');
+    const fallback = await (cache as {
+      readRecentSnapshot(options?: { now?: Date; withinDays?: number }): Promise<{ date: string } | null>;
+    }).readRecentSnapshot({ now: new Date('2026-08-24T12:00:00.000Z'), withinDays: 2 });
+    assert.equal(fallback?.date, '2026-08-23');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -331,6 +372,92 @@ test('service returns stale cache on refresh failure and a stable error without 
   );
 });
 
+test('service rejects stale fallback beyond the three-day retention window', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  const ancient = dailyDocument({ date: '2026-08-19', playlistRevision: 'revision_ancient' });
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => { throw new Error('provider failure stays private'); },
+    },
+    cache: { readCurrent: async () => ancient, writeCurrent: async () => undefined },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  await assert.rejects(
+    () => service.getDaily(),
+    (error: unknown) => {
+      assert.equal((error as { code?: string }).code, 'MUSIC_METADATA_UNAVAILABLE');
+      return true;
+    },
+  );
+});
+
+test('service falls back to a retained snapshot when the current pointer is missing', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  let providerCalls = 0;
+  const snapshot = dailyDocument({ date: '2026-08-24', playlistRevision: 'revision_snapshot' });
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => { providerCalls += 1; return { code: 200, data: [] }; },
+    },
+    cache: {
+      readCurrent: async () => null,
+      readRecentSnapshot: async () => snapshot,
+      writeCurrent: async () => undefined,
+    },
+    // 北京时间 08-24 正午：指针缺失但当日快照存在 → 直接命中，不触发 provider。
+    now: () => new Date('2026-08-24T04:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  // 指针缺失但快照仍是当日（北京时间）→ 直接命中，不触发 provider。
+  assert.deepEqual(await service.getDaily(), snapshot);
+  assert.equal(providerCalls, 0);
+});
+
+test('refreshIfOutdated skips the provider while today’s cache is fresh', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  let providerCalls = 0;
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => { providerCalls += 1; return { code: 200, data: [] }; },
+    },
+    cache: {
+      readCurrent: async () => dailyDocument({ date: '2026-08-24' }),
+      writeCurrent: async () => undefined,
+    },
+    // 北京时间 08-24 18:00：当日缓存仍新鲜。
+    now: () => new Date('2026-08-24T10:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  await service.refreshIfOutdated();
+  assert.equal(providerCalls, 0);
+
+  // 跨日之后（北京时间已到 08-25）同一次调用改为触发刷新。
+  const rolloverService = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => { providerCalls += 1; return { code: 200, data: [] }; },
+    },
+    cache: {
+      readCurrent: async () => dailyDocument({ date: '2026-08-24' }),
+      writeCurrent: async () => undefined,
+    },
+    now: () => new Date('2026-08-24T23:30:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+  await rolloverService.refreshIfOutdated();
+  assert.equal(providerCalls, 1);
+});
+
 function createFakeResponse() {
   const headers = new Map<string, string>();
   return {
@@ -369,4 +496,97 @@ test('daily handler returns cacheable public data and stable no-store failures',
       retryable: true,
     },
   });
+});
+
+async function flushMicrotasks() {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+test('scheduler computes the delay to the next 06:00 Beijing time', async () => {
+  const module = await loadSchedulerModule();
+  assert.ok(module, 'scheduler module must exist');
+
+  const HOUR_MS = 3_600_000;
+  // 13:00 CST → 当日 06:00 已过，等 17 小时。
+  assert.equal(
+    module.computeNextMorningRefreshDelay(new Date('2026-08-24T05:00:00.000Z')),
+    17 * HOUR_MS,
+  );
+  // 07:00 CST（次日）→ 距下一个 06:00 还差 23 小时。
+  assert.equal(
+    module.computeNextMorningRefreshDelay(new Date('2026-08-24T23:00:00.000Z')),
+    23 * HOUR_MS,
+  );
+  // 恰好到点时按“已触发”处理，顺延一整天。
+  assert.equal(
+    module.computeNextMorningRefreshDelay(new Date('2026-08-24T22:00:00.000Z')),
+    24 * HOUR_MS,
+  );
+  assert.throws(() => module.computeNextMorningRefreshDelay(new Date('not-a-date')), /valid Date/i);
+});
+
+test('scheduler runs a catch-up refresh on start and re-arms after each tick', async () => {
+  const module = await loadSchedulerModule();
+  assert.ok(module, 'scheduler module must exist');
+
+  const calls: string[] = [];
+  interface FakeTimer { cb: () => void; delay: number; cancelled?: boolean }
+  const timers: FakeTimer[] = [];
+  const scheduler = module.createDailyMusicRefreshScheduler({
+    service: { refreshIfOutdated: async () => { calls.push('refresh'); } },
+    now: () => new Date('2026-08-24T10:00:00.000Z'),
+    scheduleTimer: (cb: () => void, delayMs: number) => {
+      const timer: FakeTimer = { cb, delay: delayMs };
+      timers.push(timer);
+      return timer;
+    },
+    cancelTimer: (timer: FakeTimer) => { timer.cancelled = true; },
+  });
+
+  scheduler.start();
+  await flushMicrotasks();
+  assert.deepEqual(calls, ['refresh'], '启动补跑应立即执行一次');
+  assert.equal(timers.length, 1);
+  assert.equal(
+    timers[0]?.delay,
+    module.computeNextMorningRefreshDelay(new Date('2026-08-24T10:00:00.000Z')),
+  );
+
+  timers[0]?.cb();
+  await flushMicrotasks();
+  assert.deepEqual(calls, ['refresh', 'refresh'], '到点触发后应再次刷新并重排');
+  assert.equal(timers.length, 2);
+
+  scheduler.stop();
+  assert.equal(timers[1]?.cancelled, true);
+
+  // 停止后允许重新启动（例如测试或受控运维场景）。
+  scheduler.start();
+  assert.equal(timers.length, 3);
+  scheduler.stop();
+});
+
+test('scheduler keeps scheduling when the refresh fails and never leaks provider errors', async () => {
+  const module = await loadSchedulerModule();
+  assert.ok(module, 'scheduler module must exist');
+
+  const timers: Array<{ cb: () => void; delay: number }> = [];
+  const scheduler = module.createDailyMusicRefreshScheduler({
+    service: { refreshIfOutdated: async () => { throw new Error('private provider failure'); } },
+    now: () => new Date('2026-08-24T10:00:00.000Z'),
+    scheduleTimer: (cb: () => void, delayMs: number) => {
+      const timer = { cb, delay: delayMs };
+      timers.push(timer);
+      return timer;
+    },
+    cancelTimer: () => undefined,
+  });
+
+  scheduler.start();
+  await flushMicrotasks();
+  timers[0]?.cb();
+  await flushMicrotasks();
+
+  assert.equal(timers.length >= 2, true, '刷新失败后仍必须排下一次');
+  scheduler.stop();
 });

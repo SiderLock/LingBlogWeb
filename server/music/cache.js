@@ -1,10 +1,18 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { shanghaiDate } from './normalize.js';
+
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CACHE_DIRECTORY = path.resolve(moduleDirectory, '../../data/cache/music');
+const DAY_MS = 86_400_000;
+// 快照保留窗口（含当天）：站点按北京时间每日 06:00 定时快照，失败时回退最近快照。
+export const RETENTION_DAYS = 3;
+const CURRENT_FILE_NAME = 'daily.json';
+const SNAPSHOT_PATTERN = /^snapshot\.(\d{4}-\d{2}-\d{2})\.json$/;
+
 const ROOT_KEYS = Object.freeze([
   'date',
   'playlistRevision',
@@ -73,16 +81,62 @@ export function assertDailyMusicResponse(value) {
   return value;
 }
 
+function currentFilePath(directory) {
+  return path.join(directory, CURRENT_FILE_NAME);
+}
+
+function snapshotFilePath(directory, date) {
+  return path.join(directory, `snapshot.${date}.json`);
+}
+
+async function writeAtomicFile(filePath, value) {
+  const temporaryPath = path.join(
+    path.dirname(filePath),
+    `${path.basename(filePath)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`,
+  );
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify(value)}\n`, 'utf8');
+    await rename(temporaryPath, filePath);
+  } catch (error) {
+    await rm(temporaryPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+// 单个快照允许损坏跳过：半截文件不应拖垮整个回退扫描。
+async function readSnapshotLenient(filePath) {
+  try {
+    return assertDailyMusicResponse(JSON.parse(await readFile(filePath, 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
+async function listSnapshotDates(directory) {
+  const entries = await readdir(directory);
+  return entries
+    .map((entry) => SNAPSHOT_PATTERN.exec(entry)?.[1])
+    .filter((date) => typeof date === 'string');
+}
+
+async function pruneSnapshots(directory, retainedDates) {
+  const keep = new Set(retainedDates);
+  const entries = await readdir(directory);
+  await Promise.all(entries
+    .map((entry) => SNAPSHOT_PATTERN.exec(entry)?.[1])
+    .filter((date) => typeof date === 'string' && !keep.has(date))
+    .map((date) => rm(snapshotFilePath(directory, date), { force: true }).catch(() => undefined)));
+}
+
 export function createMusicMetadataCache({ directory = DEFAULT_CACHE_DIRECTORY } = {}) {
   if (typeof directory !== 'string' || directory.trim() === '') {
     throw new TypeError('directory must be a non-empty path');
   }
-  const currentPath = path.join(directory, 'daily.json');
 
   return Object.freeze({
     async readCurrent() {
       try {
-        const value = JSON.parse(await readFile(currentPath, 'utf8'));
+        const value = JSON.parse(await readFile(currentFilePath(directory), 'utf8'));
         return assertDailyMusicResponse(value);
       } catch (error) {
         if (error && error.code === 'ENOENT') return null;
@@ -93,18 +147,36 @@ export function createMusicMetadataCache({ directory = DEFAULT_CACHE_DIRECTORY }
     async writeCurrent(value) {
       assertDailyMusicResponse(value);
       await mkdir(directory, { recursive: true });
-      const temporaryPath = path.join(
-        directory,
-        `daily.${process.pid}.${randomBytes(6).toString('hex')}.tmp`,
-      );
+      // 双写：current 指针 + 按日期的不可变快照；两者都走临时文件原子替换。
+      await writeAtomicFile(currentFilePath(directory), value);
+      await writeAtomicFile(snapshotFilePath(directory, value.date), value);
+      const dates = [...new Set(await listSnapshotDates(directory))].sort();
+      await pruneSnapshots(directory, dates.slice(-RETENTION_DAYS));
+    },
+
+    /**
+     * 返回保留窗口内（默认最近 3 个北京日）最新的一份有效快照；
+     * current 指针丢失或损坏时作为服务层回退数据源。
+     */
+    async readRecentSnapshot({ now = new Date(), withinDays = RETENTION_DAYS } = {}) {
+      let dates;
       try {
-        await writeFile(temporaryPath, `${JSON.stringify(value)}\n`, 'utf8');
-        await rename(temporaryPath, currentPath);
+        dates = await listSnapshotDates(directory);
       } catch (error) {
-        await rm(temporaryPath, { force: true }).catch(() => undefined);
+        if (error && error.code === 'ENOENT') return null;
         throw error;
       }
+      const today = shanghaiDate(now);
+      const earliest = shanghaiDate(new Date(now.getTime() - (withinDays - 1) * DAY_MS));
+      const candidates = dates
+        .filter((date) => date >= earliest && date <= today)
+        .sort()
+        .reverse();
+      for (const date of candidates) {
+        const snapshot = await readSnapshotLenient(snapshotFilePath(directory, date));
+        if (snapshot) return snapshot;
+      }
+      return null;
     },
   });
 }
-

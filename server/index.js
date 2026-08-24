@@ -35,6 +35,8 @@ import {
 } from './image-cache.js';
 import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
 import { createMusicMetadataRouter } from './music/router.js';
+import { createMusicMetadataService } from './music/service.js';
+import { createDailyMusicRefreshScheduler } from './music/scheduler.js';
 import {
   mergeTimelinePatch,
   normalizeTimelineDocument,
@@ -502,7 +504,10 @@ app.get('/api/status', (_req, res) => {
   res.json({ ok: true, version: '1.0.0' });
 });
 
-app.use('/api/music', createMusicMetadataRouter());
+// 每日推荐：单一服务实例供路由与北京时间 06:00 定时快照调度共享。
+const musicMetadataService = createMusicMetadataService();
+app.use('/api/music', createMusicMetadataRouter({ service: musicMetadataService }));
+createDailyMusicRefreshScheduler({ service: musicMetadataService }).start();
 
 app.get('/api/media/github-heatmap', (_req, res) => {
   const cachedUrl = resolveCachedImageUrl(GITHUB_HEATMAP_SOURCE);

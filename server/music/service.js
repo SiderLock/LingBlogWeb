@@ -4,6 +4,10 @@ import { createMusicMetadataCache } from './cache.js';
 import { createNcmCliAdapter } from './ncmCliAdapter.js';
 import { normalizeDailyRecommendations, shanghaiDate } from './normalize.js';
 
+const DAY_MS = 86_400_000;
+// 陈旧数据可对外服务的窗口（北京日），与缓存层快照保留天数一致。
+const RETENTION_DAYS = 3;
+
 export class MusicMetadataServiceError extends Error {
   constructor(code) {
     super(code === 'MUSIC_AUTH_REQUIRED'
@@ -16,6 +20,12 @@ export class MusicMetadataServiceError extends Error {
 
 function defaultRevision() {
   return randomBytes(16).toString('base64url');
+}
+
+function withinRetentionWindow(date, now, withinDays = RETENTION_DAYS) {
+  const today = shanghaiDate(now);
+  const earliest = shanghaiDate(new Date(now.getTime() - (withinDays - 1) * DAY_MS));
+  return typeof date === 'string' && date >= earliest && date <= today;
 }
 
 export function createMusicMetadataService({
@@ -50,7 +60,8 @@ export function createMusicMetadataService({
       await cache.writeCurrent(document);
       return document;
     } catch (error) {
-      if (cached) {
+      // 刷新失败：保留窗口内的旧缓存标记 stale 继续服务；过期或无缓存才报错。
+      if (cached && withinRetentionWindow(cached.date, requestedAt)) {
         return { ...cached, stale: true };
       }
       if (error instanceof MusicMetadataServiceError) {
@@ -60,20 +71,45 @@ export function createMusicMetadataService({
     }
   }
 
+  function startRefresh(cached, requestedAt) {
+    if (!refreshPromise) {
+      refreshPromise = refresh(cached, requestedAt).finally(() => {
+        refreshPromise = null;
+      });
+    }
+    return refreshPromise;
+  }
+
+  async function latestKnownDocument(requestedAt) {
+    const cached = await cache.readCurrent();
+    if (cached) return cached;
+    if (typeof cache.readRecentSnapshot === 'function') {
+      return cache.readRecentSnapshot({ now: requestedAt });
+    }
+    return null;
+  }
+
   return Object.freeze({
     async getDaily() {
+      const requestedAt = now();
+      const cached = await latestKnownDocument(requestedAt);
+      if (cached?.date === shanghaiDate(requestedAt)) {
+        return cached;
+      }
+      return startRefresh(cached, requestedAt);
+    },
+
+    /**
+     * 定时调度入口：当日已有新鲜缓存时直接返回，不打扰 provider；
+     * 否则与 getDaily 共享同一次合并刷新。
+     */
+    async refreshIfOutdated() {
       const requestedAt = now();
       const cached = await cache.readCurrent();
       if (cached?.date === shanghaiDate(requestedAt)) {
         return cached;
       }
-      if (!refreshPromise) {
-        refreshPromise = refresh(cached, requestedAt).finally(() => {
-          refreshPromise = null;
-        });
-      }
-      return refreshPromise;
+      return startRefresh(cached ?? await latestKnownDocument(requestedAt), requestedAt);
     },
   });
 }
-

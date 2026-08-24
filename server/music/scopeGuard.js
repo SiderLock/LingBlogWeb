@@ -16,6 +16,7 @@ export const MUSIC_METADATA_SOURCE_ALLOWLIST = Object.freeze([
   'server/music/normalize.js',
   'server/music/cache.js',
   'server/music/service.js',
+  'server/music/scheduler.js',
   'server/music/router.js',
   'server/index.js',
   'src/components/layout/MusicDailyPill.vue',
