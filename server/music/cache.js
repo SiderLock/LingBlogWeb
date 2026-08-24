@@ -130,6 +130,21 @@ async function pruneSnapshots(directory, retainedDates) {
     .map((date) => rm(snapshotFilePath(directory, date), { force: true }).catch(() => undefined)));
 }
 
+// 旧版缓存缺 fullPlay 字段：补保守默认值后复用，避免字段演进打碎既有缓存。
+function migrateLegacyDocument(value) {
+  if (!isPlainObject(value) || !Array.isArray(value.tracks)) return null;
+  if (value.tracks.some((track) => !isPlainObject(track))) return null;
+  const migrated = {
+    ...value,
+    tracks: value.tracks.map((track) => ({ ...track, fullPlay: track.fullPlay === true })),
+  };
+  try {
+    return assertDailyMusicResponse(migrated);
+  } catch {
+    return null;
+  }
+}
+
 export function createMusicMetadataCache({ directory = DEFAULT_CACHE_DIRECTORY } = {}) {
   if (typeof directory !== 'string' || directory.trim() === '') {
     throw new TypeError('directory must be a non-empty path');
@@ -137,12 +152,21 @@ export function createMusicMetadataCache({ directory = DEFAULT_CACHE_DIRECTORY }
 
   return Object.freeze({
     async readCurrent() {
+      let value;
       try {
-        const value = JSON.parse(await readFile(currentFilePath(directory), 'utf8'));
-        return assertDailyMusicResponse(value);
+        value = JSON.parse(await readFile(currentFilePath(directory), 'utf8'));
       } catch (error) {
         if (error && error.code === 'ENOENT') return null;
         throw error;
+      }
+      try {
+        return assertDailyMusicResponse(value);
+      } catch (error) {
+        // 结构不匹配优先尝试迁移；仍无效则视为无缓存（交由快照回退/刷新），不再向上抛。
+        const migrated = migrateLegacyDocument(value);
+        if (migrated) return migrated;
+        console.warn('[music] daily cache failed validation and was ignored', error instanceof Error ? error.message : '');
+        return null;
       }
     },
 

@@ -306,6 +306,35 @@ test('cache retains only the newest three dated snapshots', async () => {
   }
 });
 
+test('cache migrates legacy documents missing fullPlay instead of rejecting them', async () => {
+  const module = await loadCacheModule();
+  assert.ok(module, 'cache module must exist');
+  const directory = await mkdtemp(path.join(tmpdir(), 'music-metadata-cache-migrate-'));
+
+  try {
+    const legacy = dailyDocument({
+      tracks: [dailyTrack({ fullPlay: undefined })],
+    }) as Record<string, unknown>;
+    const legacyTracks = (legacy.tracks as Array<Record<string, unknown>>).map((track) => {
+      const { fullPlay: _dropped, ...rest } = track;
+      return rest;
+    });
+    legacy.tracks = legacyTracks;
+    await writeFile(path.join(directory, 'daily.json'), JSON.stringify(legacy), 'utf8');
+
+    const cache = module.createMusicMetadataCache({ directory });
+    const restored = await cache.readCurrent();
+    assert.equal(restored?.date, '2026-08-24');
+    assert.equal((restored?.tracks as Array<{ fullPlay: boolean }>)[0]?.fullPlay, false, '缺省 fullPlay 应回填保守值 false');
+
+    // 完全损坏的指针：不再抛错，按无缓存处理（交给快照回退/刷新）
+    await writeFile(path.join(directory, 'daily.json'), '{"date":"nope"}', 'utf8');
+    assert.equal(await cache.readCurrent(), null);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('service serves a same-day cache without invoking the provider', async () => {
   const module = await loadServiceModule();
   assert.ok(module, 'service module must exist');

@@ -81,7 +81,13 @@ export function createMusicMetadataService({
   }
 
   async function latestKnownDocument(requestedAt) {
-    const cached = await cache.readCurrent();
+    let cached = null;
+    try {
+      cached = await cache.readCurrent();
+    } catch {
+      // 指针读取异常不阻断服务：继续尝试快照回退。
+      cached = null;
+    }
     if (cached) return cached;
     if (typeof cache.readRecentSnapshot === 'function') {
       return cache.readRecentSnapshot({ now: requestedAt });
