@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+async function loadAdapterModule() {
+  try {
+    return await import('../server/music/ncmCliAdapter.js');
+  } catch {
+    return null;
+  }
+}
+
+async function loadNormalizeModule() {
+  try {
+    return await import('../server/music/normalize.js');
+  } catch {
+    return null;
+  }
+}
+
+function rawTrack(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'a'.repeat(32),
+    originalId: 347230,
+    name: '测试歌曲',
+    fullArtists: [{ name: '测试歌手' }],
+    artists: [{ name: '测试歌手' }],
+    album: '测试专辑',
+    coverImgUrl: 'http://p1.music.126.net/example.jpg',
+    duration: 245000,
+    visible: true,
+    playFlag: true,
+    jumpUrl: 'orpheus://song/347230',
+    openApiTraceInfo: 'provider-trace-placeholder',
+    ...overrides,
+  };
+}
+
+test('CLI adapter uses the pinned entry with argument arrays for login and daily metadata', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'ncmCliAdapter module must exist');
+
+  const calls: Array<{ file: string; args: string[]; options: Record<string, unknown> }> = [];
+  const execFileImpl = async (file: string, args: string[], options: Record<string, unknown>) => {
+    calls.push({ file, args, options });
+    if (args.includes('--check')) {
+      return { stdout: JSON.stringify({ success: true, message: '已登录实名账号' }), stderr: '' };
+    }
+    return { stdout: JSON.stringify({ code: 200, data: [rawTrack()] }), stderr: '' };
+  };
+  const cliEntry = 'C:\\project\\node_modules\\@music163\\ncm-cli\\dist\\index.js';
+  const adapter = module.createNcmCliAdapter({ execFileImpl, cliEntry });
+
+  assert.deepEqual(await adapter.checkLogin(), { loggedIn: true });
+  assert.equal((await adapter.fetchDaily(3)).data.length, 1);
+  assert.deepEqual(calls.map((call) => call.file), [process.execPath, process.execPath]);
+  assert.deepEqual(calls[0]?.args, [cliEntry, 'login', '--check']);
+  assert.deepEqual(calls[1]?.args, [cliEntry, 'recommend', 'daily', '--limit', '3', '--output', 'json']);
+  for (const call of calls) {
+    assert.equal(call.options.shell, false);
+    assert.equal(call.options.windowsHide, true);
+    assert.equal(call.options.timeout, 10_000);
+    assert.equal(call.options.maxBuffer, 1024 * 1024);
+  }
+});
+
+test('CLI adapter rejects unsafe limits and sanitizes provider failures', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'ncmCliAdapter module must exist');
+
+  const adapter = module.createNcmCliAdapter({
+    cliEntry: 'C:\\project\\cli.js',
+    execFileImpl: async () => {
+      const error = new Error('provider failed with credential=placeholder-secret');
+      Object.assign(error, { stdout: 'raw-account-payload', stderr: 'private-provider-detail' });
+      throw error;
+    },
+  });
+
+  await assert.rejects(() => adapter.fetchDaily(0), /limit must be an integer from 1 to 40/i);
+  await assert.rejects(
+    () => adapter.fetchDaily(3),
+    (error: unknown) => {
+      assert.equal(error instanceof module.MusicMetadataProviderError, true);
+      assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_UNAVAILABLE');
+      assert.doesNotMatch(String(error), /raw-account|private-provider|placeholder-secret/);
+      return true;
+    },
+  );
+});
+
+test('CLI adapter rejects malformed JSON without returning the raw response', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'ncmCliAdapter module must exist');
+
+  const adapter = module.createNcmCliAdapter({
+    cliEntry: 'C:\\project\\cli.js',
+    execFileImpl: async () => ({ stdout: 'not-json provider-token-placeholder', stderr: '' }),
+  });
+
+  await assert.rejects(
+    () => adapter.checkLogin(),
+    (error: unknown) => {
+      assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_INVALID_RESPONSE');
+      assert.doesNotMatch(String(error), /not-json|provider-token/);
+      return true;
+    },
+  );
+});
+
+test('normalizer emits the stable public model and removes provider-only fields', async () => {
+  const module = await loadNormalizeModule();
+  assert.ok(module, 'normalize module must exist');
+
+  const result = module.normalizeDailyRecommendations(
+    { code: 200, data: [rawTrack()] },
+    {
+      now: new Date('2026-08-23T16:01:02.000Z'),
+      revision: 'revision_opaque',
+      createTrackId: () => 'track_opaque',
+    },
+  );
+
+  assert.deepEqual(result, {
+    date: '2026-08-24',
+    playlistRevision: 'revision_opaque',
+    fetchedAt: '2026-08-23T16:01:02.000Z',
+    stale: false,
+    metadataCapability: 'ready',
+    streamCapability: 'blocked',
+    tracks: [{
+      trackId: 'track_opaque',
+      name: '测试歌曲',
+      artists: ['测试歌手'],
+      album: '测试专辑',
+      coverUrl: 'https://p1.music.126.net/example.jpg',
+      durationMs: 245000,
+      playable: true,
+      unavailableReason: null,
+      externalUrl: 'https://music.163.com/#/song?id=347230',
+    }],
+  });
+  const serialized = JSON.stringify(result);
+  assert.doesNotMatch(serialized, /"id"|"originalId"|jumpUrl|openApiTraceInfo|orpheus|provider-trace/);
+});
+
+test('normalizer classifies unavailable tracks and rejects unsafe covers', async () => {
+  const module = await loadNormalizeModule();
+  assert.ok(module, 'normalize module must exist');
+
+  const result = module.normalizeDailyRecommendations({
+    code: 200,
+    data: [
+      rawTrack({ visible: false, playFlag: false, coverImgUrl: 'https://evil.example/cover.jpg' }),
+      rawTrack({ originalId: 347231, visible: true, playFlag: false, album: { name: '对象专辑' } }),
+    ],
+  }, {
+    now: new Date('2026-08-24T03:00:00.000Z'),
+    revision: 'revision_opaque',
+    createTrackId: (_track: unknown, index: number) => `track_${index}`,
+  });
+
+  assert.equal(result.tracks[0]?.playable, false);
+  assert.equal(result.tracks[0]?.unavailableReason, 'not_visible');
+  assert.equal(result.tracks[0]?.coverUrl, '');
+  assert.equal(result.tracks[1]?.playable, false);
+  assert.equal(result.tracks[1]?.unavailableReason, 'not_playable');
+  assert.equal(result.tracks[1]?.album, '对象专辑');
+});
+
+test('normalizer rejects non-success and malformed provider documents', async () => {
+  const module = await loadNormalizeModule();
+  assert.ok(module, 'normalize module must exist');
+
+  assert.throws(
+    () => module.normalizeDailyRecommendations({ code: 500, data: [] }, {
+      now: new Date(), revision: 'revision', createTrackId: () => 'track',
+    }),
+    /provider document/i,
+  );
+  assert.throws(
+    () => module.normalizeDailyRecommendations({ code: 200, data: [{}] }, {
+      now: new Date(), revision: 'revision', createTrackId: () => 'track',
+    }),
+    /track/i,
+  );
+});
