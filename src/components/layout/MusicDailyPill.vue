@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ExternalLink, ListMusic, Music2, RefreshCw, X } from '@lucide/vue';
+import { ExternalLink, ListMusic, Music2, Play, RefreshCw, SkipForward, X } from '@lucide/vue';
 import type { DailyMusicTrack } from '../../types/models';
 import {
   formatMusicDuration,
@@ -83,7 +83,11 @@ const activeTrackId = ref<string | null>(null);
 const rotating = ref(false);
 const toastMessage = ref<string | null>(null);
 let slotTimer: ReturnType<typeof setTimeout> | undefined;
+let slotTicker: ReturnType<typeof setInterval> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let slotStartedAt = 0;
+const slotTotalMs = ref(0);
+const slotRemainingMs = ref(0);
 
 const activeTrack = computed(() =>
   dailyDocument.value?.tracks.find((track) => track.trackId === activeTrackId.value) ?? null,
@@ -100,6 +104,29 @@ const activeEmbedUrl = computed(() => {
   return `${OUTCHAIN_PLAYER_BASE}id=${songId}&auto=1&height=86&size=small`;
 });
 
+const slotProgress = computed(() => {
+  if (!rotating.value || slotTotalMs.value <= 0) return 0;
+  const elapsed = Date.now() - slotStartedAt;
+  return Math.min(1, Math.max(0, elapsed / slotTotalMs.value));
+});
+
+const activeBadgeLabel = computed(() => {
+  const seconds = Math.ceil(slotRemainingMs.value / 1000);
+  return rotating.value && seconds > 0 ? `试听中 · ${seconds}s` : '试听中';
+});
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function revealActiveRow(trackId: string) {
+  void nextTick(() => {
+    const row = panelRef.value?.querySelector(`[data-track-id="${CSS.escape(trackId)}"]`);
+    row?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  });
+}
+
 function showToast(message: string) {
   toastMessage.value = message;
   if (toastTimer !== undefined) clearTimeout(toastTimer);
@@ -109,27 +136,39 @@ function showToast(message: string) {
   }, 2600);
 }
 
-function clearSlotTimer() {
+function clearSlotSchedule() {
   if (slotTimer !== undefined) {
     clearTimeout(slotTimer);
     slotTimer = undefined;
   }
+  if (slotTicker !== undefined) {
+    clearInterval(slotTicker);
+    slotTicker = undefined;
+  }
 }
 
 function armSlotTimer(track: DailyMusicTrack) {
-  clearSlotTimer();
-  const slotMs = Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
+  clearSlotSchedule();
+  const total = Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
+  slotTotalMs.value = total;
+  slotStartedAt = Date.now();
+  slotRemainingMs.value = total;
+  // 低频心跳仅驱动倒计时与槽位刻度；到点仍由一次性定时器精确触发。
+  slotTicker = setInterval(() => {
+    slotRemainingMs.value = Math.max(0, slotTotalMs.value - (Date.now() - slotStartedAt));
+  }, 250);
   slotTimer = setTimeout(() => {
     slotTimer = undefined;
     showToast('试听结束，自动切到下一首');
     advanceRotation();
-  }, slotMs);
+  }, total);
 }
 
 function beginTrial(track: DailyMusicTrack) {
   rotating.value = true;
   activeTrackId.value = track.trackId;
   armSlotTimer(track);
+  revealActiveRow(track.trackId);
 }
 
 function advanceRotation() {
@@ -147,11 +186,22 @@ function advanceRotation() {
   }
   activeTrackId.value = next.trackId;
   armSlotTimer(next);
+  revealActiveRow(next.trackId);
+}
+
+function skipToNext() {
+  if (!rotating.value) {
+    showToast('先点一首歌曲开始试听');
+    return;
+  }
+  clearSlotSchedule();
+  advanceRotation();
 }
 
 function endRotation() {
   rotating.value = false;
-  clearSlotTimer();
+  clearSlotSchedule();
+  slotRemainingMs.value = 0;
 }
 
 watch(isOpen, (open) => {
@@ -198,7 +248,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
   if (isOpen.value) document.body.style.overflow = previousBodyOverflow;
-  clearSlotTimer();
+  clearSlotSchedule();
   if (toastTimer !== undefined) clearTimeout(toastTimer);
 });
 </script>
@@ -262,7 +312,7 @@ onUnmounted(() => {
             </button>
           </header>
 
-          <div v-if="activeEmbedUrl && activeTrack" class="music-daily-embed">
+          <div v-if="rotating && activeEmbedUrl && activeTrack" class="music-daily-embed">
             <iframe
               :key="activeTrack.trackId"
               class="music-daily-embed__frame"
@@ -272,6 +322,13 @@ onUnmounted(() => {
               referrerpolicy="no-referrer"
               loading="lazy"
             ></iframe>
+            <button type="button" class="music-daily-embed__skip" @click="skipToNext">
+              <span>下一首</span>
+              <SkipForward :size="13" aria-hidden="true" />
+            </button>
+            <div class="music-daily-embed__slot" aria-hidden="true">
+              <div class="music-daily-embed__slot-fill" :style="{ transform: `scaleX(${slotProgress})` }"></div>
+            </div>
           </div>
 
           <Transition name="music-toast">
@@ -299,11 +356,15 @@ onUnmounted(() => {
               v-for="(track, index) in dailyDocument?.tracks"
               :key="track.trackId"
               class="music-daily-track"
-              :class="{ 'is-active': track.trackId === activeTrackId }"
+              :class="{ 'is-active': rotating && track.trackId === activeTrackId, 'is-playable': track.playable }"
+              :data-track-id="track.trackId"
               :title="track.playable ? '点击试听' : '在网易云打开'"
               @click="handleTrackActivate(track, $event)"
             >
-              <span class="music-daily-track__index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="music-daily-track__index" aria-hidden="true">
+                <span class="music-daily-track__index-num">{{ String(index + 1).padStart(2, '0') }}</span>
+                <Play class="music-daily-track__index-cue" :size="12" />
+              </span>
               <img
                 v-if="track.coverUrl"
                 class="music-daily-track__cover"
@@ -317,7 +378,10 @@ onUnmounted(() => {
                 <strong>{{ track.name }}</strong>
                 <span>{{ track.artists.join(' / ') }}<template v-if="track.album"> · {{ track.album }}</template></span>
               </span>
-              <span v-if="track.trackId === activeTrackId" class="music-daily-track__availability is-live">试听中</span>
+              <span
+                v-if="rotating && track.trackId === activeTrackId"
+                class="music-daily-track__availability is-live"
+              >{{ activeBadgeLabel }}</span>
               <span v-else class="music-daily-track__availability" :class="{ 'is-ready': track.playable }">
                 {{ track.playable ? '网易云可用' : '当前不可用' }}
               </span>
@@ -385,7 +449,6 @@ onUnmounted(() => {
 .music-daily-sheet__list { min-height: 0; margin: 0; padding: 8px 12px 12px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }
 .music-daily-track { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr) auto 40px auto; align-items: center; gap: 10px; min-height: 62px; padding: 7px 9px; border-radius: 15px; cursor: pointer; }
 .music-daily-track:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.music-daily-track__index, .music-daily-track__duration { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
 .music-daily-track__cover { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; background: var(--bg-glass); }
 .music-daily-track__cover--empty { display: grid; place-items: center; color: var(--text-muted); }
 .music-daily-track__meta { display: grid; min-width: 0; gap: 3px; }
@@ -398,15 +461,26 @@ onUnmounted(() => {
 .music-daily-track__external:hover, .music-daily-track__external:focus-visible { background: color-mix(in srgb, var(--accent) 11%, transparent); }
 .music-daily-sheet__footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-glass); color: var(--text-muted); font-size: .65rem; }
 /* 官方外链试听区 */
-.music-daily-embed { border-bottom: 1px solid var(--border-glass); background: color-mix(in srgb, #241b14 55%, transparent); }
+.music-daily-embed { position: relative; border-bottom: 1px solid var(--border-glass); background: color-mix(in srgb, #241b14 55%, transparent); }
 .music-daily-embed__frame { display: block; width: 100%; height: 86px; border: 0; }
+.music-daily-embed__skip { position: absolute; top: 8px; right: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 3px 10px; border: 1px solid #ffffff2e; border-radius: var(--radius-full); background: #17120fd9; color: #fff8f1; cursor: pointer; font-size: .66rem; font-weight: 650; }
+.music-daily-embed__skip:hover, .music-daily-embed__skip:focus-visible { background: #17120ff5; border-color: #ffffff52; }
+.music-daily-embed__slot { height: 2px; background: #ffffff1f; }
+.music-daily-embed__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
+.music-daily-track__index { position: relative; display: grid; width: 24px; place-items: center; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
+.music-daily-track__duration { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
+.music-daily-track__index-cue { position: absolute; color: var(--accent); opacity: 0; transform: translateX(-2px); transition: opacity .16s var(--ease-standard), transform .16s var(--ease-standard); }
+.music-daily-track.is-playable:hover .music-daily-track__index-num, .music-daily-track.is-active .music-daily-track__index-num { opacity: 0; }
+.music-daily-track.is-playable:hover .music-daily-track__index-cue, .music-daily-track.is-active .music-daily-track__index-cue { opacity: 1; transform: none; }
+.music-daily-track.is-active .music-daily-track__index-cue { animation: music-cue 1.1s ease-in-out infinite; }
+@keyframes music-cue { 50% { opacity: .45; } }
 .music-daily-track.is-active { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
 .music-daily-track__availability.is-live { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
 .music-daily-sheet__rotate { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 7px; padding: 3px 11px; border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); border-radius: var(--radius-full); background: transparent; color: var(--accent); cursor: pointer; font-size: .66rem; font-weight: 650; }
 .music-daily-sheet__rotate:hover:not(:disabled), .music-daily-sheet__rotate:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .music-daily-sheet__rotate.is-on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .music-daily-sheet__rotate:disabled { opacity: .45; cursor: default; }
-.music-daily-toast { position: absolute; top: 16px; left: 50%; z-index: 2; translate: -50% 0; padding: 8px 15px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .72rem; white-space: nowrap; pointer-events: none; }
+.music-daily-toast { position: absolute; bottom: 58px; left: 50%; z-index: 2; translate: -50% 0; max-width: min(86%, 420px); overflow: hidden; padding: 8px 15px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .72rem; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .music-toast-enter-active, .music-toast-leave-active { transition: opacity .22s var(--ease-standard), translate .22s var(--ease-standard); }
 .music-toast-enter-from, .music-toast-leave-to { opacity: 0; translate: -50% -6px; }
 @keyframes music-spin { to { transform: rotate(360deg); } }
@@ -424,6 +498,7 @@ onUnmounted(() => {
   .music-daily-track__external { width: 36px; min-height: 36px; padding: 0; justify-content: center; }
   .music-daily-track__external span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .music-daily-sheet__footer { display: grid; gap: 3px; padding-inline: 16px; }
+  .music-daily-toast { bottom: 92px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-daily-sheet__sync-icon { animation: none; }
@@ -431,5 +506,7 @@ onUnmounted(() => {
   .music-sheet-enter-active .music-daily-sheet__panel, .music-sheet-leave-active .music-daily-sheet__panel { transition: none; }
   .music-sheet-enter-from .music-daily-sheet__panel, .music-sheet-leave-to .music-daily-sheet__panel { transform: none; }
   .music-toast-enter-active, .music-toast-leave-active { transition: none; }
+  .music-daily-embed__slot-fill { transition: none; }
+  .music-daily-track.is-active .music-daily-track__index-cue { animation: none; }
 }
 </style>

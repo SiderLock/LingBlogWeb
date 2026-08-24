@@ -97,6 +97,10 @@ test('metadata component is external-link only and implements accessible desktop
   // 试听走网易云官方外链播放器（iframe 内嵌），不允许出现任何自制音频链路。
   assert.match(component, /music\.163\.com\/outchain\/player/);
   assert.match(component, /试听结束，自动切到下一首/);
+  // 轮播交互：槽位进度条、手动跳过、当前行定位。
+  assert.match(component, /music-daily-embed__slot-fill/);
+  assert.match(component, /skipToNext/);
+  assert.match(component, /data-track-id="track\.trackId"/);
   assert.doesNotMatch(component, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
   assert.doesNotMatch(component, /播放|暂停|进度|音量/);
 });
