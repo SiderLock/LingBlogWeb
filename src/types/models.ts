@@ -289,3 +289,28 @@ export interface VisitorsResponse {
   limit: number;
   totalPages: number;
 }
+
+// ========== 网易云每日推荐公开元数据 ==========
+export type MusicTrackUnavailableReason = 'not_visible' | 'not_playable' | null;
+
+export interface DailyMusicTrack {
+  trackId: string;
+  name: string;
+  artists: string[];
+  album: string;
+  coverUrl: string;
+  durationMs: number;
+  playable: boolean;
+  unavailableReason: MusicTrackUnavailableReason;
+  externalUrl: string;
+}
+
+export interface DailyMusicResponse {
+  date: string;
+  playlistRevision: string;
+  fetchedAt: string;
+  stale: boolean;
+  metadataCapability: 'ready';
+  streamCapability: 'blocked';
+  tracks: DailyMusicTrack[];
+}

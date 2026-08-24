@@ -6,12 +6,12 @@ import ThemeToggle from '../common/ThemeToggle.vue';
 import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
 import AdminTopBar from './AdminTopBar.vue';
+import MusicDailyPill from './MusicDailyPill.vue';
 import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { useFocusModeStore } from '../../stores/focusMode';
 import { useViewTransition } from '../../composables/useViewTransition';
 import { resolveTopBarLayout, resolveTopBarMode } from '../../utils/topBar';
-import { TRACKS } from '../../data/tracks';
 import type { SceneMode } from '../../types/models';
 import { useSceneStore } from '../../stores/scene';
 
@@ -51,23 +51,11 @@ const activeRoute = computed(() => {
   return '';
 });
 
-// 中央胶囊：首页显示当前轨道（URL hash 与首页滚动保持同步），
-// 其他页面显示实时时钟——填补顶栏中部的大片空白。
-const homeTrackIndex = ref(0);
-function syncHomeTrackFromHash() {
-  const slug = window.location.hash.replace(/^#/, '');
-  const idx = TRACKS.findIndex((track) => track.slug === slug);
-  homeTrackIndex.value = idx >= 0 ? idx : 0;
-}
-const homeTrack = computed(() => TRACKS[homeTrackIndex.value]);
-
 const clockTime = ref('');
-const clockDate = ref('');
 let clockTimer: number | undefined;
 function tickClock() {
   const now = new Date();
   clockTime.value = now.toLocaleTimeString('zh-CN', { hour12: false });
-  clockDate.value = now.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', weekday: 'short' });
 }
 
 let scrollRaf: number | undefined;
@@ -97,18 +85,15 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   handleScroll();
-  syncHomeTrackFromHash();
   tickClock();
   window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('keydown', handleKeydown);
-  window.addEventListener('hashchange', syncHomeTrackFromHash);
   clockTimer = window.setInterval(tickClock, 1000);
 });
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
   window.removeEventListener('keydown', handleKeydown);
-  window.removeEventListener('hashchange', syncHomeTrackFromHash);
   if (scrollRaf !== undefined) cancelAnimationFrame(scrollRaf);
   if (clockTimer !== undefined) window.clearInterval(clockTimer);
 });
@@ -139,18 +124,11 @@ onUnmounted(() => {
           <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
           <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
         </div>
-        <div class="site-topbar__bridge">
-          <div v-if="activeRoute === 'home'" class="site-topbar__track-chip" :title="`当前轨道：${homeTrack?.title ?? ''}`">
-            <span class="site-topbar__track-index">{{ String(homeTrackIndex + 1).padStart(2, '0') }}</span>
-            <span class="site-topbar__track-name">{{ homeTrack?.title }}</span>
-            <span class="site-topbar__track-kaomoji" aria-hidden="true">{{ homeTrack?.kaomoji }}</span>
-          </div>
-          <div v-else class="site-topbar__clock" aria-label="当前时间">
-            <span class="site-topbar__clock-date">{{ clockDate }}</span>
-            <span class="site-topbar__clock-time">{{ clockTime }}</span>
-          </div>
+        <div class="site-topbar__bridge site-topbar__music--bridge">
+          <MusicDailyPill />
         </div>
         <div class="site-topbar__island site-topbar__island--trailing" aria-label="首页状态控制">
+          <div class="site-topbar__music site-topbar__music--mobile"><MusicDailyPill compact /></div>
           <div class="site-topbar__steam" aria-label="Steam 状态"><SteamBento /></div>
           <FocusModeToggle />
           <div class="site-topbar__theme-wrap"><ThemeToggle /><span v-if="showMermaidHint" class="site-topbar__hint" role="tooltip">图表已适配深色配色</span></div>
@@ -164,6 +142,7 @@ onUnmounted(() => {
         <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
         <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
         <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
+        <div class="site-topbar__music site-topbar__music--public"><MusicDailyPill compact /></div>
         <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><span class="site-topbar__public-clock" aria-label="当前时间">{{ clockTime }}</span><FocusModeToggle compact /><ThemeToggle /></div>
       </nav>
     </div>
@@ -190,15 +169,10 @@ onUnmounted(() => {
 .site-topbar__island--leading { border-radius: 18px 8px 8px 18px; gap: 12px; }
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
 .site-topbar__bridge { display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 10px; }
-/* 轨道指示胶囊（首页）：hash 与滚动同步，翻页时实时更新 */
-.site-topbar__track-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); white-space: nowrap; overflow: hidden; }
-.site-topbar__track-index { font-family: 'JetBrains Mono', monospace; font-size: .78rem; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
-.site-topbar__track-name { font-size: .8rem; font-weight: 600; color: var(--text-main); }
-.site-topbar__track-kaomoji { font-size: .72rem; color: var(--text-muted); }
-/* 时钟胶囊（非首页）：逐秒走字，填充顶栏中部 */
-.site-topbar__clock { display: inline-flex; align-items: baseline; gap: 9px; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
-.site-topbar__clock-date { font-size: .72rem; color: var(--text-muted); }
-.site-topbar__clock-time { font-family: 'JetBrains Mono', monospace; font-size: .8rem; font-weight: 600; letter-spacing: .06em; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.site-topbar__music { display: inline-flex; min-width: 0; }
+.site-topbar__music--bridge { border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+.site-topbar__music--mobile { display: none; }
+.site-topbar__music--public { margin-left: 3px; }
 .site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
@@ -222,7 +196,7 @@ onUnmounted(() => {
 .site-topbar__focus-peek { position: fixed; top: 12px; left: 50%; z-index: calc(var(--z-fixed) + 1); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); border-radius: var(--radius-full); background: var(--bg-glass-strong); color: var(--text-main); transform: translateX(-50%); cursor: pointer; font-size: .75rem; pointer-events: auto; }
 .site-topbar__focus-peek kbd { padding: 2px 5px; border: 1px solid var(--border-glass); border-radius: 4px; color: var(--text-muted); font-size: .65rem; }
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
-@media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__island--leading { gap: 6px; } }
+@media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__music--mobile { display: inline-flex; } .site-topbar__island--leading { gap: 6px; } }
 @media (max-width: 768px) {
   .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; height: 44px; }
   .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
@@ -240,6 +214,7 @@ onUnmounted(() => {
   .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
   .site-topbar__public-clock { display: none; }
   .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
+  .site-topbar__music--public { flex: 0 0 44px; margin-left: 0; }
   .site-topbar__public-tools { flex: 0 0 auto; margin-left: 0; padding-left: 0; border-left: 0; }
 }
 @media (max-width: 360px) {
@@ -271,8 +246,6 @@ onUnmounted(() => {
   .site-topbar__island--trailing { gap: 4px; }
   .site-topbar__brand { font-size: .9rem; font-weight: 600; }
   .site-topbar__link { min-width: 44px; padding-inline: 6px; font-size: .82rem; font-weight: 500; }
-  .site-topbar__track-chip, .site-topbar__clock { padding-inline: 12px; }
-  .site-topbar__track-kaomoji { display: none; }
   .site-topbar__steam { max-width: 178px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 178px; }
 }
