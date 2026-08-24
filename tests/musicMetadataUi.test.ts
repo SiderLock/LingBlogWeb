@@ -96,12 +96,11 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /aria-modal="true"/);
   assert.match(component, /网易云打开/);
   assert.match(component, /@media \(max-width: 768px\)[\s\S]*bottom:/);
-  // 试听走网易云官方外链播放器：iframe 宿主在顶栏下方的常驻试听条（仓库层持有 URL 规则），
-  // 不允许出现任何自制音频链路；顶栏胶囊与页面氛围由共享会话驱动。
-  // 胶囊即播放条：默认展示第一首可播歌曲，侧圆钮开始/切歌；试听条悬挂顶栏下方。
-  // 试听走网易云官方外链播放器：会话期间顶栏胶囊原地变形为内嵌播放条
-  // （仓库层持有 URL 规则），不允许出现任何自制音频链路。
+  // 试听走网易云官方外链播放器（仓库层持有 URL 规则），不允许出现任何自制音频链路。
+  // 沉浸式顶栏条：会话开始整根接管顶栏，可收起回胶囊；声源宿主独立于 UI 形态。
   assert.match(component, /music-dock/);
+  assert.match(component, /dockExpanded/);
+  assert.match(component, /music-audio-host/);
   assert.match(component, /music-eq/);
   assert.match(component, /claimMiniBar/);
   assert.match(component, /dockVisible/);
