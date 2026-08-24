@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ExternalLink, ListMusic, Music2, RefreshCw, X } from '@lucide/vue';
-import { api } from '../../services/api';
-import type { DailyMusicResponse } from '../../types/models';
+import type { DailyMusicTrack } from '../../types/models';
 import {
   formatMusicDuration,
   resolveMusicPillPresentation,
-  type MusicMetadataLoadState,
+  useMusicDaily,
 } from '../../utils/musicMetadata';
 
 withDefaults(defineProps<{
@@ -15,57 +14,74 @@ withDefaults(defineProps<{
   compact: false,
 });
 
-const state = ref<MusicMetadataLoadState>('loading');
-const document = ref<DailyMusicResponse | null>(null);
+// 元数据仓库是模块级单例：双岛顶栏的桌面桥接 + 移动端胶囊共享同一份
+// 加载状态，跨路由销毁重建时也不会重复请求或闪回“正在同步”。
+const { state, document: dailyDocument, load: loadDailyMusic, refreshIfStale } = useMusicDaily();
 const isOpen = ref(false);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const closeRef = ref<HTMLButtonElement | null>(null);
-const presentation = computed(() => resolveMusicPillPresentation(state.value, document.value));
+const panelRef = ref<HTMLElement | null>(null);
+const presentation = computed(() => resolveMusicPillPresentation(state.value, dailyDocument.value));
 let previousBodyOverflow = '';
 
-async function loadDailyMusic() {
-  state.value = 'loading';
-  try {
-    document.value = await api.fetchDailyMusic();
-    state.value = 'ready';
-  } catch {
-    document.value = null;
-    state.value = 'error';
-  }
-}
-
-async function openPanel() {
+function openPanel() {
+  if (isOpen.value) return;
   isOpen.value = true;
-  await nextTick();
-  closeRef.value?.focus();
+  refreshIfStale();
+  void nextTick(() => closeRef.value?.focus());
 }
 
 function closePanel() {
+  if (!isOpen.value) return;
   isOpen.value = false;
   nextTick(() => triggerRef.value?.focus());
 }
 
 function togglePanel() {
   if (isOpen.value) closePanel();
-  else void openPanel();
+  else openPanel();
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && isOpen.value) closePanel();
+  if (!isOpen.value) return;
+  if (event.key === 'Escape') {
+    closePanel();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const panel = panelRef.value;
+  if (!panel) return;
+  const focusables = Array.from(
+    panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+  ).filter((element) => element.offsetParent !== null);
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  const outside = !panel.contains(active);
+  if (event.shiftKey && (outside || active === first)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (outside || active === last)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function openTrackExternally(track: DailyMusicTrack, event: MouseEvent) {
+  // 站内仅展示元数据；点击整行等同“在网易云打开”，内建链接保持默认行为避免二次开启。
+  if ((event.target as HTMLElement | null)?.closest('a')) return;
+  window.open(track.externalUrl, '_blank', 'noopener,noreferrer');
 }
 
 watch(isOpen, (open) => {
   if (open) {
-    previousBodyOverflow = documentBody().style.overflow;
-    documentBody().style.overflow = 'hidden';
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
   } else {
-    documentBody().style.overflow = previousBodyOverflow;
+    document.body.style.overflow = previousBodyOverflow;
   }
 });
-
-function documentBody() {
-  return window.document.body;
-}
 
 onMounted(() => {
   void loadDailyMusic();
@@ -74,7 +90,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
-  if (isOpen.value) documentBody().style.overflow = previousBodyOverflow;
+  if (isOpen.value) document.body.style.overflow = previousBodyOverflow;
 });
 </script>
 
@@ -101,22 +117,24 @@ onUnmounted(() => {
     </button>
 
     <Teleport to="body">
-      <div v-if="isOpen" class="music-daily-sheet" @click.self="closePanel">
-        <section
-          class="music-daily-sheet__panel"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="music-daily-title"
-        >
+      <Transition name="music-sheet">
+        <div v-if="isOpen" class="music-daily-sheet" @click.self="closePanel">
+          <section
+            ref="panelRef"
+            class="music-daily-sheet__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="music-daily-title"
+          >
           <header class="music-daily-sheet__header">
             <div class="music-daily-sheet__heading">
               <span class="music-daily-sheet__mark" aria-hidden="true"><ListMusic :size="20" /></span>
               <div>
                 <p class="music-daily-sheet__eyebrow">NETEASE · DAILY</p>
                 <h2 id="music-daily-title">网易云每日推荐</h2>
-                <p v-if="document" class="music-daily-sheet__summary">
-                  {{ document.date }} · {{ presentation.count }} 首
-                  <span v-if="document.stale"> · 最近一次同步</span>
+                <p v-if="dailyDocument" class="music-daily-sheet__summary">
+                  {{ dailyDocument.date }} · {{ presentation.count }} 首
+                  <span v-if="dailyDocument.stale"> · 最近一次同步</span>
                 </p>
               </div>
             </div>
@@ -142,7 +160,13 @@ onUnmounted(() => {
           </div>
 
           <ol v-else class="music-daily-sheet__list">
-            <li v-for="(track, index) in document?.tracks" :key="track.trackId" class="music-daily-track">
+            <li
+              v-for="(track, index) in dailyDocument?.tracks"
+              :key="track.trackId"
+              class="music-daily-track"
+              title="在网易云打开"
+              @click="openTrackExternally(track, $event)"
+            >
               <span class="music-daily-track__index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
               <img
                 v-if="track.coverUrl"
@@ -178,8 +202,9 @@ onUnmounted(() => {
             <span>歌单信息来自本机已登录的网易云账号</span>
             <span>站内仅展示元数据</span>
           </footer>
-        </section>
-      </div>
+          </section>
+        </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -197,7 +222,16 @@ onUnmounted(() => {
 .music-daily-pill__title { max-width: 13em; overflow: hidden; color: var(--text-main); font-size: .78rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-pill__count { display: grid; min-width: 22px; height: 22px; place-items: center; padding-inline: 5px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .64rem; }
 .music-daily-pill--compact .music-daily-pill__title { max-width: 7.5em; }
-.music-daily-sheet { position: fixed; inset: 0; z-index: calc(var(--z-popover, 1000) + 4); display: grid; place-items: start center; padding: 84px 16px 24px; background: color-mix(in srgb, #17120f 38%, transparent); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+/* 遮罩不用 backdrop-filter：全屏模糊叠在首页极光/唱片的持续动画上会迫使 GPU
+   逐帧重采样整个视口（顶栏卡顿的同款根源），加深纯色遮罩即可保证层次。 */
+.music-daily-sheet { position: fixed; inset: 0; z-index: calc(var(--z-popover, 1000) + 4); display: grid; place-items: start center; padding: 84px 16px 24px; background: color-mix(in srgb, #17120f 55%, transparent); }
+.music-sheet-enter-active { transition: opacity .28s var(--ease-out-expo); }
+.music-sheet-enter-active .music-daily-sheet__panel { transition: transform .32s var(--ease-out-expo); }
+.music-sheet-leave-active { transition: opacity .18s var(--ease-standard); }
+.music-sheet-leave-active .music-daily-sheet__panel { transition: transform .2s var(--ease-standard); }
+.music-sheet-enter-from, .music-sheet-leave-to { opacity: 0; }
+.music-sheet-enter-from .music-daily-sheet__panel { transform: translateY(18px) scale(.98); }
+.music-sheet-leave-to .music-daily-sheet__panel { transform: translateY(10px) scale(.99); }
 .music-daily-sheet__panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(720px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 108px)); overflow: hidden; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 24px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 97%, transparent); box-shadow: 0 28px 90px rgba(20, 14, 10, .3); color: var(--text-main); }
 .music-daily-sheet__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 22px 22px 17px; border-bottom: 1px solid var(--border-glass); }
 .music-daily-sheet__heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
@@ -212,7 +246,7 @@ onUnmounted(() => {
 .music-daily-sheet__sync-icon { color: var(--accent); animation: music-spin 1.25s linear infinite; }
 .music-daily-sheet__retry { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-top: 8px; padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); border-radius: var(--radius-full); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text-main); cursor: pointer; font: inherit; }
 .music-daily-sheet__list { min-height: 0; margin: 0; padding: 8px 12px 12px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }
-.music-daily-track { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr) auto 40px auto; align-items: center; gap: 10px; min-height: 62px; padding: 7px 9px; border-radius: 15px; }
+.music-daily-track { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr) auto 40px auto; align-items: center; gap: 10px; min-height: 62px; padding: 7px 9px; border-radius: 15px; cursor: pointer; }
 .music-daily-track:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .music-daily-track__index, .music-daily-track__duration { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .68rem; font-variant-numeric: tabular-nums; }
 .music-daily-track__cover { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; background: var(--bg-glass); }
@@ -244,5 +278,8 @@ onUnmounted(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-daily-sheet__sync-icon { animation: none; }
+  .music-sheet-enter-active, .music-sheet-leave-active { transition: none; }
+  .music-sheet-enter-active .music-daily-sheet__panel, .music-sheet-leave-active .music-daily-sheet__panel { transition: none; }
+  .music-sheet-enter-from .music-daily-sheet__panel, .music-sheet-leave-to .music-daily-sheet__panel { transform: none; }
 }
 </style>

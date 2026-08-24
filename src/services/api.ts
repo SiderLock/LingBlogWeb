@@ -11,10 +11,11 @@ import type {
   ProfileUpdatePayload,
   DailyMusicResponse,
 } from '../types/models';
-import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken';
-import { mergeContactLinksForPersistence } from '../utils/contactLinks';
+import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken.ts';
+import { mergeContactLinksForPersistence } from '../utils/contactLinks.ts';
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api';
+// 可选链：node --test 直接导入本模块时没有 Vite 注入的 import.meta.env。
+const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? '/api';
 
 const client = axios.create({
   baseURL: apiBaseUrl,
