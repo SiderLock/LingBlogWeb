@@ -49,6 +49,23 @@ const pillTitle = computed(() => {
   return presentation.value.title;
 });
 
+// 胶囊默认展示歌单里第一首可播歌曲的封面（无则回退音符图标）。
+const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
+
+function handleActButton() {
+  // 停止后再点 = 从上次曲目继续；冷启动 = 从第一首可播歌曲开始。
+  const resumeTrack = liveRotating.value ? null : liveActiveTrack.value ?? firstPlayableTrack.value;
+  if (liveRotating.value || resumeTrack) {
+    if (liveRotating.value) {
+      skipLiveTrial();
+      return;
+    }
+    if (resumeTrack) beginLiveTrial(resumeTrack);
+    return;
+  }
+  showToastFallback('今日暂无可试听歌曲');
+}
+
 const activeBadgeLabel = computed(() => {
   const seconds = Math.ceil(liveSlotRemainingMs.value / 1000);
   return seconds > 0 ? `试听中 · ${seconds}s` : '试听中';
@@ -180,26 +197,47 @@ onUnmounted(() => {
 
 <template>
   <div class="music-daily-pill" :class="{ 'music-daily-pill--compact': compact }">
-    <button
-      ref="triggerRef"
-      type="button"
-      class="music-daily-pill__trigger"
-      :class="[`is-${state}`, { 'is-live': liveRotating }]"
-      :aria-expanded="isOpen"
-      aria-haspopup="dialog"
-      aria-label="查看网易云每日推荐"
-      @click="togglePanel"
-    >
-      <span class="music-daily-pill__icon" :class="{ 'is-eq': liveRotating }" aria-hidden="true">
-        <span v-if="liveRotating" class="music-eq"><i></i><i></i><i></i><i></i><i></i></span>
-        <Music2 v-else :size="16" :stroke-width="1.8" />
-      </span>
-      <span class="music-daily-pill__copy">
-        <span class="music-daily-pill__eyebrow">{{ liveRotating ? '试听中' : presentation.label }}</span>
-        <span class="music-daily-pill__title">{{ pillTitle }}</span>
-      </span>
-      <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }}</span>
-    </button>
+    <div class="music-daily-pill__trigger-group">
+      <button
+        ref="triggerRef"
+        type="button"
+        class="music-daily-pill__trigger"
+        :class="[`is-${state}`, { 'is-live': liveRotating }]"
+        :aria-expanded="isOpen"
+        aria-haspopup="dialog"
+        :aria-label="liveRotating ? `正在试听 ${pillTitle}，打开总体歌单` : '查看网易云每日推荐'"
+        @click="togglePanel"
+      >
+        <span class="music-daily-pill__icon" :class="{ 'is-eq': liveRotating }" aria-hidden="true">
+          <img
+            v-if="!liveRotating && pillThumb"
+            class="music-daily-pill__icon-img"
+            :src="pillThumb"
+            alt=""
+            loading="lazy"
+            referrerpolicy="no-referrer"
+          />
+          <span v-else-if="liveRotating" class="music-eq"><i></i><i></i><i></i><i></i><i></i></span>
+          <Music2 v-else :size="16" :stroke-width="1.8" />
+        </span>
+        <span class="music-daily-pill__copy">
+          <span class="music-daily-pill__eyebrow">{{ liveRotating ? '试听中' : presentation.label }}</span>
+          <span class="music-daily-pill__title">{{ pillTitle }}</span>
+        </span>
+        <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }}</span>
+      </button>
+      <button
+        v-if="!compact"
+        type="button"
+        class="music-daily-pill__act"
+        :disabled="state !== 'ready'"
+        :aria-label="liveRotating ? '跳到下一首' : '开始试听第一首可播歌曲'"
+        @click="handleActButton"
+      >
+        <SkipForward v-if="liveRotating" :size="14" />
+        <Play v-else :size="14" />
+      </button>
+    </div>
 
     <Teleport to="body">
       <Transition name="music-sheet">
@@ -346,8 +384,9 @@ onUnmounted(() => {
       <Transition name="music-mini">
         <aside
           v-if="ownsMiniBar && liveRotating && liveEmbedUrl && liveActiveTrack"
+          v-show="!isOpen"
           class="music-mini"
-          aria-label="网易云试听迷你条"
+          aria-label="顶栏试听条"
         >
           <Transition name="music-embed" mode="out-in">
             <iframe
@@ -401,6 +440,14 @@ onUnmounted(() => {
 .music-daily-pill__title { max-width: 13em; overflow: hidden; color: var(--text-main); font-size: .78rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-pill__count { display: grid; min-width: 22px; height: 22px; place-items: center; padding-inline: 5px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .64rem; }
 .music-daily-pill--compact .music-daily-pill__title { max-width: 7.5em; }
+/* 胶囊即试听条：主按钮开总体歌单，侧圆钮开始试听/切下一首 */
+.music-daily-pill__trigger-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.music-daily-pill__icon-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.music-daily-pill__icon { position: relative; overflow: hidden; }
+.music-daily-pill__act { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard); }
+.music-daily-pill__act:hover:not(:disabled), .music-daily-pill__act:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.music-daily-pill__act:active:not(:disabled) { transform: scale(.9); }
+.music-daily-pill__act:disabled { opacity: .45; cursor: default; }
 /* 遮罩不用 backdrop-filter：全屏模糊叠在首页极光/唱片的持续动画上会迫使 GPU
    逐帧重采样整个视口（顶栏卡顿的同款根源），加深纯色遮罩即可保证层次。 */
 .music-daily-sheet { position: fixed; inset: 0; z-index: calc(var(--z-popover, 1000) + 4); display: grid; place-items: start center; padding: 84px 16px 24px; background: color-mix(in srgb, #17120f 55%, transparent); }
@@ -483,8 +530,8 @@ onUnmounted(() => {
 .music-daily-toast { position: absolute; bottom: 58px; left: 50%; z-index: 2; translate: -50% 0; max-width: min(86%, 420px); overflow: hidden; padding: 8px 15px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .72rem; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .music-toast-enter-active, .music-toast-leave-active { transition: opacity .22s var(--ease-standard), translate .22s var(--ease-standard); }
 .music-toast-enter-from, .music-toast-leave-to { opacity: 0; translate: -50% -6px; }
-/* 常驻迷你条：右下角玻璃小卡，跨路由不断声 */
-.music-mini { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: calc(var(--z-popover, 1000) + 3); display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow: hidden; width: min(360px, calc(100vw - 24px)); border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, #201811 96%, transparent); box-shadow: 0 18px 48px rgba(20, 14, 10, .38); }
+/* 常驻试听条：悬挂在顶栏音乐胶囊正下方居中；v-show 隐藏时 iframe 仍出声 */
+.music-mini { position: fixed; top: 76px; right: 0; left: 0; z-index: calc(var(--z-popover, 1000) + 3); display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-inline: auto; overflow: hidden; width: min(430px, calc(100vw - 24px)); border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, #201811 96%, transparent); box-shadow: 0 18px 48px rgba(20, 14, 10, .38); }
 .music-mini__frame { display: block; width: 100%; height: 80px; grid-column: 1; border: 0; }
 .music-mini__side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .music-mini__btn { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color .16s var(--ease-standard); }
@@ -494,7 +541,7 @@ onUnmounted(() => {
 .music-mini__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
 .music-mini-enter-active { transition: opacity .3s var(--ease-out-expo), transform .3s var(--ease-out-expo); }
 .music-mini-leave-active { transition: opacity .2s var(--ease-standard), transform .2s var(--ease-standard); }
-.music-mini-enter-from, .music-mini-leave-to { opacity: 0; transform: translateY(14px) scale(.96); }
+.music-mini-enter-from, .music-mini-leave-to { opacity: 0; transform: translateY(-10px) scale(.97); }
 @keyframes music-spin { to { transform: rotate(360deg); } }
 @keyframes music-pulse { 50% { opacity: .55; transform: scale(.94); } }
 @media (max-width: 768px) {
@@ -511,7 +558,6 @@ onUnmounted(() => {
   .music-daily-track__external span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .music-daily-sheet__footer { display: grid; gap: 3px; padding-inline: 16px; }
   .music-daily-toast { bottom: 92px; }
-  .music-mini { right: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-daily-sheet__sync-icon { animation: none; }

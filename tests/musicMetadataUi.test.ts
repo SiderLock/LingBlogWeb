@@ -94,12 +94,17 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /aria-modal="true"/);
   assert.match(component, /网易云打开/);
   assert.match(component, /@media \(max-width: 768px\)[\s\S]*bottom:/);
-  // 试听走网易云官方外链播放器：iframe 宿主在常驻迷你条（仓库层持有 URL 规则），
+  // 试听走网易云官方外链播放器：iframe 宿主在顶栏下方的常驻试听条（仓库层持有 URL 规则），
   // 不允许出现任何自制音频链路；顶栏胶囊与页面氛围由共享会话驱动。
+  // 胶囊即播放条：默认展示第一首可播歌曲，侧圆钮开始/切歌；试听条悬挂顶栏下方。
   assert.match(component, /music-mini/);
   assert.match(component, /music-eq/);
-  assert.match(component, /skipLiveTrial/);
   assert.match(component, /claimMiniBar/);
+  assert.match(component, /music-daily-pill__act/);
+  assert.match(component, /pillThumb/);
+  assert.match(component, /v-show="!isOpen"/);
+  assert.match(component, /music-daily-embed__slot-fill/);
+  assert.match(component, /skipLiveTrial/);
   assert.match(component, /data-track-id="track\.trackId"/);
   // 动效：列表交错入场 + 换曲 out-in 跨淡（reduced-motion 全量降级）。
   assert.match(component, /music-row-in/);
