@@ -191,14 +191,34 @@ watch(isOpen, (open) => {
   document.body.style.overflow = previousBodyOverflow;
 });
 
+// 甲板归属仲裁：只有“可见”实例才能持有（双岛顶栏会同时挂载桌面桥接与隐藏的
+// 移动端胶囊，若隐藏实例抢占会导致甲板随容器一起 display:none）。断点切换时
+// 旧持有者让位、可见实例接管。
+function isTriggerVisible(): boolean {
+  return !!triggerRef.value?.offsetParent;
+}
+
+function claimIfVisible(): void {
+  if (isTriggerVisible()) claimMiniBar(selfToken);
+}
+
+const topbarSwapMedia = window.matchMedia('(max-width: 900px)');
+
+function handleReclaim() {
+  if (!isTriggerVisible()) releaseMiniBar(selfToken);
+  requestAnimationFrame(claimIfVisible);
+}
+
 onMounted(() => {
   void loadDailyMusic();
   window.addEventListener('keydown', handleKeydown);
-  claimMiniBar(selfToken);
+  void nextTick(claimIfVisible);
+  topbarSwapMedia.addEventListener('change', handleReclaim);
 });
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
+  topbarSwapMedia.removeEventListener('change', handleReclaim);
   if (isOpen.value) document.body.style.overflow = previousBodyOverflow;
   releaseMiniBar(selfToken);
   if (localNoticeTimer !== undefined) clearTimeout(localNoticeTimer);
@@ -207,8 +227,53 @@ onUnmounted(() => {
 
 <template>
   <div class="music-daily-pill" :class="{ 'music-daily-pill--compact': compact }">
-    <!-- 空闲/收起态：胶囊本体（默认展示第一首可播歌曲；会话收起时显示律动与续听） -->
-    <div class="music-daily-pill__trigger-group">
+    <Transition name="music-dock" mode="out-in">
+      <!-- 试听会话（展开态）：中桥胶囊位原地变为试听甲板，与顶栏玻璃一体 -->
+      <div
+        v-if="dockVisible && dockExpanded"
+        key="dock"
+        class="music-dock"
+        :class="{ 'is-paused': livePaused }"
+        aria-label="顶栏试听甲板"
+      >
+        <img
+          v-if="liveActiveTrack?.coverUrl"
+          class="music-dock__cover"
+          :src="liveActiveTrack.coverUrl"
+          :alt="`${liveActiveTrack.name} 封面`"
+          referrerpolicy="no-referrer"
+        />
+        <span v-else class="music-dock__cover music-daily-embed__cover--empty" aria-hidden="true"><Music2 :size="18" /></span>
+        <span class="music-dock__meta">
+          <strong>{{ liveActiveTrack?.name }}</strong>
+          <span>{{ livePaused ? '已暂听 · ' : '' }}{{ remainingLabel }}<template v-if="liveActiveTrack?.artists.length"> · {{ liveActiveTrack.artists.join(' / ') }}</template></span>
+        </span>
+        <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <div class="music-mini__controls">
+          <button type="button" class="music-mini__btn" aria-label="上一首" @click="prevLiveTrial">
+            <SkipBack :size="14" />
+          </button>
+          <button type="button" class="music-mini__btn is-main" :aria-label="livePaused ? '接着试听' : '先停一下'" @click="toggleLivePause">
+            <Pause v-if="!livePaused" :size="14" />
+            <Play v-else :size="14" />
+          </button>
+          <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
+            <SkipForward :size="14" />
+          </button>
+          <button type="button" class="music-mini__btn" aria-label="收起为胶囊" @click="setDockExpanded(false)">
+            <ChevronDown :size="14" />
+          </button>
+          <button type="button" class="music-mini__btn" aria-label="结束试听" @click="stopLiveTrial('manual')">
+            <X :size="14" />
+          </button>
+        </div>
+        <div class="music-dock__slot" aria-hidden="true">
+          <div class="music-dock__slot-fill" :style="{ transform: `scaleX(${liveSlotProgress})` }"></div>
+        </div>
+      </div>
+
+      <!-- 空闲/收起态：胶囊本体（默认展示第一首可播歌曲；会话收起时显示律动与续听） -->
+      <div v-else key="pill" class="music-daily-pill__trigger-group">
       <button
         ref="triggerRef"
         type="button"
@@ -257,7 +322,8 @@ onUnmounted(() => {
       >
         <ChevronUp :size="14" />
       </button>
-    </div>
+      </div>
+    </Transition>
 
     <!-- 声源宿主：独立于任何 UI 形态，收起/展开/路由切换都不断声 -->
     <Teleport to="body">
@@ -280,53 +346,7 @@ onUnmounted(() => {
       </div>
     </Teleport>
 
-    <!-- 沉浸式顶栏条：与顶栏同宽同位，整根接管（可收起回胶囊） -->
-    <Teleport to="body">
-      <Transition name="music-dock">
-        <section
-          v-if="dockVisible && dockExpanded"
-          class="music-dock"
-          :class="{ 'is-paused': livePaused }"
-          aria-label="沉浸试听条"
-        >
-          <img
-            v-if="liveActiveTrack?.coverUrl"
-            class="music-dock__cover"
-            :src="liveActiveTrack.coverUrl"
-            :alt="`${liveActiveTrack.name} 封面`"
-            referrerpolicy="no-referrer"
-          />
-          <span v-else class="music-dock__cover music-daily-embed__cover--empty" aria-hidden="true"><Music2 :size="20" /></span>
-          <div class="music-dock__meta">
-            <p class="music-dock__eyebrow">{{ livePaused ? '已暂听' : '试听中' }} · {{ remainingLabel }}</p>
-            <strong>{{ liveActiveTrack?.name }}</strong>
-            <span>{{ liveActiveTrack?.artists.join(' / ') }}<template v-if="liveActiveTrack?.album"> · {{ liveActiveTrack.album }}</template></span>
-          </div>
-          <span class="music-eq music-eq--dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <div class="music-mini__controls">
-            <button type="button" class="music-mini__btn" aria-label="上一首" @click="prevLiveTrial">
-              <SkipBack :size="16" />
-            </button>
-            <button type="button" class="music-mini__btn is-main" :aria-label="livePaused ? '接着试听' : '先停一下'" @click="toggleLivePause">
-              <Pause v-if="!livePaused" :size="16" />
-              <Play v-else :size="16" />
-            </button>
-            <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
-              <SkipForward :size="16" />
-            </button>
-          </div>
-          <button type="button" class="music-mini__btn music-dock__collapse" aria-label="收起为胶囊" @click="setDockExpanded(false)">
-            <ChevronDown :size="15" />
-          </button>
-          <button type="button" class="music-mini__btn" aria-label="结束试听" @click="stopLiveTrial('manual')">
-            <X :size="15" />
-          </button>
-          <div class="music-dock__slot" aria-hidden="true">
-            <div class="music-dock__slot-fill" :style="{ transform: `scaleX(${liveSlotProgress})` }"></div>
-          </div>
-        </section>
-      </Transition>
-    </Teleport>
+    <!-- 沉浸式顶栏条（旧悬浮版）已并入上方中桥甲板 -->
 
     <Teleport to="body">
       <Transition name="music-sheet">
@@ -592,31 +612,31 @@ onUnmounted(() => {
 .music-daily-toast { position: absolute; bottom: 58px; left: 50%; z-index: 2; translate: -50% 0; max-width: min(86%, 420px); overflow: hidden; padding: 8px 15px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .72rem; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .music-toast-enter-active, .music-toast-leave-active { transition: opacity .22s var(--ease-standard), translate .22s var(--ease-standard); }
 .music-toast-enter-from, .music-toast-leave-to { opacity: 0; translate: -50% -6px; }
-/* 沉浸式顶栏条：与顶栏同宽同位（覆盖其上），整根接管；官方 iframe 在独立隐形容器只出声 */
-.music-dock { position: fixed; top: 12px; right: 0; left: 0; z-index: calc(var(--z-popover, 1000) + 2); display: flex; align-items: center; gap: 14px; margin-inline: auto; min-height: 64px; padding: 10px 20px 12px; overflow: hidden; width: min(1240px, calc(100vw - 32px)); border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, #201811 94%, transparent); box-shadow: 0 22px 60px rgba(20, 14, 10, .4); transform-origin: top center; }
-.music-dock.is-paused { opacity: .88; }
-.music-dock__cover { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 14px; object-fit: cover; background: var(--bg-glass); }
+/* 中桥甲板：会话期间原地占据胶囊位，与外层桥接玻璃容器一体（无自带边框/投影）；
+   官方 iframe 在独立隐形容器只出声（跨域无遥控 API，靠挂载/卸载/换 key 驱动） */
+.music-dock { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 4px 6px; color: var(--text-main); transform-origin: left center; }
+.music-dock.is-paused { opacity: .85; }
+.music-dock__cover { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; object-fit: cover; background: var(--bg-glass); }
 .music-dock__meta { display: grid; min-width: 0; flex: 1 1 auto; gap: 1px; text-align: left; }
-.music-dock__eyebrow { margin: 0; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
-.music-dock__meta strong { overflow: hidden; font-family: var(--font-family-display-serif); font-size: 1.02rem; text-overflow: ellipsis; white-space: nowrap; }
-.music-dock__meta > span { overflow: hidden; color: var(--text-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.music-dock__meta strong { overflow: hidden; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.music-dock__meta > span { overflow: hidden; color: var(--text-muted); font-size: .64rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .music-mini__host { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .music-mini__frame { display: block; width: 320px; height: 80px; border: 0; }
-.music-mini__controls { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.music-mini__btn { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-main); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard); }
-.music-mini__btn:hover, .music-mini__btn:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.music-mini__controls { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 0 auto; }
+.music-mini__btn { display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard), color .16s var(--ease-standard); }
+.music-mini__btn:hover, .music-mini__btn:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .music-mini__btn:active { transform: scale(.9); }
-.music-mini__btn.is-main { width: 42px; height: 42px; background: var(--accent); color: #17120f; }
+.music-mini__btn.is-main { width: 32px; height: 32px; background: var(--accent); color: #17120f; }
 .music-mini__btn.is-main:hover, .music-mini__btn.is-main:focus-visible { background: color-mix(in srgb, var(--accent) 82%, #ffffff); color: #17120f; }
-.music-eq--dock { flex: 0 0 auto; height: 18px; color: var(--accent); }
+.music-eq--mini { flex: 0 0 auto; height: 12px; color: var(--accent); }
 .music-daily-embed .music-mini__controls { margin-left: auto; }
 .music-mini.is-paused .music-eq i, .music-dock.is-paused .music-eq i { animation-play-state: paused; opacity: .45; }
-.music-dock__slot { position: absolute; right: 28px; bottom: 5px; left: 28px; height: 2px; background: #ffffff26; border-radius: 1px; overflow: hidden; }
+.music-dock__slot { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; background: #ffffff1f; border-radius: 1px; overflow: hidden; }
 .music-dock__slot-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .25s linear; }
-/* 形变转换：从胶囊位置绽放铺满整根顶栏 */
-.music-dock-enter-active { transition: opacity .32s var(--ease-out-expo), transform .38s var(--ease-out-expo); }
-.music-dock-leave-active { transition: opacity .2s var(--ease-standard), transform .2s var(--ease-standard); }
-.music-dock-enter-from, .music-dock-leave-to { opacity: 0; transform: scaleX(.55) translateY(-8px); }
+/* 形变转换：胶囊 ↔ 甲板（同位原地进行） */
+.music-dock-enter-active { transition: opacity .17s var(--ease-out-expo), transform .19s var(--ease-out-expo); }
+.music-dock-leave-active { transition: opacity .13s var(--ease-standard), transform .13s var(--ease-standard); }
+.music-dock-enter-from, .music-dock-leave-to { opacity: 0; transform: scaleX(.92) translateY(-2px); }
 @keyframes music-spin { to { transform: rotate(360deg); } }
 @keyframes music-pulse { 50% { opacity: .55; transform: scale(.94); } }
 @media (max-width: 768px) {
@@ -633,10 +653,7 @@ onUnmounted(() => {
   .music-daily-track__external span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .music-daily-sheet__footer { display: grid; gap: 3px; padding-inline: 16px; }
   .music-daily-toast { bottom: 92px; }
-  .music-dock { top: 8px; gap: 8px; min-height: 52px; padding: 8px 12px 10px; width: calc(100vw - 16px); }
-  .music-dock__cover { width: 38px; height: 38px; }
-  .music-mini__btn { width: 28px; height: 28px; }
-  .music-mini__btn.is-main { width: 34px; height: 34px; }
+  .music-dock__meta > span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-daily-sheet__sync-icon { animation: none; }
