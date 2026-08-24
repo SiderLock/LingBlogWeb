@@ -94,6 +94,9 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /aria-modal="true"/);
   assert.match(component, /网易云打开/);
   assert.match(component, /@media \(max-width: 768px\)[\s\S]*bottom:/);
+  // 试听走网易云官方外链播放器（iframe 内嵌），不允许出现任何自制音频链路。
+  assert.match(component, /music\.163\.com\/outchain\/player/);
+  assert.match(component, /试听结束，自动切到下一首/);
   assert.doesNotMatch(component, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
   assert.doesNotMatch(component, /播放|暂停|进度|音量/);
 });
