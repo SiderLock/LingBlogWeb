@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { readdir } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 async function loadAdapterModule() {
@@ -12,6 +16,30 @@ async function loadAdapterModule() {
 async function loadNormalizeModule() {
   try {
     return await import('../server/music/normalize.js');
+  } catch {
+    return null;
+  }
+}
+
+async function loadCacheModule() {
+  try {
+    return await import('../server/music/cache.js');
+  } catch {
+    return null;
+  }
+}
+
+async function loadServiceModule() {
+  try {
+    return await import('../server/music/service.js');
+  } catch {
+    return null;
+  }
+}
+
+async function loadRouterModule() {
+  try {
+    return await import('../server/music/router.js');
   } catch {
     return null;
   }
@@ -183,4 +211,162 @@ test('normalizer rejects non-success and malformed provider documents', async ()
     }),
     /track/i,
   );
+});
+
+function dailyDocument(overrides: Record<string, unknown> = {}) {
+  return {
+    date: '2026-08-24',
+    playlistRevision: 'revision_cached',
+    fetchedAt: '2026-08-24T01:00:00.000Z',
+    stale: false,
+    metadataCapability: 'ready',
+    streamCapability: 'blocked',
+    tracks: [],
+    ...overrides,
+  };
+}
+
+test('cache atomically persists and restores one safe daily document', async () => {
+  const module = await loadCacheModule();
+  assert.ok(module, 'cache module must exist');
+  const directory = await mkdtemp(path.join(tmpdir(), 'music-metadata-cache-'));
+
+  try {
+    const cache = module.createMusicMetadataCache({ directory });
+    assert.equal(await cache.readCurrent(), null);
+    await cache.writeCurrent(dailyDocument());
+    assert.deepEqual(await cache.readCurrent(), dailyDocument());
+    assert.deepEqual((await readdir(directory)).sort(), ['daily.json']);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('service serves a same-day cache without invoking the provider', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  let providerCalls = 0;
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => { providerCalls += 1; return { code: 200, data: [] }; },
+    },
+    cache: {
+      readCurrent: async () => dailyDocument(),
+      writeCurrent: async () => undefined,
+    },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  assert.deepEqual(await service.getDaily(), dailyDocument());
+  assert.equal(providerCalls, 0);
+});
+
+test('service coalesces concurrent refreshes and writes one normalized revision', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  let providerCalls = 0;
+  let releaseProvider: (() => void) | undefined;
+  const providerReady = new Promise<void>((resolve) => { releaseProvider = resolve; });
+  const writes: unknown[] = [];
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ loggedIn: true }),
+      fetchDaily: async () => {
+        providerCalls += 1;
+        await providerReady;
+        return { code: 200, data: [rawTrack()] };
+      },
+    },
+    cache: {
+      readCurrent: async () => null,
+      writeCurrent: async (value: unknown) => { writes.push(value); },
+    },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  const first = service.getDaily();
+  const second = service.getDaily();
+  releaseProvider?.();
+  const [left, right] = await Promise.all([first, second]);
+
+  assert.equal(providerCalls, 1);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(left, right);
+  assert.equal(left.playlistRevision, 'revision_new');
+});
+
+test('service returns stale cache on refresh failure and a stable error without cache', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  const old = dailyDocument({ date: '2026-08-23' });
+  const failingAdapter = {
+    checkLogin: async () => ({ loggedIn: true }),
+    fetchDaily: async () => { throw new Error('provider detail must stay private'); },
+  };
+  const staleService = module.createMusicMetadataService({
+    adapter: failingAdapter,
+    cache: { readCurrent: async () => old, writeCurrent: async () => undefined },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+  assert.deepEqual(await staleService.getDaily(), { ...old, stale: true });
+
+  const emptyService = module.createMusicMetadataService({
+    adapter: failingAdapter,
+    cache: { readCurrent: async () => null, writeCurrent: async () => undefined },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+  await assert.rejects(
+    () => emptyService.getDaily(),
+    (error: unknown) => {
+      assert.equal(error instanceof module.MusicMetadataServiceError, true);
+      assert.equal((error as { code?: string }).code, 'MUSIC_METADATA_UNAVAILABLE');
+      assert.doesNotMatch(String(error), /provider detail/);
+      return true;
+    },
+  );
+});
+
+function createFakeResponse() {
+  const headers = new Map<string, string>();
+  return {
+    statusCode: 200,
+    body: undefined as unknown,
+    setHeader(name: string, value: string) { headers.set(name.toLowerCase(), value); },
+    getHeader(name: string) { return headers.get(name.toLowerCase()); },
+    status(code: number) { this.statusCode = code; return this; },
+    json(value: unknown) { this.body = value; return this; },
+  };
+}
+
+test('daily handler returns cacheable public data and stable no-store failures', async () => {
+  const module = await loadRouterModule();
+  assert.ok(module, 'router module must exist');
+
+  const successResponse = createFakeResponse();
+  await module.createDailyMusicHandler({
+    getDaily: async () => dailyDocument(),
+  })({}, successResponse);
+  assert.equal(successResponse.statusCode, 200);
+  assert.equal(successResponse.getHeader('cache-control'), 'public, max-age=300, stale-while-revalidate=3600');
+  assert.equal(successResponse.getHeader('etag'), '"revision_cached"');
+  assert.deepEqual(successResponse.body, dailyDocument());
+
+  const failureResponse = createFakeResponse();
+  await module.createDailyMusicHandler({
+    getDaily: async () => { throw new Error('private provider failure'); },
+  })({}, failureResponse);
+  assert.equal(failureResponse.statusCode, 503);
+  assert.equal(failureResponse.getHeader('cache-control'), 'no-store');
+  assert.deepEqual(failureResponse.body, {
+    error: {
+      code: 'MUSIC_METADATA_UNAVAILABLE',
+      message: '每日推荐暂时不可用',
+      retryable: true,
+    },
+  });
 });

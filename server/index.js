@@ -34,6 +34,7 @@ import {
   startImageCacheScheduler,
 } from './image-cache.js';
 import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
+import { createMusicMetadataRouter } from './music/router.js';
 import {
   mergeTimelinePatch,
   normalizeTimelineDocument,
@@ -500,6 +501,8 @@ app.use(analyticsMiddleware);
 app.get('/api/status', (_req, res) => {
   res.json({ ok: true, version: '1.0.0' });
 });
+
+app.use('/api/music', createMusicMetadataRouter());
 
 app.get('/api/media/github-heatmap', (_req, res) => {
   const cachedUrl = resolveCachedImageUrl(GITHUB_HEATMAP_SOURCE);
