@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 
 import { api } from '../services/api.ts';
 import type { DailyMusicResponse, DailyMusicTrack } from '../types/models';
@@ -139,6 +139,18 @@ export interface MusicDailyRepository {
   document: typeof dailyDocument;
   load: typeof loadMusicDaily;
   refreshIfStale: typeof refreshMusicDailyIfStale;
+  liveRotating: typeof liveRotating;
+  liveTrackId: typeof liveTrackId;
+  liveActiveTrack: typeof liveActiveTrack;
+  liveSlotProgress: typeof liveSlotProgress;
+  liveSlotRemainingMs: typeof liveSlotRemainingMs;
+  liveToast: typeof liveToast;
+  beginLiveTrial: typeof beginLiveTrial;
+  skipLiveTrial: typeof skipLiveTrial;
+  stopLiveTrial: typeof stopLiveTrial;
+  claimMiniBar: typeof claimMiniBar;
+  releaseMiniBar: typeof releaseMiniBar;
+  isMiniBarOwner: typeof isMiniBarOwner;
 }
 
 export function useMusicDaily(): MusicDailyRepository {
@@ -147,5 +159,149 @@ export function useMusicDaily(): MusicDailyRepository {
     document: dailyDocument,
     load: loadMusicDaily,
     refreshIfStale: refreshMusicDailyIfStale,
+    liveRotating,
+    liveTrackId,
+    liveActiveTrack,
+    liveSlotProgress,
+    liveSlotRemainingMs,
+    liveToast,
+    beginLiveTrial,
+    skipLiveTrial,
+    stopLiveTrial,
+    claimMiniBar,
+    releaseMiniBar,
+    isMiniBarOwner,
   };
 }
+
+// —— 试听会话（模块级单例，脱离弹窗生命周期）：官方外链 iframe 无跨域回调，
+// 无法感知自然播完或 VIP 试听截止，因此用固定槽位驱动切换。会话放在仓库层，
+// 关闭弹窗/切换路由都不中断；顶栏胶囊、迷你条与页面氛围由同一份状态驱动。——
+export const TRIAL_SLOT_MS = 37_000;
+const OUTCHAIN_PLAYER_BASE = 'https://music.163.com/outchain/player?type=2&';
+
+const liveRotating = ref(false);
+const liveTrackId = ref<string | null>(null);
+const liveSlotTotalMs = ref(0);
+const liveSlotRemainingMs = ref(0);
+const liveToast = ref<string | null>(null);
+let slotTimer: ReturnType<typeof setTimeout> | undefined;
+let slotTicker: ReturnType<typeof setInterval> | undefined;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let slotStartedAt = 0;
+
+/** 迷你条在多个胶囊实例间唯一归属：后挂载者持有，卸载即让位。 */
+const miniBarOwner = shallowRef<symbol | null>(null);
+
+export function buildOutchainEmbedUrl(track: DailyMusicTrack, height = 86): string | null {
+  const songId = /id=(\d+)/.exec(track.externalUrl)?.[1];
+  if (!songId) return null;
+  return `${OUTCHAIN_PLAYER_BASE}id=${songId}&auto=1&height=${height}&size=small`;
+}
+
+const liveActiveTrack = computed(() =>
+  dailyDocument.value?.tracks.find((track) => track.trackId === liveTrackId.value) ?? null,
+);
+
+const liveSlotProgress = computed(() => {
+  if (!liveRotating.value || liveSlotTotalMs.value <= 0) return 0;
+  const elapsed = Date.now() - slotStartedAt;
+  return Math.min(1, Math.max(0, elapsed / liveSlotTotalMs.value));
+});
+
+function showLiveToast(message: string) {
+  liveToast.value = message;
+  if (toastTimer !== undefined) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    liveToast.value = null;
+    toastTimer = undefined;
+  }, 2600);
+}
+
+function clearLiveSchedule() {
+  if (slotTimer !== undefined) {
+    clearTimeout(slotTimer);
+    slotTimer = undefined;
+  }
+  if (slotTicker !== undefined) {
+    clearInterval(slotTicker);
+    slotTicker = undefined;
+  }
+}
+
+function armLiveSlot(track: DailyMusicTrack) {
+  clearLiveSchedule();
+  const total = Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
+  liveSlotTotalMs.value = total;
+  slotStartedAt = Date.now();
+  liveSlotRemainingMs.value = total;
+  // 低频心跳仅驱动倒计时与槽位刻度；到点仍由一次性定时器精确触发。
+  slotTicker = setInterval(() => {
+    liveSlotRemainingMs.value = Math.max(0, liveSlotTotalMs.value - (Date.now() - slotStartedAt));
+  }, 250);
+  slotTimer = setTimeout(() => {
+    slotTimer = undefined;
+    showLiveToast('试听结束，自动切到下一首');
+    advanceLiveTrial();
+  }, total);
+}
+
+export function beginLiveTrial(track: DailyMusicTrack): void {
+  if (!track.playable) return;
+  liveRotating.value = true;
+  liveTrackId.value = track.trackId;
+  armLiveSlot(track);
+}
+
+function advanceLiveTrial(): void {
+  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  if (!liveRotating.value || queue.length === 0) {
+    stopLiveTrial('queue-end');
+    return;
+  }
+  const currentIndex = queue.findIndex((track) => track.trackId === liveTrackId.value);
+  const next = queue.slice(currentIndex + 1)[0];
+  if (!next) {
+    stopLiveTrial('queue-end');
+    showLiveToast('本轮试听到此为止');
+    return;
+  }
+  liveTrackId.value = next.trackId;
+  armLiveSlot(next);
+}
+
+export function skipLiveTrial(): void {
+  if (!liveRotating.value) {
+    showLiveToast('先点一首歌曲开始试听');
+    return;
+  }
+  clearLiveSchedule();
+  advanceLiveTrial();
+}
+
+export function stopLiveTrial(reason: 'manual' | 'queue-end' = 'manual'): void {
+  const wasRotating = liveRotating.value;
+  liveRotating.value = false;
+  clearLiveSchedule();
+  liveSlotRemainingMs.value = 0;
+  if (wasRotating && reason === 'manual') showLiveToast('已停止试听');
+}
+
+export function claimMiniBar(token: symbol): void {
+  miniBarOwner.value = token;
+}
+
+export function releaseMiniBar(token: symbol): void {
+  if (miniBarOwner.value === token) miniBarOwner.value = null;
+}
+
+export function isMiniBarOwner(token: symbol) {
+  return computed(() => miniBarOwner.value === token);
+}
+
+// 试听进行态同步到页面根节点：全局样式据此驱动整站氛围光晕。
+watch(liveRotating, (active) => {
+  if (typeof document === 'undefined') return;
+  if (active) document.documentElement.dataset.musicLive = 'on';
+  else delete document.documentElement.dataset.musicLive;
+}, { immediate: true });

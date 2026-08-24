@@ -94,18 +94,30 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /aria-modal="true"/);
   assert.match(component, /网易云打开/);
   assert.match(component, /@media \(max-width: 768px\)[\s\S]*bottom:/);
-  // 试听走网易云官方外链播放器（iframe 内嵌），不允许出现任何自制音频链路。
-  assert.match(component, /music\.163\.com\/outchain\/player/);
-  assert.match(component, /试听结束，自动切到下一首/);
-  // 轮播交互：槽位进度条、手动跳过、当前行定位。
-  assert.match(component, /music-daily-embed__slot-fill/);
-  assert.match(component, /skipToNext/);
+  // 试听走网易云官方外链播放器：iframe 宿主在常驻迷你条（仓库层持有 URL 规则），
+  // 不允许出现任何自制音频链路；顶栏胶囊与页面氛围由共享会话驱动。
+  assert.match(component, /music-mini/);
+  assert.match(component, /music-eq/);
+  assert.match(component, /skipLiveTrial/);
+  assert.match(component, /claimMiniBar/);
   assert.match(component, /data-track-id="track\.trackId"/);
   // 动效：列表交错入场 + 换曲 out-in 跨淡（reduced-motion 全量降级）。
   assert.match(component, /music-row-in/);
   assert.match(component, /mode="out-in"/);
   assert.doesNotMatch(component, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
   assert.doesNotMatch(component, /播放|暂停|进度|音量/);
+});
+
+test('shared session module owns the outchain URL rule and the page-live flag', () => {
+  const utils = read('src/utils/musicMetadata.ts');
+
+  assert.notEqual(utils, '', 'musicMetadata shared session module must exist');
+  assert.match(utils, /music\.163\.com\/outchain\/player/);
+  assert.match(utils, /试听结束，自动切到下一首/);
+  assert.match(utils, /musicLive/);
+  assert.match(utils, /TRIAL_SLOT_MS = 37_000/);
+  assert.doesNotMatch(utils, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
+  assert.doesNotMatch(utils, /播放|暂停|进度|音量/);
 });
 
 test('site topbar mounts daily metadata in the home bridge, mobile home tools, and public island', () => {
