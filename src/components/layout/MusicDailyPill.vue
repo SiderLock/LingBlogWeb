@@ -21,7 +21,7 @@ const {
   liveRotating, liveTrackId, livePaused, liveActiveTrack, livePlan,
   liveSlotProgress, liveSlotRemainingMs, liveToast,
   beginLiveTrial, skipLiveTrial, prevLiveTrial, toggleLivePause, stopLiveTrial,
-  getExternalSource, claimMiniBar, releaseMiniBar, isMiniBarOwner,
+  getExternalSource, loadMusicSources, claimMiniBar, releaseMiniBar, isMiniBarOwner,
 } = useMusicDaily();
 
 const isOpen = ref(false);
@@ -156,12 +156,26 @@ function openTrackExternally(track: DailyMusicTrack, event: MouseEvent) {
 
 function handleTrackActivate(track: DailyMusicTrack, event: MouseEvent) {
   if ((event.target as HTMLElement | null)?.closest('a')) return;
-  const hasExternalSource = !!getExternalSource(track.trackId);
-  if (!track.playable && !hasExternalSource) {
-    openTrackExternally(track, event);
+  void activateTrack(track, event);
+}
+
+/**
+ * B 站优先：网易侧可播的曲目若已有 B 站匹配同样优先走整曲；
+ * 两侧都不可用时先补一次声源解析（歌单刚打开、映射尚未到达的竞态窗口），
+ * 仍无来源才回退外跳网易云。
+ */
+async function activateTrack(track: DailyMusicTrack, event: MouseEvent) {
+  if (track.playable || getExternalSource(track.trackId)) {
+    beginLiveTrial(track);
     return;
   }
-  beginLiveTrial(track);
+  showToastFallback('正在匹配声源…');
+  await loadMusicSources();
+  if (getExternalSource(track.trackId)) {
+    beginLiveTrial(track);
+    return;
+  }
+  openTrackExternally(track, event);
 }
 
 function toggleRotation() {
@@ -518,8 +532,9 @@ onUnmounted(() => {
 .music-dock-enter-from, .music-dock-leave-to { opacity: 0; transform: scaleX(.92) translateY(-2px); }
 
 /* ===== 右下队列抽屉 ===== */
-.music-flyout { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 96px; z-index: calc(var(--z-popover, 1000) + 4); display: flex; justify-content: flex-end; pointer-events: none; transform-origin: bottom right; }
-.music-flyout__panel { pointer-events: auto; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(400px, calc(100vw - 48px)); max-height: min(640px, calc(100vh - 140px)); overflow: hidden; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 20px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 97%, transparent); box-shadow: 0 24px 70px rgba(20, 14, 10, .28); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); color: var(--text-main); }
+/* 抽屉容器即卡片本体：固定定位 + 玻璃卡样式合一（此前拆成两层导致内层类
+   未挂载，整个面板失去外观与点击能力）。grid 三行：头部/列表/页脚。 */
+.music-flyout { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 96px; z-index: calc(var(--z-popover, 1000) + 4); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(400px, calc(100vw - 48px)); max-height: min(640px, calc(100vh - 140px)); overflow: hidden; transform-origin: bottom right; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 20px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 97%, transparent); box-shadow: 0 24px 70px rgba(20, 14, 10, .28); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); color: var(--text-main); }
 .music-flyout__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 13px; border-bottom: 1px solid var(--border-glass); }
 .music-flyout__heading { display: grid; min-width: 0; gap: 2px; }
 .music-flyout__eyebrow { margin: 0; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700; letter-spacing: .13em; }
@@ -578,8 +593,7 @@ onUnmounted(() => {
   .music-daily-pill--compact .music-daily-pill__trigger { width: 44px; padding: 0; justify-content: center; }
   .music-daily-pill--compact .music-daily-pill__copy, .music-daily-pill--compact .music-daily-pill__count { display: none; }
   /* 抽屉改为底部上浮面板，锚定在快捷舱上方 */
-  .music-flyout { right: 12px; left: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); justify-content: stretch; }
-  .music-flyout__panel { width: 100%; max-height: min(62vh, 560px); }
+  .music-flyout { right: 12px; left: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(62vh, 560px); }
   .music-flyout__header { padding: 14px 14px 11px; }
   .music-flyout h2 { font-size: 1.05rem; }
   .music-flyout__list { padding-inline: 6px; }

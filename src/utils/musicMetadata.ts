@@ -349,7 +349,11 @@ function armLiveSlot(plan: LivePlaybackPlan) {
 
 export function beginLiveTrial(track: DailyMusicTrack): void {
   const plan = resolveLivePlayback(track);
-  if (!plan) return;
+  if (!plan) {
+    // 入口理论上已过滤；兜底提示避免"点了没反应"的静默失败。
+    showLiveToast('这首暂时没有可用的试听来源');
+    return;
+  }
   liveRotating.value = true;
   livePaused.value = false;
   liveTrackId.value = track.trackId;
