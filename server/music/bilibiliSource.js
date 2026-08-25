@@ -94,18 +94,26 @@ function readItemDurationMs(item) {
   return parseLengthToMs(item?.duration) ?? parseLengthToMs(item?.length);
 }
 
+/** 歌手名变体：B 站标题常省略"得/的/地"（如 买辣椒也得用券 → 买辣椒也用券）。 */
+export function artistNameVariants(artist) {
+  const base = normalizeForMatch(artist);
+  if (!base) return [];
+  const loose = base.replace(/[得的地]/g, '');
+  return loose === base ? [base] : [base, loose];
+}
+
 /**
  * 从检索结果中挑选与每日曲目最可信的匹配。
  * 规则：
  * 1. 归一化标题必须含歌名；
- * 2. 歌手信号成立（标题或 UP 主含任一歌手）；
+ * 2. 歌手信号成立（标题或 UP 主含任一歌手，含省略虚词变体）；
  * 3. 标题不含翻唱/教学等负向信号；
  * 4. 时长差 ±8s 为 exact 档，±16s 为宽松档，其余拒绝。
  */
 export function pickBestVideo(items, track) {
   const normName = normalizeForMatch(track.name);
   if (normName.length < 2 || !Array.isArray(items)) return null;
-  const normArtists = (track.artists ?? []).map((artist) => normalizeForMatch(artist)).filter(Boolean);
+  const artistVariants = (track.artists ?? []).flatMap((artist) => artistNameVariants(artist));
   let best = null;
   let bestDelta = Number.POSITIVE_INFINITY;
   let bestExact = false;
@@ -116,8 +124,8 @@ export function pickBestVideo(items, track) {
     if (!normTitle.includes(normName)) continue;
     if (NON_MASTER_TITLE_PATTERN.test(title)) continue;
     const author = normalizeForMatch(item.author);
-    const artistSignal = normArtists.length === 0
-      || normArtists.some((artist) => normTitle.includes(artist) || author.includes(artist));
+    const artistSignal = artistVariants.length === 0
+      || artistVariants.some((artist) => normTitle.includes(artist) || author.includes(artist));
     if (!artistSignal) continue;
 
     const durationMs = readItemDurationMs(item);
@@ -210,14 +218,27 @@ export function createBilibiliSourceResolver({
 
   async function loadWbiKeys() {
     if (wbiCache.keys && Date.now() < wbiCache.expiresAt) return wbiCache.keys;
-    const data = await fetchJson(NAV_URL);
-    const imgUrl = String(data?.wbi_img?.img_url ?? '');
-    const subUrl = String(data?.wbi_img?.sub_url ?? '');
-    const imgKey = path.basename(imgUrl).replace(/\.[a-z]+$/i, '');
-    const subKey = path.basename(subUrl).replace(/\.[a-z]+$/i, '');
-    if (!imgKey || !subKey) throw new Error('wbi keys unavailable');
-    wbiCache = { keys: { imgKey, subKey }, expiresAt: Date.now() + WBI_KEY_TTL_MS };
-    return wbiCache.keys;
+    // 注意：匿名调用 nav 会返回 code -101（未登录），但 wbi_img 密钥照常下发，
+    // 因此这里不能用严格 code===0 的 fetchJson，只要求拿到密钥即可。
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(NAV_URL, {
+        headers: { 'user-agent': USER_AGENT, referer: HOME_URL },
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      const imgUrl = String(payload?.data?.wbi_img?.img_url ?? '');
+      const subUrl = String(payload?.data?.wbi_img?.sub_url ?? '');
+      const imgKey = path.basename(imgUrl).replace(/\.[a-z]+$/i, '');
+      const subKey = path.basename(subUrl).replace(/\.[a-z]+$/i, '');
+      if (!imgKey || !subKey) throw new Error('wbi keys unavailable');
+      wbiCache = { keys: { imgKey, subKey }, expiresAt: Date.now() + WBI_KEY_TTL_MS };
+      return wbiCache.keys;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function searchVideos(keyword) {
