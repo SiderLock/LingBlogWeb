@@ -264,19 +264,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="cursor-root" :class="rootClass" aria-hidden="true">
-    <div ref="dotPos" class="cursor-layer">
-      <span class="cursor-dot"></span>
+  <!-- 挂到 body 根部：此前挂在 SceneShell 的 global-overlays 插槽里，被
+       .scene-shell__overlays（z-index: var(--z-modal)=1050）的堆叠上下文锁住，
+       而 Teleport 到 body 的浮层（如歌单抽屉 z-index 1064）会整体盖住光标层，
+       表现为"光标在歌单位置不显示"。脱离到 body 后，本层的最大 z-index 才
+       对所有浮层真正生效。 -->
+  <Teleport to="body">
+    <div class="cursor-root" :class="rootClass" aria-hidden="true">
+      <div ref="dotPos" class="cursor-layer">
+        <span class="cursor-dot"></span>
+      </div>
+      <div ref="textPos" class="cursor-layer">
+        <span class="cursor-textbar"></span>
+      </div>
+      <div ref="ringPos" class="cursor-layer">
+        <span class="cursor-ring"></span>
+        <span v-if="label" class="cursor-label">{{ label }}</span>
+      </div>
+      <div ref="rippleHost" class="cursor-ripples"></div>
     </div>
-    <div ref="textPos" class="cursor-layer">
-      <span class="cursor-textbar"></span>
-    </div>
-    <div ref="ringPos" class="cursor-layer">
-      <span class="cursor-ring"></span>
-      <span v-if="label" class="cursor-label">{{ label }}</span>
-    </div>
-    <div ref="rippleHost" class="cursor-ripples"></div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
