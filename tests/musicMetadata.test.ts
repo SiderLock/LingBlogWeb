@@ -94,7 +94,7 @@ test('CLI adapter uses the pinned entry with argument arrays for login and daily
   for (const call of calls) {
     assert.equal(call.options.shell, false);
     assert.equal(call.options.windowsHide, true);
-    assert.equal(call.options.timeout, 10_000);
+    assert.equal(call.options.timeout, 30_000);
     assert.equal(call.options.maxBuffer, 1024 * 1024);
   }
 });

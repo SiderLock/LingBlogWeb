@@ -349,7 +349,7 @@ test('blocked capability rejects music dependencies and route markers', async ()
 
   try {
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { '@music163/ncm-cli': '0.1.6' },
+      dependencies: { '@music163/ncm-cli': '0.1.7' },
     }), 'utf8');
     await mkdir(path.join(root, 'src/router'), { recursive: true });
     await writeFile(
@@ -372,9 +372,9 @@ test('blocked capability rejects npm aliases hidden in dependency values across 
 
   try {
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.6' },
-      devDependencies: { 'provider-dev-client': 'npm:@music163/ncm-cli@0.1.6' },
-      optionalDependencies: { 'provider-optional-client': 'npm:@music163/ncm-cli@0.1.6' },
+      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.7' },
+      devDependencies: { 'provider-dev-client': 'npm:@music163/ncm-cli@0.1.7' },
+      optionalDependencies: { 'provider-optional-client': 'npm:@music163/ncm-cli@0.1.7' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
@@ -403,7 +403,7 @@ test('passed metadata capability allows only audited metadata files and the exac
       await writeFile(path.join(root, relativePath), source, 'utf8');
     }
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { '@music163/ncm-cli': '0.1.6' },
+      dependencies: { '@music163/ncm-cli': '0.1.7' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({
@@ -428,7 +428,7 @@ test('metadata allowance rejects playback behavior and non-exact provider depend
       'utf8',
     );
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.6' },
+      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.7' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({
@@ -451,7 +451,7 @@ test('passed capability policy branch allows implementation paths without weaken
   try {
     await writeFile(path.join(root, 'server/music/mediaProxy.js'), 'export const proxy = true;\n', 'utf8');
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { '@music163/ncm-cli': '0.1.6' },
+      dependencies: { '@music163/ncm-cli': '0.1.7' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'passed' }), []);

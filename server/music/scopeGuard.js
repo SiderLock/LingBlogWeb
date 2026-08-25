@@ -67,7 +67,9 @@ const BYTE_RANGE_HEADER_PATTERN = /\b(?:setHeader|getHeader|header|get)\s*\(\s*[
 const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
 const EXACT_METADATA_DEPENDENCY = Object.freeze({
   name: '@music163/ncm-cli',
-  version: '0.1.6',
+  // 0.1.7：官方最新。0.1.6 没有 recommend 子命令也没有 token 自动刷新，
+  // 每日推荐管线在 0.1.6 上结构性不可用（fetchDaily 必然 unknown command）。
+  version: '0.1.7',
 });
 const STREAM_ROUTE_PATTERN = /\/api\/music\/(?:stream|check|play|pause|resume|seek|volume|queue|media)(?:\/|['"`])/i;
 

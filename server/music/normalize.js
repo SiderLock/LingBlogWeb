@@ -115,7 +115,9 @@ export function normalizeDailyRecommendations(raw, {
     const playable = visible && Boolean(track.playFlag);
     // fee 为网易惯例数值（0=免费，8=非会员可听全曲；1/4/12 等为会员/付费）。
     // 字段缺失时保守视为仅试听，避免把会员歌误判成整曲。
-    const fullPlay = track.fee === 0 || track.fee === 8;
+    // ncm-cli 0.1.7 起该字段更名为 songFee，旧名 fee 优先兼容。
+    const feeValue = typeof track.fee === 'number' ? track.fee : track.songFee;
+    const fullPlay = feeValue === 0 || feeValue === 8;
 
     return {
       trackId,

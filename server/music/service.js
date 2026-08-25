@@ -67,6 +67,7 @@ export function createMusicMetadataService({
         revision: createRevision(),
       });
       await cache.writeCurrent(document);
+      console.log(`[music] 每日推荐刷新成功：date=${document.date} tracks=${document.tracks.length}`);
       return document;
     } catch (error) {
       // 刷新失败：保留窗口内的旧缓存标记 stale 继续服务；过期或无缓存才报错。
