@@ -153,13 +153,14 @@ onUnmounted(() => {
 .site-topbar--double-island { --topbar-frame-w: min(1240px, calc(100vw - 32px)); }
 .site-topbar--single-island { --topbar-frame-w: min(920px, calc(100vw - 32px)); }
 .site-topbar__frame { position: fixed; inset: 12px 0 auto; z-index: var(--z-fixed); display: flex; justify-content: center; width: var(--topbar-frame-w, min(1240px, calc(100vw - 32px))); margin-inline: auto; height: var(--topbar-height); pointer-events: none; transition: opacity .28s var(--ease-standard), width .38s var(--ease-out-expo); }
-/* 旧导航在退出/交换阶段淡出抬升，与新导航的 swap-in 入场构成完整往返；
-   方向感跟随 html 上的 data-route-direction。 */
+/* 旧导航淡出仅用于 public↔public 的 80-110ms 短窗（轻微脉冲提示换页）；
+   home-public 退场窗长达 360ms，若提前淡出会留下空杆期——该场景下旧导航
+   保持可见直到交换点，由 swap-in 与帧宽形变完成衔接。 */
 .site-topbar__nav { transition: opacity .15s var(--ease-standard), transform .15s var(--ease-standard); }
-.site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
-.site-topbar[data-scene-phase='swapping'] .site-topbar__nav { opacity: 0; transform: translateY(-4px); }
-:global(html[data-route-direction='back']) .site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
-:global(html[data-route-direction='back']) .site-topbar[data-scene-phase='swapping'] .site-topbar__nav { transform: translateY(4px); }
+:global(html[data-scene-transition='public-public']) .site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
+:global(html[data-scene-transition='public-public']) .site-topbar[data-scene-phase='swapping'] .site-topbar__nav { opacity: 0; transform: translateY(-4px); }
+:global(html[data-scene-transition='public-public'][data-route-direction='back']) .site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
+:global(html[data-scene-transition='public-public'][data-route-direction='back']) .site-topbar[data-scene-phase='swapping'] .site-topbar__nav { transform: translateY(4px); }
 .site-topbar__home, .site-topbar__public { pointer-events: auto; min-height: var(--topbar-height); box-sizing: border-box; align-items: stretch; animation: site-topbar-swap-in .34s var(--ease-out-expo) both; }
 @keyframes site-topbar-swap-in { from { opacity: 0; } to { opacity: 1; } }
 /* 宽度职责上移：导航铺满由场景变量驱动的 frame，宽度形变才能整体平滑 */
@@ -182,7 +183,7 @@ onUnmounted(() => {
 .site-topbar__brand, .site-topbar__back, .site-topbar__icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; color: var(--text-main); background: transparent; cursor: pointer; font: inherit; }
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
-.site-topbar__back { gap: 5px; padding-inline: 8px; color: var(--text-muted); font-size: .84rem; }
+.site-topbar__back { gap: 5px; padding-inline: 8px; border-radius: var(--radius-full); color: var(--text-muted); font-size: .84rem; }
 .site-topbar__rule { width: 1px; height: 26px; background: var(--border-glass); flex: 0 0 auto; }
 .site-topbar__link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; padding: 0 8px; color: var(--text-muted); text-decoration: none; font-size: .85rem; white-space: nowrap; }
 .site-topbar__link::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease-out-expo); }
@@ -215,11 +216,14 @@ onUnmounted(() => {
   .site-topbar__brand span:last-child { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
   .site-topbar__island--trailing .focus-mode-toggle__label { display: none; }
   .site-topbar__island--trailing .site-topbar__theme-wrap { flex: 0 0 62px; }
-  .site-topbar__public { padding: 2px 4px; gap: 1px; }
+  /* 44px 条内按钮收进 36px，避免上下溢出胶囊弧线；间距放宽消除贴边 */
+  .site-topbar__public { padding: 3px 6px; gap: 4px; }
   .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
   .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
+  .site-topbar__public .site-topbar__back { min-width: 40px; min-height: 36px; }
   .site-topbar__music--public { flex: 0 0 44px; margin-left: 0; }
-  .site-topbar__public-tools { flex: 0 0 auto; margin-left: 0; padding-left: 0; border-left: 0; }
+  .site-topbar__public-tools { flex: 0 0 auto; margin-left: 2px; padding-left: 0; border-left: 0; gap: 2px; }
+  .site-topbar__public-tools .site-topbar__icon-button { width: 36px; height: 36px; }
 }
 @media (max-width: 360px) {
   .site-topbar__brand span:last-child { display: none; }

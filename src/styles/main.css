@@ -98,8 +98,8 @@ html[data-scene-transition] .scene-shell__content {
   will-change: opacity, transform;
 }
 
-/* 同一 SceneShell 上的两条伪元素分别承担琴弦响应和玻璃融合桥；
-   它们不会创建第二套顶栏，并能跨 RouterView 交换持续存在。 */
+/* 琴弦响应线：home↔public 交换的标志性点缀（真实顶栏已自带形变动画，
+   旧版用于伪造连续性的玻璃幽灵桥已移除——两层玻璃动效叠加会互相打架）。 */
 .scene-shell::after {
   content: '';
   position: fixed;
@@ -134,35 +134,6 @@ html[data-scene-transition='home-public'][data-scene-string='retracted'] .scene-
   transform: translateX(-50%) scaleX(0);
 }
 
-.scene-shell::before {
-  content: '';
-  position: fixed;
-  z-index: calc(var(--z-fixed) - 3);
-  top: 12px;
-  left: 50%;
-  width: min(76vw, 1120px);
-  height: 72px;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateX(-50%) scaleX(0.58) scaleY(0.86);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-bg-primary) 52%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  backdrop-filter: blur(20px) saturate(145%);
-  box-shadow:
-    0 14px 42px color-mix(in srgb, var(--color-primary) 12%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 55%, transparent);
-}
-
-html[data-scene-transition='home-public'][data-scene-glass='merging'] .scene-shell::before {
-  animation: scene-glass-merge 340ms var(--ease-out-expo) both;
-}
-
-html[data-scene-transition='home-public'][data-scene-glass='settled'] .scene-shell::before {
-  animation: scene-glass-settle 100ms var(--ease-standard) both;
-}
-
 @keyframes scene-string-pluck {
   0% { opacity: 0; transform: translateX(-50%) scaleX(0.88) translateY(0); }
   42% { opacity: 0.86; transform: translateX(-50%) scaleX(1.04) translateY(-2px); }
@@ -174,31 +145,6 @@ html[data-scene-transition='home-public'][data-scene-glass='settled'] .scene-she
   0% { opacity: 0.62; transform: translateX(-50%) scaleX(1); }
   58% { opacity: 0.46; transform: translateX(-50%) scaleX(0.44); }
   100% { opacity: 0; transform: translateX(-50%) scaleX(0); }
-}
-
-@keyframes scene-glass-merge {
-  0% {
-    opacity: 0;
-    transform: translateX(-50%) scaleX(0.58) scaleY(0.86);
-    filter: saturate(0.86);
-  }
-  54% { opacity: 0.72; }
-  100% {
-    opacity: 0.9;
-    transform: translateX(-50%) scaleX(1) scaleY(1);
-    filter: saturate(1);
-  }
-}
-
-@keyframes scene-glass-settle {
-  from {
-    opacity: 0.9;
-    transform: translateX(-50%) scaleX(1) scaleY(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-50%) scaleX(0.985) scaleY(0.94);
-  }
 }
 
 html[data-scene-phase='exiting'] .scene-shell__content,
