@@ -65,10 +65,12 @@ html[data-scene-transition='home-public'] .scene-shell__content {
 }
 
 html[data-scene-transition='public-public'] .scene-shell__content {
+  /* 出场用前段陡峭的曲线：swapAtMs=110ms 时内容已基本退净，
+     不会出现"淡出一半被硬切"的跳变感 */
   transition:
-    opacity 100ms cubic-bezier(0.32, 0, 0.67, 0),
-    transform 100ms cubic-bezier(0.32, 0, 0.67, 0),
-    scale 100ms cubic-bezier(0.32, 0, 0.67, 0);
+    opacity 100ms cubic-bezier(0.16, 0.84, 0.44, 1),
+    transform 100ms cubic-bezier(0.16, 0.84, 0.44, 1),
+    scale 100ms cubic-bezier(0.16, 0.84, 0.44, 1);
 }
 
 html[data-scene-transition='admin-internal'] .scene-shell__content {
@@ -88,9 +90,28 @@ html[data-scene-transition='home-public'][data-scene-phase='settling'] .scene-sh
 
 html[data-scene-transition='public-public'][data-scene-phase='entering'] .scene-shell__content {
   transition:
-    opacity 200ms var(--ease-out-expo),
-    transform 220ms var(--ease-out-expo),
-    scale 220ms var(--ease-out-expo);
+    opacity 260ms var(--ease-out-expo),
+    transform 280ms var(--ease-out-expo),
+    scale 280ms var(--ease-out-expo);
+}
+
+/* 公共页互切没有顶栏形变与装饰弦加持：位移与缩放比共享相位值更深，
+   才有可感知的方向感与纵深。同层级的 neutral 方向（如博客 ⇄ 编年史）
+   给一个默认的上浮基线，保证每次互切都有行程 */
+html[data-scene-transition='public-public'][data-scene-phase='exiting'] .scene-shell__content,
+html[data-scene-transition='public-public'][data-scene-phase='swapping'] .scene-shell__content {
+  scale: 0.98;
+  transform: translate3d(0, -12px, 0);
+}
+
+html[data-scene-transition='public-public'][data-scene-phase='exiting'][data-route-direction='forward'] .scene-shell__content,
+html[data-scene-transition='public-public'][data-scene-phase='swapping'][data-route-direction='forward'] .scene-shell__content {
+  transform: translate3d(0, -18px, 0);
+}
+
+html[data-scene-transition='public-public'][data-scene-phase='exiting'][data-route-direction='back'] .scene-shell__content,
+html[data-scene-transition='public-public'][data-scene-phase='swapping'][data-route-direction='back'] .scene-shell__content {
+  transform: translate3d(0, 18px, 0);
 }
 
 /* 交换进行中提示合成器提升图层；phase 归 idle 后随属性移除自动释放。 */

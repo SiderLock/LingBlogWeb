@@ -23,6 +23,9 @@ const INTERACTIVE_SELECTOR = [
   'label',
   '.bento-card',
   '.capsule',
+  // 歌单抽屉的可点行：点击=播放/暂停，不能因为它是 <li> 就落进文本态
+  // （文本态会隐藏圆点与拖尾环，看起来像"光标在歌单位置不显示"）
+  '.music-daily-track',
 ].join(',');
 
 const TEXT_SELECTOR = [

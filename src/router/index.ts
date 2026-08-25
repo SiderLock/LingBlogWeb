@@ -138,3 +138,21 @@ router.afterEach((to, from, failure) => {
 });
 
 export default router;
+
+// —— 公共页互切动画预热 ——
+// 公共页互切（博客 ⇄ 编年史 ⇄ 详情）的换景时钟只有 ~340ms：若目标视图的懒块
+// 在 swap 点才首次加载，主线程会被 chunk 解析卡住，动画被截成"生硬跳变"。
+// 空闲时把三个公共场景的组件预热好，换景瞬间只做渲染不做网络/编译。
+const warmPublicChunks = () => {
+  void import('../views/blog/BlogListView.vue');
+  void import('../views/blog/BlogDetailView.vue');
+  void import('../views/TimelineView.vue');
+};
+
+if (typeof window !== 'undefined') {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(warmPublicChunks, { timeout: 4000 });
+  } else {
+    window.setTimeout(warmPublicChunks, 1500);
+  }
+}
