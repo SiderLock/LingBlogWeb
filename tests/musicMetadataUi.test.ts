@@ -99,7 +99,11 @@ test('metadata component is external-link only and implements accessible desktop
   // 试听走网易云官方外链播放器（仓库层持有 URL 规则），不允许出现任何自制音频链路。
   // 沉浸式顶栏条：会话开始整根接管顶栏，可收起回胶囊；声源宿主独立于 UI 形态。
   assert.match(component, /music-dock/);
-  assert.match(component, /music-audio-host/);
+  // 声源宿主已上移仓库级常驻节点（跨页面不断声），组件内不允许再挂声源 iframe。
+  assert.doesNotMatch(component, /music-audio-host|music-mini__frame/);
+  const utilsSource = read('src/utils/musicMetadata.ts');
+  assert.match(utilsSource, /dsh-live-frame-host/);
+  assert.match(utilsSource, /player\.bilibili\.com/);
   assert.match(component, /music-eq/);
   assert.match(component, /claimMiniBar/);
   assert.match(component, /dockVisible/);

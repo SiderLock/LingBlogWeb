@@ -316,3 +316,22 @@ export interface DailyMusicResponse {
   streamCapability: 'blocked';
   tracks: DailyMusicTrack[];
 }
+
+// ========== 第二声源：B 站官方外嵌 ==========
+/** 单首曲目在 B 站的高置信匹配（由服务端公开检索解析并缓存）。 */
+export interface MusicExternalSource {
+  kind: 'bilibili';
+  bvid: string;
+  title: string;
+  author: string;
+  durationMs: number;
+  /** exact-duration = 时长差 ≤8s；duration-window = ≤16s 的宽松档。 */
+  matchedBy: 'exact-duration' | 'duration-window';
+}
+
+/** /api/music/sources 响应：trackId → 匹配结果，null 表示未匹配到可信版本。 */
+export interface MusicSourcesResponse {
+  date: string;
+  playlistRevision: string;
+  sources: Record<string, MusicExternalSource | null>;
+}

@@ -18,6 +18,9 @@ export const MUSIC_METADATA_SOURCE_ALLOWLIST = Object.freeze([
   'server/music/service.js',
   'server/music/scheduler.js',
   'server/music/router.js',
+  // B 站官方外嵌声源解析：公开检索接口 + player.bilibili.com 外链，
+  // 与网易外链同属"公开外部 URL"范畴，不做任何媒体直链转发。
+  'server/music/bilibiliSource.js',
   'server/index.js',
   'src/components/layout/MusicDailyPill.vue',
   'src/components/layout/SiteTopBar.vue',

@@ -10,6 +10,7 @@ import type {
   VisitorsResponse,
   ProfileUpdatePayload,
   DailyMusicResponse,
+  MusicSourcesResponse,
 } from '../types/models';
 import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken.ts';
 import { mergeContactLinksForPersistence } from '../utils/contactLinks.ts';
@@ -31,6 +32,7 @@ const PUBLIC_GET_PATHS = [
   '/timeline',
   '/steam-status',
   '/music/daily',
+  '/music/sources',
   '/media/github-heatmap',
 ];
 
@@ -112,6 +114,10 @@ export const api = {
   },
   async fetchDailyMusic(): Promise<DailyMusicResponse> {
     const { data } = await client.get<DailyMusicResponse>('/music/daily');
+    return data;
+  },
+  async fetchMusicSources(): Promise<MusicSourcesResponse> {
+    const { data } = await client.get<MusicSourcesResponse>('/music/sources');
     return data;
   },
   async updateTimeline(payload: TimelinePatchPayload): Promise<TimelineDocument> {

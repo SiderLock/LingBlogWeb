@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 
 import { api } from '../services/api.ts';
-import type { DailyMusicResponse, DailyMusicTrack } from '../types/models';
+import type { DailyMusicResponse, DailyMusicTrack, MusicExternalSource } from '../types/models';
 
 export type MusicMetadataLoadState = 'loading' | 'ready' | 'error';
 
@@ -110,6 +110,8 @@ export function loadMusicDaily(): Promise<void> {
       dailyDocument.value = await api.fetchDailyMusic();
       dailyState.value = 'ready';
       retryAttempt = 0;
+      // 声源映射惰性跟随：歌单就绪后异步解析 B 站匹配，不阻塞首屏。
+      void loadMusicSources();
     } catch {
       dailyDocument.value = null;
       dailyState.value = 'error';
@@ -139,9 +141,13 @@ export interface MusicDailyRepository {
   document: typeof dailyDocument;
   load: typeof loadMusicDaily;
   refreshIfStale: typeof refreshMusicDailyIfStale;
+  externalSources: typeof externalSources;
+  loadMusicSources: typeof loadMusicSources;
+  getExternalSource: typeof getExternalSource;
   liveRotating: typeof liveRotating;
   liveTrackId: typeof liveTrackId;
-  livePaused: typeof livePaused;
+  livePaused: typeof livePaused;
+  livePlan: typeof livePlan;
   liveActiveTrack: typeof liveActiveTrack;
   liveSlotProgress: typeof liveSlotProgress;
   liveSlotRemainingMs: typeof liveSlotRemainingMs;
@@ -162,9 +168,13 @@ export function useMusicDaily(): MusicDailyRepository {
     document: dailyDocument,
     load: loadMusicDaily,
     refreshIfStale: refreshMusicDailyIfStale,
+    externalSources,
+    loadMusicSources,
+    getExternalSource,
     liveRotating,
     liveTrackId,
     livePaused,
+    livePlan,
     liveActiveTrack,
     liveSlotProgress,
     liveSlotRemainingMs,
@@ -184,11 +194,22 @@ export function useMusicDaily(): MusicDailyRepository {
 // 无法感知自然播完或 VIP 试听截止，因此用固定槽位驱动切换。会话放在仓库层，
 // 关闭弹窗/切换路由都不中断；顶栏胶囊、迷你条与页面氛围由同一份状态驱动。——
 export const TRIAL_SLOT_MS = 37_000;
+const MAX_SLOT_MS = 720_000;
 const OUTCHAIN_PLAYER_BASE = 'https://music.163.com/outchain/player?type=2&';
+
+/** 单曲的出声方案：用哪个官方外嵌、出声多久。 */
+export interface LivePlaybackPlan {
+  kind: 'netease-outchain' | 'bilibili-embed';
+  url: string;
+  totalMs: number;
+}
 
 const liveRotating = ref(false);
 const liveTrackId = ref<string | null>(null);
 const livePaused = ref(false);
+// 当前曲目生效的出声方案：开始试听/切歌时按声源映射解析一次，之后不再热切换
+// （会话中途换源会打断出声，体验突兀）。
+const livePlan = shallowRef<LivePlaybackPlan | null>(null);
 // 沉浸式顶栏条的展开态：开始试听自动展开；可收起回胶囊（声源独立宿主不受影响）
 const liveSlotTotalMs = ref(0);
 const liveSlotRemainingMs = ref(0);
@@ -198,6 +219,34 @@ let slotTicker: ReturnType<typeof setInterval> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let slotStartedAt = 0;
 
+// —— 第二声源：B 站官方外嵌映射（trackId → 匹配结果）。服务端公开检索解析并
+// 按 playlistRevision 缓存；前端惰性加载，失败静默降级为纯网易外链。——
+const externalSources = shallowRef<Record<string, MusicExternalSource>>({});
+let inflightSources: Promise<void> | null = null;
+
+async function loadMusicSources(): Promise<void> {
+  if (inflightSources) return inflightSources;
+  inflightSources = (async () => {
+    try {
+      const response = await api.fetchMusicSources();
+      const map: Record<string, MusicExternalSource> = {};
+      for (const [trackId, source] of Object.entries(response.sources ?? {})) {
+        if (source) map[trackId] = source;
+      }
+      externalSources.value = map;
+    } catch {
+      // 解析失败不阻塞主功能：所有曲目回退网易外链。
+    } finally {
+      inflightSources = null;
+    }
+  })();
+  return inflightSources;
+}
+
+function getExternalSource(trackId: string): MusicExternalSource | null {
+  return externalSources.value[trackId] ?? null;
+}
+
 /** 迷你条在多个胶囊实例间唯一归属：后挂载者持有，卸载即让位。 */
 const miniBarOwner = shallowRef<symbol | null>(null);
 
@@ -205,6 +254,43 @@ export function buildOutchainEmbedUrl(track: DailyMusicTrack, height = 86): stri
   const songId = /id=(\d+)/.exec(track.externalUrl)?.[1];
   if (!songId) return null;
   return `${OUTCHAIN_PLAYER_BASE}id=${songId}&auto=1&height=${height}&size=small`;
+}
+
+/** B 站官方外嵌：整曲出声的第二声源（官方 player 页，非直链）。 */
+export function buildBilibiliEmbedUrl(source: Pick<MusicExternalSource, 'bvid'>): string {
+  const params = new URLSearchParams({ bvid: source.bvid, autoplay: '1', danmaku: '0' });
+  return `https://player.bilibili.com/player.html?${params.toString()}`;
+}
+
+/**
+ * 解析单曲出声方案：
+ * 1. B 站有高置信匹配 → B 站官方外嵌整曲（时长+缓冲）；
+ * 2. 否则网易可播 → 官方外链（非会员整曲歌按全曲时长，会员歌 ~30s 试听片段）；
+ * 3. 都不行 → null（不可出声）。
+ * 方案在开始试听/切歌时刻解析一次，会话中途不热切换。
+ */
+function resolveLivePlayback(track: DailyMusicTrack): LivePlaybackPlan | null {
+  const source = externalSources.value[track.trackId];
+  if (source) {
+    return {
+      kind: 'bilibili-embed',
+      url: buildBilibiliEmbedUrl(source),
+      totalMs: Math.min(Math.max(source.durationMs + 8_000, 1_000), MAX_SLOT_MS),
+    };
+  }
+  if (!track.playable) return null;
+  // 非会员可整曲的歌（官方 fee 判定）放全曲时长+缓冲；会员歌只有约 30 秒试听，
+  // 槽位取短值尽快切下一首。跨域 iframe 无结束事件，到点切换是唯一可行机制。
+  const total = track.fullPlay
+    ? Math.min(track.durationMs + 6_000, MAX_SLOT_MS)
+    : Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
+  const url = buildOutchainEmbedUrl(track);
+  return url ? { kind: 'netease-outchain', url, totalMs: total } : null;
+}
+
+/** 可出声队列：网易可播或有 B 站匹配的曲目都算。 */
+function eligibleTracks(): DailyMusicTrack[] {
+  return (dailyDocument.value?.tracks ?? []).filter((track) => resolveLivePlayback(track) !== null);
 }
 
 const liveActiveTrack = computed(() =>
@@ -237,16 +323,11 @@ function clearLiveSchedule() {
   }
 }
 
-function armLiveSlot(track: DailyMusicTrack) {
+function armLiveSlot(plan: LivePlaybackPlan) {
   clearLiveSchedule();
-  // 非会员可整曲的歌（官方 fee 判定）放全曲时长+缓冲；会员歌只有约 30 秒试听，
-  // 槽位取短值尽快切下一首。跨域 iframe 无结束事件，到点切换是唯一可行机制。
-  const total = track.fullPlay
-    ? Math.min(track.durationMs + 6_000, 720_000)
-    : Math.min(Math.max(track.durationMs, 1_000), TRIAL_SLOT_MS);
-  liveSlotTotalMs.value = total;
+  liveSlotTotalMs.value = plan.totalMs;
   slotStartedAt = Date.now();
-  liveSlotRemainingMs.value = total;
+  liveSlotRemainingMs.value = plan.totalMs;
   // 低频心跳仅驱动倒计时与槽位刻度；到点仍由一次性定时器精确触发。
   slotTicker = setInterval(() => {
     liveSlotRemainingMs.value = Math.max(0, liveSlotTotalMs.value - (Date.now() - slotStartedAt));
@@ -255,19 +336,21 @@ function armLiveSlot(track: DailyMusicTrack) {
     slotTimer = undefined;
     showLiveToast('试听结束，自动切到下一首');
     advanceLiveTrial();
-  }, total);
+  }, plan.totalMs);
 }
 
 export function beginLiveTrial(track: DailyMusicTrack): void {
-  if (!track.playable) return;
+  const plan = resolveLivePlayback(track);
+  if (!plan) return;
   liveRotating.value = true;
   livePaused.value = false;
   liveTrackId.value = track.trackId;
-  armLiveSlot(track);
+  livePlan.value = plan;
+  armLiveSlot(plan);
 }
 
 function advanceLiveTrial(): void {
-  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  const queue = eligibleTracks();
   if (!liveRotating.value || queue.length === 0) {
     stopLiveTrial('queue-end');
     return;
@@ -279,8 +362,14 @@ function advanceLiveTrial(): void {
     showLiveToast('本轮试听到此为止');
     return;
   }
+  const plan = resolveLivePlayback(next);
+  if (!plan) {
+    stopLiveTrial('queue-end');
+    return;
+  }
   liveTrackId.value = next.trackId;
-  armLiveSlot(next);
+  livePlan.value = plan;
+  armLiveSlot(plan);
 }
 
 export function skipLiveTrial(): void {
@@ -288,33 +377,39 @@ export function skipLiveTrial(): void {
     showLiveToast('先点一首歌曲开始试听');
     return;
   }
-  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  const queue = eligibleTracks();
   const currentIndex = queue.findIndex((track) => track.trackId === liveTrackId.value);
   const next = queue.slice(currentIndex + 1)[0];
   if (!next) {
     showLiveToast('已经是最后一首');
     return;
   }
+  const plan = resolveLivePlayback(next);
+  if (!plan) return;
   liveTrackId.value = next.trackId;
+  livePlan.value = plan;
   // 暂听中切歌只换目标，不重新出声；续听时从新曲目开头开始。
   if (livePaused.value) return;
   clearLiveSchedule();
-  armLiveSlot(next);
+  armLiveSlot(plan);
 }
 
 export function prevLiveTrial(): void {
   if (!liveRotating.value) return;
-  const queue = (dailyDocument.value?.tracks ?? []).filter((track) => track.playable);
+  const queue = eligibleTracks();
   const currentIndex = queue.findIndex((track) => track.trackId === liveTrackId.value);
   const prev = currentIndex > 0 ? queue[currentIndex - 1] : null;
   if (!prev) {
     showLiveToast('已经是第一首');
     return;
   }
+  const plan = resolveLivePlayback(prev);
+  if (!plan) return;
   liveTrackId.value = prev.trackId;
+  livePlan.value = plan;
   if (livePaused.value) return;
   clearLiveSchedule();
-  armLiveSlot(prev);
+  armLiveSlot(plan);
 }
 
 /**
@@ -328,10 +423,10 @@ export function pauseLiveTrial(): void {
 }
 
 export function resumeLiveTrial(): void {
-  const track = liveActiveTrack.value;
-  if (!track || !livePaused.value) return;
+  const plan = livePlan.value;
+  if (!plan || !livePaused.value) return;
   livePaused.value = false;
-  armLiveSlot(track);
+  armLiveSlot(plan);
 }
 
 export function toggleLivePause(): void {
@@ -345,6 +440,7 @@ export function stopLiveTrial(reason: 'manual' | 'queue-end' = 'manual'): void {
   livePaused.value = false;
   clearLiveSchedule();
   liveSlotRemainingMs.value = 0;
+  livePlan.value = null;
   if (wasRotating && reason === 'manual') showLiveToast('已停止试听');
 }
 
@@ -372,3 +468,58 @@ watch([liveRotating, livePaused], ([active, paused]) => {
   }
   document.documentElement.dataset.musicLive = paused ? 'paused' : 'on';
 }, { immediate: true });
+
+// —— 声源宿主：模块级单例，直接挂 body，脱离任何组件树。——
+// 旧实现把 iframe 放在 MusicDailyPill 的 Teleport 里：首页双岛 ⇄ 博客/编年史
+// 单岛切换时整个 nav 分支销毁重建，iframe 跟着实例被拆掉重装，跨页面必然重新出声。
+// 宿主常驻后路由切换只换 UI；是否持有迷你条（可见甲板归属）不再影响出声，
+// 出声与否只由会话状态决定：liveRotating && !livePaused && livePlan。
+const LIVE_FRAME_HOST_ID = 'dsh-live-frame-host';
+let liveFrame: HTMLIFrameElement | null = null;
+let liveFrameSrc = '';
+
+function ensureLiveFrameHost(): HTMLDivElement {
+  const existing = document.getElementById(LIVE_FRAME_HOST_ID);
+  if (existing instanceof HTMLDivElement) return existing;
+  const host = document.createElement('div');
+  host.id = LIVE_FRAME_HOST_ID;
+  host.setAttribute('aria-hidden', 'true');
+  // 与旧 .music-audio-host 同款几何：1px 隐形、不拦截交互、不参与布局。
+  host.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;';
+  document.body.appendChild(host);
+  return host;
+}
+
+function teardownLiveFrame() {
+  liveFrame?.remove();
+  liveFrame = null;
+  liveFrameSrc = '';
+}
+
+function syncLiveFrame() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const plan = livePlan.value;
+  if (!liveRotating.value || livePaused.value || !plan) {
+    // 暂听 = 卸帧静默（与旧行为一致）；续听时同曲从头开始。
+    teardownLiveFrame();
+    return;
+  }
+  if (!liveFrame) {
+    liveFrame = document.createElement('iframe');
+    liveFrame.setAttribute('allow', 'autoplay; encrypted-media');
+    liveFrame.setAttribute('referrerpolicy', 'no-referrer');
+    liveFrame.style.cssText = 'display:block;width:320px;height:80px;border:0;';
+    ensureLiveFrameHost().appendChild(liveFrame);
+    liveFrameSrc = '';
+  }
+  if (liveFrameSrc !== plan.url) {
+    // 换曲/换源：直接换 src 重载（宿主不可见，无白闪顾虑）。
+    liveFrame.src = plan.url;
+    liveFrameSrc = plan.url;
+  }
+}
+
+watch(
+  [liveRotating, livePaused, () => livePlan.value?.url ?? ''],
+  () => { syncLiveFrame(); },
+);

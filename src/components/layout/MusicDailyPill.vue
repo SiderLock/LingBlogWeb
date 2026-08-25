@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ChevronDown, ExternalLink, ListMusic, Music2, Pause, Play, RefreshCw, SkipBack, SkipForward, X } from '@lucide/vue';
 import type { DailyMusicTrack } from '../../types/models';
 import {
-  buildOutchainEmbedUrl,
   formatMusicDuration,
   resolveMusicPillPresentation,
   useMusicDaily,
@@ -16,13 +15,13 @@ withDefaults(defineProps<{
 });
 
 // —— 试听会话由共享仓库驱动：关闭弹窗、切换路由都不中断；
-// 甲板承载官方外链 iframe 持续出声，⌄ 一键弹出总体歌单。——
+// 声源 iframe 由仓库级常驻宿主承载（跨页面不断声），甲板只负责交互 UI。——
 const {
   state, document: dailyDocument, load: loadDailyMusic, refreshIfStale,
-  liveRotating, liveTrackId, livePaused, liveActiveTrack,
+  liveRotating, liveTrackId, livePaused, liveActiveTrack, livePlan,
   liveSlotProgress, liveSlotRemainingMs, liveToast,
   beginLiveTrial, skipLiveTrial, prevLiveTrial, toggleLivePause, stopLiveTrial,
-  claimMiniBar, releaseMiniBar, isMiniBarOwner,
+  getExternalSource, claimMiniBar, releaseMiniBar, isMiniBarOwner,
 } = useMusicDaily();
 
 const isOpen = ref(false);
@@ -38,14 +37,12 @@ const ownsMiniBar = isMiniBarOwner(selfToken);
 // 顶栏内嵌试听条：会话进行时由持有者实例原地替换胶囊
 const dockVisible = computed(() => liveRotating.value && ownsMiniBar.value && !!liveActiveTrack.value);
 
-const firstPlayableTrack = computed(() =>
-  dailyDocument.value?.tracks.find((track) => track.playable) ?? null,
+const firstEligibleTrack = computed(() =>
+  dailyDocument.value?.tracks.find((track) => track.playable || getExternalSource(track.trackId)) ?? null,
 );
 
-const liveEmbedUrl = computed(() => {
-  const track = liveActiveTrack.value;
-  return track ? buildOutchainEmbedUrl(track) : null;
-});
+/** 当前曲目是否走 B 站整曲声源（甲板徽标用）。 */
+const isBilibiliSource = computed(() => livePlan.value?.kind === 'bilibili-embed');
 
 const pillTitle = computed(() => presentation.value.title);
 
@@ -53,8 +50,8 @@ const pillTitle = computed(() => presentation.value.title);
 const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
 
 function handleActButton() {
-  // 空闲态侧圆钮：从上次曲目或首支可播歌曲开始。
-  const startTrack = liveActiveTrack.value ?? firstPlayableTrack.value;
+  // 空闲态侧圆钮：从上次曲目或首支可出声歌曲开始（网易可播或 B 站有匹配）。
+  const startTrack = liveActiveTrack.value ?? firstEligibleTrack.value;
   if (startTrack) beginLiveTrial(startTrack);
   else showToastFallback('今日暂无可试听歌曲');
 }
@@ -132,7 +129,8 @@ function openTrackExternally(track: DailyMusicTrack, event: MouseEvent) {
 
 function handleTrackActivate(track: DailyMusicTrack, event: MouseEvent) {
   if ((event.target as HTMLElement | null)?.closest('a')) return;
-  if (!track.playable) {
+  const hasExternalSource = !!getExternalSource(track.trackId);
+  if (!track.playable && !hasExternalSource) {
     openTrackExternally(track, event);
     return;
   }
@@ -144,8 +142,8 @@ function toggleRotation() {
     stopLiveTrial('manual');
     return;
   }
-  if (firstPlayableTrack.value) {
-    beginLiveTrial(firstPlayableTrack.value);
+  if (firstEligibleTrack.value) {
+    beginLiveTrial(firstEligibleTrack.value);
     return;
   }
   showToastFallback('今日暂无可试听歌曲');
@@ -229,7 +227,7 @@ onUnmounted(() => {
         <span v-else class="music-dock__cover music-daily-embed__cover--empty" aria-hidden="true"><Music2 :size="18" /></span>
         <span class="music-dock__meta">
           <strong>{{ liveActiveTrack?.name }}</strong>
-          <span>{{ liveActiveTrack?.artists.join(' / ') }}</span>
+          <span>{{ liveActiveTrack?.artists.join(' / ') }}<em v-if="isBilibiliSource" class="music-dock__source-badge">B站整首</em></span>
         </span>
         <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <div class="music-mini__controls">
@@ -297,28 +295,7 @@ onUnmounted(() => {
       </div>
     </Transition>
 
-    <!-- 声源宿主：独立于任何 UI 形态，收起/展开/路由切换都不断声 -->
-    <Teleport to="body">
-      <div
-        v-if="ownsMiniBar && liveRotating && liveEmbedUrl && liveTrackId"
-        class="music-audio-host"
-        aria-hidden="true"
-      >
-        <Transition name="music-embed" mode="out-in">
-          <iframe
-            v-if="!livePaused"
-            :key="liveTrackId"
-            class="music-mini__frame"
-            :src="liveEmbedUrl ?? undefined"
-            :title="`${liveActiveTrack?.name ?? ''} 网易云试听`"
-            allow="autoplay; encrypted-media"
-            referrerpolicy="no-referrer"
-          ></iframe>
-        </Transition>
-      </div>
-    </Teleport>
-
-    <!-- 沉浸式顶栏条（旧悬浮版）已并入上方中桥甲板 -->
+    <!-- 声源宿主已上移至仓库级常驻节点（musicMetadata.ts），组件树生死不再影响出声 -->
 
     <Teleport to="body">
       <Transition name="music-sheet">
@@ -344,7 +321,7 @@ onUnmounted(() => {
                   type="button"
                   class="music-daily-sheet__rotate"
                   :class="{ 'is-on': liveRotating }"
-                  :disabled="state !== 'ready' || !firstPlayableTrack"
+                  :disabled="state !== 'ready' || !firstEligibleTrack"
                   @click="toggleRotation"
                 >
                   <RefreshCw :size="13" aria-hidden="true" />
@@ -418,7 +395,7 @@ onUnmounted(() => {
               :class="{ 'is-active': liveRotating && track.trackId === liveTrackId, 'is-playable': track.playable }"
               :data-track-id="track.trackId"
               :style="{ '--row-i': index }"
-              :title="track.playable ? '点击试听' : '在网易云打开'"
+              :title="track.playable ? '点击试听' : getExternalSource(track.trackId) ? '点击试听（B站整曲）' : '在网易云打开'"
               @click="handleTrackActivate(track, $event)"
             >
               <span class="music-daily-track__index" aria-hidden="true">
@@ -442,6 +419,11 @@ onUnmounted(() => {
                 v-if="liveRotating && track.trackId === liveTrackId"
                 class="music-daily-track__availability is-live"
               >{{ activeBadgeLabel }}</span>
+              <span
+                v-else-if="getExternalSource(track.trackId)"
+                class="music-daily-track__availability is-source"
+                title="已匹配到 B 站版本，可整曲试听"
+              >B站整首</span>
               <span v-else class="music-daily-track__availability" :class="{ 'is-ready': track.playable }">
                 {{ track.playable ? '网易云可用' : '当前不可用' }}
               </span>
@@ -592,8 +574,9 @@ onUnmounted(() => {
 .music-dock__meta { display: grid; min-width: 0; flex: 1 1 auto; gap: 1px; text-align: left; }
 .music-dock__meta strong { overflow: hidden; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
 .music-dock__meta > span { overflow: hidden; color: var(--text-muted); font-size: .64rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.music-mini__host { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-.music-mini__frame { display: block; width: 320px; height: 80px; border: 0; }
+.music-dock__source-badge, .music-daily-track__availability.is-source { display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: var(--radius-full); background: color-mix(in srgb, #fb7299 14%, transparent); color: #fb7299; font-size: .6rem; font-style: normal; font-weight: 700; vertical-align: 1px; }
+.music-dock__source-badge { flex: 0 0 auto; }
+.music-daily-track__availability.is-source { margin-left: 0; }
 .music-mini__controls { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 0 auto; }
 .music-mini__btn { display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard), color .16s var(--ease-standard); }
 .music-mini__btn:hover, .music-mini__btn:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
