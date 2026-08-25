@@ -51,13 +51,6 @@ const activeRoute = computed(() => {
   return '';
 });
 
-const clockTime = ref('');
-let clockTimer: number | undefined;
-function tickClock() {
-  const now = new Date();
-  clockTime.value = now.toLocaleTimeString('zh-CN', { hour12: false });
-}
-
 let scrollRaf: number | undefined;
 function handleScroll() {
   if (scrollRaf !== undefined) return;
@@ -85,17 +78,14 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   handleScroll();
-  tickClock();
   window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('keydown', handleKeydown);
-  clockTimer = window.setInterval(tickClock, 1000);
 });
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
   window.removeEventListener('keydown', handleKeydown);
   if (scrollRaf !== undefined) cancelAnimationFrame(scrollRaf);
-  if (clockTimer !== undefined) window.clearInterval(clockTimer);
 });
 </script>
 
@@ -143,7 +133,7 @@ onUnmounted(() => {
         <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
         <a href="/timeline" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'timeline' }" :aria-current="activeRoute === 'timeline' ? 'page' : undefined" @click.prevent="navigateTo('/timeline')">编年史</a>
         <div class="site-topbar__music site-topbar__music--public"><MusicDailyPill compact /></div>
-        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><span class="site-topbar__public-clock" aria-label="当前时间">{{ clockTime }}</span><FocusModeToggle compact /><ThemeToggle /></div>
+        <div class="site-topbar__public-tools" aria-label="阅读与显示设置"><FocusModeToggle compact /><ThemeToggle /></div>
       </nav>
     </div>
 
@@ -192,7 +182,6 @@ onUnmounted(() => {
 .site-topbar__theme-wrap { position: relative; display: flex; align-items: center; }
 .site-topbar__hint { position: absolute; top: calc(100% + 8px); right: 0; padding: 7px 10px; border: 1px solid var(--border-glass); border-radius: 10px; background: var(--bg-glass-strong); color: var(--text-muted); font-size: .7rem; white-space: nowrap; pointer-events: none; }
 .site-topbar__public-tools { display: flex; align-items: center; gap: 3px; margin-left: 8px; padding-left: 5px; border-left: 1px solid var(--border-glass); }
-.site-topbar__public-clock { padding-inline: 5px; font-family: 'JetBrains Mono', monospace; font-size: .74rem; font-weight: 600; letter-spacing: .05em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .site-topbar__focus-peek { position: fixed; top: 12px; left: 50%; z-index: calc(var(--z-fixed) + 1); display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); border-radius: var(--radius-full); background: var(--bg-glass-strong); color: var(--text-main); transform: translateX(-50%); cursor: pointer; font-size: .75rem; pointer-events: auto; }
 .site-topbar__focus-peek kbd { padding: 2px 5px; border: 1px solid var(--border-glass); border-radius: 4px; color: var(--text-muted); font-size: .65rem; }
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
@@ -212,7 +201,6 @@ onUnmounted(() => {
   .site-topbar__island--trailing .site-topbar__theme-wrap { flex: 0 0 62px; }
   .site-topbar__public { padding: 2px 4px; gap: 1px; }
   .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
-  .site-topbar__public-clock { display: none; }
   .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
   .site-topbar__music--public { flex: 0 0 44px; margin-left: 0; }
   .site-topbar__public-tools { flex: 0 0 auto; margin-left: 0; padding-left: 0; border-left: 0; }

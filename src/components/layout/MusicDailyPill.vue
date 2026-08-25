@@ -477,7 +477,7 @@ onUnmounted(() => {
 .music-daily-pill__eyebrow { color: var(--text-muted); font-size: .61rem; font-weight: 700; letter-spacing: .08em; }
 .music-daily-pill__title { max-width: 13em; overflow: hidden; color: var(--text-main); font-size: .78rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-pill__count { display: grid; min-width: 22px; height: 22px; place-items: center; padding-inline: 5px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .64rem; }
-.music-daily-pill--compact .music-daily-pill__title { max-width: 7.5em; }
+.music-daily-pill--compact .music-daily-pill__title { max-width: 10em; }
 /* 胶囊即入口：主按钮开今日歌单抽屉，侧圆钮开始试听 */
 .music-daily-pill__trigger-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .music-daily-pill__act { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard); }
