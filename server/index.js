@@ -34,6 +34,7 @@ import {
   startImageCacheScheduler,
 } from './image-cache.js';
 import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
+import { createBilibiliSourceResolver } from './music/bilibiliSource.js';
 import { createMusicMetadataRouter } from './music/router.js';
 import { createMusicMetadataService } from './music/service.js';
 import { createDailyMusicRefreshScheduler } from './music/scheduler.js';
@@ -506,8 +507,14 @@ app.get('/api/status', (_req, res) => {
 
 // 每日推荐：单一服务实例供路由与北京时间 06:00 定时快照调度共享。
 const musicMetadataService = createMusicMetadataService();
-app.use('/api/music', createMusicMetadataRouter({ service: musicMetadataService }));
+const musicSourceResolver = createBilibiliSourceResolver();
+app.use('/api/music', createMusicMetadataRouter({ service: musicMetadataService, sourceResolver: musicSourceResolver }));
 createDailyMusicRefreshScheduler({ service: musicMetadataService }).start();
+// 启动即预热当日声源缓存：前端首次打开队列时通常已就绪，不必等逐曲检索。
+// 失败静默：/sources 请求路径自身具备补查与降级能力。
+void musicMetadataService.getDaily()
+  .then((document) => musicSourceResolver.resolveDocument(document))
+  .catch(() => {});
 
 app.get('/api/media/github-heatmap', (_req, res) => {
   const cachedUrl = resolveCachedImageUrl(GITHUB_HEATMAP_SOURCE);

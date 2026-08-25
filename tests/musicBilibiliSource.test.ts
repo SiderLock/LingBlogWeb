@@ -28,7 +28,7 @@ function video(overrides = {}) {
     bvid: 'BV1xx411c7mD',
     title: '<em class="keyword">晴天</em>-周杰伦',
     author: '音乐台',
-    length: '04:29',
+    duration: '04:29',
     ...overrides,
   };
 }
@@ -38,16 +38,16 @@ test('stripEmTags removes keyword highlight markup and trims', () => {
   assert.equal(stripEmTags('  plain  '), 'plain');
 });
 
-test('parseLengthToMs supports MM:SS and HH:MM:SS and rejects junk', () => {
+test('parseLengthToMs supports M:SS / MM:SS / HH:MM:SS and rejects junk', () => {
   assert.equal(parseLengthToMs('04:29'), 269_000);
-  assert.equal(parseLengthToMs('01:02:03'), 3_723_000);
+  assert.equal(parseLengthToMs('1:02:03'), 3_723_000);
   assert.equal(parseLengthToMs('nope'), null);
-  assert.equal(parseLengthToMs('00:00'), null);
+  assert.equal(parseLengthToMs(undefined), null);
 });
 
 test('normalizeForMatch folds case, spaces and punctuation', () => {
   assert.equal(normalizeForMatch(' Love Story (Taylor’s Version) '), 'lovestorytaylorsversion');
-  assert.ok(normalizeForMatch('晴天！') === '晴天');
+  assert.equal(normalizeForMatch('晴天！'), '晴天');
 });
 
 test('signSearchParams is deterministic and appends wts/w_rid', () => {
@@ -77,7 +77,7 @@ test('computeMixinKey reorders and truncates to 32 chars', () => {
   assert.match(key, /^[0-9a-f]+$/);
 });
 
-test('pickBestVideo accepts an exact-duration match with artist signal', () => {
+test('pickBestVideo reads the duration field and accepts an exact match', () => {
   const best = pickBestVideo([video()], TRACK);
   assert.ok(best);
   assert.equal(best.bvid, 'BV1xx411c7mD');
@@ -86,31 +86,46 @@ test('pickBestVideo accepts an exact-duration match with artist signal', () => {
   assert.equal(best.kind, 'bilibili');
 });
 
+test('pickBestVideo falls back to the legacy length field', () => {
+  const best = pickBestVideo([video({ duration: undefined, length: '04:29' })], TRACK);
+  assert.equal(best?.durationMs, 269_000);
+});
+
+test('pickBestVideo rejects covers, tutorials and other non-master variants', () => {
+  // 翻唱/cover：标题与歌手信号都成立、时长吻合，但负向词命中 → 拒绝
+  assert.equal(pickBestVideo([video({ title: '<em>晴天</em> 周杰伦 cover' })], TRACK), null);
+  assert.equal(pickBestVideo([video({ title: '<em>晴天</em>周杰伦 翻唱版' })], TRACK), null);
+  // 教学向：钢琴教程即使时长接近也不是原曲
+  assert.equal(pickBestVideo([video({ title: '<em>晴天</em>周杰伦 钢琴教程', duration: '04:30' })], TRACK), null);
+  // 变体：slowed/remix 一律拒绝
+  assert.equal(pickBestVideo([video({ title: '<em>晴天</em> slowed + reverb' })], TRACK), null);
+});
+
 test('pickBestVideo rejects wrong song, missing artist signal, or far duration', () => {
   // 标题不含歌名 → 拒绝
   assert.equal(pickBestVideo([video({ title: '<em>叶惠美</em>专辑合集' })], TRACK), null);
   // 标题含歌名但歌手信号缺失（标题与 UP 主都不含）→ 拒绝
-  assert.equal(pickBestVideo([video({ title: '<em>晴天</em>钢琴版', author: '钢琴手' })], TRACK), null);
-  // 时长差超过宽松窗 → 拒绝（现场长版本/翻唱混剪）
-  assert.equal(pickBestVideo([video({ length: '12:34' })], TRACK), null);
+  assert.equal(pickBestVideo([video({ title: '<em>晴天</em>纯音乐版', author: '钢琴手' })], TRACK), null);
+  // 时长差超过宽松窗 → 拒绝（现场长版本/混剪）
+  assert.equal(pickBestVideo([video({ duration: '12:34' })], TRACK), null);
   assert.equal(pickBestVideo([], TRACK), null);
 });
 
 test('pickBestVideo prefers exact tier over loose and smaller delta within a tier', () => {
-  const loose = video({ bvid: 'BV_loose', length: '04:40' }); // Δ≈11s → loose 档
-  const exactFarther = video({ bvid: 'BV_exact', length: '04:31' }); // Δ=2s → exact 档
+  const loose = video({ bvid: 'BV_loose', duration: '04:40' }); // Δ≈11s → 宽松档
+  const exactFarther = video({ bvid: 'BV_exact', duration: '04:31' }); // Δ=2s → 精确档
   const best = pickBestVideo([loose, exactFarther], TRACK);
   assert.equal(best?.bvid, 'BV_exact');
 
-  const nearExact = video({ bvid: 'BV_near', length: '04:29' });
-  const fartherExact = video({ bvid: 'BV_far', length: '04:35' });
+  const nearExact = video({ bvid: 'BV_near', duration: '04:29' });
+  const fartherExact = video({ bvid: 'BV_far', duration: '04:35' });
   const bestTwo = pickBestVideo([fartherExact, nearExact], TRACK);
   assert.equal(bestTwo?.bvid, 'BV_near');
 });
 
-test('resolveDocument searches per track, caches by revision, and nulls failures', async () => {
+test('resolveDocument caches per revision, retries errored tracks, and never caches errors', async () => {
   const { createBilibiliSourceResolver } = await import('../server/music/bilibiliSource.js');
-  const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const path = await import('node:path');
 
@@ -121,60 +136,73 @@ test('resolveDocument searches per track, caches by revision, and nulls failures
     tracks: [
       { ...TRACK },
       { ...TRACK, trackId: 'track_2', name: '稻香' },
-      { ...TRACK, trackId: 'track_3', name: '不可播的歌' },
+      { ...TRACK, trackId: 'track_flaky', name: '易失败歌' },
     ],
   };
-  const document2 = {
-    date: '2026-08-24',
-    playlistRevision: 'rev_1',
-    tracks: [
-      { ...TRACK, trackId: 'track_4', name: '另一首' },
-    ],
+  const nextDayDocument = {
+    date: '2026-08-25',
+    playlistRevision: 'rev_2',
+    tracks: [{ ...TRACK, trackId: 'track_4', name: '另一首' }],
   };
 
   const searchedKeywords = [];
-  let failTrack = '\u0000'; // 哨兵：不匹配任何真实关键词
+  let failingKeywordPrefix = '易失败歌'; // 首轮该曲检索抛错
   const fetchImpl = async (url) => {
-    if (String(url).includes('/web-interface/nav')) {
+    const target = String(url);
+    if (target.includes('/frontend/finger/spi')) {
+      return { ok: true, json: async () => ({ code: 0, data: { b_3: 'paired-3', b_4: 'paired-4' } }) };
+    }
+    if (target.includes('/web-interface/nav')) {
       return {
         ok: true,
         json: async () => ({ code: 0, data: { wbi_img: { img_url: 'https://a.b/x.png', sub_url: 'https://a.b/y.png' } } }),
       };
     }
-    if (String(url) === 'https://www.bilibili.com/') {
-      return { ok: true, headers: { getSetCookie: () => ['buvid3=abc; path=/'] }, json: async () => ({}) };
+    if (target === 'https://www.bilibili.com/') {
+      return { ok: true, headers: { getSetCookie: () => ['buvid3=home; path=/'] }, json: async () => ({}) };
     }
-    if (String(url).includes('search/type')) {
-      const keyword = new URL(String(url)).searchParams.get('keyword') ?? '';
+    if (target.includes('search/type')) {
+      const keyword = new URL(target).searchParams.get('keyword') ?? '';
       searchedKeywords.push(keyword);
-      if (keyword.startsWith(failTrack)) throw new Error('network down');
+      if (keyword.startsWith(failingKeywordPrefix)) throw new Error('-412 risk control');
+      // 按关键词生成同名同长结果，模拟真实检索的对应关系。
+      const songName = keyword.split(' ')[0] ?? '晴天';
       return {
         ok: true,
-        json: async () => ({ code: 0, data: { result: [video({ length: '04:29' })] } }),
+        json: async () => ({ code: 0, data: { result: [video({ title: `<em>${songName}</em>-周杰伦` })] } }),
       };
     }
-    throw new Error(`unexpected url ${url}`);
+    throw new Error(`unexpected url ${target}`);
   };
 
   try {
     const resolver = createBilibiliSourceResolver({ fetchImpl, cacheDirectory });
+
+    // 首轮：两曲成功、一曲异常。响应仍完整（异常曲置 null），但异常不入缓存。
     const first = await resolver.resolveDocument(document);
-    assert.equal(Object.keys(first.sources).length, 3);
     assert.equal(first.sources.track_1?.matchedBy, 'exact-duration');
-    assert.equal(first.sources.track_3, null); // 搜索抛错 → 置 null，不拖垮整体
-    assert.ok(searchedKeywords.length >= 3);
+    assert.equal(first.sources.track_2?.matchedBy, 'exact-duration');
+    assert.equal(first.sources.track_flaky, null);
 
-    // 同 revision 第二次：直接命中磁盘缓存，不再发任何检索请求。
-    const beforeCacheHit = searchedKeywords.length;
-    const cached = await resolver.resolveDocument(document);
-    assert.equal(searchedKeywords.length, beforeCacheHit);
-    assert.deepEqual(cached.sources.track_1?.bvid, first.sources.track_1?.bvid);
+    // 第二轮同文档：只有此前异常的曲目被补查（缓存命中不发请求）。
+    const afterFirstRound = searchedKeywords.length;
+    const second = await resolver.resolveDocument(document);
+    assert.equal(searchedKeywords.length - afterFirstRound, 1);
+    assert.equal(second.sources.track_1?.matchedBy, 'exact-duration');
 
-    // revision 变化 → 重新解析新曲目集合。
-    failTrack = '__never__';
-    const fresh = await resolver.resolveDocument(document2);
-    assert.equal(fresh.playlistRevision, 'rev_1');
-    void readFile; // 保留引用避免未使用告警（实际断言走行为路径）
+    // 异常恢复后：补查成功并写入缓存；第三轮零请求。
+    failingKeywordPrefix = '\u0000';
+    const third = await resolver.resolveDocument(document);
+    assert.equal(third.sources.track_flaky?.matchedBy, 'exact-duration');
+    const afterThirdRound = searchedKeywords.length;
+    const fourth = await resolver.resolveDocument(document);
+    assert.equal(searchedKeywords.length, afterThirdRound);
+    assert.equal(fourth.sources.track_flaky?.bvid, 'BV1xx411c7mD');
+
+    // 新 revision：全部重新解析。
+    const fresh = await resolver.resolveDocument(nextDayDocument);
+    assert.equal(fresh.playlistRevision, 'rev_2');
+    assert.deepEqual(searchedKeywords.at(-1), '另一首 周杰伦');
   } finally {
     await rm(cacheDirectory, { recursive: true, force: true });
   }

@@ -5,14 +5,18 @@ import { fileURLToPath } from 'node:url';
 
 // —— B 站官方外嵌声源解析器 ——
 // 每日歌曲里网易侧不可播/仅试听的曲目，若在 B 站能高置信匹配到同名同长视频，
-// 则改用 B 站官方外嵌播放器（player.bilibili.com）整曲出声；匹配不到回退网易外链。
+// 则改用 B 站官方外嵌页面（player.bilibili.com）整曲出声；匹配不到回退网易外链。
 // 只使用官方外嵌页面与公开检索接口，不做任何媒体流的取直链转发。
+//
+// 风控要点（实测）：检索接口必须带 buvid3+buvid4 配对 cookie 才稳定放行，
+// 配对值从官方 finger/spi 端点获取；仅带首页 buvid3 会被 -412 拦截。
 
 const MODULE_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CACHE_DIRECTORY = path.resolve(MODULE_DIRECTORY, '../../data/cache/music');
 const CACHE_FILE_NAME = 'bilibili-sources.json';
 
 const HOME_URL = 'https://www.bilibili.com/';
+const SPI_URL = 'https://api.bilibili.com/x/frontend/finger/spi';
 const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav';
 const SEARCH_URL = 'https://api.bilibili.com/x/web-interface/search/type';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -24,6 +28,10 @@ const USER_AGENT =
 // 时长置信窗：±8s 内视为同一录音室版本（exact），±16s 内仅作宽松档。
 const EXACT_DURATION_TOLERANCE_MS = 8_000;
 const LOOSE_DURATION_TOLERANCE_MS = 16_000;
+
+// 负向信号：标题命中这些词基本是翻唱/教学/变体，即使时长吻合也不可信。
+const NON_MASTER_TITLE_PATTERN =
+  /翻唱|翻弹|cover|remix|remake|slowed|sped\s*up|教程|教学|乐谱|钢琴|吉他|尤克里里|鼓谱|伴奏|消音|八音盒|铃声|卡点|纯音乐|instrumental|karaoke|mashup/i;
 
 // WBI 签名用的固定重排表（B 站前端公开算法，与官方 web 端一致）。
 const MIXIN_KEY_ENC_TAB = [
@@ -38,7 +46,7 @@ export function stripEmTags(title) {
   return String(title ?? '').replace(/<em[^>]*>/g, '').replace(/<\/em>/g, '').trim();
 }
 
-/** "MM:SS" 或 "HH:MM:SS" → 毫秒；无法解析返回 null。 */
+/** "M:SS" / "MM:SS" / "HH:MM:SS" → 毫秒；无法解析返回 null。 */
 export function parseLengthToMs(length) {
   if (typeof length !== 'string') return null;
   const parts = length.split(':').map((part) => Number.parseInt(part, 10));
@@ -81,10 +89,18 @@ export function signSearchParams(params, imgKey, subKey, { timestamp = Date.now(
   return result;
 }
 
+/** 检索结果项的时长字段是 duration（"4:30"）；兼容旧的 length 字段名。 */
+function readItemDurationMs(item) {
+  return parseLengthToMs(item?.duration) ?? parseLengthToMs(item?.length);
+}
+
 /**
  * 从检索结果中挑选与每日曲目最可信的匹配。
- * 规则：归一化标题必须含歌名，且歌手信号（标题或 UP 主含任一歌手）成立；
- * 时长差 ±8s 为 exact 档，±16s 为 loose 档，其余拒绝。
+ * 规则：
+ * 1. 归一化标题必须含歌名；
+ * 2. 歌手信号成立（标题或 UP 主含任一歌手）；
+ * 3. 标题不含翻唱/教学等负向信号；
+ * 4. 时长差 ±8s 为 exact 档，±16s 为宽松档，其余拒绝。
  */
 export function pickBestVideo(items, track) {
   const normName = normalizeForMatch(track.name);
@@ -98,18 +114,19 @@ export function pickBestVideo(items, track) {
     const title = stripEmTags(item.title);
     const normTitle = normalizeForMatch(title);
     if (!normTitle.includes(normName)) continue;
+    if (NON_MASTER_TITLE_PATTERN.test(title)) continue;
     const author = normalizeForMatch(item.author);
     const artistSignal = normArtists.length === 0
       || normArtists.some((artist) => normTitle.includes(artist) || author.includes(artist));
     if (!artistSignal) continue;
 
-    const durationMs = parseLengthToMs(item.length);
+    const durationMs = readItemDurationMs(item);
     if (durationMs === null) continue;
     const delta = Math.abs(durationMs - Number(track.durationMs));
     if (delta > LOOSE_DURATION_TOLERANCE_MS) continue;
 
     const exact = delta <= EXACT_DURATION_TOLERANCE_MS;
-    // 排序规则：exact 档恒优于 loose 档；同档内时长差更小者胜。
+    // 排序规则：exact 档恒优于宽松档；同档内时长差更小者胜。
     if (best === null
       || (exact && bestExact !== true)
       || (exact === bestExact && delta < bestDelta)) {
@@ -151,28 +168,44 @@ export function createBilibiliSourceResolver({
   fetchImpl = (...args) => fetch(...args),
   cacheDirectory = DEFAULT_CACHE_DIRECTORY,
   now = () => new Date(),
-  concurrency = 4,
+  concurrency = 5,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
 
   const fetchJson = createFetchJson({ fetchImpl });
-  let buvidCookie = '';
+  let sessionCookie = '';
+  let sessionCookieFailed = false;
   let wbiCache = { keys: null, expiresAt: 0 };
 
-  async function ensureBuvid() {
-    if (buvidCookie) return buvidCookie;
+  /**
+   * 会话 cookie：首页拿初始 buvid3，再经官方 finger/spi 换取 buvid3/buvid4 配对。
+   * 实测配对 cookie 是检索接口不被 -412 拦截的关键。
+   */
+  async function ensureSessionCookie() {
+    if (sessionCookie || sessionCookieFailed) return sessionCookie;
     try {
-      const response = await fetchImpl(HOME_URL, {
+      const homeResponse = await fetchImpl(HOME_URL, {
         headers: { 'user-agent': USER_AGENT },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      const cookies = response.headers.getSetCookie?.() ?? [];
-      const buvid = cookies.find((cookie) => cookie.startsWith('buvid3='));
-      if (buvid) buvidCookie = buvid.split(';')[0];
+      const homeBuvid = (homeResponse.headers.getSetCookie?.() ?? [])
+        .find((cookie) => cookie.startsWith('buvid3='))
+        ?.split(';')[0] ?? '';
+      let paired = '';
+      try {
+        const spiData = await fetchJson(SPI_URL, { headers: homeBuvid ? { cookie: homeBuvid } : {} });
+        if (spiData?.b_3 && spiData?.b_4) {
+          paired = `buvid3=${spiData.b_3}; buvid4=${spiData.b_4}`;
+        }
+      } catch {
+        // spi 失败退回单 buvid3：部分网络环境下仍可用。
+      }
+      sessionCookie = [paired || homeBuvid, 'b_nut=1'].join('; ');
     } catch {
-      buvidCookie = '';
+      sessionCookie = '';
+      sessionCookieFailed = true;
     }
-    return buvidCookie;
+    return sessionCookie;
   }
 
   async function loadWbiKeys() {
@@ -188,7 +221,7 @@ export function createBilibiliSourceResolver({
   }
 
   async function searchVideos(keyword) {
-    const [{ imgKey, subKey }, cookie] = await Promise.all([loadWbiKeys(), ensureBuvid()]);
+    const [{ imgKey, subKey }, cookie] = await Promise.all([loadWbiKeys(), ensureSessionCookie()]);
     const query = signSearchParams(
       { search_type: 'video', keyword },
       imgKey,
@@ -241,35 +274,46 @@ export function createBilibiliSourceResolver({
 
   /**
    * 解析整份每日文档的声源映射：{ [trackId]: source | null }。
-   * 同一 playlistRevision 直接命中磁盘缓存，不重复请求 B 站。
+   * - 同 playlistRevision 命中磁盘缓存直接返回；
+   * - 缓存缺失的曲目逐曲检索（null=确认无匹配，可缓存；
+   *   检索异常不写入缓存，下次调用自动补查，避免瞬时故障污染整日结果）。
    */
   async function resolveDocument(document) {
     if (!document?.playlistRevision || !Array.isArray(document.tracks)) {
       return { date: document?.date ?? '', playlistRevision: document?.playlistRevision ?? '', sources: {} };
     }
     const { playlistRevision, date } = document;
-    const cached = await readCache(playlistRevision);
-    if (cached) {
-      return { date, playlistRevision, sources: cached };
+    const cached = await readCache(playlistRevision) ?? {};
+    const pendingTracks = document.tracks.filter((track) => cached[track.trackId] === undefined);
+
+    if (pendingTracks.length > 0) {
+      const outcomes = {};
+      await mapLimit(pendingTracks, concurrency, async (track) => {
+        const keyword = `${track.name} ${(track.artists?.[0] ?? '')}`.trim();
+        try {
+          const items = await searchVideos(keyword);
+          outcomes[track.trackId] = { value: pickBestVideo(items, track) };
+        } catch {
+          // 检索异常：标记为 error，不写入磁盘缓存，留待下次调用补查。
+          outcomes[track.trackId] = { error: true };
+        }
+      });
+      const cacheable = { ...cached };
+      const responseSources = { ...cached };
+      for (const track of pendingTracks) {
+        const outcome = outcomes[track.trackId];
+        if (!outcome || outcome.error) {
+          responseSources[track.trackId] = null; // 响应完整，但缓存留空待补查
+        } else {
+          cacheable[track.trackId] = outcome.value;
+          responseSources[track.trackId] = outcome.value;
+        }
+      }
+      await writeCache(playlistRevision, date, cacheable);
+      return { date, playlistRevision, sources: responseSources };
     }
 
-    const sources = {};
-    await mapLimit(document.tracks, concurrency, async (track) => {
-      const previous = cached?.[track.trackId];
-      if (previous !== undefined) {
-        sources[track.trackId] = previous;
-        return;
-      }
-      const keyword = `${track.name} ${(track.artists?.[0] ?? '')}`.trim();
-      try {
-        const items = await searchVideos(keyword);
-        sources[track.trackId] = pickBestVideo(items, track);
-      } catch {
-        sources[track.trackId] = null;
-      }
-    });
-    await writeCache(playlistRevision, date, sources);
-    return { date, playlistRevision, sources };
+    return { date, playlistRevision, sources: cached };
   }
 
   return Object.freeze({ resolveDocument });

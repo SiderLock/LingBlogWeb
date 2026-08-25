@@ -109,7 +109,7 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /dockVisible/);
   assert.match(component, /music-daily-pill__act/);
   assert.match(component, /pillThumb/);
-  assert.match(component, /music-daily-embed__slot-fill/);
+  assert.match(component, /music-dock__vinyl/);
   assert.match(component, /skipLiveTrial/);
   assert.match(component, /prevLiveTrial/);
   assert.match(component, /toggleLivePause/);

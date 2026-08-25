@@ -117,7 +117,9 @@ export const api = {
     return data;
   },
   async fetchMusicSources(): Promise<MusicSourcesResponse> {
-    const { data } = await client.get<MusicSourcesResponse>('/music/sources');
+    // 冷启动时服务端要逐曲检索 B 站（有磁盘缓存后毫秒级），
+    // 全局 10s 超时对首次解析太紧，这里单独放宽。
+    const { data } = await client.get<MusicSourcesResponse>('/music/sources', { timeout: 30_000 });
     return data;
   },
   async updateTimeline(payload: TimelinePatchPayload): Promise<TimelineDocument> {

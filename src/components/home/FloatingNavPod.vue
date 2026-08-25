@@ -110,6 +110,20 @@ watch(kaomojiMusicLive, () => {
   applyRestingLook();
 }, { immediate: true });
 
+// 切歌联动：仓库层广播 dsh-music-cue（不 import 音乐模块，守卫边界安全）。
+// 驻留中的颜文字听到切歌就晃一下，随后回到当前驻留面貌（有音乐继续律动）。
+let cueResetTimer: number | undefined;
+function handleMusicCue() {
+  if (kaomojiState.value !== 'sleeping' && kaomojiState.value !== 'groove') return;
+  kaomojiState.value = 'wobble';
+  displayKaomoji.value = clickKaomojis[Math.floor(Math.random() * clickKaomojis.length)];
+  if (cueResetTimer) clearTimeout(cueResetTimer);
+  cueResetTimer = window.setTimeout(() => {
+    cueResetTimer = undefined;
+    if (kaomojiState.value === 'wobble') applyRestingLook();
+  }, 700);
+}
+
 onMounted(() => {
   syncKaomojiMusicLive();
   musicLiveObserver = new MutationObserver(syncKaomojiMusicLive);
@@ -117,6 +131,7 @@ onMounted(() => {
     attributes: true,
     attributeFilter: ['data-music-live'],
   });
+  window.addEventListener('dsh-music-cue', handleMusicCue);
 });
 
 // 悬浮展开
@@ -244,6 +259,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleDocumentPointerDown, true);
   musicLiveObserver?.disconnect();
   musicLiveObserver = null;
+  window.removeEventListener('dsh-music-cue', handleMusicCue);
+  if (cueResetTimer) clearTimeout(cueResetTimer);
   if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
   if (navigationTimer) clearTimeout(navigationTimer);
   if (arrivalTimer) clearTimeout(arrivalTimer);

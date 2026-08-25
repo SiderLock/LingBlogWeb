@@ -226,21 +226,29 @@ let inflightSources: Promise<void> | null = null;
 
 async function loadMusicSources(): Promise<void> {
   if (inflightSources) return inflightSources;
-  inflightSources = (async () => {
-    try {
-      const response = await api.fetchMusicSources();
-      const map: Record<string, MusicExternalSource> = {};
-      for (const [trackId, source] of Object.entries(response.sources ?? {})) {
-        if (source) map[trackId] = source;
+  const request = (async () => {
+    // 失败延迟重试一次：冷启动检索可能超出首屏等待窗口，服务端缓存热身后即可成功。
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await api.fetchMusicSources();
+        const map: Record<string, MusicExternalSource> = {};
+        for (const [trackId, source] of Object.entries(response.sources ?? {})) {
+          if (source) map[trackId] = source;
+        }
+        externalSources.value = map;
+        return;
+      } catch {
+        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 4_000));
       }
-      externalSources.value = map;
-    } catch {
-      // 解析失败不阻塞主功能：所有曲目回退网易外链。
-    } finally {
-      inflightSources = null;
     }
+    // 两次都失败：保持空映射，所有曲目回退网易外链，不阻塞主功能。
   })();
-  return inflightSources;
+  inflightSources = request;
+  // 完成后释放句柄：换日刷新等后续调用可以重新发起，而不是命中已结束的 Promise。
+  void request.finally(() => {
+    if (inflightSources === request) inflightSources = null;
+  });
+  return request;
 }
 
 function getExternalSource(trackId: string): MusicExternalSource | null {
@@ -521,5 +529,14 @@ function syncLiveFrame() {
 
 watch(
   [liveRotating, livePaused, () => livePlan.value?.url ?? ''],
-  () => { syncLiveFrame(); },
+  (next, prev) => {
+    syncLiveFrame();
+    // 切歌广播：前后都有声源且 url 变化才算切歌（起播/停止不广播）。
+    // 快捷舱颜文字监听该事件做联动反应，避免直接 import 音乐模块越界。
+    const [, , nextUrl] = next;
+    const [, , prevUrl] = prev;
+    if (nextUrl && prevUrl && nextUrl !== prevUrl && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('dsh-music-cue', { detail: { kind: livePlan.value?.kind ?? '' } }));
+    }
+  },
 );
