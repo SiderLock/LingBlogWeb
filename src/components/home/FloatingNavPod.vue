@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { TRACKS } from '../../data/tracks';
 
 interface Props {
@@ -14,6 +14,17 @@ const props = withDefaults(defineProps<Props>(), {
 });
 const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
 
+// 音乐试听联动（颜文字律动）：音乐实现按架构守卫收敛在白名单文件里，
+// 快捷舱不 import 音乐仓库，而是监听共享会话写入的 html[data-music-live]
+// 属性三态翻转（无属性=空闲 / "on"=出声中 / "paused"=暂听）——与下方 CSS
+// 联动同一条通道，语义零漂移。暂听时律动一并休息，与顶部均衡器冻结同步。
+const kaomojiMusicLive = ref(false);
+let musicLiveObserver: MutationObserver | null = null;
+
+function syncKaomojiMusicLive() {
+  kaomojiMusicLive.value = document.documentElement.dataset.musicLive === 'on';
+}
+
 const navPodRoot = ref<HTMLElement | null>(null);
 const isHovering = ref(false);
 // 移动端点击展开（桌面端用 hover，移动端无 hover 需点击切换）
@@ -27,7 +38,7 @@ let navigationTimer: number | undefined;
 let arrivalTimer: number | undefined;
 
 // 颜文字状态机
-const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling' | 'wobble'>('sleeping');
+const kaomojiState = ref<'sleeping' | 'awake' | 'thrilled' | 'rocket' | 'falling' | 'wobble' | 'groove'>('sleeping');
 
 // 默认折叠态颜文字（待机/睡觉）
 const sleepingKaomojis = [
@@ -64,6 +75,12 @@ const clickKaomojis = [
   '( ⊙□⊙ )', '( °□° )', '( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )'
 ];
 
+// 律动态颜文字（音乐试听进行中：跟着节拍摇摆）
+const grooveKaomojis = [
+  '( ♪ω♪ )', '( ◕‿◕ )♪', '♫( ＾ω＾ )', '(￣▽￣)～♪', '( ´∀｀)ρ♪',
+  '♪(´ω｀●)', '(๑˃ᴗ˂)ﻭ♪', '(・∀・)ﾉ♪', '☆(ゝω・)○♪', '(☝ ՞ਊ ՞)☝♪'
+];
+
 // 计算属性
 const sleepingKaomoji = computed(() => sleepingKaomojis[props.currentTrack % sleepingKaomojis.length]);
 const trackKaomoji = computed(() => TRACKS[props.currentTrack]?.kaomoji ?? '(｡･ω･｡)');
@@ -71,6 +88,36 @@ const awakeKaomoji = computed(() => awakeKaomojis[Math.floor(Math.random() * awa
 
 // 当前显示的颜文字
 const displayKaomoji = ref(sleepingKaomojis[0]);
+
+// 驻留态统一入口：有音乐就跟着律动，没音乐就回去睡觉。
+// 所有"回到休息"的路径（离开悬浮、点击冷却结束、切轨恢复）都走这里，
+// 保证颜文字的驻留面貌永远与试听会话状态一致。
+function applyRestingLook() {
+  if (kaomojiMusicLive.value) {
+    kaomojiState.value = 'groove';
+    displayKaomoji.value = grooveKaomojis[Math.floor(Math.random() * grooveKaomojis.length)];
+    return;
+  }
+  kaomojiState.value = 'sleeping';
+  displayKaomoji.value = sleepingKaomoji.value;
+}
+
+// 音乐起/停只翻转驻留态：瞬时态（火箭/坠落/晃动等）有自己的恢复链，不在这里抢状态；
+// 恢复链落点统一走 applyRestingLook，瞬时结束后自然归入律动或睡觉。
+// immediate 保证组件挂载即与当下会话状态对齐（试听会话跨路由存活）。
+watch(kaomojiMusicLive, () => {
+  if (kaomojiState.value !== 'sleeping' && kaomojiState.value !== 'groove') return;
+  applyRestingLook();
+}, { immediate: true });
+
+onMounted(() => {
+  syncKaomojiMusicLive();
+  musicLiveObserver = new MutationObserver(syncKaomojiMusicLive);
+  musicLiveObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-music-live'],
+  });
+});
 
 // 悬浮展开
 function onMouseEnter() {
@@ -86,8 +133,7 @@ function onMouseLeave() {
   isHovering.value = false;
   // 切轨期间不重置颜文字，等过渡完成后再恢复
   if (!props.isScrolling && !props.isTransitioning && !isMobileExpanded.value) {
-    kaomojiState.value = 'sleeping';
-    displayKaomoji.value = sleepingKaomoji.value;
+    applyRestingLook();
   }
 }
 
@@ -103,8 +149,7 @@ function onCapsuleClick() {
   if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
   capsuleResetTimer = window.setTimeout(() => {
     if (!isHovering.value && !props.isScrolling && !isMobileExpanded.value) {
-      kaomojiState.value = 'sleeping';
-      displayKaomoji.value = sleepingKaomoji.value;
+      applyRestingLook();
     }
   }, 600);
 }
@@ -129,11 +174,10 @@ function navigateToTrack(index: number) {
     displayKaomoji.value = trackKaomoji.value;
   }
 
-  // 到达终点后恢复
+  // 到达终点后恢复驻留面貌（有音乐则归入律动），并弹出到达气泡
   if (navigationTimer) clearTimeout(navigationTimer);
   navigationTimer = window.setTimeout(() => {
-    kaomojiState.value = 'thrilled';
-    displayKaomoji.value = trackKaomoji.value;
+    applyRestingLook();
     showArrivalMessage(index);
   }, 600);
 
@@ -172,8 +216,7 @@ watch(() => props.isScrolling, (scrolling) => {
     if (scrollRecoveryTimer) clearTimeout(scrollRecoveryTimer);
     scrollRecoveryTimer = window.setTimeout(() => {
       if (!isHovering.value && !props.isTransitioning && !isMobileExpanded.value) {
-        kaomojiState.value = 'sleeping';
-        displayKaomoji.value = sleepingKaomoji.value;
+        applyRestingLook();
       }
     }, 100);
   }
@@ -199,6 +242,8 @@ watch(isMobileExpanded, (expanded) => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleDocumentPointerDown, true);
+  musicLiveObserver?.disconnect();
+  musicLiveObserver = null;
   if (capsuleResetTimer) clearTimeout(capsuleResetTimer);
   if (navigationTimer) clearTimeout(navigationTimer);
   if (arrivalTimer) clearTimeout(arrivalTimer);
@@ -315,6 +360,42 @@ onBeforeUnmount(() => {
   --pod-shadow-expanded: 0 18px 54px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+/* ===== 音乐试听联动：顶栏甲板展开时同步上浮致意，并以同周期（2.4s）呼吸光晕呼应。
+   由共享仓库写入的 html[data-music-live] 驱动：属性出现即两侧同时起效（时机零偏差），
+   值为 "paused" 时呼吸冻结、上浮姿态保留——与顶部甲板均衡器条的暂听语义一致。
+   颜文字的律动呼应走 script 侧响应式直连（.nav-pod__kaomoji--groove）。 ===== */
+.nav-pod {
+  transition:
+    gap 0.36s var(--ease-out-expo),
+    transform 0.5s var(--ease-spring),
+    filter 0.5s var(--ease-standard);
+}
+
+:global(html[data-music-live]) .nav-pod {
+  transform: translateY(-6px);
+  animation: nav-pod-resonate 0.6s var(--ease-out-expo);
+}
+
+:global(html[data-music-live]) .nav-pod__collapsed {
+  animation: nav-pod-music-breathe 2.4s ease-in-out infinite;
+}
+
+/* 暂听：呼吸原地冻结。属性值 on↔paused 翻转不改变 animation-name，
+   共鸣动画不会重放，姿态无缝衔接。 */
+:global(html[data-music-live="paused"]) .nav-pod__collapsed {
+  animation-play-state: paused;
+}
+
+@keyframes nav-pod-resonate {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-11px) scale(1.045); }
+  100% { transform: translateY(-6px) scale(1); }
+}
+
+@keyframes nav-pod-music-breathe {
+  50% { box-shadow: var(--pod-shadow), 0 0 0 5px var(--pod-accent-soft); }
+}
+
 /* ===== 折叠态胶囊 ===== */
 .nav-pod__collapsed {
   appearance: none;
@@ -424,6 +505,20 @@ onBeforeUnmount(() => {
   50% { transform: rotate(10deg) scale(1.15); }
   75% { transform: rotate(-5deg) scale(1.05); }
   100% { transform: rotate(0deg) scale(1); }
+}
+
+/* 律动态：试听会话进行中随节拍轻摆。周期取甲板呼吸光晕（2.4s）的一半，
+   踩着半拍摇，与顶栏均衡器条同一生命感。 */
+.nav-pod__kaomoji--groove {
+  color: var(--pod-accent);
+  animation: kaomoji-groove 1.2s ease-in-out infinite;
+}
+
+@keyframes kaomoji-groove {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-7deg); }
+  50% { transform: translateY(1px) rotate(0deg); }
+  75% { transform: translateY(-2px) rotate(7deg); }
 }
 
 /* ===== 展开态菜单 ===== */
@@ -675,6 +770,17 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .nav-pod__kaomoji,
   .nav-pod__kinetic-spinner {
+    animation: none;
+  }
+
+  /* 音乐联动动效一并静止：不上浮、不呼吸、不律动（与整站辉光的降级口径一致） */
+  :global(html[data-music-live]) .nav-pod {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+
+  :global(html[data-music-live]) .nav-pod__collapsed {
     animation: none;
   }
 

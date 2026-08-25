@@ -141,7 +141,7 @@ export interface MusicDailyRepository {
   refreshIfStale: typeof refreshMusicDailyIfStale;
   liveRotating: typeof liveRotating;
   liveTrackId: typeof liveTrackId;
-  livePaused: typeof livePaused;
+  livePaused: typeof livePaused;
   liveActiveTrack: typeof liveActiveTrack;
   liveSlotProgress: typeof liveSlotProgress;
   liveSlotRemainingMs: typeof liveSlotRemainingMs;
@@ -261,7 +261,7 @@ function armLiveSlot(track: DailyMusicTrack) {
 export function beginLiveTrial(track: DailyMusicTrack): void {
   if (!track.playable) return;
   liveRotating.value = true;
-  livePaused.value = false;
+  livePaused.value = false;
   liveTrackId.value = track.trackId;
   armLiveSlot(track);
 }
@@ -361,9 +361,14 @@ export function isMiniBarOwner(token: symbol) {
   return computed(() => miniBarOwner.value === token);
 }
 
-// 试听进行态同步到页面根节点：全局样式据此驱动整站氛围光晕。
-watch(liveRotating, (active) => {
+// 试听进行态同步到页面根节点：全局样式据此驱动整站氛围光晕与底部快捷舱联动。
+// 三态：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（联动动效冻结、姿态保留，
+// 与顶栏均衡器条的冻结语义一致）。开/暂/停都由同一份会话状态翻转，两侧时机零偏差。
+watch([liveRotating, livePaused], ([active, paused]) => {
   if (typeof document === 'undefined') return;
-  if (active) document.documentElement.dataset.musicLive = 'on';
-  else delete document.documentElement.dataset.musicLive;
+  if (!active) {
+    delete document.documentElement.dataset.musicLive;
+    return;
+  }
+  document.documentElement.dataset.musicLive = paused ? 'paused' : 'on';
 }, { immediate: true });

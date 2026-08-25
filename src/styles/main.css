@@ -570,9 +570,10 @@ html[data-route-updating][data-route-direction="back"] .timeline-view {
 
 /* 音乐试听进行中（html[data-music-live]）：整站顶部一层极淡的呼吸光晕，
    由 MusicDailyPill 的共享会话状态驱动。soft-light + 低透明度保证不干扰阅读，
-   pointer-events none 不拦截任何交互；跨域 iframe 拿不到真实频谱，属节拍化氛围联动。 */
+   pointer-events none 不拦截任何交互；跨域 iframe 拿不到真实频谱，属节拍化氛围联动。
+   三态与底部快捷舱同口径：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（辉光冻结变淡）。 */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-music-live="on"] body::after {
+  html[data-music-live] body::after {
     content: "";
     position: fixed;
     inset: 0;
@@ -587,6 +588,11 @@ html[data-route-updating][data-route-direction="back"] .timeline-view {
     mix-blend-mode: soft-light;
     opacity: 0.08;
     animation: music-ambient-breathe 3.6s ease-in-out infinite;
+  }
+
+  html[data-music-live="paused"] body::after {
+    opacity: 0.05;
+    animation-play-state: paused;
   }
 
   @keyframes music-ambient-breathe {
