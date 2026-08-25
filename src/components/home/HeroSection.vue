@@ -579,10 +579,10 @@ watch(() => props.introActive, async (active) => {
   font-weight: 720;
   letter-spacing: 0;
   line-height: 0.98;
-  color: #f59e42; /* 回退颜色 */
+  color: var(--color-primary); /* 回退颜色 */
   position: relative;
   display: inline-block;
-  filter: drop-shadow(0 14px 28px rgba(61, 47, 40, 0.12));
+  filter: drop-shadow(0 14px 28px rgba(24, 30, 38, 0.12));
   perspective: 1000px;
   transform-style: preserve-3d;
   transition: transform 0.15s var(--ease-spring);
@@ -599,13 +599,13 @@ watch(() => props.introActive, async (active) => {
   z-index: 501;
   background: linear-gradient(
     95deg,
-    #2c241f 0%,
-    #72513f 18%,
-    #c96442 34%,
-    #f59e42 48%,
-    #d67f62 62%,
-    #8d6fbd 78%,
-    #2c241f 100%
+    #16181d 0%,
+    #39424e 18%,
+    #47586b 34%,
+    #66798c 48%,
+    #55677a 62%,
+    #2c333c 78%,
+    #16181d 100%
   );
   background-size: 320% 100%;
   -webkit-background-clip: text;
@@ -625,7 +625,7 @@ watch(() => props.introActive, async (active) => {
 }
 
 .hero__welcome:hover {
-  filter: drop-shadow(0 16px 34px rgba(61, 47, 40, 0.16));
+  filter: drop-shadow(0 16px 34px rgba(24, 30, 38, 0.16));
 }
 
 /* 标题文字单个字符样式 */
@@ -638,7 +638,7 @@ watch(() => props.introActive, async (active) => {
   display: none;
   width: 4px;
   height: 0.8em;
-  background: #f59e42;
+  background: var(--color-primary);
   margin-left: 0.1em;
   /* display:none 元素仍会在时间轴上推进无限动画，纯浪费——移除 */
   animation: none;
@@ -822,12 +822,12 @@ watch(() => props.introActive, async (active) => {
   align-items: center;
   justify-content: center;
   background:
-    linear-gradient(135deg, rgba(245, 158, 66, 0.96) 0%, rgba(255, 138, 128, 0.88) 100%);
+    linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
   color: white;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow:
-    0 4px 12px rgba(245, 158, 66, 0.28),
+    0 4px 12px color-mix(in srgb, var(--color-primary) 26%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.4);
   transition: transform 0.18s var(--ease-spring);
 }
@@ -851,7 +851,7 @@ watch(() => props.introActive, async (active) => {
   content: '|';
   position: absolute;
   right: -8px;
-  color: #f59e42;
+  color: var(--accent);
   animation: typing-cursor 1s step-end infinite;
   font-weight: 300;
   opacity: 1;
@@ -1001,13 +1001,13 @@ watch(() => props.introActive, async (active) => {
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: initial !important;
-    color: #f59e42 !important;
+    color: var(--color-primary) !important;
     line-height: 1.3 !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
     perspective: none !important;
     transform: none !important;
-    filter: drop-shadow(0 10px 22px rgba(61, 47, 40, 0.12));
+    filter: drop-shadow(0 10px 22px rgba(24, 30, 38, 0.12));
     margin: 0;
     max-width: 100%;
     min-height: 2.5rem;
@@ -1025,7 +1025,7 @@ watch(() => props.introActive, async (active) => {
   }
 
   .hero__welcome-text {
-    background: linear-gradient(100deg, #f59e42 0%, #ffb3a7 48%, #ce93d8 100%) !important;
+    background: linear-gradient(100deg, #2c333c 0%, #47586b 48%, #66798c 100%) !important;
     background-size: 280% 100% !important;
     animation: none !important;
     -webkit-background-clip: text !important;

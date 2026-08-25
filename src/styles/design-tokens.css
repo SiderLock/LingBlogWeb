@@ -953,6 +953,91 @@
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* ============ 浅色模式 · 主页场景冷峻化（冷瓷·钢青） ============ */
+/* 只作用于主页场景壳层（含顶栏/音乐胶囊/场景光场/主页内容），
+   博客、编年史等公共页保持原「日照金山」暖调。
+   原则：单一冷色相（去饱和钢青）+ 冷瓷中性底，
+   砍掉暖橙/粉/紫多色相堆叠——深度靠明度差而非色相数。 */
+html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
+  /* 主色：日照橙 → 钢青 */
+  --color-primary: #47586b;
+  --color-primary-light: #64798e;
+  --color-primary-dark: #35465a;
+  --color-primary-rgb: 71, 88, 107;
+
+  /* 辅助/强调/点缀：收拢进同一冷色族，只留明度层次
+     （五条轨道的 accentColor 因此从四色相变为一族冷灰蓝） */
+  --color-secondary: #66798c;
+  --color-secondary-light: #8496a6;
+  --color-secondary-dark: #4e6175;
+  --color-secondary-rgb: 102, 121, 140;
+  --color-accent: #55677a;
+  --color-accent-light: #7c8da0;
+  --color-accent-dark: #40536a;
+  --color-accent-rgb: 85, 103, 122;
+  --color-mint: #7f93a6;
+  --color-mint-light: #a4b4c3;
+  --color-mint-dark: #647a8f;
+  --color-mint-rgb: 127, 147, 166;
+
+  /* 中性色：暖棕 → 冷石墨 */
+  --color-text-primary: #22262c;
+  --color-text-primary-rgb: 34, 38, 44;
+  --color-text-secondary: #4d545d;
+  --color-text-tertiary: #70787f;
+  --color-text-disabled: #aab1b8;
+
+  /* 背景：晨光奶白 → 冷瓷灰；场景底改为静置冷瓷渐变 */
+  --color-bg-primary: #f7f9fb;
+  --color-bg-secondary: #eff2f6;
+  --color-bg-tertiary: #e7ebf0;
+  --gradient-bg-main: linear-gradient(168deg, #fafbfc 0%, #f1f4f7 52%, #e9edf2 100%);
+  --scene-background-base: var(--gradient-bg-main);
+  --gradient-primary: linear-gradient(135deg, #47586b, #66798c);
+  --gradient-secondary: linear-gradient(135deg, #66798c, #7f93a6);
+  --gradient-dreamy: linear-gradient(135deg, #64798e 0%, #66798c 50%, #7f93a6 100%);
+
+  /* 边框与阴影：橙色渗透 → 冷石墨 / 钢青灰影 */
+  --color-border-light: rgba(71, 88, 107, 0.18);
+  --color-border-medium: rgba(71, 88, 107, 0.3);
+  --color-border-strong: rgba(71, 88, 107, 0.42);
+  --color-border-rgb: 71, 88, 107;
+  --color-shadow-light: rgba(31, 42, 56, 0.08);
+  --color-shadow-medium: rgba(31, 42, 56, 0.14);
+  --color-shadow-strong: rgba(31, 42, 56, 0.22);
+
+  /* 场景光晕与极光：强度减半、统一钢青色族 */
+  --scene-glow-gold: rgba(var(--color-primary-rgb), 0.13);
+  --scene-glow-pink: rgba(var(--color-secondary-rgb), 0.07);
+  --scene-glow-violet: rgba(var(--color-accent-rgb), 0.05);
+  --scene-noise-color: rgba(52, 64, 78, 0.14);
+  --aurora-1: rgba(116, 136, 158, 0.17);
+  --aurora-2: rgba(148, 163, 180, 0.13);
+  --aurora-3: rgba(88, 108, 132, 0.11);
+
+  /* 玻璃与卡片表面同步去暖 */
+  --accent: #47586b;
+  --accent-glow: rgba(71, 88, 107, 0.22);
+  --bg-glass: rgba(255, 255, 255, 0.55);
+  --bg-glass-strong: rgba(250, 251, 253, 0.78);
+  --border-glass: rgba(34, 38, 44, 0.06);
+  --border-glass-hover: rgba(var(--color-primary-rgb), 0.28);
+  --shadow-glass: 0 10px 40px rgba(31, 42, 56, 0.07);
+  --glass-border: rgba(255, 255, 255, 0.42);
+  --surface-card-border-hover: rgba(var(--color-primary-rgb), 0.3);
+
+  /* 这些派生令牌在 :root 声明时就地求值，必须显式覆写才会变冷 */
+  --public-link: var(--color-primary-dark);
+  --public-link-hover: var(--color-primary);
+  --public-focus-ring: rgba(var(--color-primary-rgb), 0.3);
+  --surface-sheen-warm: rgba(116, 136, 158, 0.07);
+
+  /* 文字语义：冷近黑 */
+  --text-main: #191c21;
+  --text-muted: rgba(25, 29, 35, 0.54);
+  --text-dim: rgba(25, 29, 35, 0.32);
+}
+
 html[data-theme="dark"],
 html.dark-theme {
   -webkit-text-fill-color: currentColor !important;

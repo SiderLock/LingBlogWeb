@@ -1009,13 +1009,13 @@ watch(heroTitle, () => {
   --home-liquid-filter: blur(22px) saturate(158%) contrast(1.02);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.34), transparent 34%),
-    linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(255, 252, 248, 0.09) 48%, rgba(245, 158, 66, 0.07));
+    linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(246, 248, 250, 0.09) 48%, rgba(88, 108, 132, 0.06));
   --home-liquid-border: rgba(255, 255, 255, 0.42);
   --home-liquid-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.64),
     inset 0 -1px 0 rgba(255, 255, 255, 0.1),
-    0 18px 48px rgba(68, 48, 32, 0.14),
-    0 3px 12px rgba(68, 48, 32, 0.08);
+    0 18px 48px rgba(31, 42, 56, 0.14),
+    0 3px 12px rgba(31, 42, 56, 0.08);
 }
 
 :global([data-theme="dark"] .home-layout) {
@@ -1029,6 +1029,29 @@ watch(heroTitle, () => {
     inset 0 -1px 0 rgba(0, 0, 0, 0.22),
     0 20px 52px rgba(0, 0, 0, 0.34),
     0 3px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* ===== 浅色模式 · 冷峻化调色（主页组件层） =====
+   全局冷调令牌（主色/文字/场景底色/极光等）统一挂在
+   .scene-shell[data-scene-mode='home'] 上（见 design-tokens.css），
+   让顶栏、音乐胶囊、场景光场一起变冷；这里只保留主页专属的
+   液态玻璃表面参数与轨道色场强度。暗色模式不受影响。 */
+:global(html[data-theme='light'] .home-layout) {
+  /* 液态玻璃表面：暖橙渗透 → 冷白 + 极轻钢青 */
+  --home-liquid-filter: blur(22px) saturate(118%) contrast(1.02);
+  --home-liquid-surface:
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.42), transparent 34%),
+    linear-gradient(138deg, rgba(255, 255, 255, 0.22), rgba(246, 248, 250, 0.1) 48%, rgba(88, 108, 132, 0.06));
+  --home-liquid-border: rgba(255, 255, 255, 0.5);
+  --home-liquid-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 48px rgba(31, 42, 56, 0.1),
+    0 3px 12px rgba(31, 42, 56, 0.05);
+
+  /* 轨道色场强度降档：五轨扫过多色相改为低饱和钢青微光（暗色走默认值） */
+  --track-wash-strong: 15%;
+  --track-wash-soft: 10%;
 }
 
 .home-layout--splash {
@@ -1149,8 +1172,8 @@ watch(heroTitle, () => {
   pointer-events: none;
   will-change: opacity;
   background:
-    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) 32%, transparent), transparent 46%),
-    radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 52%);
+    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--track-accent) var(--track-wash-strong, 32%), transparent), transparent 46%),
+    radial-gradient(circle at 86% 76%, color-mix(in srgb, var(--track-accent) var(--track-wash-soft, 22%), transparent), transparent 52%);
 }
 
 .noise-overlay {
@@ -1373,11 +1396,11 @@ watch(heroTitle, () => {
 @media (hover: hover) and (pointer: fine) {
   .bento-card:hover {
     transform: translateY(-5px) scale(1.008);
-    border-color: rgba(245, 158, 66, 0.32);
+    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      0 24px 56px rgba(0, 0, 0, 0.24),
-      0 5px 18px rgba(245, 158, 66, 0.08);
+      0 24px 56px rgba(15, 23, 32, 0.2),
+      0 5px 18px color-mix(in srgb, var(--color-primary) 7%, transparent);
   }
 
   /* 同级卡片只做轻微退后，避免突然变暗造成僵硬感。 */
@@ -1433,9 +1456,9 @@ watch(heroTitle, () => {
   justify-content: space-between;
   align-items: flex-end;
   background:
-    radial-gradient(circle at 82% 88%, rgba(245, 158, 66, 0.16), transparent 58%),
+    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 58%),
     var(--home-liquid-surface);
-  border: 1px solid rgba(245, 158, 66, 0.15);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
   position: relative;
   overflow: hidden;
   view-transition-name: timeline-space-expansion;
@@ -1445,18 +1468,18 @@ watch(heroTitle, () => {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 80% 80%, rgba(245, 158, 66, 0.15), transparent 60%);
+  background: radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 60%);
   opacity: 0;
   transition: opacity 0.5s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bento-portal:hover {
-    border-color: rgba(245, 158, 66, 0.4);
+    border-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
     transform: translateY(-5px) scale(1.008);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.38),
-      0 22px 50px rgba(245, 158, 66, 0.16);
+      0 22px 50px color-mix(in srgb, var(--color-primary) 12%, transparent);
   }
 
   .bento-portal:hover::before {
@@ -1468,7 +1491,7 @@ watch(heroTitle, () => {
 @media (hover: none) {
   .bento-portal:active {
     transform: scale(0.98);
-    background: rgba(245, 158, 66, 0.15);
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
   }
 }
 
@@ -1497,7 +1520,7 @@ watch(heroTitle, () => {
 
 .portal-arrow {
   font-size: 2.5rem;
-  color: rgba(245, 158, 66, 0.6);
+  color: color-mix(in srgb, var(--color-primary) 55%, transparent);
   transition: all 0.4s var(--ease-jelly);
   position: relative;
   z-index: 1;
@@ -1505,9 +1528,9 @@ watch(heroTitle, () => {
 
 @media (hover: hover) and (pointer: fine) {
   .bento-portal:hover .portal-arrow {
-    color: rgba(245, 158, 66, 1);
+    color: var(--color-primary);
     transform: translateX(12px) scaleX(1.2);
-    text-shadow: 0 0 20px rgba(245, 158, 66, 0.5);
+    text-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 35%, transparent);
   }
 }
 

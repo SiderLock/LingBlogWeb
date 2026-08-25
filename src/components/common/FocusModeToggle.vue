@@ -68,13 +68,13 @@ function handleToggle() {
 }
 
 .focus-mode-toggle--active {
-  background: rgba(245, 158, 66, 0.15);
-  color: rgba(245, 158, 66, 1);
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 66, 0.18);
+  background: color-mix(in srgb, var(--color-primary) 13%, transparent);
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 
 .focus-mode-toggle--active:hover {
-  background: rgba(245, 158, 66, 0.25);
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
 }
 
 .focus-mode-toggle:active {

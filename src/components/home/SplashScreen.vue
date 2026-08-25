@@ -156,12 +156,18 @@ onUnmounted(clearTimers);
 
 <style scoped>
 .splash-overlay {
-  --splash-bg-start: #fffaf3;
-  --splash-bg-end: #f7e7d4;
-  --splash-text: #352a24;
-  --splash-muted: rgba(72, 54, 44, 0.62);
-  --splash-line: rgba(127, 91, 65, 0.16);
-  --splash-surface: rgba(255, 252, 248, 0.68);
+  /* 浅色：冷瓷钢青（Teleport 到 body，吃不到 .home-layout 的令牌覆盖，
+     故在此独立声明冷调默认值；暗色由下方 [data-theme="dark"] 块整体覆写） */
+  --splash-bg-start: #f7f9fb;
+  --splash-bg-end: #e9edf2;
+  --splash-text: #22262c;
+  --splash-muted: rgba(52, 60, 70, 0.6);
+  --splash-line: rgba(70, 88, 107, 0.14);
+  --splash-surface: rgba(250, 251, 253, 0.72);
+  --splash-accent: #47586b;
+  --splash-glow-1: #5e738c;
+  --splash-glow-2: #8496a6;
+  --splash-glow-3: #a4b4c3;
   --splash-exit-duration: 620ms;
 
   position: fixed;
@@ -174,8 +180,8 @@ onUnmounted(clearTimers);
   isolation: isolate;
   color: var(--splash-text);
   background:
-    radial-gradient(circle at 18% 15%, rgba(245, 158, 66, 0.19), transparent 34%),
-    radial-gradient(circle at 84% 72%, rgba(206, 147, 216, 0.14), transparent 38%),
+    radial-gradient(circle at 18% 15%, rgba(94, 115, 140, 0.12), transparent 34%),
+    radial-gradient(circle at 84% 72%, rgba(148, 163, 180, 0.09), transparent 38%),
     linear-gradient(145deg, var(--splash-bg-start), var(--splash-bg-end));
   animation: splash-surface-in 0.48s var(--ease-out-expo) both;
 }
@@ -187,6 +193,10 @@ onUnmounted(clearTimers);
   --splash-muted: rgba(255, 232, 211, 0.62);
   --splash-line: rgba(255, 201, 145, 0.13);
   --splash-surface: rgba(38, 29, 23, 0.7);
+  --splash-accent: #ffb369;
+  --splash-glow-1: #f59e42;
+  --splash-glow-2: #ce93d8;
+  --splash-glow-3: #81d4fa;
 }
 
 .splash-background,
@@ -222,7 +232,7 @@ onUnmounted(clearTimers);
   left: 13%;
   width: min(38vw, 520px);
   aspect-ratio: 1;
-  background: #f59e42;
+  background: var(--splash-glow-1);
 }
 
 .splash-glow--2 {
@@ -230,7 +240,7 @@ onUnmounted(clearTimers);
   bottom: 5%;
   width: min(34vw, 460px);
   aspect-ratio: 1;
-  background: #ce93d8;
+  background: var(--splash-glow-2);
   animation-delay: -3s;
 }
 
@@ -239,7 +249,7 @@ onUnmounted(clearTimers);
   bottom: -20%;
   width: min(42vw, 580px);
   aspect-ratio: 1;
-  background: #81d4fa;
+  background: var(--splash-glow-3);
   opacity: 0.14;
   animation-delay: -6s;
 }
@@ -269,8 +279,8 @@ onUnmounted(clearTimers);
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 5px rgba(245, 158, 66, 0.12);
+  background: var(--splash-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--splash-accent) 11%, transparent);
 }
 
 .splash-logo-stage {
@@ -288,11 +298,11 @@ onUnmounted(clearTimers);
   width: 112px;
   height: 112px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--splash-accent) 24%, transparent);
   border-radius: 32px;
   background: var(--splash-surface);
   box-shadow:
-    0 22px 60px rgba(80, 48, 25, 0.16),
+    0 22px 60px rgba(23, 31, 41, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
   transform: rotate(-4deg);
   backdrop-filter: blur(18px) saturate(135%);
@@ -301,7 +311,7 @@ onUnmounted(clearTimers);
 
 .splash-orbit {
   position: absolute;
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  border: 1px solid color-mix(in srgb, var(--splash-accent) 32%, transparent);
   border-radius: 50%;
 }
 
@@ -313,7 +323,7 @@ onUnmounted(clearTimers);
 
 .splash-orbit--inner {
   inset: 12px;
-  border-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--splash-accent) 24%, transparent);
   animation: splash-orbit-spin 11s linear infinite reverse;
 }
 
@@ -347,7 +357,7 @@ onUnmounted(clearTimers);
   width: 3px;
   height: 7px;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--splash-accent);
   animation: splash-signal 0.9s ease-in-out infinite alternate;
 }
 
@@ -364,11 +374,11 @@ onUnmounted(clearTimers);
   min-height: 46px;
   padding: 0 20px 0 23px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--splash-accent) 40%, transparent);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--splash-surface) 88%, var(--accent) 12%);
+  background: color-mix(in srgb, var(--splash-surface) 88%, var(--splash-accent) 12%);
   color: var(--splash-text);
-  box-shadow: 0 12px 36px rgba(80, 48, 25, 0.13);
+  box-shadow: 0 12px 36px rgba(23, 31, 41, 0.12);
   font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -389,8 +399,8 @@ onUnmounted(clearTimers);
 
 .splash-skip-btn:hover,
 .splash-skip-btn:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
-  box-shadow: 0 16px 42px rgba(118, 70, 32, 0.2), 0 0 0 4px rgba(245, 158, 66, 0.1);
+  border-color: color-mix(in srgb, var(--splash-accent) 72%, transparent);
+  box-shadow: 0 16px 42px rgba(23, 31, 41, 0.16), 0 0 0 4px color-mix(in srgb, var(--splash-accent) 9%, transparent);
   transform: translateY(-2px);
 }
 

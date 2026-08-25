@@ -123,14 +123,14 @@ function handleMouseMove(e: MouseEvent) {
 
 .live-pulse {
   width: 6px; height: 6px; border-radius: 50%;
-  background-color: #f59e42;
-  box-shadow: 0 0 8px #f59e42;
+  background-color: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
   animation: pulse 2s infinite;
 }
 
 @keyframes pulse {
   0%, 100% { transform: scale(0.9); opacity: 0.6; }
-  50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 12px #f59e42; }
+  50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
 }
 
 .heatmap-body {
@@ -150,7 +150,7 @@ function handleMouseMove(e: MouseEvent) {
 }
 
 .loading-skeleton--error {
-  color: rgba(245, 158, 66, 0.76);
+  color: var(--color-warning);
 }
 
 @keyframes blink { 50% { opacity: 0.3; } }
@@ -159,8 +159,8 @@ function handleMouseMove(e: MouseEvent) {
   width: 100%;
   height: auto;
   transition: opacity 0.5s ease;
-  /* 使用滤镜让 SVG 完美融入深色模式 */
-  filter: drop-shadow(0 0 4px rgba(245, 158, 66, 0.2));
+  /* 使用滤镜让 SVG 完美融入当前主题 */
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 16%, transparent));
 }
 
 /* 底部跳转提示 */
@@ -187,11 +187,11 @@ function handleMouseMove(e: MouseEvent) {
 }
 
 .heatmap-glass-card:hover .footer-text {
-  color: rgba(245, 158, 66, 0.8);
+  color: var(--accent);
 }
 
 .heatmap-glass-card:hover .footer-icon {
-  color: rgba(245, 158, 66, 0.8);
+  color: var(--accent);
   transform: translate(2px, -2px);
 }
 

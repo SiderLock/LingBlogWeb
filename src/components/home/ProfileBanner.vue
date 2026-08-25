@@ -139,7 +139,7 @@ function handleTagSpotlight(e: MouseEvent) {
   border: 3px solid var(--border-glass);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
   position: relative;
-  background: linear-gradient(135deg, rgba(245, 158, 66, 0.22), rgba(206, 147, 216, 0.14));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 18%, transparent), color-mix(in srgb, var(--color-secondary) 10%, transparent));
 }
 
 .profile-panel__avatar::before {

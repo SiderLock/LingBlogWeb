@@ -180,8 +180,8 @@ onMounted(() => {
 @media (hover: hover) and (pointer: fine) {
   .blog-featured:hover {
     transform: translateY(-3px) scale(1.006);
-    border-color: rgba(245, 158, 66, 0.38);
-    box-shadow: 0 16px 34px rgba(40, 28, 22, 0.16);
+    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+    box-shadow: 0 16px 34px rgba(23, 31, 41, 0.14);
   }
 }
 
@@ -218,7 +218,7 @@ onMounted(() => {
   z-index: 0;
   background:
     linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--public-on-image-text) 13%, transparent) 45%, transparent 60%) 100% 0 / 220% 100%,
-    linear-gradient(135deg, rgba(245, 158, 66, 0.18), rgba(206, 147, 216, 0.12));
+    linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 15%, transparent), color-mix(in srgb, var(--color-secondary) 9%, transparent));
   animation: blog-cover-shimmer 1.6s ease-in-out infinite;
   transition: opacity 0.32s ease;
 }
@@ -248,8 +248,8 @@ onMounted(() => {
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--accent);
-  background: rgba(245, 158, 66, 0.15);
-  border: 1px solid rgba(245, 158, 66, 0.3);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
   border-radius: 6px;
   padding: 2px 10px;
   align-self: flex-start;
@@ -336,8 +336,8 @@ onMounted(() => {
 @media (hover: hover) and (pointer: fine) {
   .blog-stack-item:hover {
     transform: translateY(-3px);
-    border-color: rgba(245, 158, 66, 0.32);
-    background: rgba(245, 158, 66, 0.07);
+    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
   }
 }
 
@@ -419,13 +419,13 @@ onMounted(() => {
 
 @media (hover: hover) and (pointer: fine) {
   .blog-view-all:hover {
-    border-color: rgba(245, 158, 66, 0.4);
+    border-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
     color: var(--text-main);
     transform: translateY(-2px);
   }
 
   .blog-view-all:hover .blog-view-all__arrow {
-    color: rgba(245, 158, 66, 1);
+    color: var(--color-primary);
     transform: translateX(4px);
   }
 }
@@ -434,13 +434,13 @@ onMounted(() => {
 @media (hover: none) {
   .blog-view-all:active {
     transform: scale(0.97);
-    background: rgba(245, 158, 66, 0.1);
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
   }
 }
 
 .blog-view-all__arrow {
   font-size: 1.1rem;
-  color: rgba(245, 158, 66, 0.5);
+  color: color-mix(in srgb, var(--color-primary) 45%, transparent);
   transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 

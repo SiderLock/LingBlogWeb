@@ -377,7 +377,7 @@ onUnmounted(() => {
     top: 0;
     left: 0;
     height: 100%;
-    background: linear-gradient(90deg, rgba(245, 158, 66, 0.8), rgba(255, 138, 128, 0.6));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 80%, transparent), color-mix(in srgb, var(--color-secondary) 60%, transparent));
     transition: width 0.3s ease;
     width: calc(var(--track-progress, 0) * 100%);
   }

@@ -173,18 +173,18 @@ onMounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f59e42;
+  background: var(--accent);
   animation: live-pulse 2s ease-in-out infinite;
 }
 
 @keyframes live-pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(245, 158, 66, 0.6); }
-  50% { opacity: 0.4; box-shadow: 0 0 4px rgba(245, 158, 66, 0.3); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
+  50% { opacity: 0.4; box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); }
 }
 
 .live-text {
   font-size: 12px;
-  color: rgba(245, 158, 66, 0.8);
+  color: var(--accent);
   font-weight: 600;
   letter-spacing: 0.08em;
   font-family: 'JetBrains Mono', monospace;
