@@ -45,6 +45,15 @@ export function createMusicMetadataService({
   }
 
   let refreshPromise = null;
+  // 刷新失败日志节流：provider 持续不可用时 getDaily 每次请求都会重试，
+  // 不节流会把服务端日志刷满同一句告警。
+  let lastWarnAt = 0;
+  function warnRefreshFailure(message) {
+    const timestamp = Date.now();
+    if (timestamp - lastWarnAt < 60_000) return;
+    lastWarnAt = timestamp;
+    console.warn(`[music] ${message}`);
+  }
 
   async function refresh(cached, requestedAt) {
     try {
@@ -61,7 +70,13 @@ export function createMusicMetadataService({
       return document;
     } catch (error) {
       // 刷新失败：保留窗口内的旧缓存标记 stale 继续服务；过期或无缓存才报错。
+      // 失败原因必须留痕（此前整条链路静默，stale 回退完全不可见）。
+      const reason = error instanceof MusicMetadataServiceError
+        ? error.code
+        : (error?.message ?? 'unknown error');
+      warnRefreshFailure(`每日推荐刷新失败：${reason}`);
       if (cached && withinRetentionWindow(cached.date, requestedAt)) {
+        warnRefreshFailure(`回退提供 ${cached.date} 的旧快照（响应 stale=true）`);
         return { ...cached, stale: true };
       }
       if (error instanceof MusicMetadataServiceError) {

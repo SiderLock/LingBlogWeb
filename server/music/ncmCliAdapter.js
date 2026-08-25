@@ -30,6 +30,21 @@ function parseProviderJson(stdout) {
   }
 }
 
+// 底层失败摘要：只记退出码/信号与 stderr 首行片段，不落 stdout（体积大且含业务数据）。
+// 此前 provider 失败被整体吞成 MUSIC_PROVIDER_UNAVAILABLE，服务端日志毫无线索——
+// 「服务器上装好并登录了 ncm-cli 却拿不到歌单」这类问题完全不可诊断。
+function describeExecFailure(error) {
+  if (!error || typeof error !== 'object') return '';
+  const parts = [];
+  if (typeof error.code === 'string' || typeof error.code === 'number') parts.push(`code=${error.code}`);
+  if (error.signal) parts.push(`signal=${error.signal}`);
+  if (error.killed) parts.push('timeout-killed=true');
+  const stderr = typeof error.stderr === 'string' ? error.stderr.replace(/\s+/g, ' ').trim() : '';
+  if (stderr) parts.push(`stderr="${stderr.slice(0, 160)}"`);
+  if (parts.length === 0 && error.message) parts.push(error.message);
+  return parts.join(' ');
+}
+
 export function createNcmCliAdapter({
   execFileImpl = defaultExecFile,
   cliEntry = DEFAULT_CLI_ENTRY,
@@ -55,6 +70,7 @@ export function createNcmCliAdapter({
       if (error instanceof MusicMetadataProviderError) {
         throw error;
       }
+      console.warn(`[music] ncm-cli ${args.join(' ')} 失败: ${describeExecFailure(error)}`);
       throw new MusicMetadataProviderError('MUSIC_PROVIDER_UNAVAILABLE');
     }
   }
