@@ -103,7 +103,7 @@ onUnmounted(() => {
     :data-scene-phase="scenePhase"
   >
     <div class="site-topbar__frame" :class="{ 'site-topbar__frame--scrolled': isScrolled }">
-      <nav v-if="layout.kind === 'double-island'" class="site-topbar__home" aria-label="首页导航">
+      <nav v-if="layout.kind === 'double-island'" class="site-topbar__home site-topbar__nav" aria-label="首页导航">
         <div class="site-topbar__island site-topbar__island--leading">
           <button type="button" class="site-topbar__brand" aria-label="返回首页" @click="navigateTo('/')">
             <span class="site-topbar__brand-mark" aria-hidden="true">✦</span>
@@ -125,7 +125,7 @@ onUnmounted(() => {
         </div>
       </nav>
 
-      <nav v-else class="site-topbar__public" aria-label="主导航">
+      <nav v-else class="site-topbar__public site-topbar__nav" aria-label="主导航">
         <button v-if="showBack" type="button" class="site-topbar__back" aria-label="返回上一页" @click="handleBack"><ArrowLeft :size="17" aria-hidden="true" /><span>返回</span></button>
         <button type="button" class="site-topbar__brand" aria-label="返回首页" @click="navigateTo('/')"><span class="site-topbar__brand-mark" aria-hidden="true">✦</span><span>{{ appStore.config?.siteTitle ?? '翎巡' }}</span></button>
         <span class="site-topbar__rule" aria-hidden="true"></span>
@@ -144,11 +144,27 @@ onUnmounted(() => {
 <style scoped>
 .site-topbar { --topbar-height: 64px; position: relative; z-index: var(--z-fixed); pointer-events: none; font-family: var(--font-family-ui); }
 /* 只过渡 opacity：frame 是 backdrop-filter 玻璃岛的父级，transform 动画会迫使 GPU 每帧重新采样模糊背景（极光/唱片持续运动），是顶栏卡顿的根源。 */
-.site-topbar__frame { position: fixed; inset: 12px 0 auto; z-index: var(--z-fixed); display: flex; justify-content: center; height: var(--topbar-height); pointer-events: none; transition: opacity .28s var(--ease-standard); }
+/* ===== 场景衔接：帧宽平滑形变 + 导航退场淡出 ===== */
+/* 玻璃框架是持久节点，宽度由 header 上的场景类驱动变量；路由确认（交换点）
+   时类翻转，宽度以一次性过渡滑向目标场景，消除此前的瞬时跳宽。
+   历史结论仍然成立：frame 不做持续性 transform 动画（backdrop-filter 玻璃岛
+   会被迫逐帧重采样，极光/唱片持续运动时是顶栏卡顿根源）——宽度形变仅在
+   路由交换瞬间发生一次，属可接受的一次性成本。 */
+.site-topbar--double-island { --topbar-frame-w: min(1240px, calc(100vw - 32px)); }
+.site-topbar--single-island { --topbar-frame-w: min(920px, calc(100vw - 32px)); }
+.site-topbar__frame { position: fixed; inset: 12px 0 auto; z-index: var(--z-fixed); display: flex; justify-content: center; width: var(--topbar-frame-w, min(1240px, calc(100vw - 32px))); margin-inline: auto; height: var(--topbar-height); pointer-events: none; transition: opacity .28s var(--ease-standard), width .38s var(--ease-out-expo); }
+/* 旧导航在退出/交换阶段淡出抬升，与新导航的 swap-in 入场构成完整往返；
+   方向感跟随 html 上的 data-route-direction。 */
+.site-topbar__nav { transition: opacity .15s var(--ease-standard), transform .15s var(--ease-standard); }
+.site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
+.site-topbar[data-scene-phase='swapping'] .site-topbar__nav { opacity: 0; transform: translateY(-4px); }
+:global(html[data-route-direction='back']) .site-topbar[data-scene-phase='exiting'] .site-topbar__nav,
+:global(html[data-route-direction='back']) .site-topbar[data-scene-phase='swapping'] .site-topbar__nav { transform: translateY(4px); }
 .site-topbar__home, .site-topbar__public { pointer-events: auto; min-height: var(--topbar-height); box-sizing: border-box; align-items: stretch; animation: site-topbar-swap-in .34s var(--ease-out-expo) both; }
 @keyframes site-topbar-swap-in { from { opacity: 0; } to { opacity: 1; } }
-.site-topbar__home { width: min(1240px, calc(100vw - 32px)); }
-.site-topbar__public { width: min(920px, calc(100vw - 32px)); }
+/* 宽度职责上移：导航铺满由场景变量驱动的 frame，宽度形变才能整体平滑 */
+.site-topbar__home { width: 100%; }
+.site-topbar__public { width: 100%; }
 .site-topbar__home { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content); gap: 0; }
 .site-topbar__public { display: flex; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: var(--radius-full); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 86%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
 .site-topbar__island { display: flex; align-items: center; min-width: 0; padding: 6px 16px; border: 1px solid var(--scene-shell-border, var(--border-glass)); background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); transition: background-color .3s var(--ease-standard), box-shadow .3s var(--ease-standard); }
@@ -187,7 +203,7 @@ onUnmounted(() => {
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__music--mobile { display: inline-flex; } .site-topbar__island--leading { gap: 6px; } }
 @media (max-width: 768px) {
-  .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; height: 44px; }
+  .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; width: auto; height: 44px; }
   .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
   .site-topbar__home { display: flex; gap: 0; padding: 3px 4px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
   .site-topbar__home .site-topbar__bridge { display: none; }
@@ -210,8 +226,8 @@ onUnmounted(() => {
   .site-topbar__island--trailing .site-topbar__icon-button, .site-topbar__public-tools .site-topbar__icon-button { display: none; }
 }
 @media (min-width: 1101px) {
+  .site-topbar--double-island { --topbar-frame-w: min(1400px, calc(100vw - 48px)); }
   .site-topbar__home {
-    width: min(1400px, calc(100vw - 48px));
     grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
   }
 
@@ -237,5 +253,5 @@ onUnmounted(() => {
   .site-topbar__steam { max-width: 178px; }
   .site-topbar__steam :deep(.steam-terminal) { max-width: 178px; }
 }
-@media (prefers-reduced-motion: reduce) { .site-topbar__frame { transition-duration: .01ms !important; } .site-topbar__home, .site-topbar__public { animation-duration: .01ms !important; } .site-topbar__link::after { transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { .site-topbar__frame { transition-duration: .01ms !important; } .site-topbar__nav { transition-duration: .01ms !important; } .site-topbar__home, .site-topbar__public { animation-duration: .01ms !important; } .site-topbar__link::after { transition-duration: .01ms !important; } }
 </style>
