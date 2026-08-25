@@ -51,40 +51,9 @@ useSceneTransition(router);
 </template>
 
 <style>
-/* 页面过渡动画 */
-.page-fade-enter-active {
-  animation: page-fade-in 0.42s var(--ease-out-expo);
-  position: relative;
-  z-index: 1;
-}
-
-.page-fade-leave-active {
-  animation: page-fade-out 0.16s var(--ease-standard);
-  position: relative;
-  z-index: 0;
-}
-
-@keyframes page-fade-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.994);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-fade-out {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -5px, 0) scale(0.997);
-  }
-}
+/* 页面切换动效由持久 SceneShell 的场景编排驱动（main.css 的 data-scene-phase
+   体系）；此处仅保留 View Transition 相关样式。旧的 .page-fade/slide/scale
+   类从未被任何 <Transition> 引用，已清理。 */
 
 /* 原生 View Transition：正文按页面层级决定前进/返回方向。 */
 html[data-route-transition]::view-transition-old(root),
@@ -187,12 +156,6 @@ html[data-theme-transition]::view-transition-new(site-topbar-theme) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-fade-enter-active,
-  .page-fade-leave-active,
-  .page-slide-enter-active,
-  .page-slide-leave-active,
-  .page-scale-enter-active,
-  .page-scale-leave-active,
   html[data-route-transition]::view-transition-old(root),
   html[data-route-transition]::view-transition-new(root),
   html[data-theme-transition]::view-transition-old(site-topbar-theme),
@@ -201,82 +164,8 @@ html[data-theme-transition]::view-transition-new(site-topbar-theme) {
   }
 }
 
-/* 滑动过渡 */
-.page-slide-enter-active {
-  animation: page-slide-in 0.45s var(--ease-standard);
-}
-
-.page-slide-leave-active {
-  animation: page-slide-out 0.35s var(--ease-standard);
-}
-
-@keyframes page-slide-in {
-  0% {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-slide-out {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(-30px);
-  }
-}
-
-/* 缩放过渡 */
-.page-scale-enter-active {
-  animation: page-scale-in 0.4s var(--ease-spring);
-}
-
-.page-scale-leave-active {
-  animation: page-scale-out 0.3s var(--ease-in);
-}
-
-@keyframes page-scale-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-scale-out {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.05);
-  }
-}
-
 /* 移动端优化 */
 @media (max-width: 768px) {
-  .page-fade-enter-active,
-  .page-slide-enter-active,
-  .page-scale-enter-active {
-    animation-duration: 0.3s;
-  }
-
-  .page-fade-leave-active,
-  .page-slide-leave-active,
-  .page-scale-leave-active {
-    animation-duration: 0.25s;
-  }
-
   html[data-route-transition]::view-transition-old(root) {
     animation-duration: 0.18s;
   }

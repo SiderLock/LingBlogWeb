@@ -69,10 +69,10 @@ const PUBLIC_PUBLIC_PLAN: SceneTransitionPlan = {
   pluckEndMs: null,
   retractStartMs: null,
   glassStartMs: null,
-  swapAtMs: 80,
+  swapAtMs: 110,
   glassEndMs: null,
   settleAtMs: null,
-  totalMs: 160,
+  totalMs: 340,
 };
 
 const ADMIN_INTERNAL_PLAN: SceneTransitionPlan = {

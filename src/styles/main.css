@@ -53,23 +53,49 @@ body {
 }
 
 /* ============ 持久场景路由交换 ============ */
-/* RouterView 的提交点由 SceneTransitionCoordinator 控制；这里只动画同一壳层。 */
+/* RouterView 的提交点由 SceneTransitionCoordinator 控制；这里只动画同一壳层。
+   节奏非对称：退出快而内收（ease-in 类曲线），进入慢而展开（expo-out）——
+   CSS transition 读取目的地状态的规则，因此进入段用相位限定选择器单独给
+   更长更缓的曲线。scale 用独立属性书写，避免与 translate3d 的 transform 打架。 */
 html[data-scene-transition='home-public'] .scene-shell__content {
   transition:
-    opacity 120ms var(--ease-standard),
-    transform 120ms var(--ease-standard);
+    opacity 150ms cubic-bezier(0.32, 0, 0.67, 0),
+    transform 150ms cubic-bezier(0.32, 0, 0.67, 0),
+    scale 150ms cubic-bezier(0.32, 0, 0.67, 0);
 }
 
 html[data-scene-transition='public-public'] .scene-shell__content {
   transition:
-    opacity 80ms var(--ease-standard),
-    transform 80ms var(--ease-standard);
+    opacity 100ms cubic-bezier(0.32, 0, 0.67, 0),
+    transform 100ms cubic-bezier(0.32, 0, 0.67, 0),
+    scale 100ms cubic-bezier(0.32, 0, 0.67, 0);
 }
 
 html[data-scene-transition='admin-internal'] .scene-shell__content {
   transition:
     opacity 60ms var(--ease-standard),
     transform 60ms var(--ease-standard);
+}
+
+/* 进入段：长 expo 展开，方向由退出态的偏移决定（从哪来回哪去）。 */
+html[data-scene-transition='home-public'][data-scene-phase='entering'] .scene-shell__content,
+html[data-scene-transition='home-public'][data-scene-phase='settling'] .scene-shell__content {
+  transition:
+    opacity 320ms var(--ease-out-expo),
+    transform 340ms var(--ease-out-expo),
+    scale 340ms var(--ease-out-expo);
+}
+
+html[data-scene-transition='public-public'][data-scene-phase='entering'] .scene-shell__content {
+  transition:
+    opacity 200ms var(--ease-out-expo),
+    transform 220ms var(--ease-out-expo),
+    scale 220ms var(--ease-out-expo);
+}
+
+/* 交换进行中提示合成器提升图层；phase 归 idle 后随属性移除自动释放。 */
+html[data-scene-transition] .scene-shell__content {
+  will-change: opacity, transform;
 }
 
 /* 同一 SceneShell 上的两条伪元素分别承担琴弦响应和玻璃融合桥；
@@ -178,28 +204,35 @@ html[data-scene-transition='home-public'][data-scene-glass='settled'] .scene-she
 html[data-scene-phase='exiting'] .scene-shell__content,
 html[data-scene-phase='swapping'] .scene-shell__content {
   opacity: 0;
+  scale: 0.988;
   pointer-events: none;
 }
 
 html[data-scene-phase='exiting'][data-route-direction='forward'] .scene-shell__content,
 html[data-scene-phase='swapping'][data-route-direction='forward'] .scene-shell__content {
-  transform: translate3d(0, -5px, 0);
+  transform: translate3d(0, -10px, 0);
 }
 
 html[data-scene-phase='exiting'][data-route-direction='back'] .scene-shell__content,
 html[data-scene-phase='swapping'][data-route-direction='back'] .scene-shell__content {
-  transform: translate3d(0, 5px, 0);
+  transform: translate3d(0, 10px, 0);
 }
 
 html[data-scene-phase='entering'] .scene-shell__content,
 html[data-scene-phase='settling'] .scene-shell__content,
 html[data-scene-phase='idle'] .scene-shell__content {
   opacity: 1;
+  scale: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-scene-transition] .scene-shell__content {
+    transition: none;
+  }
+
+  /* 进入段特化选择器特异性更高，需同规格压制才能彻底归零 */
+  html[data-scene-transition][data-scene-phase] .scene-shell__content {
     transition: none;
   }
 

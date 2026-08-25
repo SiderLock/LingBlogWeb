@@ -37,7 +37,7 @@ test('home and public scenes use the full pluck, retract, merge, and settle time
   }).kind, 'home-public');
 });
 
-test('public routes cross-fade at 80ms and finish at 160ms', () => {
+test('public routes cross-fade with a 110ms exit and finish at 340ms', () => {
   const plan = resolveSceneTransitionPlan({
     fromMode: 'public',
     toMode: 'public',
@@ -45,8 +45,8 @@ test('public routes cross-fade at 80ms and finish at 160ms', () => {
 
   assert.equal(plan.kind, 'public-public');
   assert.equal(plan.decorativeString, false);
-  assert.equal(plan.swapAtMs, 80);
-  assert.equal(plan.totalMs, 160);
+  assert.equal(plan.swapAtMs, 110);
+  assert.equal(plan.totalMs, 340);
 });
 
 test('admin routes use a restrained 120ms internal fade', () => {
@@ -316,7 +316,7 @@ test('coordinator afterEach failure cancels before any entering phase is schedul
   const guardResult = controller.guard(to, from);
 
   assert.ok(guardResult instanceof Promise);
-  scheduler.advanceBy(80);
+  scheduler.advanceBy(110);
   assert.equal(await guardResult, true);
   assert.equal(store.transitionPhase, 'swapping');
   controller.afterEach(to, new Error('rejected'));
@@ -360,10 +360,10 @@ test('post-swap restart cancels old settle work and starts from the committed mo
   assert.equal(attributes.get('data-scene-string'), null);
   assert.equal(attributes.get('data-scene-glass'), null);
 
-  scheduler.advanceBy(80);
+  scheduler.advanceBy(110);
   assert.equal(await secondGuard, true);
   controller.afterEach(timeline);
-  scheduler.advanceBy(80);
+  scheduler.advanceBy(230);
   assert.equal(store.transitionPhase, 'idle');
   assert.equal(store.mode, 'public');
   scheduler.advanceBy(500);
