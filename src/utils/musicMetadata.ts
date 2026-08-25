@@ -151,6 +151,7 @@ export interface MusicDailyRepository {
   liveActiveTrack: typeof liveActiveTrack;
   liveSlotProgress: typeof liveSlotProgress;
   liveSlotRemainingMs: typeof liveSlotRemainingMs;
+  liveReconnecting: typeof liveReconnecting;
   liveToast: typeof liveToast;
   beginLiveTrial: typeof beginLiveTrial;
   skipLiveTrial: typeof skipLiveTrial;
@@ -178,6 +179,7 @@ export function useMusicDaily(): MusicDailyRepository {
     liveActiveTrack,
     liveSlotProgress,
     liveSlotRemainingMs,
+    liveReconnecting,
     liveToast,
     beginLiveTrial,
     skipLiveTrial,
@@ -307,9 +309,34 @@ const liveActiveTrack = computed(() =>
 
 const liveSlotProgress = computed(() => {
   if (!liveRotating.value || liveSlotTotalMs.value <= 0) return 0;
-  const elapsed = Date.now() - slotStartedAt;
-  return Math.min(1, Math.max(0, elapsed / liveSlotTotalMs.value));
+  // 从响应式的剩余毫秒推导，而不是 Date.now()：computed 只追踪响应式依赖，
+  // 直接用 Date.now() 会让刻度环冻结在最后一次失效时的值。
+  return Math.min(1, Math.max(0, 1 - liveSlotRemainingMs.value / liveSlotTotalMs.value));
 });
+
+// —— 声源重连态：起播/续播/切歌后 iframe 需要重新加载才有声。跨域拿不到播放
+// 事件，以元素 load 事件近似"可出声"；期间甲板给出诚实反馈（转轴指示），
+// 而不是均衡器照跳、声音却还没接上让续播显得失灵。——
+const liveReconnecting = ref(false);
+let reconnectFallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+function markLiveReconnecting() {
+  liveReconnecting.value = true;
+  if (reconnectFallbackTimer !== undefined) clearTimeout(reconnectFallbackTimer);
+  // 兜底：个别场景 iframe 不派发 load（如被策略拦截），超时解除避免永久转圈。
+  reconnectFallbackTimer = setTimeout(() => {
+    liveReconnecting.value = false;
+    reconnectFallbackTimer = undefined;
+  }, 8_000);
+}
+
+function settleLiveReconnecting() {
+  liveReconnecting.value = false;
+  if (reconnectFallbackTimer !== undefined) {
+    clearTimeout(reconnectFallbackTimer);
+    reconnectFallbackTimer = undefined;
+  }
+}
 
 function showLiveToast(message: string) {
   liveToast.value = message;
@@ -514,6 +541,7 @@ function syncLiveFrame() {
   if (!liveRotating.value || livePaused.value || !plan) {
     // 暂听 = 卸帧静默（与旧行为一致）；续听时同曲从头开始。
     teardownLiveFrame();
+    settleLiveReconnecting();
     return;
   }
   if (!liveFrame) {
@@ -525,7 +553,9 @@ function syncLiveFrame() {
     liveFrameSrc = '';
   }
   if (liveFrameSrc !== plan.url) {
-    // 换曲/换源：直接换 src 重载（宿主不可见，无白闪顾虑）。
+    // 换曲/换源/续听重装：直接换 src 重载（宿主不可见，无白闪顾虑）。
+    markLiveReconnecting();
+    liveFrame.addEventListener('load', settleLiveReconnecting, { once: true });
     liveFrame.src = plan.url;
     liveFrameSrc = plan.url;
   }

@@ -39,6 +39,10 @@ const sceneMode = computed(() => props.mode ?? resolveTopBarMode({ path: route.p
 const layout = computed(() => resolveTopBarLayout(sceneMode.value));
 const scenePhase = computed(() => sceneStore.transitionPhase);
 const isFocusMode = computed(() => focusModeStore.isFocusMode);
+// 只有用户主动开启的沉浸模式才隐藏顶栏；正文悬停自动触发的阅读沉浸保留顶栏——
+// 自动隐没曾被误解为"顶栏跟着滚动被划走"，顶栏应当常驻。
+const isManualFocusMode = computed(() => focusModeStore.isManualFocusMode);
+const isReadingFocusMode = computed(() => isFocusMode.value && !isManualFocusMode.value);
 const isDark = computed(() => themeStore.isDark);
 const showBack = computed(() => props.showBack || route.name === 'BlogDetail' || route.name === 'Timeline');
 const showMermaidHint = computed(() => isDark.value && route.name === 'BlogDetail');
@@ -97,7 +101,11 @@ onUnmounted(() => {
     class="site-topbar"
     :class="[
       `site-topbar--${layout.kind}`,
-      { 'site-topbar--focused': isFocusMode, 'site-topbar--reduced-effects': props.reducedEffects },
+      {
+        'site-topbar--focused': isManualFocusMode,
+        'site-topbar--reading': isReadingFocusMode,
+        'site-topbar--reduced-effects': props.reducedEffects,
+      },
     ]"
     :data-scene-mode="sceneMode"
     :data-scene-phase="scenePhase"
@@ -137,7 +145,7 @@ onUnmounted(() => {
       </nav>
     </div>
 
-    <button v-if="isFocusMode" type="button" class="site-topbar__focus-peek" aria-label="退出沉浸阅读" @click="focusModeStore.exitFocusMode"><EyeOff :size="14" aria-hidden="true" /><span>沉浸阅读中</span><kbd>Esc</kbd></button>
+    <button v-if="isManualFocusMode" type="button" class="site-topbar__focus-peek" aria-label="退出沉浸阅读" @click="focusModeStore.exitFocusMode"><EyeOff :size="14" aria-hidden="true" /><span>沉浸阅读中</span><kbd>Esc</kbd></button>
   </header>
 </template>
 
@@ -173,6 +181,10 @@ onUnmounted(() => {
 .site-topbar__frame--scrolled .site-topbar__island,
 .site-topbar__frame--scrolled .site-topbar__public { background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 96%, transparent); box-shadow: 0 12px 36px rgba(31, 22, 14, 0.12), var(--scene-shell-shadow, var(--shadow-glass)); }
 .site-topbar--focused .site-topbar__frame { opacity: 0; pointer-events: none; }
+/* 阅读沉浸（自动触发）保留顶栏：只把玻璃密度加深到滚动态，提示仍在沉浸中 */
+.site-topbar--reading .site-topbar__island,
+.site-topbar--reading .site-topbar__public,
+.site-topbar--reading .site-topbar__music--bridge { background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 94%, transparent); }
 .site-topbar__island--leading { border-radius: 18px 8px 8px 18px; gap: 12px; }
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
 .site-topbar__bridge { display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 10px; }
@@ -206,11 +218,16 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; width: auto; height: 44px; }
   .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
+  .site-topbar__music--mobile { min-width: 0; max-width: 100%; overflow: hidden; }
   .site-topbar__home { display: flex; gap: 0; padding: 3px 4px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
   .site-topbar__home .site-topbar__bridge { display: none; }
   .site-topbar__island { min-width: 0; padding-inline: 2px; border: 0; background: transparent; box-shadow: none; }
-  .site-topbar__island--leading { flex: 1 1 auto; gap: 2px; border-radius: 0; overflow: hidden; }
-  .site-topbar__island--trailing { flex: 0 0 auto; gap: 1px; border-radius: 0; }
+  /* 首岛只吃播放甲板让出的剩余空间（basis 0）：歌名保住可读宽度，
+     品牌文字按需截断 */
+  .site-topbar__island--leading { flex: 1 1 0; gap: 2px; border-radius: 0; overflow: hidden; }
+  /* 播放甲板原地替换胶囊时不得把主题/专注按钮挤出胶囊边缘：
+     尾岛允许收缩（min-width:0），甲板在预算内截断歌名而不是顶破容器 */
+  .site-topbar__island--trailing { flex: 0 1 auto; min-width: 0; gap: 1px; border-radius: 0; }
   .site-topbar__rule, .site-topbar__home .site-topbar__link { display: none; }
   .site-topbar__brand { flex: 1 1 auto; min-width: 44px; justify-content: flex-start; overflow: hidden; }
   .site-topbar__brand span:last-child { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }

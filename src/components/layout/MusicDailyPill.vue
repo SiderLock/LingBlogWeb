@@ -19,7 +19,7 @@ withDefaults(defineProps<{
 const {
   state, document: dailyDocument, load: loadDailyMusic, refreshIfStale,
   liveRotating, liveTrackId, livePaused, liveActiveTrack, livePlan,
-  liveSlotProgress, liveSlotRemainingMs, liveToast,
+  liveSlotProgress, liveSlotRemainingMs, liveReconnecting, liveToast,
   beginLiveTrial, skipLiveTrial, prevLiveTrial, toggleLivePause, stopLiveTrial,
   getExternalSource, loadMusicSources, claimMiniBar, releaseMiniBar, isMiniBarOwner,
 } = useMusicDaily();
@@ -44,14 +44,18 @@ const firstEligibleTrack = computed(() =>
 /** 当前曲目是否走 B 站整曲声源。 */
 const isBilibiliSource = computed(() => livePlan.value?.kind === 'bilibili-embed');
 
-/** 甲板上的声源徽标：来源 + 余量一目了然。 */
+/** 甲板上的声源徽标：来源 + 余量一目了然；暂听时明确说"已暂停"而不是冻结倒计时。 */
 const dockSourceLabel = computed(() => {
   if (!liveRotating.value || !liveActiveTrack.value) return '';
+  if (livePaused.value) return '已暂停';
   if (isBilibiliSource.value) return 'B站整首';
   if (liveActiveTrack.value.fullPlay) return '整曲';
   const seconds = Math.ceil(liveSlotRemainingMs.value / 1000);
   return seconds > 0 ? `试听 ${seconds}s` : '试听';
 });
+
+/** 声源重连中（起播/续播/切歌后 iframe 加载期间）：甲板给出诚实反馈。 */
+const isTuning = computed(() => liveReconnecting.value && !livePaused.value);
 
 /** 黑胶刻度环的百分比（conic-gradient 用整数）。 */
 const slotProgressPercent = computed(() => `${Math.round(Math.min(1, Math.max(0, liveSlotProgress.value)) * 100)}`);
@@ -156,6 +160,11 @@ function openTrackExternally(track: DailyMusicTrack, event: MouseEvent) {
 
 function handleTrackActivate(track: DailyMusicTrack, event: MouseEvent) {
   if ((event.target as HTMLElement | null)?.closest('a')) return;
+  // 再次点击正在播的行 = 暂停/续播切换，而不是从头重放。
+  if (liveRotating.value && track.trackId === liveTrackId.value) {
+    toggleLivePause();
+    return;
+  }
   void activateTrack(track, event);
 }
 
@@ -251,6 +260,7 @@ onUnmounted(() => {
       >
         <div
           class="music-dock__turntable"
+          :class="{ 'is-tuning': isTuning }"
           :style="{ '--slot-progress': slotProgressPercent }"
           :title="`${liveActiveTrack?.name ?? ''} · ${dockSourceLabel}`"
         >
@@ -266,6 +276,7 @@ onUnmounted(() => {
             <Music2 v-else class="music-dock__vinyl-fallback" :size="11" />
           </span>
           <span class="music-dock__spindle" aria-hidden="true"></span>
+          <span v-if="isTuning" class="music-dock__tuning" aria-hidden="true"></span>
         </div>
         <span class="music-dock__meta">
           <strong>{{ liveActiveTrack?.name }}</strong>
@@ -276,19 +287,19 @@ onUnmounted(() => {
         </span>
         <span class="music-eq music-eq--mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <div class="music-mini__controls">
-          <button type="button" class="music-mini__btn" aria-label="上一首" @click="prevLiveTrial">
+          <button type="button" class="music-mini__btn is-prev" aria-label="上一首" @click="prevLiveTrial">
             <SkipBack :size="14" />
           </button>
           <button type="button" class="music-mini__btn is-main" :aria-label="livePaused ? '接着试听' : '先停一下'" @click="toggleLivePause">
             <Pause v-if="!livePaused" :size="14" />
             <Play v-else :size="14" />
           </button>
-          <button type="button" class="music-mini__btn" aria-label="下一首" @click="skipLiveTrial">
+          <button type="button" class="music-mini__btn is-next" aria-label="下一首" @click="skipLiveTrial">
             <SkipForward :size="14" />
           </button>
           <button
             type="button"
-            class="music-mini__btn"
+            class="music-mini__btn is-list"
             :class="{ 'is-open': isOpen }"
             aria-label="打开今日歌单"
             :aria-expanded="isOpen"
@@ -297,7 +308,7 @@ onUnmounted(() => {
           >
             <ListMusic :size="14" />
           </button>
-          <button type="button" class="music-mini__btn" aria-label="结束试听" @click="stopLiveTrial('manual')">
+          <button type="button" class="music-mini__btn is-stop" aria-label="结束试听" @click="stopLiveTrial('manual')">
             <X :size="14" />
           </button>
         </div>
@@ -405,15 +416,20 @@ onUnmounted(() => {
               v-for="(track, index) in dailyDocument?.tracks"
               :key="track.trackId"
               class="music-daily-track"
-              :class="{ 'is-active': liveRotating && track.trackId === liveTrackId, 'is-playable': track.playable || !!getExternalSource(track.trackId) }"
+              :class="{
+                'is-active': liveRotating && track.trackId === liveTrackId,
+                'is-suspended': liveRotating && livePaused && track.trackId === liveTrackId,
+                'is-playable': track.playable || !!getExternalSource(track.trackId),
+              }"
               :data-track-id="track.trackId"
               :style="{ '--row-i': index }"
-              :title="track.playable ? '点击试听' : getExternalSource(track.trackId) ? '点击试听（B站整曲）' : '在网易云打开'"
+              :title="liveRotating && track.trackId === liveTrackId ? (livePaused ? '点击续播' : '点击暂停') : track.playable ? '点击试听' : getExternalSource(track.trackId) ? '点击试听（B站整曲）' : '在网易云打开'"
               @click="handleTrackActivate(track, $event)"
             >
               <span class="music-daily-track__index" aria-hidden="true">
                 <span class="music-daily-track__index-num">{{ String(index + 1).padStart(2, '0') }}</span>
-                <Play class="music-daily-track__index-cue" :size="12" />
+                <Pause v-if="liveRotating && track.trackId === liveTrackId && !livePaused" class="music-daily-track__index-cue" :size="12" />
+                <Play v-else class="music-daily-track__index-cue" :size="12" />
               </span>
               <img
                 v-if="track.coverUrl"
@@ -431,7 +447,7 @@ onUnmounted(() => {
               <span
                 v-if="liveRotating && track.trackId === liveTrackId"
                 class="music-daily-track__availability is-live"
-              >{{ activeBadgeLabel }}</span>
+              >{{ livePaused ? '已暂停' : activeBadgeLabel }}</span>
               <span
                 v-else-if="getExternalSource(track.trackId)"
                 class="music-daily-track__availability is-source"
@@ -499,6 +515,10 @@ onUnmounted(() => {
 .music-dock__vinyl-label { position: absolute; inset: 27%; width: auto; height: auto; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1.5px #fff8f140; }
 .music-dock__vinyl-fallback { position: absolute; inset: 0; margin: auto; color: #b9a68f; }
 .music-dock__spindle { position: absolute; z-index: 1; width: 5px; height: 5px; border-radius: 50%; background: var(--bg-glass-strong, #fff8f1); box-shadow: 0 0 0 1px #00000030; }
+/* 重连指示：声源 iframe 加载期间转轴外圈走一段旋转弧，替代"假装已在响" */
+.music-dock__tuning { position: absolute; inset: -7px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--accent); animation: music-tuning-spin .9s linear infinite; }
+@keyframes music-tuning-spin { to { transform: rotate(360deg); } }
+.music-dock.is-tuning .music-eq i, .is-paused.is-tuning .music-eq i { animation-play-state: paused; opacity: .35; }
 .music-dock__meta { display: grid; min-width: 0; flex: 1 1 auto; gap: 1px; text-align: left; }
 .music-dock__meta strong { overflow: hidden; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; transition: color .2s ease; }
 .music-dock__meta > span { overflow: hidden; color: var(--text-muted); font-size: .64rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
@@ -576,6 +596,9 @@ onUnmounted(() => {
 @keyframes music-cue { 50% { opacity: .45; } }
 .music-daily-track.is-active { animation: music-row-flash .55s var(--ease-out-expo); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
 @keyframes music-row-flash { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+/* 暂停中的活动行：封面去饱和 + 索引定格，与甲板"已暂停"徽标同语义 */
+.music-daily-track.is-suspended .music-daily-track__cover { filter: grayscale(.45) brightness(.9); }
+.music-daily-track.is-suspended .music-daily-track__index-cue { animation: none; opacity: .6; }
 /* 列表交错入场：前 13 行逐个浮现，其后统一到位 */
 .music-flyout__list .music-daily-track { animation: music-row-in .34s var(--ease-out-expo) backwards; animation-delay: calc(min(var(--row-i, 0), 12) * 26ms); }
 @keyframes music-row-in { from { opacity: 0; transform: translateY(7px); } }
@@ -588,6 +611,23 @@ onUnmounted(() => {
 .music-daily-toast { position: absolute; top: 64px; left: 50%; z-index: 2; translate: -50% 0; max-width: min(86%, 340px); overflow: hidden; padding: 7px 14px; border-radius: var(--radius-full); background: #17120ff2; color: #fff8f1; box-shadow: 0 10px 30px rgba(20, 14, 10, .35); font-size: .71rem; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .music-toast-enter-active, .music-toast-leave-active { transition: opacity .22s var(--ease-standard), translate .22s var(--ease-standard); }
 .music-toast-enter-from, .music-toast-leave-to { opacity: 0; translate: -50% -6px; }
+
+/* 极窄双岛（<980px）：中桥容不下文字，甲板收成纯控制形态
+   （唱盘 + 主控），曲目信息走歌单抽屉；避免歌名挤成 0 宽的怪相 */
+@media (max-width: 980px) {
+  .music-dock__meta { display: none; }
+}
+
+/* 中窄屏（双岛仍可见的 901-1100px）：中桥被两侧岛挤压到最窄，
+   收起音律条与次要控制（上一首/结束），保住歌名与主控不被挤出胶囊边缘。
+   结束试听仍可从歌单抽屉的"停止连播"触达。 */
+@media (max-width: 1100px) {
+  .music-eq--mini { display: none; }
+  .music-mini__btn.is-prev, .music-mini__btn.is-stop { display: none; }
+  .music-mini__controls { gap: 2px; }
+  .music-mini__btn { width: 26px; height: 26px; }
+  .music-mini__btn.is-main { width: 30px; height: 30px; }
+}
 
 @media (max-width: 768px) {
   .music-daily-pill--compact .music-daily-pill__trigger { width: 44px; padding: 0; justify-content: center; }
@@ -603,6 +643,13 @@ onUnmounted(() => {
   .music-daily-track__external span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .music-flyout__footer { font-size: .6rem; }
   .music-dock__meta > span { display: none; }
+  /* 甲板适配 44px 移动端顶栏：整体收进胶囊上下缘，不再顶破玻璃边 */
+  .music-dock { gap: 6px; min-height: 36px; padding: 2px; }
+  .music-dock__turntable { width: 30px; height: 30px; flex: 0 0 30px; }
+  .music-dock__ring { inset: -2px; }
+  .music-dock__tuning { inset: -5px; border-width: 1.5px; }
+  .music-dock__meta strong { font-size: .72rem; }
+  .music-mini__controls { gap: 1px; margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-daily-pill__trigger.is-loading .music-daily-pill__icon, .music-flyout__sync-icon { animation: none; }
@@ -614,5 +661,6 @@ onUnmounted(() => {
   .music-eq i { animation: none; transform: scaleY(.55); }
   .music-dock__vinyl { animation: none; }
   .music-dock__ring { transition: none; }
+  .music-dock__tuning { animation-duration: .01ms; }
 }
 </style>

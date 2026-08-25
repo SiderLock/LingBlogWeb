@@ -314,15 +314,19 @@ onUnmounted(() => {
     border-color 0.18s ease;
 }
 
-/* 精准点：difference 混合 + 白芯——在任何表面上（图片/封面/玻璃/
-   明暗主题）都自动反色，保证指针精度可见性 */
+/* 精准点：白芯 + 深色描边双色调。此前依赖 mix-blend-mode: difference 反色，
+   但 .cursor-root（fixed + z-index）与 .cursor-layer（will-change）各自形成
+   独立堆叠上下文，difference 只能对透明底混合——白色原样输出，在博客详情
+   页的米白正文上几乎不可见。双色调在任何表面（图片/玻璃/明暗主题）都保精度 */
 .cursor-dot {
   width: 7px;
   height: 7px;
   margin: -3.5px 0 0 -3.5px;
   border-radius: 50%;
   background: #fff;
-  mix-blend-mode: difference;
+  box-shadow:
+    0 0 0 1px rgba(23, 18, 15, 0.62),
+    0 1px 5px rgba(23, 18, 15, 0.38);
 }
 
 /* 拖尾环：44px 基准，默认缩至 28px 观感 */
@@ -336,14 +340,16 @@ onUnmounted(() => {
   background: transparent;
 }
 
-/* 文本条：默认隐藏，text 态与环交叉淡替；difference 保证压图可读 */
+/* 文本条：默认隐藏，text 态与环交叉淡替；同款双色调保证压浅色正文可读 */
 .cursor-textbar {
   width: 2.5px;
   height: 21px;
   margin: -10.5px 0 0 -1.25px;
   border-radius: 2px;
   background: #fff;
-  mix-blend-mode: difference;
+  box-shadow:
+    0 0 0 1px rgba(23, 18, 15, 0.62),
+    0 1px 5px rgba(23, 18, 15, 0.38);
   opacity: 0;
   transform: scale(0.6);
 }
