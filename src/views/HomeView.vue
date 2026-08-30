@@ -637,12 +637,17 @@ const kineticScrollHeight = computed(() => {
 // 模板不再逐帧读取 scrollTop 值，Home/KineticString 退出每帧 vdom diff。
 const scrollSource = { scrollTop };
 
+// 详细介绍文章：按 profile.aboutPostSlug 从已发布列表解析。
+// 解析不到（文章被删/下架）时传 null，关于我轨道不渲染跳转按钮，
+// 避免"配置仍在、游客点了 404"的悬空引用
+const aboutPost = computed(() => {
+  const slug = store.profile?.aboutPostSlug;
+  if (!slug) return null;
+  return store.publishedPosts.find((post) => post.slug === slug) ?? null;
+});
+
 function handleOpenPost(slug: string, coverEl: HTMLElement | null) {
   startCoverTransition(slug, coverEl);
-}
-// 关于我轨道"阅读完整介绍"：无封面元素，走通用路由转场
-function handleOpenAboutPost(slug: string) {
-  void navigateWithTransition(`/blog/${slug}`);
 }
 function handleSplashReveal() {
   splashRevealing.value = true;
@@ -934,7 +939,7 @@ watch(heroTitle, () => {
       <section class="snap-section snap-section--profile">
         <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">ABOUT</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
-        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" @open-about-post="handleOpenAboutPost" />
+        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->

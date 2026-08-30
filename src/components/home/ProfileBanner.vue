@@ -1,23 +1,31 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
-import type { ProfileInfo } from '../../types/models';
+import type { BlogPostMeta, ProfileInfo } from '../../types/models';
 import { highlightText, type ResolvedPageCopy } from '../../utils/pageCopy';
 import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
 
 interface Props {
   profile: ProfileInfo | null;
   copy: ResolvedPageCopy['about'];
+  /** 从已发布文章列表解析出的详细介绍文章；null（未配置/被删/下架）时不渲染跳转按钮 */
+  aboutPost: BlogPostMeta | null;
 }
 
 const props = defineProps<Props>();
-const emit = defineEmits<{ (e: 'open-about-post', slug: string): void }>();
+const emit = defineEmits<{ (e: 'open-about-post', slug: string, coverEl: HTMLElement | null): void }>();
 const contacts = computed(() => resolveContactLinks(props.profile));
 const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
-// 空串与未设置统一归为 falsy：不渲染跳转按钮
-const aboutPostSlug = computed(() => props.profile?.aboutPostSlug || '');
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
+// 头像作为封面转场源元素：跳转文章详情时 morph 到详情页头图
+const avatarEl = ref<HTMLElement | null>(null);
+
+function handleAboutMoreClick() {
+  const post = props.aboutPost;
+  if (!post) return;
+  emit('open-about-post', post.slug, avatarEl.value);
+}
 
 watch(
   () => props.profile?.avatar,
@@ -43,7 +51,7 @@ function handleTagSpotlight(e: MouseEvent) {
 <template>
   <div class="profile-panel surface-sheen" v-if="props.profile">
     <header class="profile-identity" data-stagger>
-      <div class="profile-panel__avatar" :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }">
+      <div ref="avatarEl" class="profile-panel__avatar" :class="{ 'is-loaded': avatarLoaded || avatarFailed || !props.profile.avatar }">
         <img v-if="props.profile.avatar && !avatarFailed" :src="props.profile.avatar" :alt="props.profile.displayName" width="96" height="96" loading="eager" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" @load="avatarLoaded = true" @error="avatarFailed = true" />
         <span v-else class="avatar-fallback">{{ props.profile.displayName?.charAt(0) }}</span>
       </div>
@@ -85,12 +93,13 @@ function handleTagSpotlight(e: MouseEvent) {
           </template>
         </p>
         <button
-          v-if="aboutPostSlug"
+          v-if="props.aboutPost"
           type="button"
           class="profile-about-more"
-          @click="emit('open-about-post', aboutPostSlug)"
+          :title="props.aboutPost.title"
+          @click="handleAboutMoreClick"
         >
-          <span>阅读完整介绍</span>
+          <span>{{ props.copy.aboutMoreLabel }}</span>
           <AppIcon name="arrow-right" :size="15" aria-hidden="true" />
         </button>
       </div>
@@ -680,8 +689,9 @@ function handleTagSpotlight(e: MouseEvent) {
 
 @media (max-width: 768px) {
   .profile-about-more {
-    margin-top: 16px;
-    font-size: 0.78rem;
+    /* 关于我卡在移动端纵向预算本就吃紧（见上文 703px 实测注释），按钮让出每一像素 */
+    margin-top: 10px;
+    font-size: 0.76rem;
   }
 }
 

@@ -22,10 +22,11 @@ export interface PageCopySection {
   supportingText?: string;
   statusText?: string;
   highlightText?: string;
+  aboutMoreLabel?: string;
 }
 
 export interface PageCopyConfig {
-  about?: Pick<PageCopySection, 'eyebrow' | 'supportingText' | 'statusText' | 'highlightText'>;
+  about?: Pick<PageCopySection, 'eyebrow' | 'supportingText' | 'statusText' | 'highlightText' | 'aboutMoreLabel'>;
   blog?: Pick<PageCopySection, 'eyebrow' | 'title' | 'intro'>;
   friends?: Pick<PageCopySection, 'title' | 'intro'>;
   chronicle?: {
@@ -45,6 +46,7 @@ export type PageCopyFieldName =
   | 'supportingText'
   | 'statusText'
   | 'highlightText'
+  | 'aboutMoreLabel'
   | 'coverEyebrow'
   | 'coverTitle'
   | 'coverIntro'

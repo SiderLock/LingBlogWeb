@@ -863,6 +863,19 @@ app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   }
 
   await writePosts(filtered);
+
+  // 级联清理：个人资料的"详细介绍文章"指向被删文章时解除引用，
+  // 避免悬空 slug 长期留在 profile.json（首页按钮另有 publishedPosts 解析兜底）
+  try {
+    const profile = await readProfile();
+    if (profile && profile.aboutPostSlug === slug) {
+      profile.aboutPostSlug = '';
+      await writeProfile(profile);
+    }
+  } catch (e) {
+    console.warn('[server] 清理个人资料文章引用失败:', e.message);
+  }
+
   if (await pathExists(filePath)) {
     await remove(filePath);
   }

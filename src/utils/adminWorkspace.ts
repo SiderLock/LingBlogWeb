@@ -30,6 +30,7 @@ export const PAGE_COPY_GROUPS = Object.freeze([
       { name: 'supportingText', label: '辅助说明', hint: '支持普通换行。' },
       { name: 'statusText', label: '状态文案', hint: '显示在身份区域的短状态。' },
       { name: 'highlightText', label: '高亮词', hint: '只匹配辅助说明中的第一次出现。' },
+      { name: 'aboutMoreLabel', label: '跳转按钮文案', hint: '关于我轨道跳转按钮的文字，留空使用默认。' },
     ],
   },
   {

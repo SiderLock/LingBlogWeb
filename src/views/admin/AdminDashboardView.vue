@@ -1169,6 +1169,8 @@ label {
 .contact-item--invalid { border-color: color-mix(in srgb, var(--color-danger, #c85b4f) 58%, transparent); }
 .contact-icon-select { min-height: 38px; padding: 0 var(--spacing-sm); border: 2px solid rgba(var(--color-primary-rgb), 0.15); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; }
 .contact-icon-select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* 表单网格里的 select：原生控件默认取最长选项宽度，超长文章标题会把 grid 轨道撑出卡片 */
+.form-field select { width: 100%; min-width: 0; }
 .contact-url-field { display: grid; gap: 4px; min-width: 0; }
 .contact-label-field { display: grid; gap: 4px; min-width: 0; }
 .contact-field-error { color: var(--color-danger, #c85b4f); font-size: var(--font-size-xs); line-height: 1.35; }

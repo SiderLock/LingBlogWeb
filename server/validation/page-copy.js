@@ -8,6 +8,7 @@ const PAGE_COPY_RULES = Object.freeze({
     supportingText: { maxLength: 500 },
     statusText: { maxLength: 40 },
     highlightText: { maxLength: 80, disallowLineBreaks: true },
+    aboutMoreLabel: { maxLength: 40, disallowLineBreaks: true },
   }),
   blog: Object.freeze({
     eyebrow: { maxLength: 40 },

@@ -4,6 +4,7 @@ export interface ResolvedPageCopy {
     supportingText: string;
     statusText: string;
     highlightText: string;
+    aboutMoreLabel: string;
   };
   blog: {
     eyebrow: string;
@@ -34,6 +35,7 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
     supportingText: '在代码与创意之间寻找平衡，用交互讲述故事。',
     statusText: '',
     highlightText: '交互',
+    aboutMoreLabel: '阅读完整介绍',
   },
   blog: {
     eyebrow: 'LATEST POST',

@@ -30,6 +30,8 @@ export function mergePageCopy(input?: PageCopyConfig): ResolvedPageCopy {
       supportingText: withDefault(about?.supportingText, DEFAULT_PAGE_COPY.about.supportingText),
       statusText: withDefault(about?.statusText, DEFAULT_PAGE_COPY.about.statusText),
       highlightText: withDefault(about?.highlightText, DEFAULT_PAGE_COPY.about.highlightText),
+      // 后台保存空串表示"沿用默认文案"，与未设置同归
+      aboutMoreLabel: withDefault(about?.aboutMoreLabel || undefined, DEFAULT_PAGE_COPY.about.aboutMoreLabel),
     },
     blog: {
       eyebrow: withDefault(blog?.eyebrow, DEFAULT_PAGE_COPY.blog.eyebrow),
@@ -119,7 +121,7 @@ export function validatePageCopy(input?: PageCopyConfig): Record<string, string>
   }
 
   const fieldSets: Record<string, readonly string[]> = {
-    about: ['eyebrow', 'supportingText', 'statusText', 'highlightText'],
+    about: ['eyebrow', 'supportingText', 'statusText', 'highlightText', 'aboutMoreLabel'],
     blog: ['eyebrow', 'title', 'intro'],
     friends: ['title', 'intro'],
     chronicle: ['coverEyebrow', 'coverTitle', 'coverIntro', 'openLabel', 'scoreTitle', 'scoreHighlightText'],
@@ -138,6 +140,10 @@ export function validatePageCopy(input?: PageCopyConfig): Record<string, string>
   validateText(errors, 'about.statusText', about?.statusText, { maxLength: 40 });
   validateText(errors, 'about.highlightText', about?.highlightText, {
     maxLength: 80,
+    disallowLineBreaks: true,
+  });
+  validateText(errors, 'about.aboutMoreLabel', about?.aboutMoreLabel, {
+    maxLength: 40,
     disallowLineBreaks: true,
   });
 
