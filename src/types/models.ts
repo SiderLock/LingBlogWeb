@@ -89,6 +89,8 @@ export interface ProfileInfo {
     subtitle: string;
   }>;
   techStack?: string[];
+  /** 关于我轨道"阅读完整介绍"按钮的目标文章 slug；空表示隐藏按钮 */
+  aboutPostSlug?: string;
   /** Legacy read-only input; new writes must use contacts. */
   socials?: ContactLink[];
 }

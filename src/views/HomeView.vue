@@ -640,6 +640,10 @@ const scrollSource = { scrollTop };
 function handleOpenPost(slug: string, coverEl: HTMLElement | null) {
   startCoverTransition(slug, coverEl);
 }
+// 关于我轨道"阅读完整介绍"：无封面元素，走通用路由转场
+function handleOpenAboutPost(slug: string) {
+  void navigateWithTransition(`/blog/${slug}`);
+}
 function handleSplashReveal() {
   splashRevealing.value = true;
 }
@@ -930,7 +934,7 @@ watch(heroTitle, () => {
       <section class="snap-section snap-section--profile">
         <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">ABOUT</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
-        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" />
+        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" @open-about-post="handleOpenAboutPost" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->

@@ -254,6 +254,11 @@ export function validateProfilePayload(input) {
     && typeof input.mergeLegacySocials !== 'boolean') {
     errors.mergeLegacySocials = '归并标记必须是布尔值';
   }
+  if (Object.prototype.hasOwnProperty.call(input, 'aboutPostSlug')
+    && input.aboutPostSlug !== null
+    && typeof input.aboutPostSlug !== 'string') {
+    errors.aboutPostSlug = '详细介绍文章 slug 必须是字符串';
+  }
   const shouldMerge = input.mergeLegacySocials === true;
   const contacts = normalizeContacts(input.contacts, 'contacts', errors, {
     allowMissing: shouldMerge,

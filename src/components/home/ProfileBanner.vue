@@ -11,8 +11,11 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const emit = defineEmits<{ (e: 'open-about-post', slug: string): void }>();
 const contacts = computed(() => resolveContactLinks(props.profile));
 const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
+// 空串与未设置统一归为 falsy：不渲染跳转按钮
+const aboutPostSlug = computed(() => props.profile?.aboutPostSlug || '');
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 
@@ -81,6 +84,15 @@ function handleTagSpotlight(e: MouseEvent) {
             <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
           </template>
         </p>
+        <button
+          v-if="aboutPostSlug"
+          type="button"
+          class="profile-about-more"
+          @click="emit('open-about-post', aboutPostSlug)"
+        >
+          <span>阅读完整介绍</span>
+          <AppIcon name="arrow-right" :size="15" aria-hidden="true" />
+        </button>
       </div>
       <div v-if="props.profile.tags && props.profile.tags.length > 0" class="profile-panel__signals">
         <span class="profile-signals__title">CURRENT SIGNALS</span>
@@ -413,7 +425,9 @@ function handleTagSpotlight(e: MouseEvent) {
 
 @media (prefers-reduced-motion: reduce) {
   .tag-card,
-  .tech-tag {
+  .tech-tag,
+  .profile-about-more,
+  .profile-about-more :deep(svg) {
     transition: none;
   }
 }
@@ -631,4 +645,44 @@ function handleTagSpotlight(e: MouseEvent) {
     align-content: center;
   }
 }
+
+/* 完整介绍跳转：叙事区尾部的文本链接，mono 体呼应面板的 terminal 眉线语言 */
+.profile-about-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  background: transparent;
+  color: var(--color-primary);
+  font: 600 0.84rem/1.4 var(--font-family-mono);
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.profile-about-more:hover,
+.profile-about-more:focus-visible {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.profile-about-more :deep(svg) {
+  transition: transform 0.25s var(--ease-out-expo);
+}
+
+.profile-about-more:hover :deep(svg),
+.profile-about-more:focus-visible :deep(svg) {
+  transform: translateX(4px);
+}
+
+@media (max-width: 768px) {
+  .profile-about-more {
+    margin-top: 16px;
+    font-size: 0.78rem;
+  }
+}
+
 </style>
