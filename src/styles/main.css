@@ -54,9 +54,11 @@ body {
 
 /* ============ 持久场景路由交换 ============ */
 /* RouterView 的提交点由 SceneTransitionCoordinator 控制；这里只动画同一壳层。
-   节奏非对称：退出快而内收（ease-in 类曲线），进入慢而展开（expo-out）——
-   CSS transition 读取目的地状态的规则，因此进入段用相位限定选择器单独给
-   更长更缓的曲线。scale 用独立属性书写，避免与 translate3d 的 transform 打架。 */
+   节奏非对称：退出快而内收（ease-in 类曲线），进入慢而展开（expo-out）。
+   进入段用方向感知的 keyframes 驱动（transition 会被退出态残余插值干扰，
+   animation 可完全接管起点），语义对齐 App.vue 的 VT 快照层与导航栈惯例：
+   前进 = 新页自下方升起（钻入更深），返回 = 新页自上方落定（回到上层）。
+   scale 用独立属性书写，避免与 translate3d 的 transform 打架。 */
 html[data-scene-transition='home-public'] .scene-shell__content {
   transition:
     opacity 150ms cubic-bezier(0.32, 0, 0.67, 0),
@@ -79,20 +81,42 @@ html[data-scene-transition='admin-internal'] .scene-shell__content {
     transform 60ms var(--ease-standard);
 }
 
-/* 进入段：长 expo 展开，方向由退出态的偏移决定（从哪来回哪去）。 */
-html[data-scene-transition='home-public'][data-scene-phase='entering'] .scene-shell__content,
-html[data-scene-transition='home-public'][data-scene-phase='settling'] .scene-shell__content {
-  transition:
-    opacity 320ms var(--ease-out-expo),
-    transform 340ms var(--ease-out-expo),
-    scale 340ms var(--ease-out-expo);
+/* 进入段：方向感知 keyframes。transition: none 是为了不让外层 kind 规则的
+   退出插值（transitions 在级联里压过 animations）抢走起点的控制权；
+   静止态由下方 entering/settling/idle 的恒等规则兜底。 */
+html[data-scene-transition='home-public'][data-scene-phase='entering'] .scene-shell__content {
+  transition: none;
+  animation: scene-enter-forward 340ms var(--ease-out-expo) both;
+}
+
+html[data-scene-transition='home-public'][data-scene-phase='entering'][data-route-direction='back'] .scene-shell__content {
+  animation-name: scene-enter-back;
 }
 
 html[data-scene-transition='public-public'][data-scene-phase='entering'] .scene-shell__content {
-  transition:
-    opacity 260ms var(--ease-out-expo),
-    transform 280ms var(--ease-out-expo),
-    scale 280ms var(--ease-out-expo);
+  transition: none;
+  animation: scene-enter-forward 280ms var(--ease-out-expo) both;
+}
+
+html[data-scene-transition='public-public'][data-scene-phase='entering'][data-route-direction='back'] .scene-shell__content {
+  animation-name: scene-enter-back;
+}
+
+/* 同级互切（博客 ⇄ 编年史）：轻量上浮基线，行程比层级切换浅一档 */
+html[data-scene-transition='public-public'][data-scene-phase='entering'][data-route-direction='neutral'] .scene-shell__content {
+  animation-name: scene-enter-neutral;
+}
+
+@keyframes scene-enter-forward {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); scale: 0.988; }
+}
+
+@keyframes scene-enter-back {
+  from { opacity: 0; transform: translate3d(0, -18px, 0); scale: 1.005; }
+}
+
+@keyframes scene-enter-neutral {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); scale: 0.99; }
 }
 
 /* 公共页互切没有顶栏形变与装饰弦加持：位移与缩放比共享相位值更深，
@@ -201,6 +225,11 @@ html[data-scene-phase='idle'] .scene-shell__content {
   /* 进入段特化选择器特异性更高，需同规格压制才能彻底归零 */
   html[data-scene-transition][data-scene-phase] .scene-shell__content {
     transition: none;
+  }
+
+  /* 进入段的方向动画（含特异性更高的方向变体）一并压制 */
+  html[data-scene-transition][data-scene-phase='entering'] .scene-shell__content {
+    animation: none;
   }
 
   .scene-shell::before,
