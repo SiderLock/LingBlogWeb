@@ -158,8 +158,26 @@ function typeLabel(type: TimelineEvent['type']): string {
   display: flex; align-items: flex-start; gap: 14px;
   padding: 13px 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--text-main) 8%, transparent);
+  /* 详情页整体已有 detail-enter；提交行按 50ms 错峰补一层轻 cascade，
+     前 8 行逐行错峰，更多行统一在 .46s 后出现（git log 滚出的感觉） */
+  animation: commit-rise .4s var(--ease-out-expo) both;
 }
+@keyframes commit-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.release-detail__commit:nth-child(2) { animation-delay: .11s; }
+.release-detail__commit:nth-child(3) { animation-delay: .16s; }
+.release-detail__commit:nth-child(4) { animation-delay: .21s; }
+.release-detail__commit:nth-child(5) { animation-delay: .26s; }
+.release-detail__commit:nth-child(6) { animation-delay: .31s; }
+.release-detail__commit:nth-child(7) { animation-delay: .36s; }
+.release-detail__commit:nth-child(n+8) { animation-delay: .41s; }
 .release-detail__commit:last-child { border-bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .release-detail__commit { animation: none; }
+}
 
 .release-detail__commit-type {
   position: relative;

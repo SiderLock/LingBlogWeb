@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import GithubHeatmap from '../home/GithubHeatmap.vue';
 import type { TimelineEvent } from '../../types/models';
@@ -67,6 +67,49 @@ function formatDate(date: string): string {
 
 const allEvents = computed(() => props.groups.flatMap(group => group.events));
 
+/* === 滚动显现：卡片进入视口才浮现，同批进入的按 60ms 级联错峰 ===
+   编年史文档会从构建期快照被 /api/timeline 热替换，watch 里补扫新增行；
+   reduced-motion 与不支持 IO 的环境直接跳过（CSS 层同步兜底全量显示）。 */
+const rootRef = ref<HTMLElement | null>(null);
+let revealObserver: IntersectionObserver | undefined;
+const revealedElements = new WeakSet<Element>();
+
+function observeRevealTargets() {
+  if (revealObserver === undefined || !rootRef.value) return;
+  rootRef.value.querySelectorAll<HTMLElement>('.classic-timeline__event, .classic-timeline__footer').forEach((element) => {
+    if (revealedElements.has(element)) return;
+    revealedElements.add(element);
+    revealObserver!.observe(element);
+  });
+}
+
+onMounted(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!('IntersectionObserver' in window)) return;
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      let batchIndex = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target as HTMLElement;
+        element.style.setProperty('--reveal-delay', `${Math.min(batchIndex * 60, 360)}ms`);
+        element.classList.add('is-revealed');
+        revealObserver?.unobserve(element);
+        batchIndex += 1;
+      }
+    },
+    { rootMargin: '0px 0px -6% 0px', threshold: 0 },
+  );
+  observeRevealTargets();
+});
+
+watch(() => props.groups, () => { void nextTick(observeRevealTargets); });
+
+onUnmounted(() => {
+  revealObserver?.disconnect();
+  revealObserver = undefined;
+});
+
 const stats = computed(() => {
   const count = new Map<TimelineEvent['type'], number>();
   allEvents.value.forEach(event => count.set(event.type, (count.get(event.type) ?? 0) + 1));
@@ -78,7 +121,7 @@ const stats = computed(() => {
 </script>
 
 <template>
-  <section class="classic-timeline" aria-labelledby="classic-timeline-title">
+  <section ref="rootRef" class="classic-timeline" aria-labelledby="classic-timeline-title">
     <header class="classic-timeline__header surface-sheen">
       <div class="classic-timeline__kicker">
         <AppIcon name="git-branch" :size="14" />
@@ -174,6 +217,13 @@ const stats = computed(() => {
   border-bottom: 1px solid var(--timeline-line);
   background: transparent;
   box-shadow: none;
+  animation: board-rise .55s var(--ease-out-expo) both;
+}
+
+/* 入场编排：头部与热力图先落位，卡片交给滚动显现级联 */
+@keyframes board-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
 }
 
 .classic-timeline__kicker { display: inline-flex; align-items: center; gap: 8px; color: var(--color-primary); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .12em; text-transform: uppercase; }
@@ -190,7 +240,7 @@ const stats = computed(() => {
 .classic-timeline__stat strong { font-size: 1rem; }
 .classic-timeline__stat small { color: var(--text-muted); font-size: .64rem; text-transform: uppercase; }
 
-.classic-timeline__heatmap { margin-bottom: 56px; }
+.classic-timeline__heatmap { margin-bottom: 56px; animation: board-rise .55s var(--ease-out-expo) .09s both; }
 .classic-timeline__heatmap :deep(.heatmap-glass-card) { border-color: var(--timeline-border); border-radius: 20px; background: var(--timeline-surface); box-shadow: var(--surface-card-shadow); }
 .classic-timeline__heatmap :deep(.heatmap-header), .classic-timeline__heatmap :deep(.heatmap-footer) { border-color: var(--timeline-border); }
 
@@ -198,6 +248,16 @@ const stats = computed(() => {
 .classic-timeline__release-list { position: relative; display: flex; flex-direction: column; }
 .classic-timeline__year-line { position: absolute; z-index: 0; top: 0; bottom: 0; left: 12px; width: 1px; background: linear-gradient(to bottom, color-mix(in srgb, var(--color-primary) 66%, transparent), var(--timeline-line) 16%, var(--timeline-line) 88%, transparent); }
 .classic-timeline__event { position: relative; display: flex; gap: 22px; margin-bottom: 18px; transition: opacity .28s ease, transform .32s var(--ease-out-expo); }
+/* 滚动显现：进入视口才浮现（IO 加 is-revealed），同批错峰延迟由 --reveal-delay 注入。
+   用 animation 而非 transition 驱动，避免与 lifting 的 opacity/transform 过渡互相劫持。 */
+.classic-timeline__event:not(.is-revealed),
+.classic-timeline__footer:not(.is-revealed) { opacity: 0; transform: translateY(18px); }
+.classic-timeline__event.is-revealed,
+.classic-timeline__footer.is-revealed { animation: card-reveal .55s var(--ease-out-expo) var(--reveal-delay, 0ms) backwards; }
+@keyframes card-reveal {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
 .classic-timeline__event--lifting { opacity: .45; transform: translateY(-6px) scale(.985); }
 .classic-timeline__axis { position: relative; display: flex; flex: 0 0 26px; justify-content: center; }
 .classic-timeline__node { z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 14px; border: 2px solid var(--commit-color, var(--color-primary)); border-radius: 50%; background: var(--bg-base); box-shadow: 0 0 0 5px var(--bg-base); transition: transform .25s var(--ease-spring), box-shadow .25s ease; }
@@ -216,12 +276,18 @@ const stats = computed(() => {
 .classic-timeline__title { display: block; margin-bottom: 8px; color: var(--text-main); font-size: 1.14rem; font-weight: 700; line-height: 1.36; letter-spacing: -.005em; }
 .classic-timeline__summary { display: block; max-width: 88ch; color: var(--text-muted); font-size: .86rem; line-height: 1.7; }
 .classic-timeline__typebar { display: flex; align-items: center; gap: 5px; margin-top: 12px; }
-.classic-timeline__typebar i { width: 8px; height: 8px; border-radius: 50%; }
+.classic-timeline__typebar i { width: 8px; height: 8px; border-radius: 50%; transition: transform .25s var(--ease-spring); }
+/* 悬停时类型点按序弹起——用 transition-delay 的涟漪而不是 JS 逐点调度 */
+.classic-timeline__typebar i:nth-child(2) { transition-delay: 40ms; }
+.classic-timeline__typebar i:nth-child(3) { transition-delay: 80ms; }
+.classic-timeline__typebar i:nth-child(n+4) { transition-delay: 120ms; }
+.classic-timeline__card:hover .classic-timeline__typebar i { transform: scale(1.25); }
 .classic-timeline__open { position: absolute; top: 20px; right: 21px; color: var(--commit-color, var(--color-primary)); font-size: 1rem; opacity: .5; transition: transform .25s ease, opacity .25s ease; }
 .classic-timeline__card:hover .classic-timeline__open { opacity: 1; transform: translate(3px, -3px); }
 
 /* === 层次感：不引入新色相，用明度与体量分层 === */
-/* 幽灵版本号：卡片右下的巨型描边数字，呼应首页水印语言 */
+/* 幽灵版本号：卡片右下的巨型描边数字，呼应首页水印语言。
+   悬停时与卡片 translateX(4px) 反向轻移，形成一点视差深度 */
 .classic-timeline__card::after {
   content: attr(data-version);
   position: absolute;
@@ -232,7 +298,10 @@ const stats = computed(() => {
   color: transparent;
   -webkit-text-stroke: 1.25px color-mix(in srgb, var(--text-main) 21%, transparent);
   pointer-events: none;
+  transition: transform .4s var(--ease-out-expo);
 }
+
+.classic-timeline__card:hover::after { transform: translate(-6px, 2px); }
 
 /* kind 表面节奏：MINOR/MAJOR/MILESTONE 版本带极淡主题色渐变底，
    PATCH 保持中性——发布层级在列表里形成疏密韵律 */
@@ -282,6 +351,10 @@ const stats = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .classic-timeline__event, .classic-timeline__node, .classic-timeline__card, .classic-timeline__open { transition: none; }
+  .classic-timeline__event, .classic-timeline__node, .classic-timeline__card, .classic-timeline__open, .classic-timeline__card::after, .classic-timeline__typebar i { transition: none; }
+  .classic-timeline__header, .classic-timeline__heatmap { animation: none; }
+  /* 显现机制整体旁路：未显现的行直接全量显示 */
+  .classic-timeline__event:not(.is-revealed), .classic-timeline__footer:not(.is-revealed) { opacity: 1; transform: none; }
+  .classic-timeline__event.is-revealed, .classic-timeline__footer.is-revealed { animation: none; }
 }
 </style>
