@@ -145,8 +145,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 `vite.config.ts` contains production build optimizations:
 
-- **manualChunks**: 7 independent chunks — `vue-core`, `primevue`, `tiptap`, `markdown`, `mermaid`, `vueuse`, `vendor`. Tiptap (admin only) and markdown (blog detail only) are not loaded on the homepage.
-- **KaTeX dynamic import**: `katex` and `@traptitech/markdown-it-katex` return `undefined` from manualChunks, letting Vite create a separate dynamic import chunk loaded only when math delimiters (`$...$`) are detected.
+- **No manual chunks**: chunking is delegated to Vite 8 / Rolldown's automatic splitting along dynamic `import()` boundaries (hand-written `manualChunks` made the homepage eagerly download Mermaid/Markdown/Tiptap and was removed).
+- **KaTeX dynamic import**: `katex` and `@traptitech/markdown-it-katex` are loaded via dynamic import in `src/services/markdownRenderer.ts` only when math delimiters (`$...$`) are detected; hljs core + language packs and Mermaid follow the same on-demand pattern, so none of them load on the homepage.
 - **Brotli/Gzip pre-compression**: `vite-plugin-compression2` generates `.br` + `.gz` files at build time.
 - **Console stripping**: Production builds use Terser (`minify: 'terser'`) with `drop_console` + `drop_debugger`. Dev uses Oxc (`minify: 'oxc'`).
 

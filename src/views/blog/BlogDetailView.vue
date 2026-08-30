@@ -1,47 +1,32 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { storeToRefs } from 'pinia';
-import MarkdownIt from 'markdown-it';
-import DOMPurify from 'dompurify';
-import { ArrowLeft, ArrowRight, Calendar, Clock, FileText, List } from '@lucide/vue';
+import { Calendar, Clock, FileText, List } from '@lucide/vue';
 import { isCoverTransitionActive, useViewTransition } from '@/composables/useViewTransition';
 import ScrollProgress from '../../components/common/ScrollProgress.vue';
 import ReadingPod from '../../components/blog/ReadingPod.vue';
 import PageDecorations from '../../components/common/PageDecorations.vue';
+import BlogTocSidebar from '../../components/blog/BlogTocSidebar.vue';
+import BlogPostNav from '../../components/blog/BlogPostNav.vue';
+import BlogRelatedPosts from '../../components/blog/BlogRelatedPosts.vue';
 import { api } from '../../services/api';
+import { ensureRenderersReady, renderMarkdown } from '../../services/markdownRenderer';
 import type { BlogPostPayload } from '../../types/models';
 import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { setPageMeta } from '../../services/seo';
 import { useFocusMode } from '../../composables/useFocusMode';
 import { useRoughNotation } from '../../composables/useRoughNotation';
-import { getSafeLinkAttributes, normalizeUrl } from '../../utils/url';
-import { makeMarkdownLinkInert } from '../../utils/markdownLinks';
+import { useArticleToc } from '../../composables/useArticleToc';
+import { useMermaidRenderer } from '../../composables/useMermaidRenderer';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 
-type HighlightCore = typeof import('highlight.js/lib/core').default;
-type HighlightLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'css' | 'xml';
-
-let highlighter: HighlightCore | null = null;
-
-const highlightLanguageLoaders: Record<HighlightLanguage, () => Promise<{ default: Parameters<HighlightCore['registerLanguage']>[1] }>> = {
-  javascript: () => import('highlight.js/lib/languages/javascript'),
-  typescript: () => import('highlight.js/lib/languages/typescript'),
-  python: () => import('highlight.js/lib/languages/python'),
-  java: () => import('highlight.js/lib/languages/java'),
-  css: () => import('highlight.js/lib/languages/css'),
-  xml: () => import('highlight.js/lib/languages/xml'),
-};
-
-const highlightLanguageAliases: Record<string, HighlightLanguage> = {
-  javascript: 'javascript', js: 'javascript', jsx: 'javascript',
-  typescript: 'typescript', ts: 'typescript', tsx: 'typescript',
-  python: 'python', py: 'python',
-  java: 'java', css: 'css',
-  xml: 'xml', html: 'xml', vue: 'xml',
-};
+/** 相关文章展示上限 */
+const RELATED_POSTS_LIMIT = 3;
+/** 阅读进度更新阈值：变化小于该值不写 ref，避免无谓的响应式更新 */
+const PROGRESS_UPDATE_THRESHOLD = 0.005;
 
 const route = useRoute();
 const router = useRouter();
@@ -57,8 +42,6 @@ const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
-const tocItems = ref<Array<{ id: string; text: string; level: number }>>([]);
-const activeSectionId = ref('');
 let copyButtonCleanup: (() => void) | undefined;
 const copyResetTimers = new Set<number>();
 let disposed = false;
@@ -69,158 +52,42 @@ const scrollProgress = ref(0);
 // 聚焦模式（延迟绑定）
 const { isFocused, rebind: rebindFocusMode } = useFocusMode();
 
-// IntersectionObserver 引用
-let activeSectionObserver: IntersectionObserver | undefined;
-// TOC 指示器
-const tocIndicatorRef = ref<HTMLElement | null>(null);
-
 // RoughNotation 手绘标注（IntersectionObserver 驱动）
 const articleRef = ref<HTMLElement | null>(null);
 const { setup: setupRoughNotation, cleanup: cleanupRoughNotation } = useRoughNotation(articleRef);
+
+// 目录：生成 / 活跃追踪 / 弹簧指示器 / 锚点跳转（含首尾锚定）
+const {
+  tocItems,
+  activeSectionId,
+  setupTracking: setupTocTracking,
+  clear: clearToc,
+  anchorToScrollEdges,
+  scrollToHeading,
+  scrollToPosition,
+  updateIndicator: updateTocIndicator,
+} = useArticleToc();
 
 let scrollEffectsRafId: number | null = null;
 let pageResizeObserver: ResizeObserver | undefined;
 let scrollRange = 0;
 let postLoadGeneration = 0;
-let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
-let mermaidRenderGeneration = 0;
-let mermaidThemeRerenderTimer: number | undefined;
-let mermaidVisibilityObserver: IntersectionObserver | undefined;
-const mermaidFrameResolvers = new Map<number, (active: boolean) => void>();
 
-const markdown: MarkdownIt = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true,
-  highlight: function (str: string, lang: string): string {
-    // Mermaid: output container for post-render processing (not hljs)
-    if (lang === 'mermaid') {
-      return `<div class="mermaid">${markdown.utils.escapeHtml(str)}</div>`;
-    }
-    if (lang && highlighter?.getLanguage(lang)) {
-      try {
-        const highlighted = highlighter.highlight(str, { language: lang }).value;
-        return `<div class="code-block-wrapper">
-  <div class="code-block-header">
-    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
-    <span class="code-lang">${lang}</span>
-    <button class="copy-code-btn" data-code="${encodeURIComponent(str)}">复制</button>
-  </div>
-  <pre class="hljs"><code class="hljs language-${lang}">${highlighted}</code></pre>
-</div>`;
-      } catch {
-        // 忽略错误
-      }
-    }
-    return `<pre class="hljs"><code>${markdown.utils.escapeHtml(str)}</code></pre>`;
-  },
+// mermaid 渲染机：动态加载、可见性分批、主题切换重绘全部内聚在 composable 内
+const mermaidRenderer = useMermaidRenderer({
+  articleRef,
+  isDark,
+  isThemeTransitioning: () => themeStore.isThemeTransitioning,
+  documentVisible: motionLifecycle.documentVisible,
+  hasContent: () => post.value !== null,
+  onRendered: refreshScrollMetrics,
 });
-
-// KaTeX 数学公式支持 — 按需动态加载
-// 检测到内容含 $...$ 或 $$...$$ 时才拉取 katex 插件 + CSS（约 280KB）
-let katexLoaded = false;
-let katexLoadPromise: Promise<void> | null = null;
-
-function hasMathContent(content: string): boolean {
-  // 匹配 $...$ 或 $$...$$（排除 \$ 转义）
-  return /(?<!\\)\$\$?.+?(?<!\\)\$\$?/m.test(content);
-}
-
-async function ensureKatexLoaded() {
-  if (katexLoaded) return;
-  if (katexLoadPromise) return katexLoadPromise;
-
-  katexLoadPromise = (async () => {
-    try {
-      const [katexPluginModule] = await Promise.all([
-        import('@traptitech/markdown-it-katex'),
-        import('katex/dist/katex.min.css'),
-      ]);
-      markdown.use(katexPluginModule.default, {
-        blockClass: 'math-block',
-        throwOnError: false,
-        errorColor: '#cc0000',
-      });
-      katexLoaded = true;
-    } catch (err) {
-      console.error('[blog] KaTeX 动态加载失败:', err);
-    } finally {
-      katexLoadPromise = null;
-    }
-  })();
-
-  return katexLoadPromise;
-}
-
-function findHighlightLanguages(content: string): HighlightLanguage[] {
-  const languages = new Set<HighlightLanguage>();
-  const fencePattern = /^```([^\s`]+).*$/gm;
-  for (const match of content.matchAll(fencePattern)) {
-    const language = highlightLanguageAliases[match[1]?.toLowerCase() ?? ''];
-    if (language) languages.add(language);
-  }
-  return [...languages];
-}
-
-async function ensureHighlightLanguages(content: string) {
-  const languages = findHighlightLanguages(content);
-  if (languages.length === 0) return;
-
-  try {
-    const [{ default: core }] = await Promise.all([
-      import('highlight.js/lib/core'),
-      import('highlight.js/styles/atom-one-dark.css'),
-    ]);
-    highlighter = core;
-    await Promise.all(languages.map(async (language) => {
-      if (highlighter?.getLanguage(language)) return;
-      const module = await highlightLanguageLoaders[language]();
-      highlighter?.registerLanguage(language, module.default);
-    }));
-  } catch (err) {
-    console.error('[blog] 代码高亮动态加载失败:', err);
-  }
-}
-
-const defaultLinkOpen = markdown.renderer.rules.link_open;
-markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-  const token = tokens[idx];
-  const normalized = normalizeUrl(token.attrGet('href'));
-  if (!normalized) {
-    // Keep the authored text visible while making unsafe destinations inert.
-    makeMarkdownLinkInert(tokens, idx);
-  } else {
-    token.attrSet('href', normalized.href);
-    const attributes = getSafeLinkAttributes(normalized.href);
-    if (attributes.target) {
-      token.attrSet('target', attributes.target);
-      token.attrSet('rel', attributes.rel ?? 'noopener noreferrer');
-      token.attrSet('data-external-link', 'true');
-      const linkText = tokens[idx + 1]?.type === 'text'
-        ? tokens[idx + 1]?.content.trim()
-        : '';
-      token.attrSet('aria-label', `${linkText || '外部链接'}（在新窗口打开）`);
-    }
-  }
-  return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
-};
-
-const defaultImageRender = markdown.renderer.rules.image;
-markdown.renderer.rules.image = (tokens, idx, options, env, self) => {
-  tokens[idx]?.attrSet('loading', 'lazy');
-  tokens[idx]?.attrSet('decoding', 'async');
-  return defaultImageRender
-    ? defaultImageRender(tokens, idx, options, env, self)
-    : self.renderToken(tokens, idx, options);
-};
 
 const renderedContent = computed(() => {
   if (!post.value) {
     return '';
   }
-  return DOMPurify.sanitize(markdown.render(post.value.content), {
-    ADD_ATTR: ['target', 'rel', 'aria-label', 'aria-disabled', 'tabindex', 'data-code', 'data-external-link', 'data-link-invalid', 'style', 'data-rn'],
-  });
+  return renderMarkdown(post.value.content);
 });
 
 const sortedPosts = computed(() =>
@@ -240,14 +107,19 @@ const nextPost = computed(() => {
 });
 
 const relatedPosts = computed(() => {
-  if (!post.value) {
+  const currentPost = post.value;
+  if (!currentPost) {
     return [];
   }
-  const tags = new Set(post.value.tags);
+  const tags = new Set(currentPost.tags);
   return sortedPosts.value
-    .filter((item) => item.slug !== post.value?.slug && item.tags.some((tag) => tags.has(tag)))
-    .slice(0, 3);
+    .filter((item) => item.slug !== currentPost.slug && item.tags.some((tag) => tags.has(tag)))
+    .slice(0, RELATED_POSTS_LIMIT);
 });
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString();
+}
 
 async function loadPost() {
   if (disposed) return;
@@ -259,10 +131,7 @@ async function loadPost() {
       await appStore.refreshPosts();
     }
     const payload = await api.fetchPost(slug.value);
-    await Promise.all([
-      hasMathContent(payload.content) ? ensureKatexLoaded() : Promise.resolve(),
-      ensureHighlightLanguages(payload.content),
-    ]);
+    await ensureRenderersReady(payload.content);
     if (disposed || generation !== postLoadGeneration) return;
 
     post.value = payload;
@@ -282,284 +151,49 @@ async function loadPost() {
     if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
     error.value = '未找到对应文章，可能已被删除。';
-  } finally {
-    if (generation === postLoadGeneration) loading.value = false;
+    loading.value = false;
   }
 }
 
 /**
- * 动态加载 mermaid 并渲染 .mermaid 容器。
- * - 首次渲染：处理文章里所有未处理的图。
- * - 主题切换重绘：只重绘当前视口内的图，其余滚动接近时再画，图表之间让出主线程。
+ * 正文 DOM 后处理。原实现拆散在 80 行里的七件事，现在各自内聚：
+ * 聚焦模式绑定（这里）/ TOC 与追踪（useArticleToc）/ 图片懒加载（这里，双保险）/ 
+ * 复制按钮（setupCopyButtons）/ mermaid（useMermaidRenderer）/ 手绘标注（useRoughNotation）。
  */
-async function renderMermaidDiagrams(options: { rerenderOnly?: boolean } = {}) {
-  if (disposed || !motionLifecycle.documentVisible.value) return;
-  const rerenderOnly = options.rerenderOnly ?? false;
-  const selector = rerenderOnly
-    ? '.mermaid[data-mermaid-source], .mermaid:not([data-processed])'
-    : '.mermaid:not([data-processed])';
-  const candidates = articleRef.value?.querySelectorAll<HTMLElement>(selector);
-  if (!candidates?.length) return;
-
-  const generation = ++mermaidRenderGeneration;
-  mermaidVisibilityObserver?.disconnect();
-  mermaidVisibilityObserver = undefined;
-
-  const elements = [...candidates];
-  elements.forEach((element) => {
-    const source = element.dataset.mermaidSource || element.textContent?.trim() || '';
-    element.dataset.mermaidSource = source;
-  });
-
-  let renderQueue = elements;
-  if (rerenderOnly) {
-    // 视口中心最近的图优先；只立即重绘当前视口内的图，
-    // 其余交给 IntersectionObserver 在接近视口时再画，避免切换瞬间重绘整篇文章。
-    const viewportMiddle = window.innerHeight / 2;
-    elements.sort((a, b) => {
-      const rectA = a.getBoundingClientRect();
-      const rectB = b.getBoundingClientRect();
-      return Math.abs(rectA.top + rectA.height / 2 - viewportMiddle)
-        - Math.abs(rectB.top + rectB.height / 2 - viewportMiddle);
-    });
-    renderQueue = elements.filter((element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.bottom >= 0 && rect.top <= window.innerHeight;
-    });
-  }
-
-  mermaidModulePromise ??= import('mermaid');
-  const { default: mermaid } = await mermaidModulePromise;
-  if (disposed || generation !== mermaidRenderGeneration) return;
-  const dark = isDark.value;
-
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: 'base',
-    darkMode: dark,
-    securityLevel: 'strict',
-    themeVariables: dark ? {
-      background: '#1a1612',
-      primaryColor: '#3d342b',
-      primaryTextColor: '#fff4e8',
-      primaryBorderColor: '#ffb369',
-      lineColor: '#d8b48e',
-      secondaryColor: '#332820',
-      tertiaryColor: '#27211d',
-      textColor: '#fff4e8',
-      mainBkg: '#2e2822',
-      nodeBorder: '#ffb369',
-      clusterBkg: '#241f1a',
-      clusterBorder: '#705540',
-      edgeLabelBackground: '#241f1a',
-      fontFamily: 'Inter, HarmonyOS Sans SC, sans-serif',
-    } : {
-      background: '#fffcf8',
-      primaryColor: '#fff0df',
-      primaryTextColor: '#3d2f28',
-      primaryBorderColor: '#e67e22',
-      lineColor: '#806757',
-      secondaryColor: '#f5e7f7',
-      tertiaryColor: '#e8f5fb',
-      textColor: '#3d2f28',
-      mainBkg: '#fff8f0',
-      nodeBorder: '#e67e22',
-      clusterBkg: '#fff4e6',
-      clusterBorder: '#d7b89f',
-      edgeLabelBackground: '#fffcf8',
-      fontFamily: 'Inter, HarmonyOS Sans SC, sans-serif',
-    },
-  });
-
-  for (const element of renderQueue) {
-    if (disposed || generation !== mermaidRenderGeneration) return; // 期间主题再次切换，放弃本轮
-    element.dataset.mermaidTheme = dark ? 'dark' : 'light';
-    if (rerenderOnly) {
-      element.removeAttribute('data-processed');
-      element.textContent = element.dataset.mermaidSource || '';
-    }
-    try {
-      await mermaid.run({ nodes: [element], suppressErrors: true });
-      if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
-      element.setAttribute('data-processed', 'true');
-    } catch (err) {
-      if (disposed || generation !== mermaidRenderGeneration) return;
-      console.error('[blog] mermaid render failed', err);
-    }
-    // 图表之间插入一帧，避免连续重绘多个图表时长时间阻塞主线程
-    if (renderQueue.length > 1 && !(await nextFrame(generation))) return;
-  }
-
-  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
-
-  if (rerenderOnly) {
-    const deferred = elements.filter((element) => !renderQueue.includes(element));
-    if (deferred.length) {
-      mermaidVisibilityObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const target = entry.target as HTMLElement;
-            mermaidVisibilityObserver?.unobserve(target);
-            void renderSingleMermaid(target, dark, mermaid, generation);
-          }
-        },
-        { rootMargin: '120% 0px 120% 0px' },
-      );
-      deferred.forEach((element) => mermaidVisibilityObserver?.observe(element));
-    }
-  }
-  refreshScrollMetrics();
-}
-
-async function renderSingleMermaid(
-  element: HTMLElement,
-  dark: boolean,
-  mermaid: typeof import('mermaid').default,
-  generation: number,
-) {
-  if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
-  element.dataset.mermaidTheme = dark ? 'dark' : 'light';
-  element.removeAttribute('data-processed');
-  element.textContent = element.dataset.mermaidSource || '';
-  try {
-    await mermaid.run({ nodes: [element], suppressErrors: true });
-    if (disposed || !motionLifecycle.documentVisible.value || generation !== mermaidRenderGeneration) return;
-    element.setAttribute('data-processed', 'true');
-    refreshScrollMetrics();
-  } catch (err) {
-    if (disposed || generation !== mermaidRenderGeneration) return;
-    console.error('[blog] mermaid render failed', err);
-  }
-}
-
-function nextFrame(generation: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const frameId = window.requestAnimationFrame(() => {
-      mermaidFrameResolvers.delete(frameId);
-      resolve(!disposed && generation === mermaidRenderGeneration);
-    });
-    mermaidFrameResolvers.set(frameId, resolve);
-  });
-}
-
-function cancelMermaidFrames() {
-  mermaidFrameResolvers.forEach((resolve, frameId) => {
-    window.cancelAnimationFrame(frameId);
-    resolve(false);
-  });
-  mermaidFrameResolvers.clear();
-}
-
-// 主题切换时延后重绘：等待主题转场结束再渲染，且用防抖合并连续切换。
-function scheduleMermaidThemeRerender() {
-  if (disposed || !motionLifecycle.documentVisible.value) return;
-  if (mermaidThemeRerenderTimer !== undefined) {
-    window.clearTimeout(mermaidThemeRerenderTimer);
-  }
-  mermaidThemeRerenderTimer = window.setTimeout(() => {
-    mermaidThemeRerenderTimer = undefined;
-    if (!disposed && motionLifecycle.documentVisible.value) void renderMermaidDiagrams({ rerenderOnly: true });
-  }, 120);
-}
-
-function scrollToHeading(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const offset = 80;
-  const top = el.getBoundingClientRect().top + window.scrollY - offset;
-  scrollToPosition(top);
-}
-
-function scrollToPosition(top: number) {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
-}
-
-/**
- * 设置活跃章节高亮 — IntersectionObserver 追踪当前可视区域的标题
- */
-function setupActiveSectionTracking() {
-  activeSectionObserver?.disconnect();
-  activeSectionObserver = undefined;
-
-  if (!tocItems.value.length) return;
-
-  const headingEls = tocItems.value
-    .map((item) => document.getElementById(item.id))
-    .filter((el): el is HTMLElement => el !== null);
-
-  if (!headingEls.length) return;
-
-  activeSectionObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
-      if (visible.length > 0) {
-        activeSectionId.value = visible[0].target.id;
-      }
-    },
-    {
-      rootMargin: '-80px 0px -70% 0px',
-      threshold: 0,
-    },
-  );
-
-  headingEls.forEach((el) => activeSectionObserver!.observe(el));
-}
-
-/**
- * 更新 TOC 弹簧指示器位置 - 基于当前活跃章节
- */
-function updateTocIndicator() {
-  if (disposed) return;
-  const indicator = tocIndicatorRef.value;
-  if (!indicator) return;
-  const nav = indicator.parentElement;
-  if (!nav) return;
-  const activeLink = nav.querySelector<HTMLElement>(
-    `a[href="#${activeSectionId.value}"]`,
-  );
-  if (!activeLink) return;
-  indicator.style.transform = `translate3d(0, ${activeLink.offsetTop}px, 0)`;
-  indicator.style.height = `${activeLink.offsetHeight}px`;
-  indicator.style.opacity = '1';
-}
-
 function prepareArticleContent() {
   copyButtonCleanup?.();
   copyButtonCleanup = undefined;
 
   const article = articleRef.value;
   if (!article) {
-    tocItems.value = [];
+    clearToc();
     return;
   }
 
   // 延迟绑定聚焦模式
   rebindFocusMode('.article-content');
 
-  // 生成 TOC
-  const headings = Array.from(article.querySelectorAll<HTMLHeadingElement>('h2, h3'));
-  tocItems.value = headings.map((heading, index) => {
-    const id = heading.id || `section-${index + 1}`;
-    heading.id = id;
-    return {
-      id,
-      text: heading.textContent?.trim() || `章节 ${index + 1}`,
-      level: Number(heading.tagName.slice(1)),
-    };
-  });
+  // 生成 TOC + 活跃章节追踪（内部含指示器初始定位）
+  setupTocTracking(article);
 
-  // 懒加载文章内图片
+  // 懒加载文章内图片。渲染器已为 markdown 图片注入过一次；这里是二次兜底：
+  // html:true 允许作者手写原生 <img>，它们不经过 markdown 渲染器。
   article.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     img.loading = 'lazy';
     img.decoding = 'async';
   });
 
-  // 复制按钮事件
+  setupCopyButtons(article);
+
+  // 内容进入 DOM 后渲染 mermaid 图表
+  void mermaidRenderer.render();
+
+  // 手绘标注：扫描 [data-rn] 元素，进入视口时绘制
+  articleRef.value = article as HTMLElement;
+  void setupRoughNotation();
+}
+
+function setupCopyButtons(article: HTMLElement) {
   const handleCopyClick = async (event: Event) => {
     const target = event.target as Element | null;
     const button = target?.closest<HTMLButtonElement>('.copy-code-btn');
@@ -595,19 +229,6 @@ function prepareArticleContent() {
 
   article.addEventListener('click', handleCopyClick);
   copyButtonCleanup = () => article.removeEventListener('click', handleCopyClick);
-
-  // 活跃章节追踪
-  setupActiveSectionTracking();
-
-  // TOC 指示器初始定位
-  nextTick(updateTocIndicator);
-
-  // 内容进入 DOM 后渲染 mermaid 图表
-  void renderMermaidDiagrams();
-
-  // 手绘标注：扫描 [data-rn] 元素，进入视口时绘制
-  articleRef.value = article as HTMLElement;
-  void setupRoughNotation();
 }
 
 function openPost(targetSlug: string) {
@@ -632,24 +253,12 @@ function updateScrollEffects() {
   scrollEffectsRafId = null;
   const currentY = window.scrollY;
   const progress = scrollRange > 0 ? Math.min(1, Math.max(0, currentY / scrollRange)) : 0;
-  if (Math.abs(scrollProgress.value - progress) > 0.005 || progress === 0 || progress === 1) {
+  if (Math.abs(scrollProgress.value - progress) > PROGRESS_UPDATE_THRESHOLD || progress === 0 || progress === 1) {
     scrollProgress.value = progress;
   }
 
-  // TOC 首尾锚定：视口贴住文章顶部/底部时，IntersectionObserver 的判定带内
-  // 往往没有任何标题，活跃章节会停留在旧值——表现为「目录高亮和当前阅读
-  // 位置不匹配」。这两个边界情形由滚动位置直接归位，中段仍交给 IO 追踪。
-  if (tocItems.value.length) {
-    const atTop = currentY <= 4;
-    const atBottom = window.innerHeight + currentY >= document.documentElement.scrollHeight - 4;
-    if (atTop) {
-      const firstId = tocItems.value[0].id;
-      if (activeSectionId.value !== firstId) activeSectionId.value = firstId;
-    } else if (atBottom) {
-      const lastId = tocItems.value[tocItems.value.length - 1].id;
-      if (activeSectionId.value !== lastId) activeSectionId.value = lastId;
-    }
-  }
+  // TOC 首尾锚定（51bff01 修复）：贴顶/贴底时 IO 判定带内无标题，由滚动位置直接归位
+  anchorToScrollEdges(currentY);
 }
 
 function requestScrollEffectsUpdate() {
@@ -674,16 +283,7 @@ onUnmounted(() => {
   copyButtonCleanup?.();
   copyResetTimers.forEach(timer => window.clearTimeout(timer));
   copyResetTimers.clear();
-  activeSectionObserver?.disconnect();
   cleanupRoughNotation();
-  if (mermaidThemeRerenderTimer !== undefined) {
-    window.clearTimeout(mermaidThemeRerenderTimer);
-    mermaidThemeRerenderTimer = undefined;
-  }
-  mermaidVisibilityObserver?.disconnect();
-  mermaidVisibilityObserver = undefined;
-  mermaidRenderGeneration += 1;
-  cancelMermaidFrames();
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
   pageResizeObserver?.disconnect();
@@ -693,39 +293,9 @@ onUnmounted(() => {
   motionLifecycle.stop();
 });
 
-watch(motionLifecycle.documentVisible, (visible) => {
-  if (disposed) return;
-  if (!visible) {
-    if (mermaidThemeRerenderTimer !== undefined) {
-      window.clearTimeout(mermaidThemeRerenderTimer);
-      mermaidThemeRerenderTimer = undefined;
-    }
-    mermaidVisibilityObserver?.disconnect();
-    mermaidVisibilityObserver = undefined;
-    mermaidRenderGeneration += 1;
-    cancelMermaidFrames();
-    return;
-  }
-  if (post.value) void renderMermaidDiagrams({ rerenderOnly: true });
-});
-
 watch(slug, () => {
   void loadPost();
 });
-
-// TOC 弹簧指示器：活跃章节变化时滑动到新位置
-watch(activeSectionId, () => {
-  nextTick(updateTocIndicator);
-});
-
-// 主题切换：等转场结束后再重绘 mermaid；无转场（长页面瞬时切换）时立即调度。
-watch(
-  [isDark, () => themeStore.isThemeTransitioning],
-  ([, transitioning]) => {
-    if (transitioning) return;
-    scheduleMermaidThemeRerender();
-  },
-);
 </script>
 
 <template>
@@ -735,25 +305,7 @@ watch(
 
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
-      <aside class="blog-detail__sidebar">
-        <nav v-if="tocItems.length" class="blog-detail__toc-sidebar" aria-label="文章目录">
-          <strong class="blog-detail__toc-title">目录</strong>
-          <div class="toc-indicator" ref="tocIndicatorRef"></div>
-          <a
-            v-for="item in tocItems"
-            :key="item.id"
-            :href="`#${item.id}`"
-            class="toc-link"
-            :class="[
-              `toc-link--level-${item.level}`,
-              { 'toc-link--active': activeSectionId === item.id }
-            ]"
-            @click.prevent="scrollToHeading(item.id)"
-          >
-            {{ item.text }}
-          </a>
-        </nav>
-      </aside>
+      <BlogTocSidebar :items="tocItems" :active-id="activeSectionId" @navigate="scrollToHeading" />
 
       <!-- Article column -->
       <div class="blog-detail__main">
@@ -780,22 +332,19 @@ watch(
             <div class="blog-hero__content">
               <h1 class="blog-hero__title">{{ post.title }}</h1>
               <div class="blog-hero__meta">
-                <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
+                <span>{{ formatDate(post.createdAt) }}</span>
               </div>
             </div>
           </div>
 
           <!-- Article -->
           <Transition name="fade-slide" appear>
-            <section
-              class="blog-detail__article"
-              style="backdrop-filter: none; -webkit-backdrop-filter: none;"
-            >
+            <section class="blog-detail__article">
               <header class="blog-detail__header">
                 <div class="blog-detail__meta-bar">
                   <span class="meta-item">
                     <Calendar :size="15" />
-                    <span>{{ new Date(post.createdAt).toLocaleDateString() }}</span>
+                    <span>{{ formatDate(post.createdAt) }}</span>
                   </span>
                   <span v-if="post.readingMinutes" class="meta-item">
                     <Clock :size="15" />
@@ -816,52 +365,10 @@ watch(
 
               <footer class="blog-detail__footer">
                 <!-- Post navigation -->
-                <div v-if="previousPost || nextPost" class="post-nav">
-                  <button
-                    v-if="previousPost"
-                    type="button"
-                    class="post-nav__item"
-                    @click="openPost(previousPost.slug)"
-                  >
-                    <span class="post-nav__label">
-                      <ArrowLeft :size="14" />
-                      上一篇
-                    </span>
-                    <strong class="post-nav__title">{{ previousPost.title }}</strong>
-                  </button>
-                  <button
-                    v-if="nextPost"
-                    type="button"
-                    class="post-nav__item post-nav__item--next"
-                    @click="openPost(nextPost.slug)"
-                  >
-                    <span class="post-nav__label">
-                      下一篇
-                      <ArrowRight :size="14" />
-                    </span>
-                    <strong class="post-nav__title">{{ nextPost.title }}</strong>
-                  </button>
-                </div>
+                <BlogPostNav :previous="previousPost" :next="nextPost" @open="openPost" />
 
                 <!-- Related posts -->
-                <section v-if="relatedPosts.length" class="related-posts" aria-label="相关文章">
-                  <h2 class="related-posts__heading">相关文章</h2>
-                  <div class="related-posts__grid">
-                    <button
-                      v-for="item in relatedPosts"
-                      :key="item.slug"
-                      type="button"
-                      class="related-posts__card"
-                      @click="openPost(item.slug)"
-                    >
-                      <div class="related-posts__info">
-                        <span class="related-posts__title">{{ item.title }}</span>
-                        <small class="related-posts__summary">{{ item.summary }}</small>
-                      </div>
-                      <ArrowRight :size="16" class="related-posts__arrow" />
-                    </button>
-                  </div>
-                </section>
+                <BlogRelatedPosts :posts="relatedPosts" @open="openPost" />
               </footer>
             </section>
           </Transition>
@@ -900,86 +407,6 @@ watch(
   margin: 0 auto;
   max-width: min(1400px, 100%);
   padding: clamp(72px, 7vw, 96px) max(16px, 4vw) var(--spacing-4xl);
-}
-
-/* Desktop TOC sidebar */
-.blog-detail__sidebar {
-  flex: 0 0 180px;
-  position: sticky;
-  top: 80px;
-  align-self: start;
-  display: none;
-}
-
-@media (min-width: 900px) {
-  .blog-detail__sidebar {
-    display: block;
-  }
-}
-
-.blog-detail__toc-sidebar {
-  display: grid;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-lg) var(--spacing-md);
-  background: var(--public-surface, var(--surface-card-bg));
-  border: 1px solid var(--public-border, var(--surface-card-border));
-  border-radius: var(--surface-card-radius);
-  box-shadow: var(--surface-card-shadow);
-  max-height: calc(100vh - 140px);
-  overflow-y: auto;
-  position: relative;
-}
-
-.blog-detail__toc-title {
-  color: var(--text-main);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-wider);
-  margin-bottom: var(--spacing-xs);
-}
-
-.toc-link {
-  color: var(--text-muted);
-  text-decoration: none;
-  line-height: var(--line-height-relaxed);
-  font-size: var(--font-size-sm);
-  padding: 3px 0 3px 10px;
-  border-left: 2px solid transparent;
-  transition: color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.toc-link:hover {
-  color: var(--accent);
-  transform: translateX(2px);
-}
-
-/* 弹簧曲线指示器：CSS 合成层驱动，静止时没有 JS 帧循环 */
-.toc-indicator {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 2px;
-  height: 0;
-  opacity: 0;
-  background: var(--accent);
-  border-radius: 0 1px 1px 0;
-  pointer-events: none;
-  z-index: 1;
-  transition:
-    transform 420ms var(--ease-spring),
-    height 420ms var(--ease-spring),
-    opacity var(--transition-fast);
-}
-
-.toc-link--active {
-  color: var(--accent);
-  font-weight: var(--font-weight-semibold);
-}
-
-.toc-link--level-3 {
-  padding-left: 24px;
-  font-size: var(--font-size-xs);
 }
 
 /* Article column */
@@ -1071,6 +498,10 @@ watch(
   border-radius: var(--surface-card-radius);
   background: var(--surface-card-bg-strong);
   box-shadow: var(--surface-card-shadow);
+  /* 毛玻璃豁免：文章卡片长且内容多，backdrop-filter 在移动端滚动时代价过高
+     （DESIGN_SYSTEM 移动端性能约定），此处显式关闭（原为模板行内样式）。 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   /* 注意：这里刻意不加 content-visibility: auto。
      跳过屏外渲染时标题的几何位置是估算值，会导致
      目录点击跳转落点漂移、IntersectionObserver 高亮章节与实际阅读位置错位、
@@ -1181,422 +612,10 @@ watch(
   left: 100%;
 }
 
-/* ============ Article Body ============ */
-.blog-detail__body {
-  font-size: var(--reading-font-size, var(--font-size-base));
-  line-height: var(--reading-line-height, var(--line-height-relaxed));
-}
-
-.blog-detail__body :deep(p) {
-  line-height: var(--reading-line-height, 1.85);
-  color: var(--color-text-secondary);
-  margin: var(--spacing-lg) 0;
-  transition: color var(--transition-fast);
-}
-
-.blog-detail__body :deep(a) {
-  color: var(--public-link, var(--accent));
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  transition: color var(--transition-fast), background-color var(--transition-fast), text-decoration-thickness var(--transition-fast);
-}
-
-.blog-detail__body :deep(a:hover) {
-  color: var(--public-link-hover, var(--color-primary));
-  text-decoration-thickness: 2px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.blog-detail__body :deep(a:focus-visible) {
-  outline: 2px solid var(--public-focus-ring, var(--accent));
-  outline-offset: 3px;
-  border-radius: 2px;
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.blog-detail__body :deep(a[data-external-link]::after) {
-  content: ' ↗';
-  display: inline-block;
-  font-size: 0.8em;
-  text-decoration: none;
-}
-
-.blog-detail__body :deep(a[data-link-invalid]) {
-  color: var(--color-text-tertiary);
-  cursor: not-allowed;
-  text-decoration-style: dashed;
-}
-
-.blog-detail__body :deep(h2),
-.blog-detail__body :deep(h3),
-.blog-detail__body :deep(h4) {
-  margin-top: var(--spacing-3xl);
-  margin-bottom: var(--spacing-md);
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-  font-family: var(--font-family-display-serif);
-  transition: all var(--transition-normal);
-  position: relative;
-}
-
-.blog-detail__body :deep(h2) {
-  font-size: var(--font-size-2xl);
-  padding-bottom: var(--spacing-sm);
-  border-bottom: 2px solid var(--color-border);
-}
-
-.blog-detail__body :deep(h2::before) {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
-  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.blog-detail__body :deep(h3) {
-  font-size: var(--font-size-xl);
-}
-
-.blog-detail__body :deep(h4) {
-  font-size: var(--font-size-lg);
-}
-
-.blog-detail__body :deep(pre) {
-  background: var(--color-surface-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--spacing-lg);
-  overflow-x: auto;
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-sm);
-  transition: all var(--transition-normal);
-  position: relative;
-}
-
-.blog-detail__body :deep(code) {
-  background: var(--color-surface-2);
-  padding: 0.2em 0.4em;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-family-mono);
-  font-size: 0.9em;
-  transition: all var(--transition-fast);
-}
-
-.blog-detail__body :deep(pre code) {
-  background: none;
-  padding: 0;
-}
-
-.blog-detail__body :deep(blockquote) {
-  border-left: 4px solid var(--color-primary);
-  padding-left: var(--spacing-lg);
-  margin: var(--spacing-xl) 0;
-  color: var(--color-text-secondary);
-  font-style: italic;
-  font-family: var(--font-family-display-serif);
-  transition: all var(--transition-normal);
-  position: relative;
-}
-
-.blog-detail__body :deep(blockquote::before) {
-  content: '"';
-  position: absolute;
-  top: -10px;
-  left: var(--spacing-md);
-  font-size: 3rem;
-  color: var(--color-primary);
-  opacity: 0.2;
-  transition: opacity var(--transition-normal);
-}
-
-.blog-detail__body :deep(blockquote:hover) {
-  border-left-width: 6px;
-  padding-left: calc(var(--spacing-lg) - 2px);
-  background: rgba(var(--color-primary-rgb), 0.03);
-}
-
-.blog-detail__body :deep(blockquote:hover::before) {
-  opacity: 0.4;
-}
-
-.blog-detail__body :deep(ul),
-.blog-detail__body :deep(ol) {
-  padding-left: var(--spacing-2xl);
-  margin: var(--spacing-lg) 0;
-}
-
-.blog-detail__body :deep(li) {
-  margin: var(--spacing-sm) 0;
-  line-height: var(--reading-line-height, var(--line-height-relaxed));
-  transition: all var(--transition-fast);
-  position: relative;
-}
-
-.blog-detail__body :deep(li::marker) {
-  color: var(--color-primary);
-}
-
-/* ============ Code Blocks (Terminal Style) ============ */
-.blog-detail__body :deep(.code-block-wrapper) {
-  border-radius: 12px;
-  overflow: hidden;
-  margin: 1.5em 0;
-  box-shadow: var(--shadow-md);
-}
-
-.blog-detail__body :deep(.code-block-header) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  background: var(--bg-glass-strong);
-  border-bottom: 1px solid var(--border-glass);
-}
-
-.blog-detail__body :deep(.code-dots) {
-  display: flex;
-  gap: 6px;
-}
-
-.blog-detail__body :deep(.code-dots .dot) {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.blog-detail__body :deep(.dot--red) { background: #ff5f57; }
-.blog-detail__body :deep(.dot--yellow) { background: #febc2e; }
-.blog-detail__body :deep(.dot--green) { background: #28c840; }
-
-.blog-detail__body :deep(.code-lang) {
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.blog-detail__body :deep(.code-block-header .copy-code-btn) {
-  margin-left: auto;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-dim);
-  font-size: 12px;
-  transition: color var(--transition-fast);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.blog-detail__body :deep(.code-block-header .copy-code-btn:hover) {
-  color: var(--accent);
-}
-
-.blog-detail__body :deep(.code-block-wrapper pre.hljs) {
-  margin: 0;
-  border-radius: 0;
-  border: none;
-}
-
-.blog-detail__body :deep(.code-block-wrapper pre.hljs code) {
-  display: block;
-  padding: var(--spacing-lg);
-  overflow-x: auto;
-  font-family: var(--font-family-mono);
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--code-text, #d8c9bb);
-  background: var(--code-surface, #2c241e);
-}
-
-/* Dark theme code block — 纯净无光晕 */
-.dark-theme .blog-detail__body :deep(pre.hljs),
-:global([data-theme="dark"] .blog-detail__body pre.hljs) {
-  box-shadow: var(--shadow-md);
-}
-
-/* ============ Mermaid / Math ============ */
-.blog-detail__body :deep(.mermaid) {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: var(--spacing-xl) 0;
-  padding: var(--spacing-xl);
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(circle at 15% 10%, rgba(var(--color-primary-rgb), 0.08), transparent 34%),
-    var(--color-surface-2);
-  border: 1px solid var(--color-border-medium);
-  border-radius: var(--radius-lg);
-  overflow-x: auto;
-  min-height: 80px;
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
-  transition:
-    background-color 0.35s var(--ease-standard),
-    border-color 0.35s var(--ease-standard),
-    box-shadow 0.35s var(--ease-standard);
-}
-
-.blog-detail__body :deep(.mermaid svg) {
-  max-width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.blog-detail__body :deep(.katex-display) {
-  margin: var(--spacing-xl) 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: var(--spacing-md) 0;
-}
-
-.blog-detail__body :deep(.katex) {
-  font-size: 1.1em;
-}
-
-.blog-detail__body :deep(.math-block) {
-  margin: var(--spacing-xl) 0;
-  padding: var(--spacing-lg) var(--spacing-xl);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow-x: auto;
-}
-
-/* RoughNotation 手绘标注：移除 <mark> 默认黄色背景，由 SVG 覆盖 */
-.blog-detail__body :deep(mark[data-rn]) {
-  background: transparent;
-  color: inherit;
-  border-radius: 2px;
-}
-
-/* ============ Footer: Post Nav + Related Posts ============ */
+/* ============ Footer 容器（卡片内容在 BlogPostNav / BlogRelatedPosts） ============ */
 .blog-detail__footer {
   display: grid;
   gap: var(--spacing-2xl);
-}
-
-.post-nav {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--spacing-lg);
-}
-
-.post-nav__item {
-  display: grid;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-lg) var(--spacing-xl);
-  border: 1px solid var(--surface-card-border);
-  border-radius: var(--surface-card-radius);
-  background: var(--surface-card-bg);
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
-  color: var(--text-main);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
-}
-
-.post-nav__item--next {
-  text-align: right;
-}
-
-.post-nav__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-dim);
-  font-size: var(--font-size-sm);
-}
-
-.post-nav__title {
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-snug);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.post-nav__item:hover {
-  border-color: var(--surface-card-border-hover);
-  box-shadow: var(--surface-card-shadow-hover);
-  transform: translateY(-3px);
-}
-
-/* Related posts */
-.related-posts__heading {
-  margin: 0 0 var(--spacing-md);
-  color: var(--text-main);
-  font-size: var(--font-size-xl);
-}
-
-.related-posts__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--spacing-md);
-}
-
-.related-posts__card {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-lg);
-  border: 1px solid var(--surface-card-border);
-  border-radius: var(--surface-card-radius);
-  background: var(--surface-card-bg);
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
-  color: var(--text-main);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
-}
-
-.related-posts__info {
-  display: grid;
-  gap: var(--spacing-xs);
-  flex: 1;
-  min-width: 0;
-}
-
-.related-posts__title {
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-snug);
-}
-
-.related-posts__summary {
-  color: var(--text-muted);
-  line-height: var(--reading-line-height, var(--line-height-relaxed));
-  font-size: var(--font-size-sm);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.related-posts__arrow {
-  flex-shrink: 0;
-  color: var(--text-dim);
-  transition: all var(--transition-fast);
-  margin-top: 2px;
-}
-
-.related-posts__card:hover {
-  border-color: var(--surface-card-border-hover);
-  box-shadow: var(--surface-card-shadow-hover);
-  transform: translateY(-3px);
-}
-
-.related-posts__card:hover .related-posts__arrow {
-  color: var(--accent);
-  transform: translateX(4px);
 }
 
 /* ============ Error ============ */
@@ -1688,50 +707,360 @@ watch(
     font-size: var(--font-size-xs);
   }
 
-  .blog-detail__body :deep(h2) {
+  .blog-detail__article::before {
+    background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
+  }
+}
+</style>
+
+<!--
+  正文 v-html 内容样式（第二区块，非 scoped）：
+  v-html 生成的 DOM 没有 scoped data-v 属性，原实现用约 50 条 `.blog-detail__body :deep(...)`
+  穿透；这里改为普通全局样式并以 `.blog-detail__body` 命名空间隔离（该类仅存在于本页文章体），
+  规则内容与原实现逐条一致。
+-->
+<style>
+/* ============ Article Body ============ */
+.blog-detail__body {
+  font-size: var(--reading-font-size, var(--font-size-base));
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
+}
+
+.blog-detail__body p {
+  line-height: var(--reading-line-height, 1.85);
+  color: var(--color-text-secondary);
+  margin: var(--spacing-lg) 0;
+  transition: color var(--transition-fast);
+}
+
+.blog-detail__body a {
+  color: var(--public-link, var(--accent));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast), background-color var(--transition-fast), text-decoration-thickness var(--transition-fast);
+}
+
+.blog-detail__body a:hover {
+  color: var(--public-link-hover, var(--color-primary));
+  text-decoration-thickness: 2px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.blog-detail__body a:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--accent));
+  outline-offset: 3px;
+  border-radius: 2px;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.blog-detail__body a[data-external-link]::after {
+  content: ' ↗';
+  display: inline-block;
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
+.blog-detail__body a[data-link-invalid] {
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+  text-decoration-style: dashed;
+}
+
+.blog-detail__body h2,
+.blog-detail__body h3,
+.blog-detail__body h4 {
+  margin-top: var(--spacing-3xl);
+  margin-bottom: var(--spacing-md);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  font-family: var(--font-family-display-serif);
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body h2 {
+  font-size: var(--font-size-2xl);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 2px solid var(--color-border);
+}
+
+.blog-detail__body h2::before {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.blog-detail__body h3 {
+  font-size: var(--font-size-xl);
+}
+
+.blog-detail__body h4 {
+  font-size: var(--font-size-lg);
+}
+
+.blog-detail__body pre {
+  background: var(--color-surface-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body code {
+  background: var(--color-surface-2);
+  padding: 0.2em 0.4em;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  transition: all var(--transition-fast);
+}
+
+.blog-detail__body pre code {
+  background: none;
+  padding: 0;
+}
+
+.blog-detail__body blockquote {
+  border-left: 4px solid var(--color-primary);
+  padding-left: var(--spacing-lg);
+  margin: var(--spacing-xl) 0;
+  color: var(--color-text-secondary);
+  font-style: italic;
+  font-family: var(--font-family-display-serif);
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.blog-detail__body blockquote::before {
+  content: '"';
+  position: absolute;
+  top: -10px;
+  left: var(--spacing-md);
+  font-size: 3rem;
+  color: var(--color-primary);
+  opacity: 0.2;
+  transition: opacity var(--transition-normal);
+}
+
+.blog-detail__body blockquote:hover {
+  border-left-width: 6px;
+  padding-left: calc(var(--spacing-lg) - 2px);
+  background: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.blog-detail__body blockquote:hover::before {
+  opacity: 0.4;
+}
+
+.blog-detail__body ul,
+.blog-detail__body ol {
+  padding-left: var(--spacing-2xl);
+  margin: var(--spacing-lg) 0;
+}
+
+.blog-detail__body li {
+  margin: var(--spacing-sm) 0;
+  line-height: var(--reading-line-height, var(--line-height-relaxed));
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.blog-detail__body li::marker {
+  color: var(--color-primary);
+}
+
+/* ============ Code Blocks (Terminal Style) ============ */
+.blog-detail__body .code-block-wrapper {
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 1.5em 0;
+  box-shadow: var(--shadow-md);
+}
+
+.blog-detail__body .code-block-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-glass-strong);
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.blog-detail__body .code-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.blog-detail__body .code-dots .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* macOS 交通灯：GitHub commit 惯例色，明暗主题通用 */
+.blog-detail__body .dot--red { background: #ff5f57; }
+.blog-detail__body .dot--yellow { background: #febc2e; }
+.blog-detail__body .dot--green { background: #28c840; }
+
+.blog-detail__body .code-lang {
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.blog-detail__body .code-block-header .copy-code-btn {
+  margin-left: auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 12px;
+  transition: color var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.blog-detail__body .code-block-header .copy-code-btn:hover {
+  color: var(--accent);
+}
+
+.blog-detail__body .code-block-wrapper pre.hljs {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+}
+
+.blog-detail__body .code-block-wrapper pre.hljs code {
+  display: block;
+  padding: var(--spacing-lg);
+  overflow-x: auto;
+  font-family: var(--font-family-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--code-text, #d8c9bb);
+  background: var(--code-surface, #2c241e);
+}
+
+/* Dark theme code block — 纯净无光晕 */
+[data-theme="dark"] .blog-detail__body pre.hljs {
+  box-shadow: var(--shadow-md);
+}
+
+/* ============ Mermaid / Math ============ */
+.blog-detail__body .mermaid {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-xl);
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(var(--color-primary-rgb), 0.08), transparent 34%),
+    var(--color-surface-2);
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  min-height: 80px;
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
+  transition:
+    background-color 0.35s var(--ease-standard),
+    border-color 0.35s var(--ease-standard),
+    box-shadow 0.35s var(--ease-standard);
+}
+
+.blog-detail__body .mermaid svg {
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.blog-detail__body .katex-display {
+  margin: var(--spacing-xl) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--spacing-md) 0;
+}
+
+.blog-detail__body .katex {
+  font-size: 1.1em;
+}
+
+.blog-detail__body .math-block {
+  margin: var(--spacing-xl) 0;
+  padding: var(--spacing-lg) var(--spacing-xl);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+/* RoughNotation 手绘标注：移除 <mark> 默认黄色背景，由 SVG 覆盖 */
+.blog-detail__body mark[data-rn] {
+  background: transparent;
+  color: inherit;
+  border-radius: 2px;
+}
+
+/* ============ Mobile（正文内容部分） ============ */
+@media (max-width: 768px) {
+  .blog-detail__body h2 {
     font-size: var(--font-size-lg);
   }
 
-  .blog-detail__body :deep(h3) {
+  .blog-detail__body h3 {
     font-size: var(--font-size-base);
   }
 
-  .blog-detail__body :deep(pre) {
+  .blog-detail__body pre {
     overflow-x: auto;
     max-width: 100%;
   }
 
-  .blog-detail__body :deep(img) {
+  .blog-detail__body img {
     max-width: 100%;
     height: auto;
   }
 
-  .blog-detail__article::before {
-    animation: none;
-    background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
-  }
-
-  .blog-detail__body :deep(h2::before),
-  .blog-detail__body :deep(blockquote::before) {
+  .blog-detail__body h2::before,
+  .blog-detail__body blockquote::before {
     display: none;
   }
 }
 
 /* ============ Dark Mode: 博客内容反色优化 ============ */
-/* 深色模式下：白底图片反色（hue-rotate 保持彩色不失真），排除照片(data-no-invert) */
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert])),
-:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert])) {
-  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
-}
+/*
+ * 主题选择器统一用 [data-theme="dark"]（AGENTS 约定；theme store 在同一函数里
+ * 恒同步设置 .dark-theme class 与 data-theme 属性，见 stores/theme.ts:101-102）。
+ */
 
-.dark-theme .blog-detail__body :deep(img:not([data-no-invert]):hover),
-:global([data-theme="dark"] .blog-detail__body img:not([data-no-invert]):hover) {
-  filter: none;
+/* 深色模式下：白底图片反色（hue-rotate 保持彩色不失真），排除照片(data-no-invert)。
+   transition 放基态：进出悬停两个方向都有过渡（原先只在 :hover 上，移出瞬间会跳变）。 */
+[data-theme="dark"] .blog-detail__body img:not([data-no-invert]) {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95);
   transition: filter 0.3s ease;
 }
 
+[data-theme="dark"] .blog-detail__body img:not([data-no-invert]):hover {
+  filter: none;
+}
+
 /* Mermaid 会按主题重新渲染，深色页面不再出现突兀的白色孤岛。 */
-:global([data-theme="dark"] .blog-detail__body .mermaid) {
+[data-theme="dark"] .blog-detail__body .mermaid {
   background:
     radial-gradient(circle at 15% 10%, rgba(255, 179, 105, 0.1), transparent 36%),
     linear-gradient(145deg, #211a16, #17120f);
@@ -1742,30 +1071,27 @@ watch(
     0 14px 34px var(--public-on-image-shadow);
 }
 
-:global([data-theme="dark"] .blog-detail__body .mermaid svg) {
+[data-theme="dark"] .blog-detail__body .mermaid svg {
   filter: none;
 }
 
-:global([data-theme="dark"] .blog-detail__body .mermaid svg .edgeLabel) {
+[data-theme="dark"] .blog-detail__body .mermaid svg .edgeLabel {
   background-color: #241f1a;
 }
 
 /* 深色模式：代码块周围 pre 背景与硬编码 #282c34 统一 */
-.dark-theme .blog-detail__body :deep(pre:not(.hljs)),
-:global([data-theme="dark"] .blog-detail__body pre:not(.hljs)) {
+[data-theme="dark"] .blog-detail__body pre:not(.hljs) {
   background: var(--color-surface-3);
 }
 
 /* 深色模式：行内 code 背景与文字对比度增强 */
-.dark-theme .blog-detail__body :deep(code:not(.hljs code)),
-:global([data-theme="dark"] .blog-detail__body code:not(.hljs code)) {
+[data-theme="dark"] .blog-detail__body code:not(.hljs code) {
   background: rgba(255, 179, 105, 0.12);
   color: var(--color-primary-light);
 }
 
 /* 深色模式：blockquote 引用块微调 */
-.dark-theme .blog-detail__body :deep(blockquote),
-:global([data-theme="dark"] .blog-detail__body blockquote) {
+[data-theme="dark"] .blog-detail__body blockquote {
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 </style>
