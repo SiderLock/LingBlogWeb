@@ -73,6 +73,25 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   font-size: var(--font-size-sm);
 }
 
+/* 箭头微动效：悬停时指向阅读方向轻推，与 BlogRelatedPosts 的箭头语言一致 */
+.post-nav__label svg {
+  transition: transform var(--transition-fast);
+}
+
+.post-nav__item:hover .post-nav__label svg {
+  transform: translateX(-2px);
+}
+
+.post-nav__item--next:hover .post-nav__label svg {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-nav__label svg {
+    transition: none;
+  }
+}
+
 .post-nav__title {
   font-size: var(--font-size-base);
   line-height: var(--line-height-snug);

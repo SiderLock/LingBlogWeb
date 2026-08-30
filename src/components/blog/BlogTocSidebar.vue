@@ -58,6 +58,26 @@ const emit = defineEmits<{ (e: 'navigate', id: string): void }>();
   max-height: calc(100vh - 140px);
   overflow-y: auto;
   position: relative;
+  /* 细滚动条：透明轨道融入卡片，悬停点亮为强调色 */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-dim) 42%, transparent) transparent;
+}
+
+.blog-detail__toc-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.blog-detail__toc-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.blog-detail__toc-sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-dim) 42%, transparent);
+  border-radius: 999px;
+}
+
+.blog-detail__toc-sidebar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .blog-detail__toc-title {

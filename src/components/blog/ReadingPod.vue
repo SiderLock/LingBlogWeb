@@ -149,6 +149,14 @@ function scrollToHeading(id: string) {
 
 .reading-pod__bar {
   stroke: var(--accent);
+  /* 进度更新来自 rAF 节流的离散写入，短过渡抹平微跳，环走起来是连续的 */
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-pod__bar {
+    transition: none;
+  }
 }
 
 .reading-pod__percent {
@@ -177,6 +185,26 @@ function scrollToHeading(id: string) {
   /* 面板内滚动不外溢到页面，避免手机上目录滑到底带着正文一起橡皮筋 */
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  /* 细滚动条：透明轨道融入玻璃面板，与详情页容器滚动条同一语言 */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-dim) 42%, transparent) transparent;
+}
+
+.reading-pod__toc-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.reading-pod__toc-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.reading-pod__toc-panel::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-dim) 42%, transparent);
+  border-radius: 999px;
+}
+
+.reading-pod__toc-panel::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .reading-pod__toc-item {

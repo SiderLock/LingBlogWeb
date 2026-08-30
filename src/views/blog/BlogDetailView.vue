@@ -673,6 +673,45 @@ watch(slug, () => {
   transform: translateY(-10px);
 }
 
+/* ============ 入场编排 ============ */
+/* 文章区已有整体 fade-slide；这里让内部四大块按 时间轴级联上浮，
+   配合 v-else-if 切换（换文章时重放），阅读页也有"翻页"的呼吸感。 */
+@keyframes detail-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.blog-hero {
+  animation: detail-rise 0.55s var(--ease-out-expo) both;
+}
+
+.blog-detail__header {
+  animation: detail-rise 0.55s var(--ease-out-expo) 0.08s both;
+}
+
+.blog-detail__body {
+  animation: detail-rise 0.55s var(--ease-out-expo) 0.16s both;
+}
+
+.blog-detail__footer {
+  animation: detail-rise 0.55s var(--ease-out-expo) 0.24s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-hero,
+  .blog-detail__header,
+  .blog-detail__body,
+  .blog-detail__footer {
+    animation: none;
+  }
+}
+
 /* ============ Mobile ============ */
 @media (max-width: 1023px) {
   .blog-detail__layout {
@@ -987,6 +1026,14 @@ watch(slug, () => {
   max-width: 100%;
   height: auto;
   overflow: visible;
+  /* mermaid 是异步渲染后突然插入的，淡入消除"蹦出来"的生硬感；
+     主题重绘替换 SVG 时会重放一次，等效一次轻量交叉淡化 */
+  animation: mermaid-fade-in 0.45s var(--ease-out-expo) both;
+}
+
+@keyframes mermaid-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .blog-detail__body .katex-display {
@@ -1093,5 +1140,81 @@ watch(slug, () => {
 /* 深色模式：blockquote 引用块微调 */
 [data-theme="dark"] .blog-detail__body blockquote {
   background: rgba(var(--color-primary-rgb), 0.05);
+}
+
+/* ============ 滚动条（页内滚动容器） ============ */
+/*
+ * 全局滚动条（main.css）是 10px 主题色渐变滑块 + 实色轨道，用在正文里的
+ * 代码块/图表容器上会盖住卡片表面、显得笨重。这里统一收敛为 6px 细滚动条：
+ * 轨道全透明融入卡片，滑块静息低调、悬停点亮为强调色；Firefox 走
+ * scrollbar-width/scrollbar-color。
+ */
+.blog-detail__body pre,
+.blog-detail__body .mermaid,
+.blog-detail__body .katex-display,
+.blog-detail__body .math-block {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-dim) 42%, transparent) transparent;
+}
+
+.blog-detail__body pre::-webkit-scrollbar,
+.blog-detail__body .mermaid::-webkit-scrollbar,
+.blog-detail__body .katex-display::-webkit-scrollbar,
+.blog-detail__body .math-block::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.blog-detail__body pre::-webkit-scrollbar-track,
+.blog-detail__body .mermaid::-webkit-scrollbar-track,
+.blog-detail__body .katex-display::-webkit-scrollbar-track,
+.blog-detail__body .math-block::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.blog-detail__body pre::-webkit-scrollbar-thumb,
+.blog-detail__body .mermaid::-webkit-scrollbar-thumb,
+.blog-detail__body .katex-display::-webkit-scrollbar-thumb,
+.blog-detail__body .math-block::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-dim) 42%, transparent);
+  border-radius: 999px;
+}
+
+.blog-detail__body pre::-webkit-scrollbar-thumb:hover,
+.blog-detail__body .mermaid::-webkit-scrollbar-thumb:hover,
+.blog-detail__body .katex-display::-webkit-scrollbar-thumb:hover,
+.blog-detail__body .math-block::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* 页面级滚动条仅在博客详情在场时收敛（:has 自限定，离开本页即恢复全局样式） */
+html:has(.blog-detail) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-primary) 42%, transparent) transparent;
+}
+
+html:has(.blog-detail)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html:has(.blog-detail)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html:has(.blog-detail)::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  border: 0;
+  border-radius: 999px;
+}
+
+html:has(.blog-detail)::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-primary) 65%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-detail__body .mermaid svg {
+    animation: none;
+  }
 }
 </style>
