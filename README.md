@@ -4,9 +4,9 @@
 
 ## ✨ 功能亮点
 
-- **黑胶唱片首页**：5 轨道切换（Hero → 个人信息 → 博客 → 友链 → 时间线），滚轮/滑动手势驱动，背景唱片同步旋转，颜文字弹出效果。
+- **黑胶唱片首页**：5 轨道切换（欢迎 → 关于我 → 博客 → 友链 → 编年史），滚轮/滑动手势驱动，背景唱片同步旋转，颜文字弹出效果。
 - **Steam 状态舱**：SteamBento 组件展示 Steam 在线状态、当前游戏、成就详情。
-- **音效系统**：Howler 驱动的交互音效，覆盖轨道切换、悬停、启动等场景。
+- **音乐系统**：顶栏每日推荐胶囊（网易云音乐，按北京时间每日 06:00 定时快照）+ 常驻迷你黑胶甲板播放器，网易主声源 + B 站回退声源，队列抽屉管理播放列表。
 - **开屏动画**：SplashScreen 打字特效 + 粒子动画，1 小时冷却避免重复播放。
 - **智能主题系统**：
   - 支持深色/浅色/自动三种模式，全局主题状态管理
@@ -20,19 +20,18 @@
 - **流体字号**：使用 `clamp()` 实现 375px-1920px 范围内字号平滑缩放。
 - **图表与公式**：博客渲染支持 Mermaid 流程图与 KaTeX 数学公式，均按需动态加载（检测到标记才拉取，不阻塞首屏）。
 - **滚动揭示**：IntersectionObserver 驱动的元素入场动画，滚动到视口时触发。
-- **博客系统**：详情页渲染 Markdown 正文，代码块增强（行号、复制按钮、highlight.js 高亮）。
+- **博客系统**：详情页渲染 Markdown 正文，代码块增强（mac 圆点语言标签、复制按钮、highlight.js 高亮）。
 - **富文本编辑**：管理后台集成 Tiptap 3 所见即所得编辑器，支持 Slash 命令菜单 + Callout 自定义节点。
 - **草稿自动保存**：编辑器 15 秒防抖自动保存到 localStorage，不怕丢失。
-- **Git-Branch 编年史**：时间线采用 Git 风格可视化，自动生成 commit hash、智能分支标签（hotfix/refactor/design/main），按年份分组展示，配合 GitHub 贡献热力图。
-- **管理后台**：提供主页配置、个人资料、友链与博客的文件式 CRUD 操作，附带访问分析看板。
+- **Git-Branch 编年史**：版本卡分组的时间线（一卡 = 一个 release，schema v2：releases + entries 双层），类型徽章色板、幽灵版本号、弹簧指示器与滚动级联显现，配合 GitHub 贡献热力图。
+- **管理后台**：提供主页配置、个人资料、友链、博客、页面文案与编年史的文件式 CRUD 操作，附带访问分析看板。
 - **远程图片缓存**：后台校验并缓存首页背景、头像、博客封面与 GitHub 热力图，失败保留原图，按内容哈希提供长期浏览器缓存。
-- **实时时钟**：顶栏显示联网获取的北京时间。
+- **页面切换编排**：SceneTransitionCoordinator 按场景（首页/公共页/后台）驱动非对称节奏的方向感知转场，博客封面走 View Transitions 形变。
 
 ## 🧱 技术栈
 
 - **前端框架**：Vue 3.5、TypeScript、PrimeVue 4.4 (Aura)、Pinia 3、Vue Router 5。
-- **动画与交互**：CSS Animations + `motion` 12 (WAAPI) + `@vueuse/core` 14（无 GSAP 依赖）。
-- **音效**：Howler 2，驱动交互音效系统。
+- **动画与交互**：CSS Animations + `motion` 12 (WAAPI) + `@vueuse/core` 14 + Lenis（首页物理滚动）（无 GSAP 依赖）。
 - **富文本编辑**：Tiptap 3，管理后台所见即所得编辑器 + Slash 命令 + Callout 节点。
 - **图表与公式**：Mermaid 11 流程图 + KaTeX 数学公式（按需动态加载）+ highlight.js 代码高亮。
 - **Markdown 渲染**：markdown-it + DOMPurify（XSS 过滤）+ @traptitech/markdown-it-katex。
@@ -78,6 +77,7 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
     - `ProfileBanner.vue`：个人简介横幅
     - `BlogPreviewPanel.vue`：博客预览卡片
     - `FriendCapsule.vue`：友链胶囊
+    - `HomeChroniclePreview.vue`：编年史预览卡
     - `GithubHeatmap.vue`：GitHub 贡献热力图（12 小时缓存同步）
     - `KaomojiPop.vue`：颜文字弹出动画
     - `TrackIndicator.vue`：轨道指示器
@@ -88,40 +88,55 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
     - `HomeHighlights.vue`：首页高亮区域
     - `ProfileSidebar.vue`：个人资料侧栏
   - `components/blog/` — 博客相关组件
-    - `ReadingPod.vue`：阅读浮窗
-    - `ReadingToolbar.vue`：阅读工具栏（字体、行距）
-    - `TagCloud.vue`：标签云
-    - `StatsPanel.vue`：文章统计面板
+    - `ReadingPod.vue`：阅读浮窗（进度环 + 移动端目录面板）
+    - `BlogTocSidebar.vue`：桌面端目录侧栏
+    - `BlogPostNav.vue`：上一篇/下一篇导航
+    - `BlogRelatedPosts.vue`：相关文章卡片
+  - `components/chronicle/` — 编年史组件
+    - `ClassicTimelineBoard.vue`：版本卡时间板
+    - `ReleaseDetail.vue`：版本详情（git log 视图）
+    - `TimelineEventCard.vue`、`TimelineEventDetail.vue`：事件卡片与详情
+    - `ScoreTimeline.vue`、`ArchiveCover.vue`：首页预览谱面与封面
   - `components/admin/` — 管理后台组件
     - `RichEditor.vue`：Tiptap 封装的富文本编辑器
+    - `EditorToolbar.vue`、`EditorBubbleMenu.vue`、`SlashCommand.vue`、`LinkEditorPopover.vue`
   - `components/common/` — 通用组件
     - `AppIcon.vue`、`CustomCursor.vue`、`FeatherLogo.vue`
-    - `CardCarousel.vue`、`PageDecorations.vue`、`ThemeToggle.vue`
+    - `CardCarousel.vue`、`PageDecorations.vue`、`ThemeToggle.vue`、`FocusModeToggle.vue`
     - `ScrollProgress.vue`、`MobileWarningDialog.vue`
   - `components/layout/` — 布局组件
-    - `SiteTopBar.vue`、`PageLayout.vue`
+    - `SceneShell.vue`、`SceneBackground.vue`：持久场景壳与背景（页面切换的载体）
+    - `SiteTopBar.vue`、`AdminTopBar.vue`：顶栏
+    - `MusicDailyPill.vue`：每日推荐音乐胶囊
+    - `PageLayout.vue`
   - `components/ui/` — PrimeVue 扩展组件
     - `ModernButton.vue`、`ModernCard.vue`、`ModernInput.vue`
     - `ModernAvatar.vue`、`ModernBadge.vue`、`ModernTooltip.vue`、`ModernLoader.vue`
   - `composables/` — Vue 组合式函数
-    - `useVinylScroll.ts`：滚轮劫持 + 触摸手势 + 唱片旋转
-    - `useScrollDrivenStyle.ts`：滚动驱动的样式绑定
+    - `useLenis.ts`：首页 Lenis 物理滚动引擎封装
+    - `useKineticScroll.ts`：离散轨道吸附 + 唱片旋转驱动
+    - `useSceneTransition.ts`：场景切换编排（对接 SceneTransitionCoordinator）
+    - `useViewTransition.ts`：View Transitions 封装（含博客封面形变）
+    - `useMermaidRenderer.ts`：Mermaid 懒加载/主题重绘
+    - `useArticleToc.ts`：文章目录与活跃章节追踪
     - `useFocusMode.ts`：博客聚焦模式（3 秒停留触发）
     - `useDraft.ts`：草稿自动保存（15 秒防抖 -> localStorage）
     - `useSpotlight.ts`：鼠标聚光灯效果
-    - `useSound.ts`：Howler 音效系统
+    - `useRoughNotation.ts`：手绘标注
     - `useAnimationObserver.ts`：IntersectionObserver 动画
    - `data/` — 静态配置数据
     - `tracks.ts`：5 轨道配置（标题、颜文字、颜色）
-  - `stores/` — Pinia 状态管理（app、auth、theme、reading）
+    - `pageCopy.ts`：页面文案默认值与类型
+    - `homeMedia.ts`：首页媒体地址常量
+  - `stores/` — Pinia 状态管理（app、auth、theme、reading、scene、focusMode）
   - `services/` — 服务封装
     - `api.ts`：REST API 调用封装
+    - `markdownRenderer.ts`：博客 Markdown 渲染管线（markdown-it + KaTeX/hljs 懒加载 + DOMPurify）
     - `time.ts`：时间工具
     - `adminToken.ts`：管理后台 Token 管理
     - `seo.ts`：SEO 工具
-    - `weather.ts`：天气服务
   - `router/index.ts`：Vue Router 路由配置
-  - `styles/`：全局主题与动效样式（design-tokens.css、scroll-reveal.css）
+  - `styles/`：全局主题与动效样式（design-tokens.css、main.css）
   - `views/` — 页面视图
     - `HomeView.vue`：首页（内联渲染黑胶唱片与 5 轨道）
     - `blog/BlogListView.vue`：博客列表
@@ -131,12 +146,16 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
     - `admin/AdminLoginView.vue`：后台登录
     - `admin/AdminDashboardView.vue`：后台控制台
     - `admin/AdminBlogEditorView.vue`：博客编辑
+    - `admin/AdminPageCopyEditor.vue`：页面文案编辑
+    - `admin/AdminTimelineEditor.vue`：编年史编辑
     - `admin/AdminAnalyticsView.vue`：访问分析
 - `server/`
   - `index.js`：Express 文件存储 API 与静态资源入口
   - `analytics.js`：访客统计服务
   - `image-cache.js`：远程图片校验、条件请求、原子落盘与缓存地址改写
   - `refresh-image-cache.js`：手动刷新缓存的命令入口
+  - `music/`：音乐元数据、能力门禁与每日推荐管线
+  - `validation/`：请求体校验（个人资料/页面文案）
 - `data/`：站点配置、个人信息、友链、文章元数据
 - `content/`：Markdown 文章正文
 
@@ -152,6 +171,8 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 | `/admin-guanli` | 管理后台控制台 |
 | `/admin-guanli/blog/new` | 新建博客 |
 | `/admin-guanli/blog/:slug/edit` | 编辑博客 |
+| `/admin-guanli/page-copy` | 页面文案编辑 |
+| `/admin-guanli/timeline` | 编年史编辑 |
 | `/admin-guanli/analytics` | 访问分析 |
 
 ## 🗂 文件存储结构
@@ -159,8 +180,9 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 - `data/config.json`：站点文案、轮播图、开屏配置。
 - `data/profile.json`：头像、简介、联系方式、友链。
 - `data/posts.json`：博客元数据（slug、标签、时间戳、是否发布）。
-- `data/timeline.json`：网站编年史与版本里程碑。
+- `data/timeline.json`：网站编年史与版本里程碑（schema v2：meta + releases + entries）。
 - `data/steam.json`：Steam API 配置（apiKey + steamId），本地私有文件，不提交到仓库。
+- `data/music-capability.json`：网易云音乐可播能力门禁快照（`npm run music:capability` 生成）。
 - `content/<slug>.md`：对应文章正文 Markdown。
 - `data/admin.json`：管理后台账号信息，本地私有文件，不提交到仓库。
 - `data/analytics/*.json`：访客统计运行数据，本地私有文件，不提交到仓库。
@@ -174,15 +196,15 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 
 **布局结构**：
 - **左栏（35%）**：黑胶唱片固定在左侧边缘（`position: fixed; left: 0`），尺寸 140vh 通天彻地，只露出右半圆
-- **右栏（65%）**：5 个轨道自然排列，`scroll-snap-type: y mandatory` 吸附，滚轮/手势驱动原生滚动
+- **右栏（65%）**：5 个轨道自然排列，Lenis 物理滚动 + JS 离散轨道吸附（已移除 CSS scroll-snap），滚轮/手势驱动
 
 | 轨道 | 颜文字 | 内容 |
 |---|---|---|
-| 0 Hero | (｡･ω･｡) | 打字标题 + 副标题 + 签名 + CTA |
-| 1 个人信息 | (´・ω・`) | 头像、名称、简介、联系方式 |
-| 2 博客预览 | (￣▽￣) | 最新文章卡片轮播 |
+| 0 欢迎 | (｡･ω･｡) | 打字标题 + 副标题 + 签名 + CTA |
+| 1 关于我 | (´・ω・`) | 头像、名称、简介、联系方式、"阅读完整介绍"跳转 |
+| 2 博客 | (￣▽￣) | 最新文章卡片轮播 |
 | 3 友链 | (＾▽＾) | 友链卡片轮播 |
-| 4 时间线 | (｡•̀ᴗ-)✧ | 时间线入口卡片 + 编年史摘要 |
+| 4 编年史 | (｡•̀ᴗ-)✧ | 编年史入口卡片 + 摘要 |
 
 **滚动驱动**：唱片旋转角度与滚动进度 1:1 映射（`progress × 288°`），手停唱片停。颜文字中心标签反向旋转保持正向。
 
@@ -192,40 +214,44 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 
 ## 🌳 Git-Branch 编年史
 
-时间线页面采用 Git 风格可视化设计，将网站发展历程呈现为代码提交历史：
+时间线页面采用 Git 风格可视化设计，把站点迭代史呈现为版本卡列表（一卡 = 一个 release）：
 
 **核心特性**：
-- **Commit Hash**：基于标题和日期生成伪随机 6 位哈希（同数据永远同 hash）
-- **智能分支标签**：根据标题和描述自动分类
-  - `hotfix`（红色）：包含"修复"、"bug"、"解决"
-  - `refactor`（黄色）：包含"重构"、"优化"、"重做"
-  - `design`（紫色）：包含"设计"、"ui"、"视觉"
-  - `main`（绿色）：默认分支（新功能）
-- **年份分组**：按年份倒序排列，每年独立展示
+- **双层叙事**：每张卡的机器行（类型徽章 · commit hash · 分支 · 版本 · 日期）+ 人话层（标题/摘要），范式见 `docs/TIMELINE_PARADIGM.md`
+- **类型色板**：feature 绿 / fix 红 / perf 青 / optimization 黄 / update 蓝 / launch 紫 / milestone 橙，颜色只出现在轴节点、卡片左缘条、类型徽章与 hash 四处
+- **版本分组**：数据按 release 归组、semver 倒序；MINOR/MAJOR 卡带主题色渐变底，最新版本卡为实心焦点锚
+- **滚动级联**：卡片进入视口才浮现，同批按 60ms 错峰；点击卡片有 lifting 离场，详情页提交行按 50ms 错峰浮现
 - **GitHub 热力图**：每 12 小时同步 GitHub 贡献数据（ghchart.rshah.org）
 
 **视觉设计**：
-- 左侧轴线 + 彩色节点（悬停缩放 + 发光）
-- 右侧毛玻璃卡片（悬停右移 + 日照金山光影）
-- JetBrains Mono 等宽字体（终端/极客风格）
-- 移动端自适应（隐藏轴线，优化间距）
+- 左侧轴线 + 彩色节点（悬停放大点亮 + 发光）
+- 右侧毛玻璃卡片（悬停右移 + 幽灵版本号视差）
+- mono 机器行（终端/极客风格）+ serif 标题
+- 移动端自适应（隐藏幽灵版本号，优化间距）
 
-**数据结构**（`data/timeline.json`）：
+**数据结构**（`data/timeline.json`，schemaVersion 2）：
 ```json
 {
-  "id": "41",
-  "date": "2026-06-24",
-  "title": "v4.4.0 - 灵动胶囊顶栏 + Git-Branch 时间线",
-  "description": "...",
-  "type": "feature",
-  "icon": "git-branch"
+  "schemaVersion": 2,
+  "meta": { "currentReleaseId": "v5.9.1", "lastGitSyncAt": "..." },
+  "releases": [
+    { "id": "v5.9.1", "kind": "patch", "date": "2026-08-30", "title": "...", "summary": "...", "commit": "ddef318", "featured": true }
+  ],
+  "entries": [
+    {
+      "id": "191",
+      "git": { "sha": "ddef318", "date": "2026-08-30", "type": "optimization", "source": "git" },
+      "content": { "title": "...", "summary": "...", "highlights": ["..."] },
+      "presentation": { "releaseId": "v5.9.1", "icon": "wrench", "visibility": "public" }
+    }
+  ]
 }
 ```
 
 ## ⚡ 性能优化
 
 **构建产物**：
-- **依赖分包**：`manualChunks` 将 tiptap/primevue/mermaid/highlight.js/markdown 等拆为 7 个独立 chunk，首页不加载编辑器与博客渲染代码（gzip 首屏 ~279KB）。
+- **依赖分包**：交给 Vite 8 / Rolldown 按动态 `import()` 边界自动拆分——Tiptap（仅后台）、Markdown 渲染、KaTeX、Mermaid 均按需加载，首页不拉取这些代码。
 - **Brotli/Gzip 预压缩**：`vite-plugin-compression2` 构建时生成 `.br` + `.gz` 文件。
 - **生产 console 剔除**：Terser `drop_console` + `drop_debugger`，dev 仍用 Oxc。
 - **KaTeX 按需加载**：检测到 `$...$` 定界符才动态 import 插件 + CSS（260KB→仅公式文章加载）。

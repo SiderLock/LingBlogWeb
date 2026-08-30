@@ -1,5 +1,9 @@
 # 黑胶唱片首页：CSS Scroll Snap + 滚动驱动动画
 
+> **历史注记（2026-08-30）**：本文记录的是 scroll-snap 时期的实现方案。现实现已迁移至
+> Lenis 物理滚动 + JS 离散轨道吸附（`useLenis.ts` / `useKineticScroll.ts`），CSS scroll-snap
+> 已移除。本文保留作为方案演进的历史记录，当前实现细节以 AGENTS.md 首页结构章节为准。
+
 > 如何用原生 CSS Scroll Snap + @vueuse/core 的 useScroll 实现一个「唱片随滚动旋转」的交互式首页。
 
 ## 设计构想

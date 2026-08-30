@@ -10,9 +10,14 @@ npm run dev          # Vite dev server only
 npm run server       # Express API only (nodemon watch)
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
+npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
+npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
+npm run music:capability       # 网易云能力门禁 CLI（ncm-cli，刷新 data/music-capability.json）
+npm run music:guard            # 音乐模块作用域守卫检查
+npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No test framework, no linter, no formatter configured. The only automated check is `vue-tsc -b` during `npm run build`.
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner (`node --test tests/*.test.ts`，24 个测试文件覆盖场景切换/编年史/音乐/服务端校验等)，通过 `npm run test:music-*` 或 `node --test tests/<file>.ts` 运行。
 
 ## Git 提交约定
 
@@ -40,14 +45,14 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 
 - **左栏（35%）**：黑胶唱片 `position: fixed; left: 0`，尺寸 140vh 通天彻地，只露出右半圆
 - **右栏（65%）**：5 个轨道自然排列，Lenis 驱动物理滚动 + JS 吸附（已移除 CSS scroll-snap）
-- **滚动驱动**：`useLenis` 封装 Lenis 滚动物理引擎（lerp 0.08 阻尼），`useVinylScroll` 使用 `@vueuse/core` 的 `useScroll` 监听原生 scrollTop（Lenis 使用原生滚动），映射进度到旋转角度
+- **滚动驱动**：`useLenis` 封装 Lenis 滚动物理引擎（lerp 0.08 阻尼），`useKineticScroll` 监听原生 scrollTop（Lenis 使用原生滚动），驱动离散轨道吸附与唱片旋转
 - **无限循环**：底部追加克隆 Hero 轨道，触底时 `lenis.scrollTo(0)` 物理回弹
 - **颜文字**：`KaomojiPop` 组件在轨道切换时弹出动画，中心标签反向旋转保持正向
 - **顶栏 + 标题飞行**：离开轨道 0 时，Hero 标题 FLIP 飞行到顶栏位置，顶栏淡入
 
 关键文件：
 - `src/composables/useLenis.ts` — Lenis 滚动物理引擎封装（生命周期 + rAF + 原生滚动）
-- `src/composables/useVinylScroll.ts` — 滚动驱动（useScroll → 进度 → 旋转角度 + hash 同步）
+- `src/composables/useKineticScroll.ts` — 离散轨道吸附、触摸手势、唱片旋转与 hash 同步
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
@@ -73,11 +78,14 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - `/admin-guanli` — 管理控制台（auth）
 - `/admin-guanli/blog/new` — 新建博客（auth）
 - `/admin-guanli/blog/:slug/edit` — 编辑博客（auth）
+- `/admin-guanli/page-copy` — 页面文案编辑（auth）
+- `/admin-guanli/timeline` — 编年史编辑（auth）
 - `/admin-guanli/analytics` — 访客分析（auth）
 
 ### Features
 
 - **Steam 集成**：`SteamBento` 组件展示实时 Steam 状态，`/api/steam-status` 后端接口
+- **音乐系统**：顶栏每日推荐胶囊（网易云音乐，北京时间 06:00 定时快照）+ 常驻迷你黑胶甲板播放器（队列抽屉），网易主声源 + B 站回退声源；元数据/能力门禁/每日快照由 `server/music/` 与 ncm-cli 提供
 - **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
 - **Mermaid 图表 + KaTeX 公式**：博客 Markdown 渲染支持 Mermaid 图表和 KaTeX 数学公式，两者均按需动态加载（检测到图表/公式标记才 import，不阻塞首屏）
 - **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果
@@ -102,6 +110,7 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; static import only as build-time fallback) | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
 | `data/steam.json` | Steam API key & Steam ID config | **Yes** |
+| `data/music-capability.json` | 网易云可播能力门禁快照（`npm run music:capability` 生成） | No |
 | `data/analytics/*.json` | Visitor analytics runtime data | **Yes** |
 | `content/*.md` | Blog post bodies | No |
 
@@ -119,7 +128,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 ## Style conventions
 
-- Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette)
+- Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette；浅色模式主页场景自 v5.8.2 起覆写为冷瓷·钢青单色族，暗色保持日照金山)
 - Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
 - UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
 - Icons: Lucide (`@lucide/vue`) — sole icon system, primeicons 已移除
@@ -130,7 +139,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 ## Key gotchas
 
-- `server/index.js` is ~1139 lines, single file — all routes, auth, file I/O live here
+- `server/index.js` is ~1258 lines, single file — all routes, auth, file I/O live here
 - No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
 - Admin auth uses in-memory `Map` for tokens — tokens lost on server restart
 - Login has rate limiting: 8 attempts per 15-minute window per IP
@@ -138,7 +147,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Image uploads go to `public/uploads/YYYY/MM/`, 10MB limit
 - `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
-- Vinyl record rotation uses CSS variable `--vinyl-rotation` driven by `useVinylScroll`
+- Vinyl record rotation is driven inline in HomeView（飞行背景元素的 `rotate()`，角度取自 `useKineticScroll` 的滚动进度）
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
 
 ## Build optimization

@@ -26,23 +26,27 @@ Nebula Nexus 的数据层是这样的：
 src/
 ├── components/
 │   ├── home/          # 首页组件（HeroSection, SteamBento, KaomojiPop...）
-│   ├── blog/          # 博客组件（ReadingPod, TagCloud, StatsPanel...）
+│   ├── blog/          # 博客组件（ReadingPod, BlogTocSidebar, BlogPostNav...）
+│   ├── chronicle/     # 编年史组件（ClassicTimelineBoard, ReleaseDetail...）
 │   ├── admin/         # 管理后台（RichEditor...）
 │   ├── common/        # 通用组件（CustomCursor, AppIcon, ThemeToggle...）
-│   ├── layout/        # 布局组件（SiteTopBar, PageLayout）
+│   ├── layout/        # 布局组件（SceneShell, SiteTopBar, MusicDailyPill...）
 │   └── ui/            # 自定义 UI 组件库（ModernCard, ModernButton...）
 ├── composables/       # 组合式函数
-│   ├── useVinylScroll.ts     # 滚动驱动唱片旋转
-│   ├── useScrollDrivenStyle.ts # 绕过 Vue 响应式的滚动动画
+│   ├── useLenis.ts           # 首页 Lenis 物理滚动引擎封装
+│   ├── useKineticScroll.ts   # 离散轨道吸附 + 唱片旋转驱动
+│   ├── useSceneTransition.ts # 场景切换编排
+│   ├── useViewTransition.ts  # View Transitions（含博客封面形变）
+│   ├── useMermaidRenderer.ts # Mermaid 懒加载与主题重绘
+│   ├── useArticleToc.ts      # 文章目录与活跃章节追踪
 │   ├── useDraft.ts           # 编辑器自动保存
 │   ├── useSpotlight.ts       # 鼠标跟随聚光灯
-│   ├── useSound.ts           # Howler 音效管理
 │   ├── useFocusMode.ts       # 博客聚焦模式
 │   ├── useAnimationObserver.ts # IntersectionObserver 动画
-│   └── useScrollReveal.ts    # 滚动揭示
+│   └── useRoughNotation.ts   # 手绘标注
 ├── views/             # 页面级组件（含 blog/ 和 admin/ 子目录）
-├── stores/            # Pinia 状态管理（4 个 store）
-├── services/          # API 封装（api, time, seo, adminToken, weather）
+├── stores/            # Pinia 状态管理（6 个 store）
+├── services/          # API 封装（api, markdownRenderer, time, seo, adminToken）
 ├── styles/            # 设计令牌 + 全局样式
 └── data/              # 前端静态配置
 ```
@@ -51,11 +55,11 @@ src/
 
 - **Vue 3 + TypeScript** — Composition API + `<script setup>`
 - **PrimeVue 4** — UI 组件库（Aura 主题）
-- **Pinia** — 状态管理（4 个 store：app 全局数据、auth 认证、theme 主题、reading 阅读偏好）
+- **Pinia** — 状态管理（6 个 store：app 全局数据、auth 认证、theme 主题、reading 阅读偏好、scene 场景、focusMode 聚焦）
 - **Vue Router** — 路由管理
 - **@vueuse/core** — 工具函数（`useScroll`、`useWindowSize` 等）
-- **@vueuse/motion** — 动画（无 GSAP 依赖）
-- **Howler 2** — 音效系统
+- **motion** — 动画（WAAPI，无 GSAP 依赖）
+- **Lenis** — 首页物理滚动引擎
 - **highlight.js** — 代码高亮
 - **DOMPurify** — XSS 过滤
 - **KaTeX** — 数学公式渲染
@@ -65,7 +69,7 @@ src/
 
 ## 后端架构
 
-后端是一个单文件 Express 应用（`server/index.js`，约 1140 行），负责：
+后端是一个单文件 Express 应用（`server/index.js`，约 1250 行），负责：
 
 1. **文件读写** — 所有数据通过 `fs-extra` 读写 JSON/MD 文件
 2. **认证** — scrypt 密码哈希 + 内存 Token（8h TTL）+ 登录速率限制
@@ -73,6 +77,7 @@ src/
 4. **Steam 代理** — 调用 Steam Web API 获取在线状态、游戏详情、成就
 5. **SEO** — 自动生成 `sitemap.xml` 和 `rss.xml`
 6. **分析** — 访客统计中间件
+7. **音乐管线** — `server/music/` 提供网易云元数据、可播能力门禁与每日推荐快照
 
 ### 原子写入
 
@@ -108,7 +113,7 @@ async function writeJSONAtomic(filePath, data) {
 }
 ```
 
-全站只允许 3 条缓动曲线，所有动画强制使用 CSS 变量。暗色模式通过 `data-theme="dark"` + `.dark-theme` 双选择器实现。
+全站只允许 3 条缓动曲线，所有动画强制使用 CSS 变量。暗色模式通过 `data-theme="dark"` + `.dark-theme` 双选择器实现。浅色模式主页场景自 v5.8.2 起覆写为「冷瓷·钢青」单色族，暗色保持「日照金山」。
 
 ## 主题系统
 
