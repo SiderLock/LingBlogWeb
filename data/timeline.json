@@ -3,10 +3,50 @@
  "meta": {
   "title": "网站编年史",
   "intro": "记录站点从构想到现在的每一次迭代。",
-  "currentReleaseId": "v5.9.1",
-  "lastGitSyncAt": "2026-08-30T06:20:23.896Z"
+  "currentReleaseId": "v5.11.1",
+  "lastGitSyncAt": "2026-08-30T13:24:07.826Z"
  },
  "releases": [
+  {
+   "id": "v5.11.1",
+   "version": "v5.11.1",
+   "kind": "patch",
+   "date": "2026-08-30",
+   "title": "全库文档体检：让档案重新对齐现实",
+   "summary": "对应提交 2748fd6。60 份文档逐份核对代码事实：AGENTS/README/架构文档补齐 node --test 测试套件、音乐系统、编年史 v2、Rolldown 分包、冷瓷浅色与 useKineticScroll 等现状；CLAUDE.md 改薄指针消除双活漂移；删除 2 份过期文档（Vditor 复盘、过期代码备份）并补交 6 份未跟踪档案。",
+   "commit": "2748fd6",
+   "featured": true
+  },
+  {
+   "id": "v5.11.0",
+   "version": "v5.11.0",
+   "kind": "minor",
+   "date": "2026-08-30",
+   "title": "全站动效物理化：受光边缘与方向语义",
+   "summary": "对应提交 a82cf03、a72af1c、0ed0dd0。编年史 129 张版本卡接入滚动级联显现与悬停视差；页面切换进入段改为方向感知 keyframes（前进自下升起/返回自上落定/同级轻升），对齐封面形变层的导航栈惯例；卡片表面升级六层受光阴影模型，重建悬停光泽扫过并为可点卡片补按压反馈。",
+   "commit": "0ed0dd0",
+   "featured": false
+  },
+  {
+   "id": "v5.10.1",
+   "version": "v5.10.1",
+   "kind": "patch",
+   "date": "2026-08-30",
+   "title": "详情页体验收口：滚动条与动效",
+   "summary": "对应提交 7b366bc。页内滚动容器与页面级滚动条收敛为细条透明轨道（Firefox 同步适配，html:has 自限定作用域）；文章区四大块入场级联、Mermaid 渲染淡入、上下篇箭头微动效、阅读舱进度环连续化，全量 reduced-motion 守卫。",
+   "commit": "7b366bc",
+   "featured": false
+  },
+  {
+   "id": "v5.10.0",
+   "version": "v5.10.0",
+   "kind": "minor",
+   "date": "2026-08-30",
+   "title": "博客详情页架构重构：上帝组件拆解",
+   "summary": "对应提交 b8d4557。1771 行详情页拆为薄壳视图 + markdown 渲染服务 + Mermaid/TOC 双 composable + 三子组件；:deep 五十条收敛为独立样式块，暗色双选择器合并，hljs 语言注册表归一，行为与像素零变化。",
+   "commit": "b8d4557",
+   "featured": false
+  },
   {
    "id": "v5.9.1",
    "version": "v5.9.1",
@@ -15,7 +55,7 @@
    "title": "文章跳转补强：悬空引用解析与选择器收口",
    "summary": "对应提交 ddef318。复查优化一次落齐：后台选择器锁满宽防超长标题撑爆布局；首页按已发布列表解析目标文章，文章被删或下架即隐藏按钮杜绝 404；按钮文案入 pageCopy 系统可在后台改；删除文章时服务端级联解除 profile 引用；移动端按钮压缩让出纵向预算；头像作为封面转场源统一形变语言。",
    "commit": "ddef318",
-   "featured": true
+   "featured": false
   },
   {
    "id": "v5.9.0",
@@ -1299,6 +1339,163 @@
   }
  ],
  "entries": [
+  {
+   "id": "197",
+   "git": {
+    "sha": "0ed0dd0",
+    "subject": "全站卡片物理感打磨：表面阴影改为六层受光模型（顶缘高光/底缘遮影/玻璃厚度环/接触阴影/双层环境投影，亮暗成对）；重建悬停光泽扫过工具类 sheen-sweep（hover:hover 门控+reduced-motion）；chronicle 卡阴影归令牌并统一裸 ease 为标准曲线；可点卡片补 :active 按压反馈（独立 scale 不与悬停位移打架）；触摸设备复位悬停态；移动端入场行程收拢",
+    "date": "2026-08-30",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "卡片受光模型与按压反馈",
+    "summary": "表面阴影升级为六层受光模型：顶缘高光、底缘遮影、玻璃厚度环、接触阴影与双层环境投影，亮暗成对调校；重建悬停光泽扫过，可点卡片补 :active 按压反馈。",
+    "detail": "按压用独立 scale 属性，避免与悬停 translate transform 打架且触屏同样生效；扫光纯 transform/opacity 驱动，hover:hover 门控防点按残留；触摸设备复位悬停位移与发光，键盘 focus-within 点亮不受影响。",
+    "highlights": [
+     "六层受光阴影模型，亮暗成对",
+     "sheen-sweep 悬停光泽扫过",
+     ":active 按压 + 触摸悬停复位"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.11.0",
+    "icon": "sparkles",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "196",
+   "git": {
+    "sha": "2748fd6",
+    "subject": "文档体检：AGENTS/README/架构文档对齐现状（node --test 套件、音乐系统、编年史 v2、Rolldown 分包、冷瓷浅色、useVinylScroll→useKineticScroll 等）；CLAUDE.md 改薄指针消除双活漂移；删除过期文档（blog-04 Vditor 复盘、AdminDashboardView-backup.txt）；blog-03 与 MOBILE_OPTIMIZATION 已移除系统补历史注记；补交 6 份未跟踪的计划/设计档案",
+    "date": "2026-08-30",
+    "type": "update",
+    "source": "git"
+   },
+   "content": {
+    "title": "全库文档体检",
+    "summary": "60 份文档逐份核对代码事实：AGENTS/README/架构文档补齐测试套件、音乐系统、编年史 v2 等现状；CLAUDE.md 改薄指针根治双活漂移；删除 2 份过期文档。",
+    "detail": "AGENTS 的「无测试框架」已不成立（24 个 node --test 文件）；README 的编年史章节还停在 schema v1、性能段仍在写已移除的 manualChunks——全部对齐现状。6 份未跟踪的计划/设计档案补交入库。",
+    "highlights": [
+     "AGENTS 补测试套件与音乐系统",
+     "CLAUDE.md 薄指针根治漂移",
+     "删 2 份过期文档，补交 6 份档案"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.11.1",
+    "icon": "file-text",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "195",
+   "git": {
+    "sha": "a72af1c",
+    "subject": "界面切换动画方向语义统一：进入段改为方向感知 keyframes（前进自下升起/返回自上落定/同级轻升），对齐 VT 封面形变层的导航栈惯例，消除 shell 相位层“从哪来回哪去”的旧语义；transition 交还给退出段，进入段由动画完全接管；reduced-motion 守卫同步",
+    "date": "2026-08-30",
+    "type": "optimization",
+    "source": "git"
+   },
+   "content": {
+    "title": "页面切换方向语义统一",
+    "summary": "进入段改为方向感知 keyframes：前进自下升起、返回自上落定、同级轻升，对齐封面形变层的导航栈惯例，消除 shell 相位层「从哪来回哪去」的旧语义。",
+    "detail": "CSS 级联里 transition 压过 animation，进入规则以 transition:none 把起点控制权完全交给方向动画；退出段节奏不变，reduced-motion 同步压制。",
+    "highlights": [
+     "前进/返回/同级三种方向进入",
+     "与封面形变层语义一致",
+     "方向起点由动画完全接管"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.11.0",
+    "icon": "compass",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "194",
+   "git": {
+    "sha": "a82cf03",
+    "subject": "编年史卡片动效：129 张版本卡接入 IO 滚动显现（同批 60ms 级联错峰，animation 驱动不劫持 lifting 过渡）；头部与热力图入场编排；悬停时幽灵版本号反向视差、类型点按序弹起；详情页提交行 50ms 错峰浮现；全量 reduced-motion 守卫",
+    "date": "2026-08-30",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "编年史卡片滚动级联显现",
+    "summary": "129 张版本卡进入视口才浮现，同批 60ms 错峰；头部与热力图先落位；悬停幽灵版本号反向视差、类型点按序弹起；详情提交行 50ms 错峰。",
+    "detail": "显现用 animation 而非 transition 驱动，避免劫持 lifting 离场过渡；文档热替换后补扫新增行；reduced-motion 全量兜底直接显示。",
+    "highlights": [
+     "IO 滚动显现 + 同批 60ms 级联",
+     "幽灵版本号悬停视差",
+     "详情提交行 50ms 错峰"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.11.0",
+    "icon": "git-branch",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "193",
+   "git": {
+    "sha": "7b366bc",
+    "subject": "博客详情页滚动条与动效打磨：页内容器与页面级细滚动条（透明轨道+悬停点亮+Firefox 适配）；文章区四大块入场级联；mermaid 渲染淡入；上下篇箭头微动效；阅读舱进度环连续化；全部带 reduced-motion 守卫",
+    "date": "2026-08-30",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "详情页滚动条体系与动效",
+    "summary": "页内滚动容器与页面级滚动条收敛为 6-8px 细条、透明轨道、悬停点亮，Firefox 经 scrollbar-color 同步适配；文章区四大块入场级联，Mermaid 渲染淡入。",
+    "detail": "页面级滚动条以 html:has(.blog-detail) 自限定作用域，离开本页恢复全局样式；进度环加 0.25s 线性过渡把离散写入抹成连续走动。",
+    "highlights": [
+     "细滚动条 + Firefox 适配",
+     "入场四级联 + Mermaid 淡入",
+     "进度环连续化"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.10.1",
+    "icon": "zap",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "192",
+   "git": {
+    "sha": "b8d4557",
+    "subject": "博客详情页重构：1771 行上帝组件拆为薄壳视图+渲染服务+双 composable+三子组件；:deep 五十条收敛为独立样式块；暗色双选择器合并；hljs 语言注册表合一；清死代码与行内样式迁出，行为零变化",
+    "date": "2026-08-30",
+    "type": "refactor",
+    "source": "git"
+   },
+   "content": {
+    "title": "博客详情页架构重构",
+    "summary": "1771 行详情页拆为薄壳视图 + markdown 渲染服务 + Mermaid/TOC 双 composable + 三子组件；:deep 五十条收敛为独立样式块，暗色双选择器合并，hljs 注册表归一。",
+    "detail": "红线全保留：content-visibility 禁令、v-memo、rAF 滚动管线、TOC 首尾锚定与 Mermaid 主题重绘策略；渲染结果与原实现逐字节一致，行为与像素零变化。",
+    "highlights": [
+     "1771 行 → 薄壳 + 6 个模块",
+     "hljs 语言注册三处归一",
+     "暗色双选择器 9 组合并",
+     "行为与像素零变化"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.10.0",
+    "icon": "layers",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
   {
    "id": "191",
    "git": {
