@@ -15,7 +15,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
     <button
       v-if="previous"
       type="button"
-      class="post-nav__item"
+      class="post-nav__item sheen-sweep"
       @click="emit('open', previous.slug)"
     >
       <span class="post-nav__label">
@@ -27,7 +27,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
     <button
       v-if="next"
       type="button"
-      class="post-nav__item post-nav__item--next"
+      class="post-nav__item post-nav__item--next sheen-sweep"
       @click="emit('open', next.slug)"
     >
       <span class="post-nav__label">
@@ -58,7 +58,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal), scale 0.2s var(--ease-out-expo);
 }
 
 .post-nav__item--next {
@@ -100,6 +100,8 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+.post-nav__item:active { scale: 0.982; }
 
 .post-nav__item:hover {
   border-color: var(--surface-card-border-hover);

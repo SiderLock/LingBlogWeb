@@ -17,7 +17,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
         v-for="item in posts"
         :key="item.slug"
         type="button"
-        class="related-posts__card"
+        class="related-posts__card sheen-sweep"
         @click="emit('open', item.slug)"
       >
         <div class="related-posts__info">
@@ -56,7 +56,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
+  transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal), scale 0.2s var(--ease-out-expo);
 }
 
 .related-posts__info {
@@ -88,6 +88,8 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   transition: all var(--transition-fast);
   margin-top: 2px;
 }
+
+.related-posts__card:active { scale: 0.982; }
 
 .related-posts__card:hover {
   border-color: var(--surface-card-border-hover);

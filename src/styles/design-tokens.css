@@ -143,18 +143,29 @@
   --shadow-glass: 0 10px 40px rgba(0, 0, 0, 0.04);
   --border-glass-hover: rgba(245, 158, 66, 0.3);
 
-  /* 公共页面卡片材质：统一博客、详情页和 Timeline 的视觉重量。 */
+  /* 公共页面卡片材质：统一博客、详情页和 Timeline 的视觉重量。
+     阴影分层模拟真实受光：顶缘受光高光 / 底缘背光遮影 / 内侧 1px 玻璃厚度环 /
+     接触阴影 / 环境投影（远）/ 环境投影（近）。 */
   --surface-card-bg: rgba(255, 255, 255, 0.76);
   --surface-card-bg-strong: rgba(255, 255, 255, 0.9);
   --surface-card-border: rgba(83, 63, 48, 0.1);
   --surface-card-border-hover: rgba(245, 158, 66, 0.34);
   --surface-card-highlight: rgba(255, 255, 255, 0.72);
+  --surface-card-edge-bottom: rgba(83, 63, 48, 0.055);
+  --surface-card-edge-ring: rgba(255, 255, 255, 0.3);
+  --surface-card-contact: rgba(56, 42, 32, 0.07);
   --surface-card-shadow:
     inset 0 1px 0 var(--surface-card-highlight),
+    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 0 0 1px var(--surface-card-edge-ring),
+    0 1px 2px var(--surface-card-contact),
     0 16px 42px rgba(56, 42, 32, 0.08),
     0 3px 10px rgba(56, 42, 32, 0.04);
   --surface-card-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    0 2px 4px var(--surface-card-contact),
     0 22px 54px rgba(56, 42, 32, 0.13),
     0 6px 18px rgba(245, 158, 66, 0.08);
   --surface-card-blur: 18px;
@@ -904,12 +915,21 @@
   --surface-card-border: rgba(255, 238, 223, 0.11);
   --surface-card-border-hover: rgba(255, 179, 105, 0.34);
   --surface-card-highlight: rgba(255, 255, 255, 0.08);
+  --surface-card-edge-bottom: rgba(0, 0, 0, 0.3);
+  --surface-card-edge-ring: rgba(255, 255, 255, 0.045);
+  --surface-card-contact: rgba(0, 0, 0, 0.18);
   --surface-card-shadow:
     inset 0 1px 0 var(--surface-card-highlight),
+    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 0 0 1px var(--surface-card-edge-ring),
+    0 1px 2px var(--surface-card-contact),
     0 18px 46px rgba(0, 0, 0, 0.32),
     0 4px 12px rgba(0, 0, 0, 0.2);
   --surface-card-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 2px 4px var(--surface-card-contact),
     0 24px 58px rgba(0, 0, 0, 0.42),
     0 6px 20px rgba(245, 158, 66, 0.1);
   --surface-sheen-color: rgba(255, 255, 255, 0.11);
@@ -1155,6 +1175,51 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
 .surface-sheen > * {
   position: relative;
   z-index: 1;
+}
+
+/* 悬停光泽扫过：斜向光带从左掠到右，一次 hover 播一次。
+   纯 transform/opacity 驱动（合成器友好）；触摸设备不触发（hover:hover 门控，
+   避免点按后光泽悬停态残留）；reduced-motion 直接关闭。 */
+.sheen-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.sheen-sweep::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 36%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 4%,
+    var(--surface-sheen-warm) 38%,
+    var(--surface-sheen-color) 52%,
+    transparent 88%
+  );
+  opacity: 0;
+  transform: translate3d(-170%, 0, 0) skewX(-14deg);
+}
+
+@media (hover: hover) {
+  .sheen-sweep:hover::after {
+    animation: sheen-sweep-run 0.9s var(--ease-out-expo);
+  }
+}
+
+@keyframes sheen-sweep-run {
+  0% { opacity: 0.85; transform: translate3d(-170%, 0, 0) skewX(-14deg); }
+  100% { opacity: 0; transform: translate3d(340%, 0, 0) skewX(-14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheen-sweep::after {
+    display: none;
+  }
 }
 
 @keyframes surface-sheen-drift {

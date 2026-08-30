@@ -224,7 +224,7 @@ watch(filteredPosts, () => {
           <article
             v-for="(post, index) in filteredPosts"
             :key="post.slug"
-            class="blog-card spotlight-card"
+            class="blog-card spotlight-card sheen-sweep"
             tabindex="0"
             role="article"
             :aria-label="post.title"
@@ -445,7 +445,8 @@ watch(filteredPosts, () => {
   transition:
     transform 0.42s var(--ease-out-expo),
     box-shadow 0.36s var(--ease-standard),
-    border-color 0.3s var(--ease-standard);
+    border-color 0.3s var(--ease-standard),
+    scale 0.2s var(--ease-out-expo);
 }
 
 .blog-card::before {
@@ -660,6 +661,11 @@ watch(filteredPosts, () => {
   .blog-card:hover .blog-card__cover {
     transform: scale(1.035);
   }
+}
+
+/* 按压反馈：独立 scale 属性，不与悬停 transform 打架；触屏按下同样生效 */
+.blog-card:active {
+  scale: 0.982;
 }
 
 @media (prefers-reduced-motion: reduce) {

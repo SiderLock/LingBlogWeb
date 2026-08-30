@@ -713,7 +713,13 @@ watch(slug, () => {
 }
 
 /* ============ Mobile ============ */
-@media (max-width: 1023px) {
+@media (max-width: 768px) {
+  /* 小屏入场行程收拢：14px 在小视口占比更大 */
+  @keyframes detail-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
   .blog-detail__layout {
     padding: var(--spacing-md) var(--spacing-md) var(--spacing-2xl);
     gap: var(--spacing-lg);

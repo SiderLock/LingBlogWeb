@@ -247,7 +247,7 @@ const stats = computed(() => {
 /* 版本卡列表：一卡 = 一个版本，按时间自新而旧 */
 .classic-timeline__release-list { position: relative; display: flex; flex-direction: column; }
 .classic-timeline__year-line { position: absolute; z-index: 0; top: 0; bottom: 0; left: 12px; width: 1px; background: linear-gradient(to bottom, color-mix(in srgb, var(--color-primary) 66%, transparent), var(--timeline-line) 16%, var(--timeline-line) 88%, transparent); }
-.classic-timeline__event { position: relative; display: flex; gap: 22px; margin-bottom: 18px; transition: opacity .28s ease, transform .32s var(--ease-out-expo); }
+.classic-timeline__event { position: relative; display: flex; gap: 22px; margin-bottom: 18px; transition: opacity .28s var(--ease-standard), transform .32s var(--ease-out-expo); }
 /* 滚动显现：进入视口才浮现（IO 加 is-revealed），同批错峰延迟由 --reveal-delay 注入。
    用 animation 而非 transition 驱动，避免与 lifting 的 opacity/transform 过渡互相劫持。 */
 .classic-timeline__event:not(.is-revealed),
@@ -260,14 +260,14 @@ const stats = computed(() => {
 }
 .classic-timeline__event--lifting { opacity: .45; transform: translateY(-6px) scale(.985); }
 .classic-timeline__axis { position: relative; display: flex; flex: 0 0 26px; justify-content: center; }
-.classic-timeline__node { z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 14px; border: 2px solid var(--commit-color, var(--color-primary)); border-radius: 50%; background: var(--bg-base); box-shadow: 0 0 0 5px var(--bg-base); transition: transform .25s var(--ease-spring), box-shadow .25s ease; }
+.classic-timeline__node { z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 14px; border: 2px solid var(--commit-color, var(--color-primary)); border-radius: 50%; background: var(--bg-base); box-shadow: 0 0 0 5px var(--bg-base); transition: transform .25s var(--ease-spring), box-shadow .25s var(--ease-standard); }
 .classic-timeline__node span { width: 6px; height: 6px; border-radius: 50%; background: var(--commit-color, var(--color-primary)); opacity: 0; transition: opacity .2s ease; }
 .classic-timeline__event:hover .classic-timeline__node, .classic-timeline__event:focus-within .classic-timeline__node { transform: scale(1.2); box-shadow: 0 0 0 5px var(--bg-base), 0 0 18px var(--commit-bg, transparent); }
 .classic-timeline__event:hover .classic-timeline__node span, .classic-timeline__event:focus-within .classic-timeline__node span { opacity: 1; }
 
-.classic-timeline__card { position: relative; flex: 1; min-width: 0; padding: 20px 24px 18px; border: 1px solid var(--timeline-border); border-radius: 17px; color: var(--text-main); background: linear-gradient(135deg, var(--commit-bg, transparent), transparent 34%), var(--timeline-surface); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 10px 28px rgba(40,28,22,.06); text-align: left; cursor: pointer; font: inherit; transition: border-color .25s ease, box-shadow .3s ease, transform .3s var(--ease-spring); }
+.classic-timeline__card { position: relative; flex: 1; min-width: 0; padding: 20px 24px 18px; border: 1px solid var(--timeline-border); border-radius: 17px; color: var(--text-main); background: linear-gradient(135deg, var(--commit-bg, transparent), transparent 34%), var(--timeline-surface); box-shadow: var(--surface-card-shadow); text-align: left; cursor: pointer; font: inherit; transition: border-color .25s var(--ease-standard), box-shadow .3s var(--ease-standard), transform .3s var(--ease-spring), scale .2s var(--ease-out-expo); }
 .classic-timeline__card::before { content: ''; position: absolute; top: 18px; bottom: 18px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--commit-color, var(--color-primary)); opacity: .58; }
-.classic-timeline__card:hover { border-color: color-mix(in srgb, var(--commit-color, var(--color-primary)) 72%, var(--timeline-border)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 18px 42px rgba(38,25,19,.11), 0 0 22px var(--commit-bg, transparent); transform: translateX(4px); }
+.classic-timeline__card:hover { border-color: color-mix(in srgb, var(--commit-color, var(--color-primary)) 72%, var(--timeline-border)); box-shadow: var(--surface-card-shadow-hover), 0 0 22px var(--commit-bg, transparent); transform: translateX(4px); }
 .classic-timeline__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 11px; color: var(--text-muted); font: .72rem/1 var(--font-family-mono); }
 .classic-timeline__version { padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent); border-radius: 999px; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, transparent); font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
 .classic-timeline__kind { font-size: .62rem; letter-spacing: .1em; color: var(--text-muted); }
@@ -282,7 +282,7 @@ const stats = computed(() => {
 .classic-timeline__typebar i:nth-child(3) { transition-delay: 80ms; }
 .classic-timeline__typebar i:nth-child(n+4) { transition-delay: 120ms; }
 .classic-timeline__card:hover .classic-timeline__typebar i { transform: scale(1.25); }
-.classic-timeline__open { position: absolute; top: 20px; right: 21px; color: var(--commit-color, var(--color-primary)); font-size: 1rem; opacity: .5; transition: transform .25s ease, opacity .25s ease; }
+.classic-timeline__open { position: absolute; top: 20px; right: 21px; color: var(--commit-color, var(--color-primary)); font-size: 1rem; opacity: .5; transition: transform .25s var(--ease-standard), opacity .25s var(--ease-standard); }
 .classic-timeline__card:hover .classic-timeline__open { opacity: 1; transform: translate(3px, -3px); }
 
 /* === 层次感：不引入新色相，用明度与体量分层 === */
@@ -330,6 +330,11 @@ const stats = computed(() => {
 
 @media (max-width: 768px) {
   .classic-timeline { padding: 6px 0 40px; }
+  /* 移动端显现行程收拢：小屏上 18px 的位移占比更大，12px 更克制 */
+  @keyframes card-reveal {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
   .classic-timeline__header { padding: 8px 0 22px; }
   .classic-timeline__heading-row { display: grid; gap: 20px; }
   .classic-timeline h1 { font-size: clamp(2.2rem, 11vw, 3.3rem); }
@@ -348,6 +353,22 @@ const stats = computed(() => {
   .classic-timeline__title { padding-right: 20px; font-size: 1rem; }
   .classic-timeline__summary { font-size: .8rem; line-height: 1.65; }
   .classic-timeline__footer { margin-top: 38px; font-size: .68rem; }
+}
+
+/* 按压反馈：独立 scale 属性，不与悬停 translateX 打架；触屏按下同样生效 */
+.classic-timeline__card:active {
+  scale: 0.982;
+}
+
+/* 触摸设备没有悬停语义：复位悬停位移/发光，避免点按后状态残留。
+   键盘 focus-within 的节点点亮不受影响。 */
+@media (hover: none) {
+  .classic-timeline__event:hover .classic-timeline__node { transform: none; box-shadow: 0 0 0 5px var(--bg-base); }
+  .classic-timeline__event:hover .classic-timeline__node span { opacity: 0; }
+  .classic-timeline__card:hover { transform: none; border-color: var(--timeline-border); box-shadow: var(--surface-card-shadow); }
+  .classic-timeline__card:hover .classic-timeline__open { opacity: .5; transform: none; }
+  .classic-timeline__card:hover .classic-timeline__typebar i { transform: none; transition-delay: 0ms; }
+  .classic-timeline__card:hover::after { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
