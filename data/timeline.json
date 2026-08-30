@@ -3,10 +3,30 @@
  "meta": {
   "title": "网站编年史",
   "intro": "记录站点从构想到现在的每一次迭代。",
-  "currentReleaseId": "v5.8.2",
-  "lastGitSyncAt": "2026-08-25T09:38:50.643Z"
+  "currentReleaseId": "v5.9.1",
+  "lastGitSyncAt": "2026-08-30T06:20:23.896Z"
  },
  "releases": [
+  {
+   "id": "v5.9.1",
+   "version": "v5.9.1",
+   "kind": "patch",
+   "date": "2026-08-30",
+   "title": "文章跳转补强：悬空引用解析与选择器收口",
+   "summary": "对应提交 ddef318。复查优化一次落齐：后台选择器锁满宽防超长标题撑爆布局；首页按已发布列表解析目标文章，文章被删或下架即隐藏按钮杜绝 404；按钮文案入 pageCopy 系统可在后台改；删除文章时服务端级联解除 profile 引用；移动端按钮压缩让出纵向预算；头像作为封面转场源统一形变语言。",
+   "commit": "ddef318",
+   "featured": true
+  },
+  {
+   "id": "v5.9.0",
+   "version": "v5.9.0",
+   "kind": "minor",
+   "date": "2026-08-30",
+   "title": "关于我轨道文章跳转：个人详细介绍一键直达",
+   "summary": "对应提交 d3ecd51。关于我轨道新增「阅读完整介绍」跳转按钮：profile 新增 aboutPostSlug 字段随现有保存链路持久化（无新增 API），管理后台个人信息卡「详细介绍文章」下拉可选已发布文章作为跳转目标，首页叙事区尾部按钮带转场直达文章详情，不设置即隐藏。",
+   "commit": "d3ecd51",
+   "featured": false
+  },
   {
    "id": "v5.8.2",
    "version": "v5.8.2",
@@ -15,7 +35,7 @@
    "title": "转场动效体系升级与浅色主页冷峻化",
    "summary": "对应提交组 d07df49..f995073。页面互切换非对称节奏+深度位移，顶栏帧宽平滑形变与导航退场淡出，移除玻璃幽灵桥根治抽搐；滚动常驻顶栏、窄屏甲板适配与续播反馈补齐；浅色主页冷峻化：冷瓷底+钢青单色族替换暖调多色相堆叠。",
    "commit": "f995073",
-   "featured": true
+   "featured": false
   },
   {
    "id": "v5.8.1",
@@ -1279,6 +1299,59 @@
   }
  ],
  "entries": [
+  {
+   "id": "191",
+   "git": {
+    "sha": "ddef318",
+    "subject": "关于我文章跳转补强：后台选择器锁满宽防长标题撑爆；首页按已发布列表解析悬空引用；按钮文案入 pageCopy 可配置；删除文章级联解除 profile 引用；头像作封面转场源",
+    "date": "2026-08-30",
+    "type": "optimization",
+    "source": "git"
+   },
+   "content": {
+    "title": "文章跳转补强：悬空引用兜底与体验收口",
+    "summary": "后台选择器加满宽约束防长标题撑爆卡片；跳转目标改由已发布列表解析，文章不存在即隐藏按钮；按钮文案接入 pageCopy 可配置；删除文章时级联解除 profile 引用；移动端按钮压缩；头像作为封面转场源。",
+    "detail": "配置只表达意图、文章列表决定有效性：HomeView 按 aboutPostSlug 从 publishedPosts 解析完整文章对象下传，解析不到传 null 隐藏按钮，游客不再点进「未找到对应文章」错误页。引用完整性收敛到删除动作：DELETE 文章时服务端级联清理 profile 指向，而不是在保存资料时硬性 400 卡住无关编辑。",
+    "highlights": [
+     "选择器满宽锁死，长标题省略截断",
+     "publishedPosts 解析兜底悬空 slug",
+     "aboutMoreLabel 入 pageCopy 双端校验",
+     "删除文章级联解除 profile 引用"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.9.1",
+    "icon": "wrench",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
+  {
+   "id": "190",
+   "git": {
+    "sha": "d3ecd51",
+    "subject": "关于我轨道新增文章跳转：profile 新增 aboutPostSlug 字段，后台可选已发布文章，首页叙事区显示“阅读完整介绍”按钮",
+    "date": "2026-08-30",
+    "type": "feature",
+    "source": "git"
+   },
+   "content": {
+    "title": "关于我轨道新增文章跳转按钮",
+    "summary": "profile 新增 aboutPostSlug 字段打通存取链路：管理后台个人信息卡「详细介绍文章」下拉可选已发布文章，首页关于我轨道叙事区尾部出现「阅读完整介绍」按钮，点击带转场直达文章详情。",
+    "detail": "字段随 PUT /api/profile 整包透传持久化、GET /api/profile 公开返回供首页消费，不新增端点；后台下拉只列已发布文章——草稿游客不可见，选了会 404；按钮仅当目标解析有效时渲染，样式延续面板 mono 眉线语言。",
+    "highlights": [
+     "aboutPostSlug 随现有 profile 链路持久化",
+     "后台下拉只列已发布文章",
+     "叙事区 mono 文本链接 + 箭头悬停右移"
+    ]
+   },
+   "presentation": {
+    "releaseId": "v5.9.0",
+    "icon": "link",
+    "featured": false,
+    "visibility": "public"
+   }
+  },
   {
    "id": "189",
    "git": {
