@@ -16,18 +16,53 @@ const emit = defineEmits<{
 // 编年史文档：构建期快照即时渲染，/api/timeline 运行时刷新后热替换。
 const timelineDocument = useTimelineDocument();
 
-const isFlipped = ref(false);
+// 翻面角度累积制：点哪半边，哪半边被「推走」（右半 → +180，左半 → -180），
+// 连续同向点击会像真实卡片一样持续旋转。奇数个半圈 = 背面朝上。
+const flipAngle = ref(0);
+const isFlipped = computed(() => Math.abs(flipAngle.value / 180) % 2 === 1);
 
 function handleFlipOpen(event: Event) {
   const target = event.target as HTMLElement;
   // 背面的「进入编年史」按钮自带跳转，不需要再把卡片翻回去。
   if (target.closest('.home-chronicle__back-open')) return;
-  isFlipped.value = !isFlipped.value;
+  const clickX = (event as MouseEvent).clientX;
+  if (typeof clickX === 'number' && Number.isFinite(clickX)) {
+    const el = event.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    flipAngle.value += clickX - (rect.left + rect.width / 2) >= 0 ? 180 : -180;
+    return;
+  }
+  // 键盘（Enter/Space）没有坐标，默认向右翻
+  flipAngle.value += 180;
 }
 
 function handleBackOpen() {
   emit('open');
 }
+
+// 年份抽屉：点击芯片展开该年条目，再点同一枚收起
+const selectedYear = ref<number | null>(null);
+
+function toggleYear(year: number) {
+  selectedYear.value = selectedYear.value === year ? null : year;
+}
+
+const drawerEvents = computed(() => {
+  if (selectedYear.value === null) return [];
+  return months.value
+    .filter((month) => month.year === selectedYear.value)
+    .flatMap((month) => month.events)
+    .slice(0, 5);
+});
+
+const drawerTotal = computed(() => {
+  if (selectedYear.value === null) return 0;
+  return months.value
+    .filter((month) => month.year === selectedYear.value)
+    .reduce((total, month) => total + month.eventCount, 0);
+});
+
+const drawerHidden = computed(() => Math.max(0, drawerTotal.value - drawerEvents.value.length));
 
 const months = computed(() => groupTimelineByMonth(timelineDocument.value));
 const scoreMonths = computed(() => [...months.value].slice(0, 5).reverse());
@@ -110,7 +145,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
         @keydown.enter.prevent="handleFlipOpen"
         @keydown.space.prevent="handleFlipOpen"
       >
-        <div class="home-chronicle__flip">
+        <div class="home-chronicle__flip" :style="{ transform: `rotateY(${flipAngle}deg)` }">
           <!-- 正面：git 终端。HEAD 锚定最新版本，提交轨道弹性伸缩 -->
           <div class="home-chronicle__flip-face home-chronicle__flip-face--front">
             <div class="home-chronicle__branch-head">
@@ -193,8 +228,32 @@ function formatMonth(month: (typeof months.value)[number]): string {
               </div>
 
               <div v-if="years.length > 0" class="home-chronicle__back-years" aria-label="收录年份">
-                <span v-for="year in years" :key="year" :class="{ 'is-current': year === years[0] }">{{ year }}</span>
+                <button
+                  v-for="year in years"
+                  :key="year"
+                  type="button"
+                  :class="{ 'is-current': year === years[0], 'is-selected': year === selectedYear }"
+                  :aria-expanded="year === selectedYear"
+                  @click.stop="toggleYear(year)"
+                >{{ year }}</button>
               </div>
+
+              <!-- 年份抽屉：芯片点开即拉出该年的记录，再点收起 -->
+              <Transition name="chronicle-drawer" mode="out-in">
+                <div v-if="selectedYear !== null" :key="selectedYear" class="home-chronicle__drawer" :aria-label="`${selectedYear} 年条目`">
+                  <header class="home-chronicle__drawer-head">
+                    <b>{{ selectedYear }}</b>
+                    <span>{{ drawerTotal }} 条记录</span>
+                  </header>
+                  <div v-for="event in drawerEvents" :key="event.id" class="home-chronicle__drawer-row">
+                    <time :datetime="event.date">{{ event.date.slice(5, 10) }}</time>
+                    <span>{{ event.title }}</span>
+                  </div>
+                  <button v-if="drawerHidden > 0" type="button" class="home-chronicle__drawer-more" @click.stop="handleBackOpen">
+                    还有 {{ drawerHidden }} 条 · 打开完整编年史 →
+                  </button>
+                </div>
+              </Transition>
 
               <div v-if="recentReleases.length > 0" class="home-chronicle__back-releases" aria-label="最近版本">
                 <span class="home-chronicle__panel-label">RECENT RELEASES</span>
@@ -372,12 +431,9 @@ function formatMonth(month: (typeof months.value)[number]): string {
   height: 100%;
   min-height: 100%;
   transform-style: preserve-3d;
-  /* 弹簧曲线：翻面越过 180° 再回落，像真实卡片的惯性落定 */
+  /* 弹簧曲线：翻面越过 180° 再回落，像真实卡片的惯性落定；
+     角度由脚本累积（方向跟随点击半边），transform 走行内样式 */
   transition: transform 0.62s var(--ease-spring);
-}
-
-.home-chronicle__terminal.is-flipped .home-chronicle__flip {
-  transform: rotateY(180deg);
 }
 
 .home-chronicle__flip-face {
@@ -476,20 +532,133 @@ function formatMonth(month: (typeof months.value)[number]): string {
   margin-top: 14px;
 }
 
-.home-chronicle__back-years span {
+.home-chronicle__back-years button {
   padding: 4px 10px;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   border-radius: 999px;
   color: var(--text-muted);
   background: color-mix(in srgb, var(--surface-card-bg) 66%, transparent);
   font: 600 .68rem/1.2 var(--font-family-mono);
+  cursor: pointer;
+  transition: color .2s var(--ease-standard), background-color .2s var(--ease-standard), border-color .2s var(--ease-standard), transform .2s var(--ease-standard);
 }
 
-/* 最新年份高亮：档案抽屉先拉开最近的一格 */
-.home-chronicle__back-years span.is-current {
+.home-chronicle__back-years button:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, transparent);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.home-chronicle__back-years button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white);
+  outline-offset: 2px;
+}
+
+/* 最新年份：描边提示「最近的一格」，不再抢占选中态的实心样式 */
+.home-chronicle__back-years button.is-current {
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  color: var(--text-main);
+}
+
+/* 拉开的抽屉：实心主色 */
+.home-chronicle__back-years button.is-selected {
   border-color: transparent;
   color: var(--bg-base);
   background: var(--color-primary);
+}
+
+/* 年份抽屉：虚线框与正面 HEAD 锚点同一套「选区」语言 */
+.home-chronicle__drawer {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border-glass));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.home-chronicle__drawer-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-family-mono);
+}
+
+.home-chronicle__drawer-head b {
+  color: var(--accent);
+  font-size: .8rem;
+}
+
+.home-chronicle__drawer-head span {
+  color: var(--text-muted);
+  font: 600 .6rem/1.2 var(--font-family-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.home-chronicle__drawer-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 9px;
+  font: 600 .72rem/1.5 var(--font-family-mono);
+}
+
+.home-chronicle__drawer-row time {
+  color: color-mix(in srgb, var(--accent) 72%, var(--text-muted));
+}
+
+.home-chronicle__drawer-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  transition: color .2s var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .home-chronicle__drawer-row:hover span {
+    color: var(--text-main);
+  }
+}
+
+.home-chronicle__drawer-more {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: 600 .68rem/1.4 var(--font-family-mono);
+  cursor: pointer;
+}
+
+.home-chronicle__drawer-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-chronicle__drawer-more:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, white);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.chronicle-drawer-enter-active {
+  transition: opacity .2s var(--ease-standard), transform .2s var(--ease-standard);
+}
+
+.chronicle-drawer-leave-active {
+  transition: opacity .14s var(--ease-standard);
+}
+
+.chronicle-drawer-enter-from {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.chronicle-drawer-leave-to {
+  opacity: 0;
 }
 
 /* 最近版本索引：档案卡的中段主体，翻过来看「最近拉开的三个抽屉」 */
@@ -977,5 +1146,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
   .home-chronicle__live i::after { animation: none; opacity: 0; }
   .home-chronicle__flip-hint span:last-child { transition: none; }
   .home-chronicle__back-open { transition: none; }
+  .chronicle-drawer-enter-active,
+  .chronicle-drawer-leave-active { transition: none; }
 }
 </style>
