@@ -92,11 +92,12 @@ function formatMonth(month: (typeof months.value)[number]): string {
 
     <div class="home-chronicle__grid">
       <article
-        class="home-chronicle__terminal"
+        class="home-chronicle__terminal sheen-sweep"
         :class="{ 'is-flipped': isFlipped }"
         role="button"
         tabindex="0"
-        aria-label="打开完整网站编年史"
+        aria-label="网站编年史，点击翻面"
+        :aria-pressed="isFlipped"
         @click="handleFlipOpen"
         @keydown.enter.prevent="handleFlipOpen"
         @keydown.space.prevent="handleFlipOpen"
@@ -106,7 +107,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
             <div class="home-chronicle__branch-head">
               <span class="home-chronicle__branch-name">main</span>
               <span class="home-chronicle__branch-meta">{{ latestMonth ? formatMonth(latestMonth) : '—' }} · {{ totalEvents }} commits</span>
-              <span class="home-chronicle__live">● LIVE</span>
+              <span class="home-chronicle__live"><i aria-hidden="true"></i>LIVE</span>
             </div>
 
             <div class="home-chronicle__terminal-copy">
@@ -117,7 +118,12 @@ function formatMonth(month: (typeof months.value)[number]): string {
 
             <div class="home-chronicle__commits" aria-label="最近提交">
               <div class="home-chronicle__commit-line" aria-hidden="true"></div>
-              <div v-for="event in latestEvents" :key="event.id" class="home-chronicle__commit">
+              <div
+                v-for="(event, index) in latestEvents"
+                :key="event.id"
+                class="home-chronicle__commit"
+                :class="{ 'is-latest': index === 0 }"
+              >
                 <span class="home-chronicle__commit-dot" aria-hidden="true"></span>
                 <time :datetime="event.date">{{ event.date.slice(5, 10) }}</time>
                 <span class="home-chronicle__commit-body">
@@ -263,6 +269,37 @@ function formatMonth(month: (typeof months.value)[number]): string {
   overflow: hidden;
   cursor: pointer;
   perspective: 1200px;
+  transition: transform .3s var(--ease-standard), box-shadow .3s var(--ease-standard), border-color .3s var(--ease-standard);
+}
+
+/* 终端质感：右上角一点主色辉光 + 极淡横向扫描线，压在卡片渐变之上、内容之下 */
+.home-chronicle__terminal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 86% -6%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 42%),
+    repeating-linear-gradient(180deg, transparent 0 3px, color-mix(in srgb, var(--text-main) 3.5%, transparent) 3px 4px);
+}
+
+@media (hover: hover) {
+  .home-chronicle__terminal:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--color-primary) 34%, var(--home-liquid-border, var(--border-glass)));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), 0 6px 18px rgba(50, 33, 25, .05), 0 26px 58px rgba(50, 33, 25, .11);
+  }
+}
+
+/* 站内按压惯例：独立 scale 属性，不与悬停 translateY 打架 */
+.home-chronicle__terminal:active {
+  scale: .988;
+}
+
+/* 翻到背面时阴影更沉：像卡片被拿在手里换了面 */
+.home-chronicle__terminal.is-flipped {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 12px 30px rgba(50, 33, 25, .08), 0 30px 70px rgba(50, 33, 25, .12);
 }
 
 .home-chronicle__terminal:focus-visible {
@@ -277,7 +314,8 @@ function formatMonth(month: (typeof months.value)[number]): string {
   height: 100%;
   min-height: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.56s var(--ease-out-expo);
+  /* 弹簧曲线：翻面越过 180° 再回落，像真实卡片的惯性落定 */
+  transition: transform 0.62s var(--ease-spring);
 }
 
 .home-chronicle__terminal.is-flipped .home-chronicle__flip {
@@ -317,6 +355,18 @@ function formatMonth(month: (typeof months.value)[number]): string {
   letter-spacing: .08em;
   opacity: .82;
   transition: opacity .22s var(--ease-standard), transform .22s var(--ease-standard), border-color .22s var(--ease-standard);
+}
+
+/* 悬停时 ↻ 翻半圈：把「翻面」这件事预先演示给指尖 */
+.home-chronicle__flip-hint span:last-child {
+  display: inline-block;
+  transition: transform .5s var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .home-chronicle__terminal:hover .home-chronicle__flip-hint span:last-child {
+    transform: rotate(-180deg);
+  }
 }
 
 .home-chronicle__terminal:hover .home-chronicle__flip-hint,
@@ -461,7 +511,36 @@ function formatMonth(month: (typeof months.value)[number]): string {
   color: var(--text-muted);
 }
 
-.home-chronicle__live { color: var(--color-mint); }
+.home-chronicle__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-mint);
+}
+
+.home-chronicle__live i {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-mint);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-mint) 70%, transparent);
+}
+
+/* LIVE 心跳：外扩光环用 transform/opacity 驱动 */
+.home-chronicle__live i::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1px solid var(--color-mint);
+  animation: chronicle-live-ring 2.4s var(--ease-standard) infinite;
+}
+
+@keyframes chronicle-live-ring {
+  0% { transform: scale(1); opacity: .8; }
+  70%, 100% { transform: scale(2.4); opacity: 0; }
+}
 
 .home-chronicle__terminal-copy { margin-top: 18px; }
 .home-chronicle__terminal-copy h2 {
@@ -494,9 +573,11 @@ function formatMonth(month: (typeof months.value)[number]): string {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
   gap: 10px;
+  border-radius: 8px;
   color: var(--text-muted);
   font-size: .82rem;
   line-height: 1.5;
+  transition: background-color .22s var(--ease-standard);
 }
 
 .home-chronicle__commit-dot {
@@ -512,7 +593,33 @@ function formatMonth(month: (typeof months.value)[number]): string {
 }
 
 .home-chronicle__commit time { color: color-mix(in srgb, var(--color-primary) 72%, var(--text-muted)); font: 600 .74rem/1.3 var(--font-family-mono); }
-.home-chronicle__commit-body { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (hover: hover) {
+  .home-chronicle__commit:hover {
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  }
+
+  .home-chronicle__commit:hover .home-chronicle__commit-body {
+    color: var(--text-main);
+  }
+}
+
+/* 最新一条提亮：正文浮到主色阶、点更亮，视线先落在最近的一次记录上 */
+.home-chronicle__commit.is-latest .home-chronicle__commit-body {
+  color: var(--text-main);
+}
+
+.home-chronicle__commit.is-latest .home-chronicle__commit-dot {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 62%, transparent), 0 0 16px color-mix(in srgb, var(--color-primary) 46%, transparent);
+}
+
+.home-chronicle__commit-body {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color .22s var(--ease-standard);
+}
 .home-chronicle__commit-body b { margin-right: 5px; color: var(--text-main); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .04em; }
 .home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; }
 
@@ -648,5 +755,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
 
 @media (prefers-reduced-motion: reduce) {
   .home-chronicle__flip { transition-duration: 0.01ms; }
+  .home-chronicle__live i::after { animation: none; opacity: 0; }
+  .home-chronicle__flip-hint span:last-child { transition: none; }
 }
 </style>
