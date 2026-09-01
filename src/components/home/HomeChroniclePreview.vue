@@ -40,6 +40,9 @@ const latestEvent = computed(() => latestMonth.value?.events[0] ?? null);
 // normalize 保证 releases 最新在前，正面用它锚定 HEAD 所在的版本
 const latestRelease = computed(() => timelineDocument.value.releases[0] ?? null);
 const oldestYear = computed(() => years.value[years.value.length - 1] ?? null);
+const releasesCount = computed(() => timelineDocument.value.releases.length);
+// 背面档案索引：最近的几个版本抽屉
+const recentReleases = computed(() => timelineDocument.value.releases.slice(0, 3));
 
 const typeLabels: Record<string, string> = {
   milestone: 'MILESTONE',
@@ -173,7 +176,6 @@ function formatMonth(month: (typeof months.value)[number]): string {
               <span class="home-chronicle__entry-string" aria-hidden="true"></span>
               <p class="home-chronicle__panel-label">{{ props.copy.coverEyebrow }}</p>
               <h2 class="home-chronicle__back-title">{{ props.copy.coverTitle }}</h2>
-              <p class="home-chronicle__back-intro">{{ props.copy.coverIntro }}</p>
 
               <div v-if="totalEvents > 0" class="home-chronicle__back-stats" aria-label="编年史统计">
                 <div class="home-chronicle__back-stat">
@@ -185,13 +187,27 @@ function formatMonth(month: (typeof months.value)[number]): string {
                   <span>条记录</span>
                 </div>
                 <div class="home-chronicle__back-stat">
-                  <strong>{{ latestEvent?.date.slice(0, 7) || '—' }}</strong>
-                  <span>最近记录</span>
+                  <strong>{{ releasesCount }}</strong>
+                  <span>版本</span>
                 </div>
               </div>
 
               <div v-if="years.length > 0" class="home-chronicle__back-years" aria-label="收录年份">
                 <span v-for="year in years" :key="year" :class="{ 'is-current': year === years[0] }">{{ year }}</span>
+              </div>
+
+              <div v-if="recentReleases.length > 0" class="home-chronicle__back-releases" aria-label="最近版本">
+                <span class="home-chronicle__panel-label">RECENT RELEASES</span>
+                <div
+                  v-for="(release, index) in recentReleases"
+                  :key="release.id"
+                  class="home-chronicle__back-release"
+                  :class="{ 'is-current': index === 0 }"
+                >
+                  <span class="home-chronicle__back-release-version">{{ release.version }}</span>
+                  <span class="home-chronicle__back-release-kind">{{ kindLabels[release.kind] ?? release.kind.toUpperCase() }}</span>
+                  <span class="home-chronicle__back-release-title">{{ release.title || release.summary || '—' }}</span>
+                </div>
               </div>
 
               <button v-if="totalEvents > 0" type="button" class="home-chronicle__back-open" @click.stop="handleBackOpen">
@@ -405,7 +421,6 @@ function formatMonth(month: (typeof months.value)[number]): string {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -428,19 +443,13 @@ function formatMonth(month: (typeof months.value)[number]): string {
   color: var(--text-main);
 }
 
-.home-chronicle__back-intro {
-  max-width: 40ch;
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: .8rem;
-  line-height: 1.62;
-}
-
 .home-chronicle__back-stats {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 26px;
   margin-top: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--home-liquid-border, var(--border-glass));
 }
 
 .home-chronicle__back-stat {
@@ -483,10 +492,74 @@ function formatMonth(month: (typeof months.value)[number]): string {
   background: var(--color-primary);
 }
 
+/* 最近版本索引：档案卡的中段主体，翻过来看「最近拉开的三个抽屉」 */
+.home-chronicle__back-releases {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  margin-bottom: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--home-liquid-border, var(--border-glass));
+}
+
+.home-chronicle__back-release {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font: 600 .74rem/1.4 var(--font-family-mono);
+}
+
+.home-chronicle__back-release-version {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.home-chronicle__back-release-kind {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
+  border-radius: 999px;
+  font-size: .54rem;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+}
+
+.home-chronicle__back-release-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  transition: color .22s var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .home-chronicle__back-release:hover .home-chronicle__back-release-title {
+    color: var(--text-main);
+  }
+}
+
+/* 最新一版提亮：版本号换暖色、标题浮到主文字阶 */
+.home-chronicle__back-release.is-current .home-chronicle__back-release-version {
+  color: var(--accent);
+}
+
+.home-chronicle__back-release.is-current .home-chronicle__back-release-kind {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}
+
+.home-chronicle__back-release.is-current .home-chronicle__back-release-title {
+  color: var(--text-main);
+}
+
 .home-chronicle__back-open {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  align-self: flex-start;
   min-height: 42px;
   margin-top: auto;
   padding: 5px 6px 5px 16px;
