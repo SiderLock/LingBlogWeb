@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, ref } from 'vue';
+import AppIcon from '../common/AppIcon.vue';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
 import { useTimelineDocument } from '../../composables/useTimelineDocument';
-import ArchiveCover from '../chronicle/ArchiveCover.vue';
 
 const props = defineProps<{
   copy: ResolvedPageCopy['chronicle'];
@@ -17,22 +17,17 @@ const emit = defineEmits<{
 const timelineDocument = useTimelineDocument();
 
 const isFlipped = ref(false);
-let flipTimer: number | undefined;
 
 function handleFlipOpen(event: Event) {
   const target = event.target as HTMLElement;
-  // 翻转背面的「启动时光机」按钮由 handleBackOpen 处理，避免这里把它翻回去。
-  if (target.closest('.archive-cover__open')) return;
+  // 背面的「进入编年史」按钮自带跳转，不需要再把卡片翻回去。
+  if (target.closest('.home-chronicle__back-open')) return;
   isFlipped.value = !isFlipped.value;
 }
 
 function handleBackOpen() {
   emit('open');
 }
-
-onBeforeUnmount(() => {
-  if (flipTimer !== undefined) window.clearTimeout(flipTimer);
-});
 
 const months = computed(() => groupTimelineByMonth(timelineDocument.value));
 const scoreMonths = computed(() => [...months.value].slice(0, 5).reverse());
@@ -42,6 +37,9 @@ const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? [])
 const totalEvents = computed(() => months.value.reduce((total, month) => total + month.eventCount, 0));
 const years = computed(() => Array.from(new Set(months.value.map((month) => month.year))));
 const latestEvent = computed(() => latestMonth.value?.events[0] ?? null);
+// normalize 保证 releases 最新在前，正面用它锚定 HEAD 所在的版本
+const latestRelease = computed(() => timelineDocument.value.releases[0] ?? null);
+const oldestYear = computed(() => years.value[years.value.length - 1] ?? null);
 
 const typeLabels: Record<string, string> = {
   milestone: 'MILESTONE',
@@ -52,6 +50,13 @@ const typeLabels: Record<string, string> = {
   fix: 'FIX',
   refactor: 'REFACTOR',
   perf: 'PERF',
+};
+
+const kindLabels: Record<string, string> = {
+  major: 'MAJOR',
+  minor: 'MINOR',
+  patch: 'PATCH',
+  milestone: 'MILESTONE',
 };
 
 const typeDistribution = computed(() => {
@@ -103,6 +108,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
         @keydown.space.prevent="handleFlipOpen"
       >
         <div class="home-chronicle__flip">
+          <!-- 正面：git 终端。HEAD 锚定最新版本，提交轨道弹性伸缩 -->
           <div class="home-chronicle__flip-face home-chronicle__flip-face--front">
             <div class="home-chronicle__branch-head">
               <span class="home-chronicle__branch-name">main</span>
@@ -114,6 +120,13 @@ function formatMonth(month: (typeof months.value)[number]): string {
               <span class="home-chronicle__panel-label">GIT CHRONICLE</span>
               <h2>{{ props.copy.scoreTitle }}</h2>
               <p>{{ props.copy.coverIntro }}</p>
+            </div>
+
+            <div v-if="latestRelease" class="home-chronicle__head-line">
+              <span class="home-chronicle__head-arrow">HEAD →</span>
+              <span class="home-chronicle__head-version">{{ latestRelease.version }}</span>
+              <span class="home-chronicle__head-kind" :data-kind="latestRelease.kind">{{ kindLabels[latestRelease.kind] ?? latestRelease.kind.toUpperCase() }}</span>
+              <span class="home-chronicle__head-title">{{ latestRelease.title || latestRelease.summary || '—' }}</span>
             </div>
 
             <div class="home-chronicle__commits" aria-label="最近提交">
@@ -148,16 +161,45 @@ function formatMonth(month: (typeof months.value)[number]): string {
             </span>
           </div>
 
+          <!-- 背面：档案索引卡。正面是终端的冷色，背面换档案的暖色 -->
           <div class="home-chronicle__flip-face home-chronicle__flip-face--back">
-            <ArchiveCover
-              :copy="props.copy"
-              :years="years"
-              :event-count="totalEvents"
-              :latest-event="latestEvent"
-              class="home-chronicle__archive-cover"
-              @open="handleBackOpen"
-            />
-            <span class="home-chronicle__flip-back-hint" aria-hidden="true">点击空白处返回</span>
+            <div class="home-chronicle__branch-head">
+              <span class="home-chronicle__branch-name">archive</span>
+              <span class="home-chronicle__branch-meta">SINCE {{ oldestYear ?? '—' }} · {{ totalEvents }} ENTRIES</span>
+              <span class="home-chronicle__back-return" aria-hidden="true">点击空白处返回</span>
+            </div>
+
+            <div class="home-chronicle__back-body">
+              <span class="home-chronicle__entry-string" aria-hidden="true"></span>
+              <p class="home-chronicle__panel-label">{{ props.copy.coverEyebrow }}</p>
+              <h2 class="home-chronicle__back-title">{{ props.copy.coverTitle }}</h2>
+              <p class="home-chronicle__back-intro">{{ props.copy.coverIntro }}</p>
+
+              <div v-if="totalEvents > 0" class="home-chronicle__back-stats" aria-label="编年史统计">
+                <div class="home-chronicle__back-stat">
+                  <strong>{{ years.length }}</strong>
+                  <span>年份</span>
+                </div>
+                <div class="home-chronicle__back-stat">
+                  <strong>{{ totalEvents }}</strong>
+                  <span>条记录</span>
+                </div>
+                <div class="home-chronicle__back-stat">
+                  <strong>{{ latestEvent?.date.slice(0, 7) || '—' }}</strong>
+                  <span>最近记录</span>
+                </div>
+              </div>
+
+              <div v-if="years.length > 0" class="home-chronicle__back-years" aria-label="收录年份">
+                <span v-for="year in years" :key="year" :class="{ 'is-current': year === years[0] }">{{ year }}</span>
+              </div>
+
+              <button v-if="totalEvents > 0" type="button" class="home-chronicle__back-open" @click.stop="handleBackOpen">
+                <span>{{ props.copy.openLabel }}</span>
+                <span class="home-chronicle__back-open-icon" aria-hidden="true"><AppIcon name="arrow-right" :size="15" /></span>
+              </button>
+              <p v-else class="home-chronicle__empty">这里还没有记录。<br />当第一段经历抵达，它会从这根琴弦开始。</p>
+            </div>
           </div>
         </div>
       </article>
@@ -333,11 +375,161 @@ function formatMonth(month: (typeof months.value)[number]): string {
   -webkit-backface-visibility: hidden;
 }
 
+/* 背面换档案暖色调：与正面的终端冷色成对，翻面像换了一张纸 */
 .home-chronicle__flip-face--back {
   transform: rotateY(180deg);
-  padding: 0;
-  overflow: auto;
-  background: transparent;
+  gap: 14px;
+  background:
+    radial-gradient(circle at 12% 6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 40%),
+    linear-gradient(160deg, color-mix(in srgb, var(--surface-card-bg) 88%, var(--color-accent) 12%), color-mix(in srgb, var(--surface-card-bg) 93%, transparent));
+}
+
+/* 档案纸纹理：斜向细纹，同 /timeline 封面的 grain 语言 */
+.home-chronicle__flip-face--back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .17;
+  background-image: repeating-linear-gradient(112deg, transparent 0 18px, color-mix(in srgb, var(--text-main) 6%, transparent) 19px 20px);
+  mix-blend-mode: multiply;
+}
+
+.home-chronicle__flip-face--back > * {
+  position: relative;
+  z-index: 1;
+}
+
+.home-chronicle__back-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* 琴弦线：从 /timeline 封面借来的母题，翻转即「拨弦」 */
+.home-chronicle__entry-string {
+  display: block;
+  width: min(240px, 72%);
+  height: 1px;
+  margin: 2px 0 14px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.home-chronicle__back-title {
+  max-width: 12ch;
+  margin: 8px 0 0;
+  font: 500 clamp(1.7rem, 4.6cqw, 2.5rem)/1.02 var(--font-family-display-serif);
+  letter-spacing: -.045em;
+  color: var(--text-main);
+}
+
+.home-chronicle__back-intro {
+  max-width: 40ch;
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: .8rem;
+  line-height: 1.62;
+}
+
+.home-chronicle__back-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-top: 16px;
+}
+
+.home-chronicle__back-stat {
+  display: grid;
+  gap: 3px;
+}
+
+.home-chronicle__back-stat strong {
+  color: var(--text-main);
+  font: 500 1.25rem/1.1 var(--font-family-display-serif);
+}
+
+.home-chronicle__back-stat span {
+  color: var(--text-muted);
+  font: 600 .6rem/1.2 var(--font-family-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.home-chronicle__back-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.home-chronicle__back-years span {
+  padding: 4px 10px;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-card-bg) 66%, transparent);
+  font: 600 .68rem/1.2 var(--font-family-mono);
+}
+
+/* 最新年份高亮：档案抽屉先拉开最近的一格 */
+.home-chronicle__back-years span.is-current {
+  border-color: transparent;
+  color: var(--bg-base);
+  background: var(--color-primary);
+}
+
+.home-chronicle__back-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  margin-top: auto;
+  padding: 5px 6px 5px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 58%, var(--border-glass));
+  border-radius: 999px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  font: 600 .82rem/1.2 var(--font-family-ui, inherit);
+  cursor: pointer;
+  transition: gap .26s var(--ease-out-expo), background-color .26s var(--ease-standard), transform .26s var(--ease-standard);
+}
+
+.home-chronicle__back-open:hover,
+.home-chronicle__back-open:focus-visible {
+  gap: 17px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  transform: translateY(-2px);
+}
+
+.home-chronicle__back-open:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, white);
+  outline-offset: 3px;
+}
+
+.home-chronicle__back-open-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--bg-base);
+  background: var(--accent);
+}
+
+.home-chronicle__back-return {
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--home-liquid-border, var(--border-glass)));
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: 600 .6rem/1.2 var(--font-family-mono);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .home-chronicle__flip-hint {
@@ -369,124 +561,6 @@ function formatMonth(month: (typeof months.value)[number]): string {
   }
 }
 
-.home-chronicle__terminal:hover .home-chronicle__flip-hint,
-.home-chronicle__terminal:focus-visible .home-chronicle__flip-hint {
-  opacity: 1;
-  border-color: color-mix(in srgb, var(--color-primary) 62%, var(--home-liquid-border, var(--border-glass)));
-  transform: translateY(-1px);
-}
-
-.home-chronicle__flip-back-hint {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  padding: 5px 10px;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--home-liquid-border, var(--border-glass)));
-  border-radius: 999px;
-  color: var(--text-muted);
-  background: color-mix(in srgb, var(--surface-card-bg) 78%, transparent);
-  font: 600 .62rem/1 var(--font-family-mono);
-  letter-spacing: .06em;
-  pointer-events: none;
-}
-
-/* 将 Timeline 入口封面 ArchiveCover 压缩进翻转背面 */
-.home-chronicle__archive-cover {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 20px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  gap: 18px;
-  grid-template-columns: minmax(90px, .22fr) minmax(0, 1fr) minmax(120px, .3fr);
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__aside) {
-  gap: 10px;
-  font-size: .6rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__rule) {
-  height: 64px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__body) {
-  align-self: center;
-  max-width: 520px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__entry-string) {
-  margin-bottom: 14px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__eyebrow) {
-  margin-bottom: 10px;
-  font-size: .66rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover h1) {
-  font-size: clamp(2rem, 4.5vw, 3.4rem);
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__intro) {
-  margin-top: 14px;
-  font-size: .82rem;
-  line-height: 1.6;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__stats) {
-  margin: 18px 0 14px;
-  gap: 18px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__stat strong) {
-  font-size: 1.1rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__stat span) {
-  font-size: .6rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__open) {
-  min-height: 40px;
-  padding: 5px 6px 5px 14px;
-  font-size: .78rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__open-icon) {
-  width: 28px;
-  height: 28px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__open-icon svg) {
-  width: 15px;
-  height: 15px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__hint) {
-  margin-top: 10px;
-  font-size: .66rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__recent) {
-  gap: 5px;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__recent-label) {
-  font-size: .58rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__recent strong) {
-  font-size: .9rem;
-}
-
-.home-chronicle__archive-cover :deep(.archive-cover__recent span:last-child) {
-  font-size: .66rem;
-}
-
 .home-chronicle__branch-head {
   display: flex;
   align-items: center;
@@ -500,6 +574,11 @@ function formatMonth(month: (typeof months.value)[number]): string {
 .home-chronicle__branch-name {
   color: var(--color-primary);
   font-weight: 700;
+}
+
+/* 背面 rail 用暖色强调，与正面 main 区分 */
+.home-chronicle__flip-face--back .home-chronicle__branch-name {
+  color: var(--accent);
 }
 
 .home-chronicle__branch-meta {
@@ -549,14 +628,81 @@ function formatMonth(month: (typeof months.value)[number]): string {
   font: 500 clamp(1.55rem, 5cqw, 2.65rem)/.98 var(--font-family-display-serif);
   letter-spacing: -.055em;
 }
-.home-chronicle__terminal-copy p { max-width: 34ch; margin: 0; color: var(--text-muted); font-size: .85rem; line-height: 1.65; }
+.home-chronicle__terminal-copy p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .85rem;
+  line-height: 1.65;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* HEAD 锚点：虚线框是 git 的「选区」语言，视线在这里知道自己在哪个版本 */
+.home-chronicle__head-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in srgb, var(--color-primary) 34%, var(--home-liquid-border, var(--border-glass)));
+  border-radius: 10px;
+  font: 600 .72rem/1.3 var(--font-family-mono);
+  color: var(--text-muted);
+}
+
+.home-chronicle__head-arrow {
+  flex-shrink: 0;
+  letter-spacing: .05em;
+}
+
+.home-chronicle__head-version {
+  flex-shrink: 0;
+  color: var(--color-primary);
+  font-size: .84rem;
+  font-weight: 700;
+}
+
+.home-chronicle__head-kind {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  border-radius: 999px;
+  font-size: .56rem;
+  letter-spacing: .1em;
+}
+
+/* 大版本/里程碑用暖色点睛 */
+.home-chronicle__head-kind[data-kind='major'],
+.home-chronicle__head-kind[data-kind='milestone'] {
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+  color: var(--accent);
+}
+
+.home-chronicle__head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .home-chronicle__commits {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
   display: grid;
   gap: 9px;
-  margin-top: 18px;
+  align-content: start;
+  margin-top: 14px;
   padding-left: 18px;
+  /* 底部渐隐：轨道像终端滚动缓冲区，装不下的记录淡出而非硬裁 */
+  mask-image: linear-gradient(180deg, #000 76%, transparent 99%);
+  -webkit-mask-image: linear-gradient(180deg, #000 76%, transparent 99%);
 }
 
 .home-chronicle__commit-line {
@@ -621,13 +767,13 @@ function formatMonth(month: (typeof months.value)[number]): string {
   transition: color .22s var(--ease-standard);
 }
 .home-chronicle__commit-body b { margin-right: 5px; color: var(--text-main); font: 600 .72rem/1 var(--font-family-mono); letter-spacing: .04em; }
-.home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; }
+.home-chronicle__empty { margin: 0; color: var(--text-muted); font-size: .72rem; line-height: 1.7; }
 
 .home-chronicle__type-share {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
-  margin-top: 16px;
+  margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--home-liquid-border, var(--border-glass));
 }
@@ -737,12 +883,12 @@ function formatMonth(month: (typeof months.value)[number]): string {
      三卡总高压到一屏之外（实测 ~900px > 686px 可视预算），且其信息在
      /timeline 完整版中更有阅读价值，隐藏比压缩更能保住每张卡的完整性。 */
   .home-chronicle__activity { display: none; }
-  /* 终端卡翻面是绝对定位面，高度全靠 min-height 提供：值必须 ≥ 内容实高，
-     否则提交列表/类型分布会被无声裁掉（实测 355px 时内容 518px，裁 165px）。
-     配合限流提交条数把内容收回 ~450px 内。 */
+  /* 提交轨道已弹性伸缩 + 底部渐隐，装不下自然淡出；限流条数仍保留，
+     避免无谓的长列表渲染 */
   .home-chronicle__commit:nth-child(n + 7) { display: none; }
   .home-chronicle__terminal { grid-row: auto; min-height: 452px; }
   .home-chronicle__flip-face { padding: 16px; }
+  .home-chronicle__terminal-copy p { -webkit-line-clamp: 2; }
   .home-chronicle__latest { grid-row: auto; min-height: 0; }
   .home-chronicle__latest-desc { -webkit-line-clamp: 2; }
 }
@@ -757,5 +903,6 @@ function formatMonth(month: (typeof months.value)[number]): string {
   .home-chronicle__flip { transition-duration: 0.01ms; }
   .home-chronicle__live i::after { animation: none; opacity: 0; }
   .home-chronicle__flip-hint span:last-child { transition: none; }
+  .home-chronicle__back-open { transition: none; }
 }
 </style>
