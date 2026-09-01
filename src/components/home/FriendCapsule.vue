@@ -20,23 +20,15 @@ watch(() => props.avatar, () => {
   avatarFailed.value = false;
 });
 
-const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+const { onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
 function getInitial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || 'F';
 }
-
-function handleMouseMove(e: MouseEvent) {
-  const el = e.currentTarget as HTMLElement;
-  onMouseMove(e, el);
-  el.style.setProperty('--mouse-x', mouseX.value);
-  el.style.setProperty('--mouse-y', mouseY.value);
-  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
-}
 </script>
 
 <template>
-  <a v-if="safeHref" class="capsule spotlight-card" data-cursor-label="访问" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="handleMouseMove" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
+  <a v-if="safeHref" class="capsule spotlight-card" data-cursor-label="访问" :href="safeHref" v-bind="getExternalLinkAttrs(safeHref)" :aria-label="`访问 ${name}`" @mousemove="(e) => onMouseMove(e, e.currentTarget as HTMLElement)" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
     <!-- 双环引力头像 -->
     <div class="capsule__avatar-ring">
       <div class="capsule__avatar">

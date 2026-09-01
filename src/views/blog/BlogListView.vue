@@ -8,6 +8,7 @@ import type { BlogPostMeta } from '../../types/models';
 import { setPageMeta } from '../../services/seo';
 import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
+import { trackSpotlightMove } from '@/composables/useSpotlight';
 
 const router = useRouter();
 const store = useAppStore();
@@ -95,10 +96,7 @@ function clearFilters() {
 }
 
 function updateSpotlight(event: MouseEvent) {
-  const target = event.currentTarget as HTMLElement;
-  const rect = target.getBoundingClientRect();
-  target.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
-  target.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+  trackSpotlightMove(event, event.currentTarget as HTMLElement);
 }
 
 function setupReveal() {

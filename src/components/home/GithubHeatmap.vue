@@ -7,14 +7,10 @@ import { GITHUB_HEATMAP_URL, GITHUB_PROFILE_URL, GITHUB_USERNAME } from '../../d
 const isLoaded = ref(false);
 const hasError = ref(false);
 
-const { mouseX, mouseY, isHovering, onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
+const { onMouseMove, onMouseEnter, onMouseLeave } = useSpotlight();
 
 function handleMouseMove(e: MouseEvent) {
-  const el = e.currentTarget as HTMLElement;
-  onMouseMove(e, el);
-  el.style.setProperty('--mouse-x', mouseX.value);
-  el.style.setProperty('--mouse-y', mouseY.value);
-  el.style.setProperty('--spotlight-opacity', isHovering.value ? '1' : '0');
+  onMouseMove(e, e.currentTarget as HTMLElement);
 }
 </script>
 

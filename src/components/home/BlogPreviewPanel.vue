@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
+import { trackSpotlightMove } from '../../composables/useSpotlight';
 
 interface Props {
   posts: BlogPostMeta[];
@@ -40,6 +41,11 @@ function handleStackClick(slug: string) {
   emit('open', slug, null);
 }
 
+/** 聚光灯坐标：rAF 合并 + 矩形缓存，显隐交给 .spotlight-card:hover 的 CSS 规则 */
+function handleSpotlightMove(e: MouseEvent) {
+  trackSpotlightMove(e, e.currentTarget as HTMLElement);
+}
+
 onMounted(() => {
   isMobile.value = window.matchMedia('(max-width: 768px)').matches;
 });
@@ -61,8 +67,7 @@ onMounted(() => {
       class="blog-featured spotlight-card"
       data-cursor-label="阅读"
       :class="{ 'is-cover-loaded': coverLoaded, 'has-cover': featured.cover && !coverFailed }"
-      @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
-      @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
+      @mousemove="handleSpotlightMove"
       @click="handleFeaturedClick"
     >
       <div class="blog-featured__cover-placeholder" aria-hidden="true"></div>
@@ -99,8 +104,7 @@ onMounted(() => {
         :key="post.slug"
         class="blog-stack-item spotlight-card"
         data-cursor-label="阅读"
-        @mousemove="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--mouse-x', `${((e.clientX - el.getBoundingClientRect().left) / el.offsetWidth) * 100}%`); el.style.setProperty('--mouse-y', `${((e.clientY - el.getBoundingClientRect().top) / el.offsetHeight) * 100}%`); el.style.setProperty('--spotlight-opacity', '1'); }"
-        @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.setProperty('--spotlight-opacity', '0'); }"
+        @mousemove="handleSpotlightMove"
         @click="handleStackClick(post.slug)"
       >
         <h4 class="blog-stack-item__title">{{ post.title }}</h4>

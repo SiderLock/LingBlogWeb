@@ -4,6 +4,7 @@ import AppIcon from '../common/AppIcon.vue';
 import type { BlogPostMeta, ProfileInfo } from '../../types/models';
 import { highlightText, type ResolvedPageCopy } from '../../utils/pageCopy';
 import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
+import { trackSpotlightMove } from '../../composables/useSpotlight';
 
 interface Props {
   profile: ProfileInfo | null;
@@ -36,15 +37,11 @@ watch(
 );
 
 
-// 聚光灯只写光标坐标；显隐交给 .spotlight-card:hover 的 CSS 规则——
-// 行内 opacity 在翻页离开时可能残留（元素移走 mouseleave 不触发），
-// 纯 CSS 显隐天然自愈
+// 聚光灯只写光标坐标（rAF 合并 + 矩形缓存，见 useSpotlight）；显隐交给
+// .spotlight-card:hover 的 CSS 规则——行内 opacity 在翻页离开时可能残留
+// （元素移走 mouseleave 不触发），纯 CSS 显隐天然自愈
 function handleTagSpotlight(e: MouseEvent) {
-  const el = e.currentTarget as HTMLElement;
-  const rect = el.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-  el.style.setProperty('--mouse-x', `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(2)}%`);
-  el.style.setProperty('--mouse-y', `${(((e.clientY - rect.top) / rect.height) * 100).toFixed(2)}%`);
+  trackSpotlightMove(e, e.currentTarget as HTMLElement);
 }
 </script>
 
