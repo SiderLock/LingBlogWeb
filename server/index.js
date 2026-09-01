@@ -935,7 +935,7 @@ app.get('/api/analytics/stats', requireAuth, asyncHandler(async (_req, res) => {
 }));
 
 app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) => {
-  const { page = 1, limit = 50, startDate, endDate } = req.query;
+  const { page = 1, limit = 50, startDate, endDate, q } = req.query;
   const pageNumber = Math.max(1, Number.parseInt(String(page), 10) || 1);
   const limitNumber = Math.min(200, Math.max(1, Number.parseInt(String(limit), 10) || 50));
   const result = await getVisitors({
@@ -943,6 +943,7 @@ app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) =>
     limit: limitNumber,
     startDate,
     endDate,
+    q,
   });
   res.json(result);
 }));

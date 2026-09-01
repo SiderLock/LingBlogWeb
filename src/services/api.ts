@@ -161,6 +161,7 @@ export const api = {
     limit?: number;
     startDate?: string;
     endDate?: string;
+    q?: string;
   }): Promise<VisitorsResponse> {
     const { data } = await client.get<VisitorsResponse>('/analytics/visitors', { params });
     return data;

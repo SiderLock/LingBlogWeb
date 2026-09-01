@@ -21,6 +21,7 @@ test('normalizeTimelineEvent parses display fields and falls back unknown types'
     description: '说明',
     type: 'update',
     icon: 'history',
+    releaseId: null,
   });
 
   assert.deepEqual(normalizeTimelineEvent({
@@ -34,6 +35,7 @@ test('normalizeTimelineEvent parses display fields and falls back unknown types'
     description: '',
     type: 'update',
     icon: 'history',
+    releaseId: null,
   });
 });
 

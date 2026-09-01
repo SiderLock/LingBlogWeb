@@ -35,7 +35,7 @@ test('normalizes the legacy array without inventing SHA and preserves descriptio
   assert.equal(document.entries[0]?.presentation.releaseId, 'v5.0.0');
   assert.equal(document.releases[0]?.id, 'v5.0.0');
   assert.deepEqual(toTimelineEvent(document.entries[0]), {
-    id: '2', date: '2026-08-02', title: 'v5.0.0 - 发布', description: '旧记录详情', type: 'milestone', icon: 'rocket',
+    id: '2', date: '2026-08-02', title: 'v5.0.0 - 发布', description: '旧记录详情', type: 'milestone', icon: 'rocket', releaseId: 'v5.0.0', gitSha: null,
   });
 });
 

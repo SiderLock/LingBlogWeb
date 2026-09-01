@@ -271,6 +271,8 @@ export interface AnalyticsSummary {
   totalVisits: number;
   uniqueVisitors: number;
   last30Days: number;
+  /** 全期累计访问量（访客记录只保留 30 天，总量靠服务端单调计数器维护） */
+  cumulativeVisits?: number;
 }
 
 export interface PageVisit {

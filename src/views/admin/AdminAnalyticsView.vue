@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Card from 'primevue/card';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -10,9 +10,67 @@ import type { AnalyticsStats, VisitorsResponse } from '../../types/models';
 const stats = ref<AnalyticsStats | null>(null);
 const visitors = ref<VisitorsResponse | null>(null);
 const loading = ref(true);
-const error = ref('');
+const visitorsLoading = ref(false);
+const statsError = ref('');
+const visitorsError = ref('');
 const currentPage = ref(1);
 const rowsPerPage = ref(20);
+
+// 时间范围筛选（服务端按 startDate 过滤）
+type RangeKey = 'today' | '7d' | '30d' | 'all';
+const rangeOptions: { key: RangeKey; label: string }[] = [
+  { key: 'today', label: '今日' },
+  { key: '7d', label: '近 7 天' },
+  { key: '30d', label: '近 30 天' },
+  { key: 'all', label: '全部' },
+];
+const activeRange = ref<RangeKey>('30d');
+const searchQuery = ref('');
+
+function rangeStart(range: RangeKey): string | undefined {
+  if (range === 'all') return undefined;
+  const now = new Date();
+  if (range === 'today') {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    return start.toISOString();
+  }
+  const start = new Date(now);
+  start.setDate(start.getDate() - (range === '7d' ? 7 : 30));
+  return start.toISOString();
+}
+
+// 把 UA 归纳成「浏览器 · 系统」的短标签，完整 UA 放在 title 提示里
+function describeUserAgent(ua: string): string {
+  const agent = ua || '';
+  const browser = /edg\//i.test(agent) ? 'Edge'
+    : /opr\/|opera/i.test(agent) ? 'Opera'
+    : /firefox\//i.test(agent) ? 'Firefox'
+    : /chrome\/|crios\//i.test(agent) ? 'Chrome'
+    : /safari\//i.test(agent) ? 'Safari'
+    : /powershell/i.test(agent) ? 'PowerShell'
+    : /curl/i.test(agent) ? 'curl'
+    : /wget/i.test(agent) ? 'Wget'
+    : /python|urllib/i.test(agent) ? 'Python'
+    : /bot|crawler|spider/i.test(agent) ? '爬虫'
+    : '其他';
+  const os = /windows/i.test(agent) ? 'Windows'
+    : /android/i.test(agent) ? 'Android'
+    : /iphone|ipad|ipod/i.test(agent) ? 'iOS'
+    : /mac os x|macintosh/i.test(agent) ? 'macOS'
+    : /linux/i.test(agent) ? 'Linux'
+    : '';
+  return os ? `${browser} · ${os}` : browser;
+}
+
+function describeReferer(referer: string): string {
+  if (!referer || referer === 'Direct') return '直达';
+  try {
+    return new URL(referer).host;
+  } catch {
+    return referer;
+  }
+}
 
 // 计算地区分布数据（用于简单柱状图）
 const regionData = computed(() => {
@@ -40,6 +98,10 @@ const countryData = computed(() => {
     }));
 });
 
+const topPages = computed(() => stats.value?.topPages ?? []);
+const maxPageVisits = computed(() => Math.max(1, ...topPages.value.map((item) => item.visits)));
+const pageVisitsTotal = computed(() => topPages.value.reduce((sum, item) => sum + item.visits, 0) || 1);
+
 const colors = [
   '#f59e42',
   '#ff8a80',
@@ -56,10 +118,10 @@ const colors = [
 async function loadStats() {
   try {
     loading.value = true;
-    error.value = '';
+    statsError.value = '';
     stats.value = await api.fetchAnalyticsStats();
   } catch (err: any) {
-    error.value = err.message || '加载统计数据失败';
+    statsError.value = err.message || '加载统计数据失败';
   } finally {
     loading.value = false;
   }
@@ -67,13 +129,19 @@ async function loadStats() {
 
 async function loadVisitors(page = 1) {
   try {
+    visitorsLoading.value = true;
+    visitorsError.value = '';
     visitors.value = await api.fetchVisitors({
       page,
       limit: rowsPerPage.value,
+      startDate: rangeStart(activeRange.value),
+      q: searchQuery.value.trim() || undefined,
     });
     currentPage.value = page;
   } catch (err: any) {
-    error.value = err.message || '加载访客记录失败';
+    visitorsError.value = err.message || '加载访客记录失败';
+  } finally {
+    visitorsLoading.value = false;
   }
 }
 
@@ -81,26 +149,40 @@ function onPageChange(event: any) {
   loadVisitors(event.page + 1);
 }
 
+let searchTimer: number | undefined;
+watch(searchQuery, () => {
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => { void loadVisitors(1); }, 350);
+});
+
+watch(activeRange, () => { void loadVisitors(1); });
+
 function formatDate(date: string) {
   return new Date(date).toLocaleString('zh-CN');
+}
+
+function refreshAll() {
+  void loadStats();
+  void loadVisitors(currentPage.value);
 }
 
 onMounted(() => {
   loadStats();
   loadVisitors();
-  window.addEventListener('admin-topbar-refresh', loadStats);
+  window.addEventListener('admin-topbar-refresh', refreshAll);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('admin-topbar-refresh', loadStats);
+  window.removeEventListener('admin-topbar-refresh', refreshAll);
+  window.clearTimeout(searchTimer);
 });
 </script>
 
 <template>
   <div class="analytics-view">
     <h1 class="analytics-view__title">访客统计</h1>
-    <p v-if="error" class="analytics-view__error">{{ error }}</p>
-    
+    <p v-if="statsError" class="analytics-view__error">{{ statsError }}</p>
+
     <!-- 概览卡片 -->
     <div class="analytics-view__summary">
       <Card v-if="loading" class="summary-card">
@@ -112,7 +194,7 @@ onBeforeUnmount(() => {
         <Card class="summary-card">
           <template #content>
             <div class="summary-card__icon">📊</div>
-            <div class="summary-card__value">{{ stats?.summary.totalVisits || 0 }}</div>
+            <div class="summary-card__value">{{ stats?.summary.cumulativeVisits ?? stats?.summary.totalVisits ?? 0 }}</div>
             <div class="summary-card__label">总访问量</div>
           </template>
         </Card>
@@ -120,7 +202,7 @@ onBeforeUnmount(() => {
           <template #content>
             <div class="summary-card__icon">👥</div>
             <div class="summary-card__value">{{ stats?.summary.uniqueVisitors || 0 }}</div>
-            <div class="summary-card__label">独立访客</div>
+            <div class="summary-card__label">独立访客（近 30 天）</div>
           </template>
         </Card>
         <Card class="summary-card">
@@ -132,23 +214,23 @@ onBeforeUnmount(() => {
         </Card>
       </template>
     </div>
-    
+
     <!-- 图表 -->
     <div class="analytics-view__charts">
       <Card class="chart-card">
         <template #title>地区分布 Top 10</template>
         <template #content>
-          <div v-if="!loading" class="bar-chart">
-            <div 
+          <div v-if="!loading && regionData.length" class="bar-chart">
+            <div
               v-for="(item, index) in regionData"
               :key="item.region"
               class="bar-chart__item"
             >
               <div class="bar-chart__label">{{ item.region }}</div>
               <div class="bar-chart__bar-wrapper">
-                <div 
-                  class="bar-chart__bar" 
-                  :style="{ 
+                <div
+                  class="bar-chart__bar"
+                  :style="{
                     width: `${item.percentage}%`,
                     backgroundColor: colors[index % colors.length]
                   }"
@@ -159,24 +241,25 @@ onBeforeUnmount(() => {
               <div class="bar-chart__percentage">{{ item.percentage }}%</div>
             </div>
           </div>
+          <p v-else-if="!loading" class="bar-chart__empty">暂无数据</p>
           <Skeleton v-else height="400px" />
         </template>
       </Card>
-      
+
       <Card class="chart-card">
         <template #title>国家分布 Top 10</template>
         <template #content>
-          <div v-if="!loading" class="bar-chart">
-            <div 
+          <div v-if="!loading && countryData.length" class="bar-chart">
+            <div
               v-for="(item, index) in countryData"
               :key="item.country"
               class="bar-chart__item"
             >
               <div class="bar-chart__label">{{ item.country }}</div>
               <div class="bar-chart__bar-wrapper">
-                <div 
-                  class="bar-chart__bar" 
-                  :style="{ 
+                <div
+                  class="bar-chart__bar"
+                  :style="{
                     width: `${item.percentage}%`,
                     backgroundColor: colors[index % colors.length]
                   }"
@@ -187,35 +270,97 @@ onBeforeUnmount(() => {
               <div class="bar-chart__percentage">{{ item.percentage }}%</div>
             </div>
           </div>
+          <p v-else-if="!loading" class="bar-chart__empty">暂无数据</p>
+          <Skeleton v-else height="400px" />
+        </template>
+      </Card>
+
+      <Card class="chart-card analytics-view__pages-card">
+        <template #title>热门页面 Top 10</template>
+        <template #content>
+          <div v-if="!loading && topPages.length" class="bar-chart">
+            <div
+              v-for="(item, index) in topPages"
+              :key="item.path"
+              class="bar-chart__item"
+            >
+              <div class="bar-chart__label" :title="item.path">{{ item.path }}</div>
+              <div class="bar-chart__bar-wrapper">
+                <div
+                  class="bar-chart__bar"
+                  :style="{
+                    width: `${(item.visits / maxPageVisits * 100).toFixed(1)}%`,
+                    backgroundColor: colors[index % colors.length]
+                  }"
+                >
+                  <span class="bar-chart__value">{{ item.visits }}</span>
+                </div>
+              </div>
+              <div class="bar-chart__percentage">{{ (item.visits / pageVisitsTotal * 100).toFixed(1) }}%</div>
+            </div>
+          </div>
+          <p v-else-if="!loading" class="bar-chart__empty">暂无数据</p>
           <Skeleton v-else height="400px" />
         </template>
       </Card>
     </div>
-    
+
     <!-- 访客记录表格 -->
     <Card class="visitors-card">
       <template #title>访客记录</template>
       <template #content>
-        <DataTable 
-          :value="visitors?.records || []" 
-          :loading="loading"
-          striped-rows
-          paginator
-          :rows="rowsPerPage"
-          :total-records="visitors?.total || 0"
-          @page="onPageChange"
-        >
-          <Column field="timestamp" header="时间" style="width: 180px">
-            <template #body="{ data }">
-              {{ formatDate(data.timestamp) }}
-            </template>
-          </Column>
-          <Column field="path" header="访问页面" />
-          <Column field="geo.country" header="国家" style="width: 120px" />
-          <Column field="geo.region" header="地区" style="width: 120px" />
-          <Column field="geo.city" header="城市" style="width: 120px" />
-          <Column field="ip" header="IP" style="width: 140px" />
-        </DataTable>
+        <div class="visitors-card__filters">
+          <div class="visitors-card__ranges" role="group" aria-label="时间范围">
+            <button
+              v-for="range in rangeOptions"
+              :key="range.key"
+              type="button"
+              class="visitors-card__range"
+              :class="{ 'visitors-card__range--active': activeRange === range.key }"
+              @click="activeRange = range.key"
+            >{{ range.label }}</button>
+          </div>
+          <input
+            v-model="searchQuery"
+            class="visitors-card__search"
+            type="search"
+            placeholder="搜索 IP / 页面 / 来源 / UA…"
+            aria-label="搜索访客记录"
+          />
+        </div>
+        <p v-if="visitorsError" class="analytics-view__error">{{ visitorsError }}</p>
+        <div class="visitors-card__table">
+          <DataTable
+            :value="visitors?.records || []"
+            :loading="visitorsLoading"
+            striped-rows
+            paginator
+            :rows="rowsPerPage"
+            :total-records="visitors?.total || 0"
+            @page="onPageChange"
+          >
+            <Column field="timestamp" header="时间" style="width: 170px">
+              <template #body="{ data }">
+                {{ formatDate(data.timestamp) }}
+              </template>
+            </Column>
+            <Column field="path" header="访问页面" style="min-width: 160px" />
+            <Column field="geo.country" header="国家" style="width: 110px" />
+            <Column field="geo.region" header="地区" style="width: 110px" />
+            <Column field="geo.city" header="城市" style="width: 110px" />
+            <Column field="ip" header="IP" style="width: 140px" />
+            <Column field="referer" header="来源" style="width: 130px">
+              <template #body="{ data }">
+                <span :title="data.referer">{{ describeReferer(data.referer) }}</span>
+              </template>
+            </Column>
+            <Column field="userAgent" header="环境" style="min-width: 130px">
+              <template #body="{ data }">
+                <span :title="data.userAgent">{{ describeUserAgent(data.userAgent) }}</span>
+              </template>
+            </Column>
+          </DataTable>
+        </div>
       </template>
     </Card>
   </div>
@@ -297,6 +442,13 @@ onBeforeUnmount(() => {
   gap: var(--spacing-md);
 }
 
+.bar-chart__empty {
+  margin: 0;
+  padding: var(--spacing-xl) 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
 .bar-chart__item {
   display: grid;
   grid-template-columns: 120px 1fr 60px;
@@ -349,6 +501,60 @@ onBeforeUnmount(() => {
   margin-bottom: var(--spacing-xl);
 }
 
+.visitors-card__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-lg);
+}
+
+.visitors-card__ranges {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--border-glass, rgba(255, 255, 255, 0.2));
+  border-radius: 999px;
+}
+
+.visitors-card__range {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.visitors-card__range--active {
+  background: var(--color-primary, #f59e42);
+  color: #fff;
+}
+
+.visitors-card__search {
+  flex: 1 1 220px;
+  max-width: 320px;
+  border: 1px solid var(--border-glass, rgba(255, 255, 255, 0.2));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-glass-strong, #fff) 76%, transparent);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  padding: 8px 16px;
+}
+
+.visitors-card__table {
+  overflow-x: auto;
+}
+
+.visitors-card__table :deep(.p-datatable-table) {
+  min-width: 1080px;
+}
+
 @media (max-width: 768px) {
   .analytics-view {
     padding: var(--spacing-lg);
@@ -364,6 +570,10 @@ onBeforeUnmount(() => {
 
   .bar-chart__item {
     grid-template-columns: 80px 1fr 50px;
+  }
+
+  .visitors-card__search {
+    max-width: none;
   }
 }
 
