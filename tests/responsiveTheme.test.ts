@@ -10,6 +10,7 @@ const tokens = read('src/styles/design-tokens.css');
 const main = read('src/styles/main.css');
 const blogList = read('src/views/blog/BlogListView.vue');
 const blogDetail = read('src/views/blog/BlogDetailView.vue');
+const tocSidebar = read('src/components/blog/BlogTocSidebar.vue');
 const preview = read('src/components/home/BlogPreviewPanel.vue');
 const highlights = read('src/components/home/HomeHighlights.vue');
 const friendCapsule = read('src/components/home/FriendCapsule.vue');
@@ -47,7 +48,8 @@ test('public layouts close empty space at each supported viewport tier', () => {
   assert.match(blogList, /\.blog-grid[\s\S]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*320px\)/);
   assert.match(blogList, /@media \(max-width: 768px\)[\s\S]*\.blog-grid[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(blogDetail, /\.blog-detail__layout[\s\S]*max-width:\s*min\(/);
-  assert.match(blogDetail, /@media \(max-width: 1023px\)/);
+  /* 侧栏桌面断点：1023px 中间档已废弃，侧栏在 BlogTocSidebar 内 ≥900px 显示 */
+  assert.match(tocSidebar, /@media \(min-width: 900px\)/);
   assert.match(blogDetail, /@media \(max-width: 768px\)/);
 });
 

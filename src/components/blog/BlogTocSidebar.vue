@@ -34,7 +34,9 @@ const emit = defineEmits<{ (e: 'navigate', id: string): void }>();
 <style scoped>
 /* Desktop TOC sidebar */
 .blog-detail__sidebar {
-  flex: 0 0 180px;
+  /* 跟随视口渐进加宽：窄 PC 保 180px，宽屏最多 220px，
+     与正文列同步吸收详情页加宽后的空间 */
+  flex: 0 0 clamp(180px, 13vw, 220px);
   position: sticky;
   top: 80px;
   align-self: start;

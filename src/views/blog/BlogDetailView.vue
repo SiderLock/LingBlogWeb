@@ -405,8 +405,10 @@ watch(slug, () => {
   display: flex;
   gap: var(--spacing-lg);
   margin: 0 auto;
-  max-width: min(1400px, 100%);
-  padding: clamp(72px, 7vw, 96px) max(16px, 4vw) var(--spacing-4xl);
+  /* PC 端空间利用率：上限 1400→1680，宽屏两侧留白收窄；
+     1920 宽下正文列从约 915px 增至约 1200px，2560 超宽屏不再各空 580px */
+  max-width: min(1680px, 100%);
+  padding: clamp(72px, 7vw, 96px) max(16px, 3.5vw) var(--spacing-4xl);
 }
 
 /* Article column */
