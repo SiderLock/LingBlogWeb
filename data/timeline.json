@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.12.0",
-    "lastGitSyncAt": "2026-09-01T08:31:59.101Z"
+    "currentReleaseId": "v5.13.0",
+    "lastGitSyncAt": "2026-09-01T09:48:44.250Z"
   },
   "releases": [
+    {
+      "id": "v5.13.0",
+      "version": "v5.13.0",
+      "kind": "minor",
+      "date": "2026-09-01",
+      "title": "主页编年史翻转卡重设计",
+      "summary": "对应提交 753f47f、f0f034d、9165b59、6ea0804。翻转卡整体重设计：正面 HEAD 锚点与弹性提交轨道，背面退役压缩封面、换原生档案索引卡；翻面方向跟随点击半边，年份芯片拉出该年档案抽屉。",
+      "commit": "6ea0804",
+      "featured": true
+    },
     {
       "id": "v5.12.0",
       "version": "v5.12.0",
@@ -15,7 +25,7 @@
       "title": "后台治理、聚光灯性能与详情页加宽",
       "summary": "对应提交 f62895f、f74cf23、cfc2724。后台访客统计与编年史编辑双优化（筛选、折叠、脏标记、跳转）；全站聚光灯投影 rAF 性能收敛；PC 博客详情页布局上限提至 1680px，1920 正文列宽 +31%。",
       "commit": "cfc2724",
-      "featured": true
+      "featured": false
     },
     {
       "id": "v5.11.1",
@@ -1349,6 +1359,110 @@
     }
   ],
   "entries": [
+    {
+      "id": "204",
+      "git": {
+        "sha": "6ea0804",
+        "subject": "编年史翻转卡交互升级：翻转方向跟随点击位置，年份芯片拉出抽屉",
+        "date": "2026-09-01",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "方向翻面与年份抽屉",
+        "summary": "翻面角度累积制：点击右半边 +180°、左半边 -180°，点哪半边推走哪半边，连续同向点击像真实卡片一样持续旋转；年份芯片改为按钮，点击拉出该年档案抽屉，再点收起。",
+        "detail": "角度由行内样式驱动、is-flipped 类由奇偶半圈推导，仍负责翻面阴影与 aria-pressed；抽屉虚线框与正面 HEAD 锚点同一套选区语言，年际切换 out-in 淡入淡出；抽屉超 5 条时给出「还有 N 条」直达完整编年史的入口。",
+        "highlights": [
+          "翻转方向跟随点击半边",
+          "年份档案抽屉展开/收起",
+          "超出 5 条直达完整编年史"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.0",
+        "icon": "command",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "203",
+      "git": {
+        "sha": "9165b59",
+        "subject": "编年史翻转卡背面补实：最近版本索引 + 统计改版本书数，消除中段空白",
+        "date": "2026-09-01",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "背面档案卡补实",
+        "summary": "删掉与正面重复的导语；统计第三项改为版本总数；新增 RECENT RELEASES 索引（最近 3 版版本号 + 类型徽章 + 标题，最新一版暖色提阶），消除 CTA 吸底留下的中段空白。",
+        "detail": "空的根因是重设计时丢了压缩封面原有的第三栏内容、单列堆顶而 CTA 吸底；补实后背面形成 rail/标题/统计/年份/版本索引/CTA 的完整纵向节奏，索引与 CTA 间保证 14px 最小间距。",
+        "highlights": [
+          "RECENT RELEASES 版本索引",
+          "统计改版本书数",
+          "消除中段空白"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.0",
+        "icon": "file-text",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "202",
+      "git": {
+        "sha": "f0f034d",
+        "subject": "主页编年史翻转卡片重设计：正面锚定 HEAD 版本，背面换原生档案索引卡",
+        "date": "2026-09-01",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "翻转卡片重设计",
+        "summary": "正面新增 HEAD 锚点行（版本 + 类型徽章 + 标题），提交轨道弹性伸缩 + 底部渐隐；背面退役压缩版 ArchiveCover（约 80 行 :deep 补丁），换原生档案索引卡：冷暖对调、纸纹 grain、琴弦线与年份芯片。",
+        "detail": "HEAD 行由 normalize 后的 releases[0] 驱动，major/milestone 徽章暖色点睛；提交轨道 flex 吸收高度、装不下的记录用渐隐 mask 淡出，类型分布与翻面提示永不溢出裁切；背面与正面冷暖成对，archive rail 镜像、返回提示内联胶囊，CTA 吸底且 click.stop 防跳转时翻回。",
+        "highlights": [
+          "HEAD 版本锚点行",
+          "弹性提交轨道 + 渐隐",
+          "原生档案索引卡背面"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.0",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "201",
+      "git": {
+        "sha": "753f47f",
+        "subject": "主页编年史轨翻转卡片设计打磨：物理翻面与终端质感",
+        "date": "2026-09-01",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "翻转卡片质感打磨",
+        "summary": "翻面换弹簧曲线并加深背面阴影；接入 sheen-sweep 光泽扫过、悬停抬升与 :active 按压；正面叠扫描线终端质感，LIVE 改脉冲圆点，提交行悬停反馈与最新一条常亮。",
+        "detail": "翻面用 ease-spring 越过 180° 再回落，像真实卡片惯性落定；悬停物理对齐站内惯例（hover:hover 门控 + 独立 scale 按压）；扫描线 3.5% 透明度压在渐变上内容下；LIVE 外扩光环以 transform/opacity 驱动，reduced-motion 全量守卫。",
+        "highlights": [
+          "弹簧翻面与背面沉影",
+          "sheen-sweep + 按压反馈",
+          "扫描线质感与 LIVE 脉冲"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.0",
+        "icon": "sparkles",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "200",
       "git": {
