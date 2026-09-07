@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { createMusicMetadataCache } from './cache.js';
-import { createNcmCliAdapter } from './ncmCliAdapter.js';
+import { createApiEnhancedAdapter } from './apiEnhancedAdapter.js';
 import { normalizeDailyRecommendations, shanghaiDate } from './normalize.js';
 
 const DAY_MS = 86_400_000;
@@ -29,7 +29,7 @@ function withinRetentionWindow(date, now, withinDays = RETENTION_DAYS) {
 }
 
 export function createMusicMetadataService({
-  adapter = createNcmCliAdapter(),
+  adapter = createApiEnhancedAdapter(),
   cache = createMusicMetadataCache(),
   now = () => new Date(),
   createRevision = defaultRevision,

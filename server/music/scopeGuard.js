@@ -12,7 +12,7 @@ const STAGE0_SOURCE_ALLOWLIST = new Set(
   MUSIC_STAGE0_SOURCE_ALLOWLIST.map((relativePath) => relativePath.toLowerCase()),
 );
 export const MUSIC_METADATA_SOURCE_ALLOWLIST = Object.freeze([
-  'server/music/ncmCliAdapter.js',
+  'server/music/apiEnhancedAdapter.js',
   'server/music/normalize.js',
   'server/music/cache.js',
   'server/music/service.js',
@@ -48,7 +48,7 @@ const DEPENDENCY_SECTIONS = Object.freeze([
 
 const IMPLEMENTATION_FILE_NAME_PATTERN = /music|playback|(?:audio|media|sound|listen|player|stream|song|track)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller|controls?|view)/i;
 const MEDIA_SEMANTIC_PATH_PATTERN = /music|audio|sound|listen|playback|player|stream|song|track/i;
-const PROVIDER_SOURCE_PATTERN = /@music163\/ncm-cli|NetEase\s+Cloud\s+Music|developer\.music\.163\.com|music\.163\.com|NetEase\/skills/i;
+const PROVIDER_SOURCE_PATTERN = /@music163\/ncm-cli|@neteasecloudmusicapienhanced|NeteaseCloudMusicApiEnhanced|NetEase\s+Cloud\s+Music|developer\.music\.163\.com|music\.163\.com|NetEase\/skills/i;
 const IMPLEMENTATION_IMPORT_PATTERN = /(?:\bfrom\s*|\bimport\s*\(|\brequire\s*\()\s*['"][^'"]*(?:music|ncm|netease|playback|howler|(?:audio|media|sound|listen|player|stream|song|track)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|store|controller|controls?))[^'"]*['"]/i;
 const IMPLEMENTATION_ROUTE_PATTERN = /\/(?:api|admin-guanli)\/(?:audio|sound|listen|music|ncm|netease|songs?|tracks?|playback|player|stream)(?:\/|['"`])|\/api\/media\/(?:audio|sound|listen|music|songs?|tracks?|playback|player|stream)(?:\/|['"`])/i;
 const IMPLEMENTATION_IDENTIFIER_PATTERN = /\b(?:use|global|admin)?music(?:player|view|route|api|store|service|engine|proxy|controller|resolver)\b|\bplayback(?:controls?|player|engine|service|store|controller|route|view)\b|\b(?:audio|media)[-_.]?(?:stream|player|proxy|engine|resolver|service|api|controller)\b|\bsignedMediaUrl\b|\bnew\s+Audio\s*\(|\b(?:AudioContext|HTMLAudioElement)\b/i;
@@ -64,13 +64,7 @@ const UNDICI_REQUEST_PATTERN = /\b(?:request|fetch)\s*\(/;
 const STREAM_TRANSFER_PATTERN = /\.pipe\s*\(|\.arrayBuffer\s*\(|\bresponseType\s*:\s*['"]stream['"]|\bReadable\.fromWeb\s*\(/i;
 const AUDIO_MEDIA_TYPE_SIGNAL_PATTERN = /['"](?:Content-Type|Accept)['"][^\r\n]{0,120}['"]audio\/[A-Za-z0-9.+-]+['"]/i;
 const BYTE_RANGE_HEADER_PATTERN = /\b(?:setHeader|getHeader|header|get)\s*\(\s*['"](?:Accept-Ranges|Content-Range|Range)['"]|\bheaders?\s*\[\s*['"](?:Accept-Ranges|Content-Range|Range)['"]\s*\]/i;
-const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
-const EXACT_METADATA_DEPENDENCY = Object.freeze({
-  name: '@music163/ncm-cli',
-  // 0.1.7：官方最新。0.1.6 没有 recommend 子命令也没有 token 自动刷新，
-  // 每日推荐管线在 0.1.6 上结构性不可用（fetchDaily 必然 unknown command）。
-  version: '0.1.7',
-});
+const MUSIC_DEPENDENCY_PATTERN = /@music163\/ncm-cli|@neteasecloudmusicapienhanced|(?:^|[\s/:@-])(?:netease|ncm)(?:[\s/:@-]|$)|(?:^|[\s/:@-])music(?:[\s/:@-]|$)/i;
 const STREAM_ROUTE_PATTERN = /\/api\/music\/(?:stream|check|play|pause|resume|seek|volume|queue|media)(?:\/|['"`])/i;
 
 function toRepositoryPath(value) {
@@ -178,21 +172,18 @@ function containsForbiddenStreamMarker(source, relativePath) {
     || (ELEMENT_PLAY_PATTERN.test(source) && MEDIA_SEMANTIC_PATH_PATTERN.test(relativePath));
 }
 
-function hasForbiddenMusicDependency(packageRecord, allowMetadataDependency) {
+// 迁移到自托管 api-enhanced HTTP 服务后，项目不再依赖任何 npm 音乐包：
+// 任何音乐/网易相关依赖一律视为违规（不再有精确版本豁免）。
+function hasForbiddenMusicDependency(packageRecord) {
   return DEPENDENCY_SECTIONS.some((section) => {
     const dependencies = packageRecord[section];
     if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
       return false;
     }
-    return Object.entries(dependencies).some(([name, specifier]) => {
-      if (allowMetadataDependency
-        && name === EXACT_METADATA_DEPENDENCY.name
-        && specifier === EXACT_METADATA_DEPENDENCY.version) {
-        return false;
-      }
-      return MUSIC_DEPENDENCY_PATTERN.test(name)
-        || (typeof specifier === 'string' && MUSIC_DEPENDENCY_PATTERN.test(specifier));
-    });
+    return Object.entries(dependencies).some(([name, specifier]) => (
+      MUSIC_DEPENDENCY_PATTERN.test(name)
+      || (typeof specifier === 'string' && MUSIC_DEPENDENCY_PATTERN.test(specifier))
+    ));
   });
 }
 
@@ -256,10 +247,7 @@ export async function findMusicScopeViolations({
   }
 
   const packageSource = await readOptionalFile(repoRoot, 'package.json');
-  if (packageSource !== null && hasForbiddenMusicDependency(
-    JSON.parse(packageSource),
-    metadataStatus === 'passed',
-  )) {
+  if (packageSource !== null && hasForbiddenMusicDependency(JSON.parse(packageSource))) {
     addViolation(violations, 'forbidden-music-dependency', 'package.json');
   }
 

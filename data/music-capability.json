@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-08-24T00:00:00.000Z",
+  "checkedAt": "2026-09-07T00:00:00.000Z",
   "status": "blocked",
-  "provider": "NetEase Cloud Music Open Platform",
+  "provider": "NeteaseCloudMusicApiEnhanced API",
   "package": {
-    "name": "@music163/ncm-cli",
-    "version": "0.1.6"
+    "name": "@neteasecloudmusicapienhanced/api",
+    "version": "4.40.1"
   },
   "criteria": {
     "anonymousServerRetransmission": {
@@ -29,12 +29,12 @@
       "evidence": [
         {
           "kind": "official-documentation",
-          "checkedAt": "2026-08-24T00:00:00.000Z",
+          "checkedAt": "2026-09-07T00:00:00.000Z",
           "validUntil": null,
           "capabilityName": "track-playable-classification",
-          "interfaceVersion": "NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004",
-          "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
-          "note": "Official documentation for playableClassification"
+          "interfaceVersion": "NeteaseCloudMusicApiEnhanced/api-enhanced@d55d92cd0031d7c7746b7068faecd7ade1d354ac",
+          "source": "https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/d55d92cd0031d7c7746b7068faecd7ade1d354ac/README.MD",
+          "note": "接口按网易惯例透传 fee 与 privilege 字段，可区分不可播曲目；适配器据 privilege.pl 判定可播。"
         }
       ]
     },
@@ -43,12 +43,12 @@
       "evidence": [
         {
           "kind": "official-documentation",
-          "checkedAt": "2026-08-24T00:00:00.000Z",
+          "checkedAt": "2026-09-07T00:00:00.000Z",
           "validUntil": null,
           "capabilityName": "public-song-link-format",
-          "interfaceVersion": "NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004",
-          "source": "https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md",
-          "note": "Official documentation for publicExternalUrl"
+          "interfaceVersion": "NeteaseCloudMusicApiEnhanced/api-enhanced@d55d92cd0031d7c7746b7068faecd7ade1d354ac",
+          "source": "https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/d55d92cd0031d7c7746b7068faecd7ade1d354ac/README.MD",
+          "note": "公共歌曲外链由站点按网易公开歌曲页格式自构（music.163.com/#/song?id=），接口只需返回曲目标识。"
         }
       ]
     },
@@ -58,12 +58,12 @@
     }
   },
   "findings": [
-    "Official CLI documentation covers local playback only.",
+    "歌单元数据经由自托管的 api-enhanced 服务获取；登录态仅存于服务端配置，不进浏览器。",
     "未记录 browser media URL；媒体与安全门槛仍需不可变授权证据。"
   ],
   "sources": [
-    "https://www.npmjs.com/package/@music163/ncm-cli",
-    "https://github.com/NetEase/skills",
-    "https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL"
+    "https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/d55d92cd0031d7c7746b7068faecd7ade1d354ac/README.MD",
+    "https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced",
+    "https://www.npmjs.com/package/@neteasecloudmusicapienhanced/api"
   ]
 }

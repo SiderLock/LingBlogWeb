@@ -6,7 +6,7 @@ import test from 'node:test';
 
 async function loadAdapterModule() {
   try {
-    return await import('../server/music/ncmCliAdapter.js');
+    return await import('../server/music/apiEnhancedAdapter.js');
   } catch {
     return null;
   }
@@ -71,76 +71,196 @@ function rawTrack(overrides: Record<string, unknown> = {}) {
   };
 }
 
-test('CLI adapter uses the pinned entry with argument arrays for login and daily metadata', async () => {
-  const module = await loadAdapterModule();
-  assert.ok(module, 'ncmCliAdapter module must exist');
-
-  const calls: Array<{ file: string; args: string[]; options: Record<string, unknown> }> = [];
-  const execFileImpl = async (file: string, args: string[], options: Record<string, unknown>) => {
-    calls.push({ file, args, options });
-    if (args.includes('--check')) {
-      return { stdout: JSON.stringify({ success: true, message: '已登录实名账号' }), stderr: '' };
-    }
-    return { stdout: JSON.stringify({ code: 200, data: [rawTrack()] }), stderr: '' };
+// api-enhanced 推荐歌曲/歌单接口的原始歌曲对象（weapi 字段惯例：ar/al/dt/fee/privilege）。
+function providerSong(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 347230,
+    name: '测试歌曲',
+    dt: 245000,
+    fee: 0,
+    ar: [{ id: 1, name: '测试歌手' }],
+    al: { id: 2, name: '测试专辑', picUrl: 'http://p1.music.126.net/example.jpg' },
+    privilege: { st: 0, pl: 999000 },
+    ...overrides,
   };
-  const cliEntry = 'C:\\project\\node_modules\\@music163\\ncm-cli\\dist\\index.js';
-  const adapter = module.createNcmCliAdapter({ execFileImpl, cliEntry });
+}
+
+function jsonResponse(payload: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => JSON.stringify(payload),
+  };
+}
+
+test('API adapter maps login status and daily recommendations over HTTP', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const calls: Array<{ url: string; init: Record<string, unknown> }> = [];
+  const fetchImpl = async (url: URL, init: Record<string, unknown>) => {
+    calls.push({ url: String(url), init });
+    if (String(url).includes('/login/status')) {
+      return jsonResponse({ code: 200, data: { code: 200, account: { id: 1 }, profile: { nickname: 'tester' } } });
+    }
+    return jsonResponse({ code: 200, data: { dailySongs: [providerSong()] } });
+  };
+  const adapter = module.createApiEnhancedAdapter({
+    fetchImpl,
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=placeholder-cookie-value',
+  });
 
   assert.deepEqual(await adapter.checkLogin(), { loggedIn: true });
-  assert.equal((await adapter.fetchDaily(3)).data.length, 1);
-  assert.deepEqual(calls.map((call) => call.file), [process.execPath, process.execPath]);
-  assert.deepEqual(calls[0]?.args, [cliEntry, 'login', '--check']);
-  assert.deepEqual(calls[1]?.args, [cliEntry, 'recommend', 'daily', '--limit', '3', '--output', 'json']);
+  const daily = await adapter.fetchDaily(3);
+  assert.equal(daily.code, 200);
+  assert.equal(daily.data.length, 1);
+  assert.deepEqual(daily.data[0], {
+    id: '347230',
+    originalId: 347230,
+    name: '测试歌曲',
+    fullArtists: [{ name: '测试歌手' }],
+    artists: [{ name: '测试歌手' }],
+    album: { name: '测试专辑' },
+    coverImgUrl: 'http://p1.music.126.net/example.jpg',
+    duration: 245000,
+    visible: true,
+    playFlag: true,
+    fee: 0,
+  });
+  assert.equal(calls.length, 2);
+  // 登录态经 ?cookie= 透传，一次请求一个，不落任何 header。
+  assert.equal(calls[0]?.url, 'http://127.0.0.1:3000/login/status?cookie=MUSIC_U%3Dplaceholder-cookie-value');
+  assert.equal(calls[1]?.url, 'http://127.0.0.1:3000/recommend/songs?cookie=MUSIC_U%3Dplaceholder-cookie-value');
   for (const call of calls) {
-    assert.equal(call.options.shell, false);
-    assert.equal(call.options.windowsHide, true);
-    assert.equal(call.options.timeout, 30_000);
-    assert.equal(call.options.maxBuffer, 1024 * 1024);
+    assert.equal(call.init.method, 'GET');
   }
 });
 
-test('CLI adapter rejects unsafe limits and sanitizes provider failures', async () => {
+test('API adapter limits daily songs and fetches a configured playlist instead', async () => {
   const module = await loadAdapterModule();
-  assert.ok(module, 'ncmCliAdapter module must exist');
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
 
-  const adapter = module.createNcmCliAdapter({
-    cliEntry: 'C:\\project\\cli.js',
-    execFileImpl: async () => {
-      const error = new Error('provider failed with credential=placeholder-secret');
-      Object.assign(error, { stdout: 'raw-account-payload', stderr: 'private-provider-detail' });
-      throw error;
+  const dailyCalls: string[] = [];
+  const dailyAdapter = module.createApiEnhancedAdapter({
+    fetchImpl: async (url: URL) => {
+      dailyCalls.push(String(url));
+      return jsonResponse({ code: 200, data: { dailySongs: [providerSong(), providerSong({ id: 347231 }), providerSong({ id: 347232 })] } });
+    },
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=placeholder-cookie-value',
+  });
+  assert.equal((await dailyAdapter.fetchDaily(2)).data.length, 2);
+
+  const playlistCalls: string[] = [];
+  const playlistAdapter = module.createApiEnhancedAdapter({
+    fetchImpl: async (url: URL) => {
+      playlistCalls.push(String(url));
+      return jsonResponse({ code: 200, songs: [providerSong(), providerSong({ id: 347231 })] });
+    },
+    baseUrl: 'http://127.0.0.1:3000',
+    playlistId: '7044354223',
+  });
+  const playlistDaily = await playlistAdapter.fetchDaily(1);
+  // 歌单模式无需登录态：limit 下推给接口，切片兜底。
+  assert.equal(playlistCalls[0], 'http://127.0.0.1:3000/playlist/track/all?id=7044354223&limit=1&offset=0');
+  assert.equal(playlistDaily.data.length, 1);
+  assert.equal(playlistDaily.data[0]?.originalId, 347230);
+});
+
+test('API adapter reports unauthenticated cookies across response shapes', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  for (const payload of [
+    { code: 301, message: 'no login' },
+    { data: { code: 301 } },
+    { code: 200, data: { code: 200 } },
+  ]) {
+    const adapter = module.createApiEnhancedAdapter({
+      fetchImpl: async () => jsonResponse(payload),
+      baseUrl: 'http://127.0.0.1:3000',
+      cookie: 'MUSIC_U=placeholder-cookie-value',
+    });
+    assert.deepEqual(await adapter.checkLogin(), { loggedIn: false }, JSON.stringify(payload));
+  }
+});
+
+test('API adapter rejects unsafe limits and sanitizes provider failures', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=placeholder-cookie-value',
+    fetchImpl: async () => {
+      throw new Error('provider failed with credential=placeholder-secret');
     },
   });
 
   await assert.rejects(() => adapter.fetchDaily(0), /limit must be an integer from 1 to 40/i);
+  await assert.rejects(() => adapter.fetchDaily(41), /limit must be an integer from 1 to 40/i);
   await assert.rejects(
     () => adapter.fetchDaily(3),
     (error: unknown) => {
       assert.equal(error instanceof module.MusicMetadataProviderError, true);
       assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_UNAVAILABLE');
-      assert.doesNotMatch(String(error), /raw-account|private-provider|placeholder-secret/);
+      assert.doesNotMatch(String(error), /placeholder-secret/);
       return true;
     },
   );
-});
 
-test('CLI adapter rejects malformed JSON without returning the raw response', async () => {
-  const module = await loadAdapterModule();
-  assert.ok(module, 'ncmCliAdapter module must exist');
-
-  const adapter = module.createNcmCliAdapter({
-    cliEntry: 'C:\\project\\cli.js',
-    execFileImpl: async () => ({ stdout: 'not-json provider-token-placeholder', stderr: '' }),
+  const httpFailure = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async () => jsonResponse({ message: 'private provider detail' }, 502),
   });
-
   await assert.rejects(
-    () => adapter.checkLogin(),
+    () => httpFailure.checkLogin(),
+    (error: unknown) => {
+      assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_UNAVAILABLE');
+      return true;
+    },
+  );
+
+  const malformed = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => 'not-json provider-token-placeholder' }),
+  });
+  await assert.rejects(
+    () => malformed.fetchDaily(3),
     (error: unknown) => {
       assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_INVALID_RESPONSE');
       assert.doesNotMatch(String(error), /not-json|provider-token/);
       return true;
     },
   );
+});
+
+test('API adapter skips malformed tracks instead of failing the whole refresh', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    fetchImpl: async () => jsonResponse({
+      code: 200,
+      data: {
+        dailySongs: [
+          providerSong(),
+          { id: 347231, name: '', dt: 245000 },
+          providerSong({ id: 347232, dt: 0 }),
+          'not-an-object',
+          providerSong({ id: 347233, privilege: { st: -200, pl: 0 } }),
+        ],
+      },
+    }),
+  });
+
+  const daily = await adapter.fetchDaily(10);
+  assert.deepEqual(daily.data.map((track: { originalId: number; playFlag: boolean }) => [track.originalId, track.playFlag]), [
+    [347230, true],
+    [347233, false],
+  ]);
 });
 
 test('normalizer emits the stable public model and removes provider-only fields', async () => {

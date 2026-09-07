@@ -1,6 +1,10 @@
-const FIXED_SKILL_COMMIT = '58ff0771d6977feb847d6bfe322280eec4bec004';
-const FIXED_SKILL_SOURCE = `https://github.com/NetEase/skills/blob/${FIXED_SKILL_COMMIT}/netease-music-cli/SKILL.md`;
-const FIXED_INTERFACE_VERSION = `NetEase/skills@${FIXED_SKILL_COMMIT}`;
+// 歌单数据源自自托管的 NeteaseCloudMusicApiEnhanced（api-enhanced）服务；
+// 接口证据固定在 main 分支的已审阅 commit 与 npm 发布版本上。
+const FIXED_INTERFACE_COMMIT = 'd55d92cd0031d7c7746b7068faecd7ade1d354ac';
+const FIXED_INTERFACE_SOURCE = `https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/${FIXED_INTERFACE_COMMIT}/README.MD`;
+const FIXED_INTERFACE_VERSION = `NeteaseCloudMusicApiEnhanced/api-enhanced@${FIXED_INTERFACE_COMMIT}`;
+const PROVIDER_DISPLAY_NAME = 'NeteaseCloudMusicApiEnhanced API';
+const PROVIDER_PACKAGE_NAME = '@neteasecloudmusicapienhanced/api';
 const SENSITIVE_KEY_PATTERN = /appid|appsecret|privatekey|cookie|token|qrpayload|qrcodepayload|sessionid|loginstate|mediaurl/i;
 const SAFE_AUDIT_KEYS = new Set(['browserReceivesSignedMediaUrl']);
 const CREDENTIAL_ASSIGNMENT_PATTERN = /(?:app[\s_-]*id|app[\s_-]*secret|private[\s_-]*key|cookie|token|session(?:[\s_-]*id)?)[\s]*[:=][\s]*\S+/i;
@@ -303,27 +307,19 @@ function assertOfficialSourceUrl(value, path) {
 
   const hostname = url.hostname.toLowerCase();
   const decodedPath = decodeUriPart(url.pathname, path, 'path');
-  const isDeveloperSource = hostname === 'developer.music.163.com'
-    && decodedPath === '/st/developer/apply/account';
-  const isNetEaseGithubRoot = hostname === 'github.com'
-    && (decodedPath === '/NetEase/skills' || decodedPath === '/NetEase/skills/');
-  const isFixedNetEaseGithubBlob = hostname === 'github.com'
-    && decodedPath === `/NetEase/skills/blob/${FIXED_SKILL_COMMIT}/netease-music-cli/SKILL.md`;
+  const isProviderRepoRoot = hostname === 'github.com'
+    && (decodedPath === '/NeteaseCloudMusicApiEnhanced/api-enhanced'
+      || decodedPath === '/NeteaseCloudMusicApiEnhanced/api-enhanced/');
+  const isFixedProviderBlob = hostname === 'github.com'
+    && decodedPath === `/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/${FIXED_INTERFACE_COMMIT}/README.MD`;
   const npmPath = decodedPath.replace(/\/+$/, '');
   const isNpmPackage = (hostname === 'npmjs.com' || hostname === 'www.npmjs.com')
-    && npmPath === '/package/@music163/ncm-cli';
-  if (!isDeveloperSource && !isNetEaseGithubRoot && !isFixedNetEaseGithubBlob && !isNpmPackage) {
+    && npmPath === `/package/${PROVIDER_PACKAGE_NAME}`;
+  if (!isProviderRepoRoot && !isFixedProviderBlob && !isNpmPackage) {
     throw new TypeError(`${path} must point to an official immutable source`);
   }
 
-  const queryEntries = [...url.searchParams.entries()];
-  if (isDeveloperSource) {
-    const allowed = queryEntries.length === 0
-      || (queryEntries.length === 1 && queryEntries[0][0] === 'type' && queryEntries[0][1] === 'INDIVIDUAL');
-    if (!allowed) {
-      throw new TypeError(`${path} contains an unsupported query parameter schema`);
-    }
-  } else if (queryEntries.length > 0) {
+  if (url.search !== '') {
     throw new TypeError(`${path} does not permit query parameters for this source`);
   }
 }
@@ -398,7 +394,7 @@ function assertDocumentationEvidence(key, evidence, path) {
   if (evidence.interfaceVersion !== FIXED_INTERFACE_VERSION) {
     throw new TypeError(`${path}.interfaceVersion must identify the fixed official skill commit`);
   }
-  if (evidence.source !== FIXED_SKILL_SOURCE) {
+  if (evidence.source !== FIXED_INTERFACE_SOURCE) {
     throw new TypeError(`${path}.source must equal the fixed official skill source`);
   }
 }
@@ -501,14 +497,14 @@ export function assertSafeCapabilityRecord(record) {
     throw new TypeError('record.status must be passed or blocked');
   }
 
-  if (assertDataProperty(record, 'provider', 'record') !== 'NetEase Cloud Music Open Platform') {
-    throw new TypeError('record.provider must equal NetEase Cloud Music Open Platform');
+  if (assertDataProperty(record, 'provider', 'record') !== PROVIDER_DISPLAY_NAME) {
+    throw new TypeError(`record.provider must equal ${PROVIDER_DISPLAY_NAME}`);
   }
 
   const packageRecord = assertDataProperty(record, 'package', 'record');
   assertPlainObject(packageRecord, 'record.package');
-  if (assertDataProperty(packageRecord, 'name', 'record.package') !== '@music163/ncm-cli') {
-    throw new TypeError('record.package.name must equal @music163/ncm-cli');
+  if (assertDataProperty(packageRecord, 'name', 'record.package') !== PROVIDER_PACKAGE_NAME) {
+    throw new TypeError(`record.package.name must equal ${PROVIDER_PACKAGE_NAME}`);
   }
   const packageVersion = assertDataProperty(packageRecord, 'version', 'record.package');
   if (typeof packageVersion !== 'string' || !SEMVER_LIKE_PATTERN.test(packageVersion)) {

@@ -277,6 +277,7 @@ test('blocked capability scans provider imports and playback identifiers in all 
   const root = await makeTemporaryRepo();
   const files = {
     'src/utils/providerBootstrap.ts': "import provider from '@music163/ncm-cli';\nexport default provider;\n",
+    'src/utils/enhancedBootstrap.ts': "import provider from '@neteasecloudmusicapienhanced/api';\nexport default provider;\n",
     'src/utils/transport.ts': "export const audioStream = createSignedMediaUrl();\n",
     'server/routes.js': "router.get('/api/audio/stream', streamTrack);\n",
     'scripts/start-provider.mjs': "await import('@music163/ncm-cli');\n",
@@ -291,6 +292,7 @@ test('blocked capability scans provider imports and playback identifiers in all 
     assert.deepEqual(await findMusicScopeViolations({ repoRoot: root, capabilityStatus: 'blocked' }), [
       { rule: 'forbidden-music-marker', path: 'scripts/start-provider.mjs' },
       { rule: 'forbidden-music-marker', path: 'server/routes.js' },
+      { rule: 'forbidden-music-marker', path: 'src/utils/enhancedBootstrap.ts' },
       { rule: 'forbidden-music-marker', path: 'src/utils/providerBootstrap.ts' },
       { rule: 'forbidden-music-marker', path: 'src/utils/transport.ts' },
     ]);
@@ -385,10 +387,10 @@ test('blocked capability rejects npm aliases hidden in dependency values across 
   }
 });
 
-test('passed metadata capability allows only audited metadata files and the exact official CLI dependency', async () => {
+test('passed metadata capability allows only audited metadata files with no music dependency at all', async () => {
   const root = await makeTemporaryRepo();
   const files = {
-    'server/music/ncmCliAdapter.js': "const packageName = '@music163/ncm-cli';\nexport const adapter = { packageName };\n",
+    'server/music/apiEnhancedAdapter.js': "export const adapter = { endpoint: 'http://127.0.0.1:3000' };\n",
     'server/music/normalize.js': "export const externalUrl = 'https://music.163.com/#/song?id=placeholder';\n",
     'server/music/cache.js': 'export const cache = {};\n',
     'server/music/service.js': 'export const service = {};\n',
@@ -403,7 +405,7 @@ test('passed metadata capability allows only audited metadata files and the exac
       await writeFile(path.join(root, relativePath), source, 'utf8');
     }
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { '@music163/ncm-cli': '0.1.7' },
+      dependencies: { express: '^4.21.1' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({
@@ -417,7 +419,7 @@ test('passed metadata capability allows only audited metadata files and the exac
   }
 });
 
-test('metadata allowance rejects playback behavior and non-exact provider dependencies', async () => {
+test('metadata allowance rejects playback behavior and every music provider dependency', async () => {
   const root = await makeTemporaryRepo();
 
   try {
@@ -428,7 +430,7 @@ test('metadata allowance rejects playback behavior and non-exact provider depend
       'utf8',
     );
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      dependencies: { 'provider-client': 'npm:@music163/ncm-cli@0.1.7' },
+      dependencies: { 'provider-client': 'npm:@neteasecloudmusicapienhanced/api@4.40.1' },
     }), 'utf8');
 
     assert.deepEqual(await findMusicScopeViolations({

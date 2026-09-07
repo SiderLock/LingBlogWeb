@@ -12,7 +12,7 @@ npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
 npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
 npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
-npm run music:capability       # 网易云能力门禁 CLI（ncm-cli，刷新 data/music-capability.json）
+npm run music:capability       # 网易云能力门禁校验（校验 data/music-capability.json 快照）
 npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
@@ -85,7 +85,7 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 ### Features
 
 - **Steam 集成**：`SteamBento` 组件展示实时 Steam 状态，`/api/steam-status` 后端接口
-- **音乐系统**：顶栏每日推荐胶囊（网易云音乐，北京时间 06:00 定时快照）+ 常驻迷你黑胶甲板播放器（队列抽屉），网易主声源 + B 站回退声源；元数据/能力门禁/每日快照由 `server/music/` 与 ncm-cli 提供
+- **音乐系统**：顶栏每日推荐胶囊（网易云音乐，北京时间 06:00 定时快照）+ 常驻迷你黑胶甲板播放器（队列抽屉），网易主声源 + B 站回退声源；歌单元数据来自自托管的 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 服务（默认每日推荐 `/recommend/songs`，配置 `playlistId` 后改为固定歌单 `/playlist/track/all`），适配器/能力门禁/每日快照由 `server/music/` 提供
 - **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
 - **Mermaid 图表 + KaTeX 公式**：博客 Markdown 渲染支持 Mermaid 图表和 KaTeX 数学公式，两者均按需动态加载（检测到图表/公式标记才 import，不阻塞首屏）
 - **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果
@@ -110,7 +110,8 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; static import only as build-time fallback) | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
 | `data/steam.json` | Steam API key & Steam ID config | **Yes** |
-| `data/music-capability.json` | 网易云可播能力门禁快照（`npm run music:capability` 生成） | No |
+| `data/ncm-api.json` | 自托管 api-enhanced 服务配置（`baseUrl`/`cookie`/`playlistId`，音乐歌单来源） | **Yes** |
+| `data/music-capability.json` | 网易云可播能力门禁快照（`npm run music:capability` 校验） | No |
 | `data/analytics/*.json` | Visitor analytics runtime data | **Yes** |
 | `content/*.md` | Blog post bodies | No |
 
@@ -125,6 +126,9 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - `ENABLE_GEO_LOOKUP` — set `true` for IP geolocation (off by default)
 - `STEAM_API_KEY` — Steam Web API key (fallback if `data/steam.json` absent)
 - `STEAM_ID` — Steam 64-bit ID to query (fallback if `data/steam.json` absent)
+- `NCM_API_BASE_URL` — 自托管 NeteaseCloudMusicApiEnhanced 服务地址（默认 `http://127.0.0.1:3000`；`data/ncm-api.json` 优先）
+- `NCM_API_COOKIE` — 网易云登录 cookie（`MUSIC_U=…` 或整段 cookie；`data/ncm-api.json` 优先）
+- `NCM_API_PLAYLIST_ID` — 配置后每日快照改抓指定歌单（`/playlist/track/all`），未配置走每日推荐（`/recommend/songs`）
 
 ## Style conventions
 

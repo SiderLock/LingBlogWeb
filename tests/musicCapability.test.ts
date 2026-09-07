@@ -13,10 +13,11 @@ import {
   evaluateMusicCapability,
 } from '../server/music/capability.js';
 
-const fixedSkillSource = 'https://github.com/NetEase/skills/blob/58ff0771d6977feb847d6bfe322280eec4bec004/netease-music-cli/SKILL.md';
-const genericApplicationSource = 'https://developer.music.163.com/st/developer/apply/account?type=INDIVIDUAL';
-const interfaceVersion = 'NetEase/skills@58ff0771d6977feb847d6bfe322280eec4bec004';
-const checkedAt = '2026-08-24T00:00:00.000Z';
+const fixedInterfaceSource = 'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/d55d92cd0031d7c7746b7068faecd7ade1d354ac/README.MD';
+const providerRepoSource = 'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced';
+const unofficialHttpsSource = 'https://example.com/not-an-official-source';
+const interfaceVersion = 'NeteaseCloudMusicApiEnhanced/api-enhanced@d55d92cd0031d7c7746b7068faecd7ade1d354ac';
+const checkedAt = '2026-09-07T00:00:00.000Z';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const capabilityRecordPath = path.join(repoRoot, 'data/music-capability.json');
 const capabilityCliPath = path.join(repoRoot, 'scripts/verify-music-capability.mjs');
@@ -42,15 +43,20 @@ const mediaCapabilityNames = Object.freeze({
   browserSecretIsolation: 'browser-secret-isolation',
 });
 
-function documentationEvidence(key: keyof typeof documentationCapabilityNames) {
+const documentationCapabilityNotes = Object.freeze({
+  playableClassification: '接口按网易惯例透传 fee 与 privilege 字段，可区分不可播曲目；适配器据 privilege.pl 判定可播。',
+  publicExternalUrl: '公共歌曲外链由站点按网易公开歌曲页格式自构（music.163.com/#/song?id=），接口只需返回曲目标识。',
+});
+
+function documentationEvidence(key: keyof typeof documentationCapabilityNotes) {
   return {
     kind: 'official-documentation',
     checkedAt,
     validUntil: null,
     capabilityName: documentationCapabilityNames[key],
     interfaceVersion,
-    source: fixedSkillSource,
-    note: `Official documentation for ${key}`,
+    source: fixedInterfaceSource,
+    note: documentationCapabilityNotes[key],
   };
 }
 
@@ -58,10 +64,10 @@ function mediaEvidence(key: typeof mediaCriterionKeys[number]) {
   const common = {
     kind: 'official-media-authorization',
     checkedAt,
-    validUntil: '2027-08-24T00:00:00.000Z',
+    validUntil: '2027-09-07T00:00:00.000Z',
     capabilityName: mediaCapabilityNames[key],
-    interfaceVersion: 'NetEase-open-platform@2026-08-24',
-    source: genericApplicationSource,
+    interfaceVersion: 'NetEase-open-platform@2026-09-07',
+    source: providerRepoSource,
     note: `Synthetic authorization audit for ${key}`,
     termsReference: 'website-playback-terms-v1',
     applicationFingerprintSha256: 'a'.repeat(64),
@@ -93,8 +99,8 @@ function makeRecord() {
     schemaVersion: 1,
     checkedAt,
     status: 'blocked',
-    provider: 'NetEase Cloud Music Open Platform',
-    package: { name: '@music163/ncm-cli', version: '0.1.6' },
+    provider: 'NeteaseCloudMusicApiEnhanced API',
+    package: { name: '@neteasecloudmusicapienhanced/api', version: '4.40.1' },
     criteria: {
       anonymousServerRetransmission: { passed: false, evidence: [] },
       sharedPlaybackTerms: { passed: false, evidence: [] },
@@ -105,13 +111,13 @@ function makeRecord() {
       browserSecretIsolation: { passed: false, evidence: [] },
     },
     findings: [
-      'Official CLI documentation covers local playback only.',
+      '歌单元数据经由自托管的 api-enhanced 服务获取；登录态仅存于服务端配置，不进浏览器。',
       '未记录 browser media URL；媒体与安全门槛仍需不可变授权证据。',
     ],
     sources: [
-      'https://www.npmjs.com/package/@music163/ncm-cli',
-      'https://github.com/NetEase/skills',
-      genericApplicationSource,
+      fixedInterfaceSource,
+      providerRepoSource,
+      'https://www.npmjs.com/package/@neteasecloudmusicapienhanced/api',
     ],
   };
 }
@@ -150,7 +156,7 @@ test('checked-in record is valid, blocked, and reports all five hard-gate criter
     missingMetadataCriteria: [],
     missingStreamCriteria: [...mediaCriterionKeys],
   });
-  assert.equal(record.provider, 'NetEase Cloud Music Open Platform');
+  assert.equal(record.provider, 'NeteaseCloudMusicApiEnhanced API');
 });
 
 test('checked-in documentation evidence carries criterion-specific immutable audit metadata', () => {
@@ -173,7 +179,7 @@ test('generic application evidence cannot fabricate an all-passed record', () =>
   for (const key of mediaCriterionKeys) {
     record.criteria[key] = {
       passed: true,
-      evidence: [{ source: genericApplicationSource, note: `Generic note for ${key}` }],
+      evidence: [{ source: providerRepoSource, note: `Generic note for ${key}` }],
     };
   }
   record.status = 'passed';
@@ -205,7 +211,7 @@ test('documentation evidence is exact and criterion-specific', () => {
     ['capabilityName', 'generic-capability'],
     ['interfaceVersion', ''],
     ['validUntil', checkedAt],
-    ['source', genericApplicationSource],
+    ['source', unofficialHttpsSource],
   ] as const;
 
   for (const key of Object.keys(documentationCapabilityNames) as Array<keyof typeof documentationCapabilityNames>) {
@@ -332,12 +338,12 @@ test('rejects sensitive key variants and unsafe official-source URL forms recurs
   assert.throws(() => assertSafeCapabilityRecord(sensitiveRecord), /sensitive field/i);
 
   const rejectedSources = [
-    'http://github.com/NetEase/skills',
-    'https://example.com/NetEase/skills',
-    'https://user:password@github.com/NetEase/skills',
-    'https://github.com:8443/NetEase/skills',
-    'https://github.com/NetEase/skills?token=placeholder',
-    'https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md',
+    'http://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced',
+    'https://example.com/NeteaseCloudMusicApiEnhanced/api-enhanced',
+    'https://user:password@github.com/NeteaseCloudMusicApiEnhanced/api-enhanced',
+    'https://github.com:8443/NeteaseCloudMusicApiEnhanced/api-enhanced',
+    'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced?token=placeholder',
+    'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/master/README.MD',
   ];
   for (const source of rejectedSources) {
     const record = cloneRecord();
