@@ -1,16 +1,8 @@
 {
   "displayName": "翎巡（FlyWill）",
   "title": "FlyWill",
-  "email": "ruiaofly233@gmail.com",
-  "bio": "在代码与创意之间寻找平衡，用交互讲述故事。大三老油条，Ciallo～(∠・ω< )⌒★",
+  "bio": "在代码与创意之间寻找平衡，用交互讲述故事。Ciallo～(∠・ω< )⌒★",
   "avatar": "https://avatars.githubusercontent.com/u/156282495?v=4&size=64",
-  "tags": [
-    { "title": "全栈开发", "subtitle": "Vue / Node / Python" },
-    { "title": "AI 探索者", "subtitle": "Graph-RAG / VLLM / Neo4j" },
-    { "title": "创意交互", "subtitle": "CSS Art / Motion / WebGL" },
-    { "title": "开源爱好者", "subtitle": "GitHub SiderLock" }
-  ],
-  "techStack": ["Vue", "TypeScript", "Node.js", "Python", "Docker", "Neo4j", "Graph-RAG", "FastAPI"],
   "contacts": [
     {
       "label": "GitHub",
@@ -35,7 +27,7 @@
     {
       "label": "Email",
       "icon": "pi pi-envelope",
-      "url": "mailto:ruiaofly233@gmail.com"
+      "url": "mailto:WillingXun@outlook.com"
     },
     {
       "label": "Steam",
@@ -50,6 +42,43 @@
       "url": "https://www.yoseaholic.top/",
       "avatar": "https://www.yoseaholic.top/img/sign/1.jpg",
       "description": "据说这里藏着鹤川的小秘密！"
+    }
+  ],
+  "username": "SiderLock",
+  "email": "WillingXun@outlook.com",
+  "tags": [
+    {
+      "title": "全栈开发",
+      "subtitle": "Vue / TypeScript / Python"
+    },
+    {
+      "title": "AI 探索者",
+      "subtitle": "Graph-RAG / VLLM"
+    },
+    {
+      "title": "创意交互",
+      "subtitle": "CSS Art / Motion / WebGL"
+    },
+    {
+      "title": "你找不到我",
+      "subtitle": "404 Not Found "
+    }
+  ],
+  "techStack": [
+    "Vue",
+    "TypeScript",
+    "Node.js",
+    "Python",
+    "Docker",
+    "Neo4j",
+    "Graph-RAG",
+    "FastAPI"
+  ],
+  "socials": [
+    {
+      "label": "GitHub",
+      "icon": "pi pi-github",
+      "url": "https://github.com/SiderLock"
     }
   ]
 }
