@@ -118,7 +118,9 @@ test('metadata component is external-link only and implements accessible desktop
   assert.match(component, /music-row-in/);
   assert.match(component, /mode="out-in"/);
   assert.doesNotMatch(component, /<audio\b|new\s+Audio\s*\(|AudioContext|new\s+Howl\s*\(|from\s+['"]howler['"]/i);
-  assert.doesNotMatch(component, /播放|暂停|进度|音量/);
+  // 胶囊自试听会话并入后拥有暂停态文案（已暂停/点击暂停），不再禁播放/暂停字样；
+  // 进度条与音量仍归常驻甲板，胶囊不得越界。
+  assert.doesNotMatch(component, /进度|音量/);
 });
 
 test('shared session module owns the outchain URL rule and the page-live flag', () => {

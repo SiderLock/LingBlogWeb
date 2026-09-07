@@ -65,6 +65,12 @@ const pillTitle = computed(() => presentation.value.title);
 // 胶囊默认展示歌单里第一首可出声歌曲的封面（无则回退音符图标）。
 const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
 
+// 空闲态信息密度补充：首曲时长，填桥位空旷的同时预告内容。
+const primaryDuration = computed(() => {
+  const track = presentation.value.primaryTrack;
+  return track ? formatMusicDuration(track.durationMs) : '';
+});
+
 function handleActButton() {
   // 空闲态侧圆钮：从上次曲目或首支可出声歌曲开始（网易可播或 B 站有匹配）。
   const startTrack = liveActiveTrack.value ?? firstEligibleTrack.value;
@@ -314,7 +320,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- 空闲态：胶囊本体 -->
+      <!-- 空闲态：胶囊本体（桥位内横向撑满，避免播放间隙大片空玻璃） -->
       <div v-else key="pill" class="music-daily-pill__trigger-group">
       <button
         ref="triggerRef"
@@ -341,7 +347,10 @@ onUnmounted(() => {
           <span class="music-daily-pill__eyebrow">{{ presentation.label }}</span>
           <span class="music-daily-pill__title">{{ pillTitle }}</span>
         </span>
-        <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }}</span>
+        <!-- 引导线：吸收桥位的富余宽度，两端渐隐，替代空玻璃 -->
+        <span class="music-daily-pill__leader" aria-hidden="true"></span>
+        <span v-if="primaryDuration" class="music-daily-pill__duration" aria-hidden="true">{{ primaryDuration }}</span>
+        <span v-if="presentation.count" class="music-daily-pill__count" aria-hidden="true">{{ presentation.count }} 首</span>
       </button>
       <button
         v-if="!compact"
@@ -494,6 +503,16 @@ onUnmounted(() => {
 .music-daily-pill__title { max-width: 13em; overflow: hidden; color: var(--text-main); font-size: .78rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .music-daily-pill__count { display: grid; min-width: 22px; height: 22px; place-items: center; padding-inline: 5px; border-radius: var(--radius-full); background: var(--bg-glass); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .64rem; }
 .music-daily-pill--compact .music-daily-pill__title { max-width: 10em; }
+.music-daily-pill--compact .music-daily-pill__leader,
+.music-daily-pill--compact .music-daily-pill__duration { display: none; }
+/* ===== 桥位空闲态填充 ===== */
+/* 双岛中桥在空闲时只有小胶囊浮在大片空玻璃里；让胶囊横向撑满桥位，
+   富余宽度交给引导线，信息密度与播放态甲板衔接自然 */
+.site-topbar__bridge .music-daily-pill,
+.site-topbar__bridge .music-daily-pill__trigger-group { width: 100%; }
+.site-topbar__bridge .music-daily-pill__trigger { flex: 1 1 auto; padding-inline: 8px 12px; }
+.music-daily-pill__leader { flex: 1 1 auto; height: 1px; min-width: 20px; margin-inline: 10px 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--border-glass) 22%, transparent), var(--border-glass) 55%, transparent); }
+.music-daily-pill__duration { display: grid; min-width: 34px; height: 22px; place-items: center; padding-inline: 6px; border-radius: var(--radius-full); background: transparent; border: 1px solid var(--border-glass); color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: .64rem; font-variant-numeric: tabular-nums; }
 /* 胶囊即入口：主按钮开今日歌单抽屉，侧圆钮开始试听 */
 .music-daily-pill__trigger-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .music-daily-pill__act { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); cursor: pointer; transition: background-color .16s var(--ease-standard), transform .16s var(--ease-standard); }

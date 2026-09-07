@@ -314,8 +314,8 @@ const liveSlotProgress = computed(() => {
   return Math.min(1, Math.max(0, 1 - liveSlotRemainingMs.value / liveSlotTotalMs.value));
 });
 
-// —— 声源重连态：起播/续播/切歌后 iframe 需要重新加载才有声。跨域拿不到播放
-// 事件，以元素 load 事件近似"可出声"；期间甲板给出诚实反馈（转轴指示），
+// —— 声源重连态：起播/续播/切歌后 iframe 需要重新加载才有声。跨域拿不到出声
+// 信号，以元素 load 事件近似"可出声"；期间甲板给出诚实反馈（转轴指示），
 // 而不是均衡器照跳、声音却还没接上让续播显得失灵。——
 const liveReconnecting = ref(false);
 let reconnectFallbackTimer: ReturnType<typeof setTimeout> | undefined;
