@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.13.0",
-    "lastGitSyncAt": "2026-09-01T09:48:44.250Z"
+    "currentReleaseId": "v5.13.1",
+    "lastGitSyncAt": "2026-09-07T16:01:13.042Z"
   },
   "releases": [
+    {
+      "id": "v5.13.1",
+      "version": "v5.13.1",
+      "kind": "patch",
+      "date": "2026-09-07",
+      "title": "音乐歌单源迁移 api-enhanced",
+      "summary": "对应提交 1789647、fa33fe1、2f81edc。歌单数据源由 ncm-cli 子进程整体迁移至自托管 NeteaseCloudMusicApiEnhanced 服务（登录校验 + 每日推荐，playlistId 可切固定歌单），适配层换 HTTP、管线与前端零改动；另含每日胶囊空闲态桥位填充与档案数据维护。鸣谢：https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced",
+      "commit": "1789647",
+      "featured": true
+    },
     {
       "id": "v5.13.0",
       "version": "v5.13.0",
@@ -15,7 +25,7 @@
       "title": "主页编年史翻转卡重设计",
       "summary": "对应提交 753f47f、f0f034d、9165b59、6ea0804。翻转卡整体重设计：正面 HEAD 锚点与弹性提交轨道，背面退役压缩封面、换原生档案索引卡；翻面方向跟随点击半边，年份芯片拉出该年档案抽屉。",
       "commit": "6ea0804",
-      "featured": true
+      "featured": false
     },
     {
       "id": "v5.12.0",
@@ -1359,6 +1369,86 @@
     }
   ],
   "entries": [
+    {
+      "id": "205",
+      "git": {
+        "sha": "1789647",
+        "subject": "音乐歌单来源迁移至自托管 api-enhanced：ncm-cli 适配器下线改走 HTTP 服务",
+        "date": "2026-09-07",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "歌单源切换 api-enhanced",
+        "summary": "每日推荐歌单改从自托管 api-enhanced 服务拉取：/login/status 校验登录态，/recommend/songs 取每日推荐，配置 playlistId 后改抓 /playlist/track/all 固定歌单；适配器沿用原输出契约，normalize/cache/调度/前端零改动。",
+        "detail": "@music163/ncm-cli 子进程适配器整体下线，登录态改经 ?cookie= 逐请求透传且只存服务端 data/ncm-api.json（仿 steam.json 模式），换 cookie 免重启，NCM_API_* 环境变量兜底。字段映射按网易惯例（ar/al/dt/fee/privilege，privilege.pl 判可播），单条脏曲目剔除而不是炸整次快照。能力门禁证据固定到 api-enhanced main commit 与 npm 版本，scopeGuard 移除 ncm-cli 精确版本豁免（任何音乐包依赖一律违规）；刷新失败仍走 3 天快照回退。鸣谢：https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced",
+        "highlights": [
+          "ncm-cli 子进程下线",
+          "自托管 api-enhanced HTTP 接入",
+          "playlistId 固定歌单模式",
+          "换 cookie 免重启"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.1",
+        "icon": "disc",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "206",
+      "git": {
+        "sha": "fa33fe1",
+        "subject": "每日推荐胶囊空闲态桥位填充：引导线吸收富余宽度并补首曲时长",
+        "date": "2026-09-07",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "胶囊空闲态桥位填充",
+        "summary": "空闲态胶囊在双岛中桥内横向撑满，富余宽度交给两端渐隐的引导线，消除大片空玻璃；新增首曲时长徽章，计数补「首」字，信息密度与播放态甲板衔接自然。",
+        "detail": "引导线以 flex 吸收桥位富余宽度（20px 最小宽度兜底，两端渐隐），时长徽章 tabular-nums 等宽字与计数同规格；compact 桥窄时引导线与时长徽章自动隐藏不挤占。声源重连注释措辞同步修正，UI 守卫对齐现状：胶囊并入试听会话后拥有暂停态文案，禁词收窄为进度/音量（自制音频链路结构守卫不变），修复 2 个既有红测试。",
+        "highlights": [
+          "空闲态横向撑满桥位",
+          "两端渐隐引导线",
+          "首曲时长徽章",
+          "UI 守卫禁词收窄"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.1",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "207",
+      "git": {
+        "sha": "2f81edc",
+        "subject": "档案数据维护：联系邮箱换 Outlook 并精简标签与技能栈；文章补字数统计",
+        "date": "2026-09-07",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "档案与文章数据维护",
+        "summary": "联系邮箱切换为 Outlook，个人简介去掉「大三老油条」并精简 tags/techStack 字段；文章元数据补字数与阅读分钟数。",
+        "detail": "纯数据维护：profile.json 联系邮箱由 Gmail 迁至 Outlook（mailto 同步更新），displayName/title 保持不变；posts.json 文章补 wordCount 与 readingMinutes 供阅读统计使用。",
+        "highlights": [
+          "联系邮箱换 Outlook",
+          "精简标签与技能栈",
+          "文章补字数统计"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.1",
+        "icon": "edit",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "204",
       "git": {
