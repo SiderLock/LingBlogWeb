@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.13.4",
-    "lastGitSyncAt": "2026-09-09T07:40:00.380Z"
+    "currentReleaseId": "v5.13.5",
+    "lastGitSyncAt": "2026-09-09T08:42:56.953Z"
   },
   "releases": [
+    {
+      "id": "v5.13.5",
+      "version": "v5.13.5",
+      "kind": "patch",
+      "date": "2026-09-09",
+      "title": "裸 pre 粘贴修复",
+      "summary": "对应提交 e2db06a。代码编辑器复制的 markdown 源码常被 pre 标签包裹，此前被当代码块整段吞掉；现剥壳识别为纯文本，交回 markdown 解析。",
+      "commit": "e2db06a",
+      "featured": true
+    },
     {
       "id": "v5.13.4",
       "version": "v5.13.4",
@@ -15,7 +25,7 @@
       "title": "后台编辑器表格支持",
       "summary": "对应提交 7b56fb1。注册 Tiptap 表格节点，粘贴的 markdown 表格不再被 schema 压平成连排文字；工具栏加表格行/列操作，编辑器与博客正文补齐表格样式。",
       "commit": "7b56fb1",
-      "featured": true
+      "featured": false
     },
     {
       "id": "v5.13.3",
@@ -1399,6 +1409,32 @@
     }
   ],
   "entries": [
+    {
+      "id": "212",
+      "git": {
+        "sha": "e2db06a",
+        "subject": "修复裸 <pre> 包裹的 markdown 源码粘贴被当代码块",
+        "date": "2026-09-09",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "裸 pre 包裹的粘贴修复",
+        "summary": "从代码编辑器复制 markdown 时剪贴板 HTML 常为 pre 标签包裹的原文，旧判据把 pre 当富内容直接走 HTML 解析，整段塌成代码块、表格与标题全丢。",
+        "detail": "对应提交 e2db06a。上一版表格修复后仍有一类粘贴失效：从代码编辑器或终端复制 markdown，剪贴板 text/html 是 pre 标签包裹原文的退化形态（浏览器读取时还会补 html/head/body 外壳）。markdownPaste 的 hasSemanticBlockHtml 把 pre 列入块级语义标签，于是直接走 HTML 解析，整段变成代码块。修复新增 isBarePreWrapper：先剥掉浏览器外壳，若 body 只剩一个 pre 且内部没有 span、code 或内联样式，即判定为纯文本、交回 markdown 解析；渲染后的 pre+code（真实代码块）与 table 富内容行为保持不变。补 2 项单测覆盖裸 pre、带外壳、带高亮、真实表格四种形态。真实 Chromium 用 Ctrl+V 验证裸 pre、pre+class、div-br、纯文本四种剪贴板形态共 8 项断言全通过，vue-tsc 与构建全绿。",
+        "highlights": [
+          "裸 pre 判为纯文本",
+          "剥离浏览器外壳",
+          "真实代码块行为不变"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.5",
+        "icon": "pen-tool",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "211",
       "git": {
