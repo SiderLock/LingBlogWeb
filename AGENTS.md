@@ -127,7 +127,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - `STEAM_API_KEY` — Steam Web API key (fallback if `data/steam.json` absent)
 - `STEAM_ID` — Steam 64-bit ID to query (fallback if `data/steam.json` absent)
 - `NCM_API_BASE_URL` — 自托管 NeteaseCloudMusicApiEnhanced 服务地址（默认 `http://127.0.0.1:3000`；`data/ncm-api.json` 优先）
-- `NCM_API_COOKIE` — 网易云登录 cookie（`MUSIC_U=…` 或整段 cookie；`data/ncm-api.json` 优先）。适配器经 `Cookie` 头发送而非 `?cookie=`，避免 api-enhanced 的 `originalUrl` 日志把 cookie 明文落盘
+- `NCM_API_COOKIE` — 网易云登录 cookie（`MUSIC_U=…` 或整段 cookie；`data/ncm-api.json` 优先）。适配器经 `Cookie` 头发送而非 `?cookie=`，避免 api-enhanced 的 `originalUrl` 日志把 cookie 明文落盘。cookie 失效时适配器自动调 `/login/refresh` 续期：成功后原子写回 `data/ncm-api.json`（环境变量注入的凭据只更新内存、不落盘），同一 10 分钟窗口内只尝试一次以免触发网易风控
 - `NCM_API_PLAYLIST_ID` — 配置后每日快照改抓指定歌单（`/playlist/track/all`），未配置走每日推荐（`/recommend/songs`）。歌单模式走公开接口、不做登录门禁；可播性按响应顶层 `privileges` 数组（`/api/v3/song/detail` 形态）或歌曲内嵌 `privilege`（推荐接口形态）判定
 
 ## Style conventions

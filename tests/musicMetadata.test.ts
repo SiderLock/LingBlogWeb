@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -261,6 +261,177 @@ test('API adapter classifies a 301 business response as an authorization failure
       return true;
     },
   );
+});
+
+test('mergeCookieStrings keeps untouched pairs and strips set-cookie attributes', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const merged = module.mergeCookieStrings(
+    'MUSIC_U=old-token; __csrf=csrf-keep; os=pc',
+    // 续期响应是 Set-Cookie 形态：属性必须被剔除，未回传的键要保留。
+    'MUSIC_U=new-token; Path=/; HttpOnly; Max-Age=1296000; __csrf=csrf-keep',
+  );
+  assert.match(merged, /MUSIC_U=new-token/);
+  assert.match(merged, /__csrf=csrf-keep/);
+  assert.match(merged, /os=pc/);
+  assert.doesNotMatch(merged, /Path=|HttpOnly|Max-Age=/i);
+  assert.doesNotMatch(merged, /MUSIC_U=old-token/);
+});
+
+test('API adapter renews an expired session and writes the new cookie back to config', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+  const directory = await mkdtemp(path.join(tmpdir(), 'music-renewal-'));
+  const configPath = path.join(directory, 'ncm-api.json');
+  await writeFile(configPath, JSON.stringify({ baseUrl: 'http://127.0.0.1:3000', cookie: 'MUSIC_U=stale-token' }), 'utf8');
+
+  const seenCookies: string[] = [];
+  let loginChecks = 0;
+  const fetchImpl = async (url: URL, init: Record<string, any>) => {
+    const pathname = new URL(String(url)).pathname;
+    seenCookies.push(init?.headers?.cookie ?? '');
+    if (pathname === '/login/status') {
+      loginChecks += 1;
+      // 第一次带旧 cookie 失败，续期后用新 cookie 复查成功。
+      return loginChecks === 1
+        ? jsonResponse({ data: { code: 301 } })
+        : jsonResponse({ data: { code: 200, account: { id: 1 } } });
+    }
+    return jsonResponse({ code: 200, cookie: 'MUSIC_U=fresh-token; Path=/; HttpOnly' });
+  };
+
+  try {
+    const adapter = module.createApiEnhancedAdapter({ fetchImpl, configPath });
+    assert.deepEqual(await adapter.checkLogin(), { required: true, loggedIn: true });
+    assert.deepEqual(seenCookies, [
+      'MUSIC_U=stale-token',
+      'MUSIC_U=stale-token',
+      'MUSIC_U=fresh-token',
+    ]);
+
+    // 续期结果原子写回配置文件，且保留其它字段。
+    const persisted = JSON.parse(await readFile(configPath, 'utf8'));
+    assert.equal(persisted.cookie, 'MUSIC_U=fresh-token');
+    assert.equal(persisted.baseUrl, 'http://127.0.0.1:3000');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('API adapter does not renew while the session is still valid', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const calls: string[] = [];
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=valid-token',
+    fetchImpl: async (url: URL) => {
+      calls.push(new URL(String(url)).pathname);
+      return jsonResponse({ data: { code: 200, account: { id: 1 } } });
+    },
+  });
+
+  assert.deepEqual(await adapter.checkLogin(), { required: true, loggedIn: true });
+  assert.deepEqual(calls, ['/login/status']);
+});
+
+test('API adapter throttles repeated renewal attempts to avoid provider risk control', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  let refreshCalls = 0;
+  let clock = 1_000_000;
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=stale-token',
+    now: () => clock,
+    fetchImpl: async (url: URL) => {
+      if (new URL(String(url)).pathname === '/login/refresh') {
+        refreshCalls += 1;
+        return jsonResponse({ code: 200, cookie: 'MUSIC_U=fresh-token' });
+      }
+      return jsonResponse({ data: { code: 301 } });
+    },
+  });
+
+  // 连续两次检查：第一次续期，第二次落在节流窗口内不再打登录接口。
+  await adapter.checkLogin();
+  assert.equal(refreshCalls, 1);
+  clock += 60_000;
+  await adapter.checkLogin();
+  assert.equal(refreshCalls, 1, '节流窗口内不应重复续期');
+
+  // 越过节流窗口后允许再试一次。
+  clock += 10 * 60_000;
+  await adapter.checkLogin();
+  assert.equal(refreshCalls, 2);
+});
+
+test('API adapter keeps env-injected credentials in memory without writing config', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+  const directory = await mkdtemp(path.join(tmpdir(), 'music-renewal-env-'));
+  const configPath = path.join(directory, 'ncm-api.json');
+  // 环境变量来源的 cookie 不应被写回磁盘；配置里只保留 baseUrl。
+  await writeFile(configPath, JSON.stringify({ baseUrl: 'http://127.0.0.1:3000' }), 'utf8');
+  const previous = process.env.NCM_API_COOKIE;
+  process.env.NCM_API_COOKIE = 'MUSIC_U=env-token';
+
+  try {
+    let loginChecks = 0;
+    const adapter = module.createApiEnhancedAdapter({
+      configPath,
+      fetchImpl: async (url: URL) => {
+        const pathname = new URL(String(url)).pathname;
+        if (pathname === '/login/status') {
+          loginChecks += 1;
+          return loginChecks === 1
+            ? jsonResponse({ data: { code: 301 } })
+            : jsonResponse({ data: { code: 200, account: { id: 1 } } });
+        }
+        return jsonResponse({ code: 200, cookie: 'MUSIC_U=fresh-token' });
+      },
+    });
+
+    assert.deepEqual(await adapter.checkLogin(), { required: true, loggedIn: true });
+    const persisted = JSON.parse(await readFile(configPath, 'utf8'));
+    assert.equal(persisted.cookie, undefined, '环境变量凭据不得写入配置文件');
+  } finally {
+    if (previous === undefined) delete process.env.NCM_API_COOKIE;
+    else process.env.NCM_API_COOKIE = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('API adapter retries the daily recommendation once after renewing the session', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const paths: string[] = [];
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=stale-token',
+    fetchImpl: async (url: URL) => {
+      const pathname = new URL(String(url)).pathname;
+      paths.push(pathname);
+      if (pathname === '/login/refresh') {
+        return jsonResponse({ code: 200, cookie: 'MUSIC_U=fresh-token' });
+      }
+      if (pathname === '/recommend/songs') {
+        // 首次带旧 cookie 被拒，续期后重试成功。
+        return paths.filter((item) => item === '/recommend/songs').length === 1
+          ? jsonResponse({ code: 301, msg: '需要登录' }, 301)
+          : jsonResponse({ code: 200, data: { dailySongs: [providerSong()] } });
+      }
+      return jsonResponse({ code: 200 });
+    },
+  });
+
+  const daily = await adapter.fetchDaily(3);
+  assert.equal(daily.data.length, 1);
+  assert.deepEqual(paths, ['/recommend/songs', '/login/refresh', '/recommend/songs']);
 });
 
 test('API adapter rejects unsafe limits and sanitizes provider failures', async () => {

@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +13,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // api-enhanced 以业务码 301 表达「需要登录」（server.js 据此附加「需要登录」提示）。
 // 该响应通常同时是非 2xx，但若前置代理改写了状态码，也可能以 200 到达。
 const PROVIDER_AUTH_CODE = 301;
+// 会话续期节流：登录族接口调用过频会触发网易风控，同一窗口内只尝试一次。
+const RENEWAL_THROTTLE_MS = 10 * 60_000;
 
 export class MusicMetadataProviderError extends Error {
   constructor(code) {
@@ -30,9 +33,41 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+// Set-Cookie 串里的属性名：续期响应是 `MUSIC_U=…; Path=/; HttpOnly; __csrf=…` 形态，
+// 直接当 Cookie 头回传会把 Path/HttpOnly 也带进登录态，需要过滤掉。
+const COOKIE_ATTRIBUTE_NAMES = new Set([
+  'path', 'domain', 'expires', 'max-age', 'httponly', 'secure', 'samesite', 'comment', 'version',
+]);
+
+function parseCookiePairs(value) {
+  const pairs = new Map();
+  if (typeof value !== 'string') return pairs;
+  for (const segment of value.split(';')) {
+    const trimmed = segment.trim();
+    if (!trimmed) continue;
+    const separator = trimmed.indexOf('=');
+    if (separator <= 0) continue;
+    const name = trimmed.slice(0, separator).trim();
+    if (!name || COOKIE_ATTRIBUTE_NAMES.has(name.toLowerCase())) continue;
+    pairs.set(name, trimmed.slice(separator + 1).trim());
+  }
+  return pairs;
+}
+
+// 续期返回的 cookie 与既有 cookie 合并（新值覆盖同名键），保留续期未回传的键
+// （如 __csrf），避免把登录态改残。
+export function mergeCookieStrings(current, renewed) {
+  const merged = parseCookiePairs(current);
+  for (const [name, value] of parseCookiePairs(renewed)) {
+    merged.set(name, value);
+  }
+  return [...merged].map(([name, value]) => `${name}=${value}`).join('; ');
+}
+
 // 歌单来源配置：data/ncm-api.json（gitignore）优先，环境变量兜底。
 // baseUrl 指向自托管的 NeteaseCloudMusicApiEnhanced 服务；cookie 为账号登录态
 // （整段浏览器 cookie 或仅 MUSIC_U=…），playlistId 配置后歌单改为固定歌单来源。
+// cookieSource 记录来源：'file' 才能把续期结果写回配置，'env' 只更新内存副本。
 async function readNcmApiConfig(configPath) {
   let fileConfig = {};
   try {
@@ -48,16 +83,43 @@ async function readNcmApiConfig(configPath) {
   const baseUrl = typeof fileConfig.baseUrl === 'string' && fileConfig.baseUrl.trim() !== ''
     ? fileConfig.baseUrl.trim()
     : (process.env.NCM_API_BASE_URL ?? DEFAULT_BASE_URL);
-  const cookie = typeof fileConfig.cookie === 'string' && fileConfig.cookie.trim() !== ''
+  const fileCookie = typeof fileConfig.cookie === 'string' && fileConfig.cookie.trim() !== ''
     ? fileConfig.cookie.trim()
-    : (process.env.NCM_API_COOKIE ?? '');
+    : '';
+  const envCookie = typeof process.env.NCM_API_COOKIE === 'string' ? process.env.NCM_API_COOKIE.trim() : '';
+  const cookie = fileCookie !== '' ? fileCookie : envCookie;
   const playlistId = typeof fileConfig.playlistId === 'string' && fileConfig.playlistId.trim() !== ''
     ? fileConfig.playlistId.trim()
     : (process.env.NCM_API_PLAYLIST_ID ?? '');
   if (playlistId !== '' && !/^\d+$/.test(playlistId)) {
     throw new TypeError('playlistId must be empty or a numeric netease playlist id');
   }
-  return { baseUrl, cookie, playlistId };
+  return { baseUrl, cookie, cookieSource: fileCookie !== '' ? 'file' : (envCookie !== '' ? 'env' : 'none'), playlistId };
+}
+
+// 把续期得到的新 cookie 写回配置：临时文件 + rename 原子替换，避免半写导致配置损坏。
+// 只更新 cookie 字段，其余键（用户可能加的注释性字段）原样保留。
+async function persistRenewedCookie(configPath, cookie) {
+  let fileConfig = {};
+  try {
+    const parsed = JSON.parse(await readFile(configPath, 'utf8'));
+    if (isPlainObject(parsed)) {
+      fileConfig = parsed;
+    }
+  } catch (error) {
+    if (error && error.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+  const temporaryPath = `${configPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    await mkdir(path.dirname(configPath), { recursive: true });
+    await writeFile(temporaryPath, `${JSON.stringify({ ...fileConfig, cookie }, null, 2)}\n`, 'utf8');
+    await rename(temporaryPath, configPath);
+  } catch (error) {
+    await rm(temporaryPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 function buildRequestUrl(baseUrl, pathname) {
@@ -142,14 +204,23 @@ export function createApiEnhancedAdapter({
   baseUrl,
   cookie,
   playlistId,
+  now = () => Date.now(),
 } = {}) {
   if (typeof configPath !== 'string' || configPath.trim() === '') {
     throw new TypeError('configPath must be a non-empty path');
   }
+  if (typeof now !== 'function') {
+    throw new TypeError('now must be a function');
+  }
   // 显式注入任一字段即进入静态配置（测试/内嵌场景）；生产路径每次调用读配置，
   // 换 cookie 不用重启服务。
   const staticConfig = baseUrl !== undefined || cookie !== undefined || playlistId !== undefined
-    ? { baseUrl: baseUrl ?? DEFAULT_BASE_URL, cookie: cookie ?? '', playlistId: playlistId ?? '' }
+    ? {
+      baseUrl: baseUrl ?? DEFAULT_BASE_URL,
+      cookie: cookie ?? '',
+      cookieSource: cookie ? 'static' : 'none',
+      playlistId: playlistId ?? '',
+    }
     : null;
   if (staticConfig && typeof staticConfig.baseUrl !== 'string') {
     throw new TypeError('baseUrl must be a string');
@@ -159,6 +230,21 @@ export function createApiEnhancedAdapter({
     ? fetchImpl
     : ((...args) => globalThis.fetch(...args));
 
+  // 续期得到的新 cookie 先落内存，避免写盘失败时本次进程也拿不到新登录态。
+  let renewedCookie = null;
+  let lastRenewalAttemptAt = 0;
+  let renewalPromise = null;
+
+  /** 读取配置并把内存中的续期结果叠加在上层。 */
+  async function resolveConfig() {
+    const config = staticConfig ?? await readNcmApiConfig(configPath);
+    if (renewedCookie) {
+      return { ...config, cookie: renewedCookie };
+    }
+    return config;
+  }
+
+  // 返回 { body, setCookie }：续期接口需要读取新 cookie，其余调用只用 body。
   async function requestJson(pathname, { baseUrl: base, cookie: loginCookie }) {
     const requestUrl = buildRequestUrl(base, pathname);
     const startedAt = Date.now();
@@ -192,6 +278,12 @@ export function createApiEnhancedAdapter({
     if (!isPlainObject(parsed)) {
       throw new MusicMetadataProviderError('MUSIC_PROVIDER_INVALID_RESPONSE');
     }
+    // api-enhanced 把续期 cookie 同时放在 body.cookie 与 Set-Cookie 头，两者都取。
+    const setCookie = typeof parsed.cookie === 'string'
+      ? parsed.cookie
+      : (typeof response.headers?.getSetCookie === 'function'
+        ? response.headers.getSetCookie().join('; ')
+        : '');
     if (!response.ok) {
       // api-enhanced 用业务码 301 表达「需要登录」，响应体是 JSON 而非空；
       // 这类要归为授权问题，否则会被当成服务不可用，运维看不出该换 cookie。
@@ -203,46 +295,125 @@ export function createApiEnhancedAdapter({
       console.warn(`[music] ncm-api ${pathname} 响应非 2xx: status=${response.status}`);
       throw new MusicMetadataProviderError('MUSIC_PROVIDER_UNAVAILABLE');
     }
-    return parsed;
+    return { body: parsed, setCookie };
+  }
+
+  /**
+   * 会话续期：cookie 失效时调 /login/refresh 换发新登录态并写回配置。
+   * - 节流：同一窗口只尝试一次，登录族接口调用过频会触发网易风控；
+   * - 并发去重：同一时刻只发一次续期请求；
+   * - 凭据来自环境变量时不写盘（无法也不该改写外部注入的配置）。
+   */
+  function renewSession(config) {
+    if (renewalPromise) return renewalPromise;
+    const attemptedAt = now();
+    if (attemptedAt - lastRenewalAttemptAt < RENEWAL_THROTTLE_MS) {
+      return Promise.resolve({ renewed: false, reason: 'throttled' });
+    }
+    lastRenewalAttemptAt = attemptedAt;
+    renewalPromise = (async () => {
+      const current = renewedCookie ?? config.cookie;
+      if (!current) {
+        return { renewed: false, reason: 'no-cookie' };
+      }
+      let result;
+      try {
+        result = await requestJson('/login/refresh', { ...config, cookie: current });
+      } catch (error) {
+        console.warn(`[music] ncm-api 会话续期失败：${error?.code ?? error?.message ?? 'unknown'}`);
+        return { renewed: false, reason: 'request-failed' };
+      }
+      const code = result.body?.code;
+      const next = mergeCookieStrings(current, result.setCookie);
+      if (code !== 200 || next === '') {
+        console.warn(`[music] ncm-api 会话续期未获新凭据: code=${code ?? 'unknown'}`);
+        return { renewed: false, reason: 'no-new-cookie' };
+      }
+      renewedCookie = next;
+      if (config.cookieSource === 'file') {
+        try {
+          await persistRenewedCookie(configPath, next);
+          console.log('[music] ncm-api 会话续期成功，新 cookie 已写回配置');
+        } catch (error) {
+          // 写盘失败不影响本次进程：内存副本已生效，下次仍会用新凭据。
+          console.warn(`[music] ncm-api 会话续期写回配置失败（仅本次进程生效）: ${error?.code ?? error?.message ?? 'unknown'}`);
+        }
+      } else {
+        console.log(`[music] ncm-api 会话续期成功（凭据来源 ${config.cookieSource}，仅本次进程生效）`);
+      }
+      return { renewed: true };
+    })().finally(() => {
+      renewalPromise = null;
+    });
+    return renewalPromise;
   }
 
   return Object.freeze({
     /**
      * 返回 { required, loggedIn }：固定歌单模式走公开歌单接口，不设登录门禁，
      * 也不做 login/status 网络往返；每日推荐模式必须校验账号登录态。
+     * 登录态失效时先尝试一次会话续期再复查，把「手工换 cookie」降为兜底手段。
      */
     async checkLogin() {
-      const config = staticConfig ?? await readNcmApiConfig(configPath);
+      const config = await resolveConfig();
       if (config.playlistId) {
         return { required: false, loggedIn: false };
       }
-      const result = await requestJson('/login/status', config);
-      const code = result.data?.code ?? result.code;
-      const account = result.data?.account ?? result.account;
-      const loggedIn = code === 200 && Boolean(account);
-      if (!loggedIn) {
+      const probe = async () => {
+        // 续期后 renewedCookie 已更新，复查必须用最新凭据，不能沿用闭包里的旧 cookie。
+        const result = await requestJson('/login/status', {
+          ...config,
+          cookie: renewedCookie ?? config.cookie,
+        });
+        const code = result.body.data?.code ?? result.body.code;
+        const account = result.body.data?.account ?? result.body.account;
+        return { code, loggedIn: code === 200 && Boolean(account) };
+      };
+
+      let probeResult = await probe();
+      if (!probeResult.loggedIn) {
         // login/status 未登录时可能返回 {code:301} 或 {data:{code:301}}，
         // 原样记录 code 即可定位 cookie 是否失效；不透传任何响应细节。
-        console.warn(`[music] ncm-api 登录检查未通过: code=${code ?? 'unknown'}`);
+        console.warn(`[music] ncm-api 登录检查未通过: code=${probeResult.code ?? 'unknown'}`);
+        const renewal = await renewSession(config);
+        if (renewal.renewed) {
+          probeResult = await probe();
+        }
       }
-      return { required: true, loggedIn };
+      return { required: true, loggedIn: probeResult.loggedIn };
     },
 
     async fetchDaily(limit = 30) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 40) {
         throw new TypeError('limit must be an integer from 1 to 40');
       }
-      const config = staticConfig ?? await readNcmApiConfig(configPath);
+      const config = await resolveConfig();
       let songs;
       let privilegeIndex;
       if (config.playlistId) {
         const raw = await requestJson(`/playlist/track/all?id=${encodeURIComponent(config.playlistId)}&limit=${limit}&offset=0`, config);
-        songs = assertProviderList(raw, (document) => document.songs, 'songs');
-        privilegeIndex = buildPrivilegeIndex(raw);
+        songs = assertProviderList(raw.body, (document) => document.songs, 'songs');
+        privilegeIndex = buildPrivilegeIndex(raw.body);
       } else {
-        const raw = await requestJson('/recommend/songs', config);
-        songs = assertProviderList(raw, (document) => document.data?.dailySongs, 'data.dailySongs');
-        privilegeIndex = buildPrivilegeIndex(raw);
+        // 每日推荐需要登录态；cookie 在两次调用之间失效时（如调度器预热后才过期）
+        // 这里再补一次续期重试，避免整次快照刷新直接失败。
+        const fetchRecommend = async () => requestJson('/recommend/songs', {
+          ...config,
+          cookie: renewedCookie ?? config.cookie,
+        });
+        let raw;
+        try {
+          raw = await fetchRecommend();
+        } catch (error) {
+          if (!(error instanceof MusicMetadataProviderError) || error.code !== 'MUSIC_PROVIDER_AUTH_REQUIRED') {
+            throw error;
+          }
+          const renewal = await renewSession(config);
+          if (!renewal.renewed) throw error;
+          raw = await fetchRecommend();
+        }
+        songs = assertProviderList(raw.body, (document) => document.data?.dailySongs, 'data.dailySongs');
+        privilegeIndex = buildPrivilegeIndex(raw.body);
       }
       // 单条脏数据剔除而不是炸整次快照：关键字段（id/name/duration）无效的曲目跳过。
       const tracks = [];
