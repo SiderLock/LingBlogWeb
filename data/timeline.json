@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.13.3",
-    "lastGitSyncAt": "2026-09-09T05:44:29.083Z"
+    "currentReleaseId": "v5.13.4",
+    "lastGitSyncAt": "2026-09-09T07:40:00.380Z"
   },
   "releases": [
+    {
+      "id": "v5.13.4",
+      "version": "v5.13.4",
+      "kind": "patch",
+      "date": "2026-09-09",
+      "title": "后台编辑器表格支持",
+      "summary": "对应提交 7b56fb1。注册 Tiptap 表格节点，粘贴的 markdown 表格不再被 schema 压平成连排文字；工具栏加表格行/列操作，编辑器与博客正文补齐表格样式。",
+      "commit": "7b56fb1",
+      "featured": true
+    },
     {
       "id": "v5.13.3",
       "version": "v5.13.3",
@@ -15,7 +25,7 @@
       "title": "后台编辑器 markdown 粘贴修复",
       "summary": "对应提交 fa13838。粘贴 markdown 源码不再被退化 HTML 抢占，语法正常转成排版；键入链接语法即时成链；修复气泡菜单导入错误使其恢复渲染。",
       "commit": "fa13838",
-      "featured": true
+      "featured": false
     },
     {
       "id": "v5.13.2",
@@ -1389,6 +1399,33 @@
     }
   ],
   "entries": [
+    {
+      "id": "211",
+      "git": {
+        "sha": "7b56fb1",
+        "subject": "修复后台编辑器 markdown 表格粘贴被压平",
+        "date": "2026-09-09",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "markdown 表格粘贴修复",
+        "summary": "编辑器此前没有表格节点，markdown 解析出的表格被 schema 丢弃块级结构、只留文本，整张表塌成一段连排文字；现注册表格节点，表格可正常解析、编辑与回写。",
+        "detail": "对应提交 7b56fb1。用户粘贴 markdown 表格时，markdown-it 已正确解析出 table/thead/tbody/tr/th/td，但编辑器未注册 @tiptap/extension-table，ProseMirror schema 直接丢弃这些块级节点、只保留内联文本，于是表格塌成一行。修复分三层：一是注册 TableKit（resizable 关闭，固定列宽在窄屏更稳），表格可正常解析、编辑与回写；二是 markdownPaste 判据补上表格识别——纯表格粘贴不含标题/列表/行内标记，旧判据返回 false 导致根本进不了 markdown 解析路径，现按「表头行含竖线且下一行是合法分隔行」判定，与 markdown-it table 块规则一致，普通竖线文本不会误判；三是编辑器与博客正文各补一套表格样式，含表头底色、斑马纹、窄屏横向滚动，工具栏加插入表格与行/列增删按钮，选中表格时才出现。顺带补齐 8 个编辑器工具栏缺失图标（bold/italic/strikethrough/quote/file-code/list-ordered/undo/redo 此前不在图标表内，渲染成占位圆圈），属既有问题。真实 Chromium 验证三种粘贴场景（退化 HTML、真实富文本、纯文本）共 12 项断言全通过，新增 5 项单测，vue-tsc 与构建全绿。",
+        "highlights": [
+          "表格节点注册",
+          "表格粘贴判据",
+          "编辑器与正文表格样式",
+          "工具栏表格操作"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.4",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "208",
       "git": {
