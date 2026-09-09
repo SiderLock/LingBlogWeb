@@ -3,7 +3,6 @@ import { ref, watch, onBeforeUnmount } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
-import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { common, createLowlight } from 'lowlight'
@@ -12,6 +11,7 @@ import EditorToolbar from './EditorToolbar.vue'
 import EditorBubbleMenu from './EditorBubbleMenu.vue'
 import calloutExtension from './editor/callout-extension'
 import { normalizeUrl } from '../../utils/url'
+import { shouldParsePastedMarkdown } from '../../utils/markdownPaste'
 
 // 创建 lowlight 实例
 const lowlight = createLowlight(common)
@@ -81,20 +81,24 @@ const CustomImage = Image.extend({
 const editor = useEditor({
   content: props.modelValue,
   extensions: [
+    // StarterKit 3.x 已内置 Link，必须经 starterKit.link 配置；
+    // 再单独 addExtension(Link) 会触发 "Duplicate extension names: ['link']" 并让配置互相覆盖。
     StarterKit.configure({
       codeBlock: false, // 使用 CodeBlockLowlight 替代
+      link: {
+        openOnClick: false,
+        HTMLAttributes: {
+          rel: 'noopener noreferrer',
+        },
+        isAllowedUri: (url) => normalizeUrl(url) !== null,
+        shouldAutoLink: (url) => normalizeUrl(url) !== null,
+        // 键入 [文本](url) 时即时转成链接（默认关闭，需显式开启）。
+        markdownLinks: true,
+      },
     }),
     CustomImage.configure({
       inline: false,
       allowBase64: true,
-    }),
-    Link.configure({
-      openOnClick: false,
-      HTMLAttributes: {
-        rel: 'noopener noreferrer',
-      },
-      isAllowedUri: (url) => normalizeUrl(url) !== null,
-      shouldAutoLink: (url) => normalizeUrl(url) !== null,
     }),
     Placeholder.configure({
       placeholder: props.placeholder,
@@ -137,6 +141,23 @@ const editor = useEditor({
               console.error('[editor] image upload failed:', error)
             })
           }
+          return true
+        }
+      }
+
+      // 剪贴板同时带 text/html 时，ProseMirror 默认按 HTML 解析。但从编辑器/终端复制
+      // markdown 源码时，HTML 往往只是 <br> 拼接的退化形态，照此解析会让 #、**、``` 等
+      // 语法原样留在正文里。这里在「文本确实像 markdown 且 HTML 无块级语义」时改走
+      // markdown 解析；从网页复制的真实富文本仍按 HTML 处理。
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      const html = event.clipboardData?.getData('text/html') ?? ''
+      // Shift 粘贴是浏览器约定的「粘贴为纯文本」，从 ProseMirror 的输入状态读取。
+      const plainText = (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey === true
+      if (shouldParsePastedMarkdown({ text, html, plainText })) {
+        const parsed = (editor.value?.storage as any)?.markdown?.parser?.parse(text)
+        if (typeof parsed === 'string' && parsed.trim() !== '') {
+          event.preventDefault()
+          view.pasteHTML(parsed)
           return true
         }
       }

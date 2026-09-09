@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BubbleMenu } from '@tiptap/extension-bubble-menu'
+import { BubbleMenu } from '@tiptap/vue-3/menus'
 import type { Editor } from '@tiptap/vue-3'
 import AppIcon from '../common/AppIcon.vue'
 import LinkEditorPopover from './LinkEditorPopover.vue'
@@ -27,7 +27,7 @@ function toggleCode() {
 <template>
   <BubbleMenu
     :editor="editor"
-    :tippy-options="{ duration: 150 }"
+    :options="{ placement: 'top' }"
     class="bubble-menu"
   >
     <button
