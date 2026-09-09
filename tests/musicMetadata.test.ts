@@ -111,7 +111,7 @@ test('API adapter maps login status and daily recommendations over HTTP', async 
     cookie: 'MUSIC_U=placeholder-cookie-value',
   });
 
-  assert.deepEqual(await adapter.checkLogin(), { loggedIn: true });
+  assert.deepEqual(await adapter.checkLogin(), { required: true, loggedIn: true });
   const daily = await adapter.fetchDaily(3);
   assert.equal(daily.code, 200);
   assert.equal(daily.data.length, 1);
@@ -129,11 +129,16 @@ test('API adapter maps login status and daily recommendations over HTTP', async 
     fee: 0,
   });
   assert.equal(calls.length, 2);
-  // 登录态经 ?cookie= 透传，一次请求一个，不落任何 header。
-  assert.equal(calls[0]?.url, 'http://127.0.0.1:3000/login/status?cookie=MUSIC_U%3Dplaceholder-cookie-value');
-  assert.equal(calls[1]?.url, 'http://127.0.0.1:3000/recommend/songs?cookie=MUSIC_U%3Dplaceholder-cookie-value');
+  // 登录态走 Cookie 头而不是 query：api-enhanced 会把 originalUrl 打进 info 日志，
+  // ?cookie= 会让 MUSIC_U 明文落盘。
+  assert.equal(calls[0]?.url, 'http://127.0.0.1:3000/login/status');
+  assert.equal(calls[1]?.url, 'http://127.0.0.1:3000/recommend/songs');
   for (const call of calls) {
     assert.equal(call.init.method, 'GET');
+    assert.deepEqual(call.init.headers, {
+      accept: 'application/json',
+      cookie: 'MUSIC_U=placeholder-cookie-value',
+    });
   }
 });
 
@@ -182,8 +187,80 @@ test('API adapter reports unauthenticated cookies across response shapes', async
       baseUrl: 'http://127.0.0.1:3000',
       cookie: 'MUSIC_U=placeholder-cookie-value',
     });
-    assert.deepEqual(await adapter.checkLogin(), { loggedIn: false }, JSON.stringify(payload));
+    assert.deepEqual(await adapter.checkLogin(), { required: true, loggedIn: false }, JSON.stringify(payload));
   }
+});
+
+test('API adapter reads top-level privileges from playlist responses', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  // /playlist/track/all 底层转发 /api/v3/song/detail：privileges 是顶层独立数组，
+  // 歌曲对象里没有 privilege。此前只读 song.privilege 会让灰歌被误判为可播。
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    playlistId: '7044354223',
+    fetchImpl: async () => jsonResponse({
+      code: 200,
+      songs: [
+        { id: 1, name: '可播歌', dt: 200000, fee: 0, ar: [{ name: 'A' }], al: { name: 'X', picUrl: 'http://p1.music.126.net/a.jpg' } },
+        { id: 2, name: '灰歌', dt: 200000, fee: 0, ar: [{ name: 'B' }], al: { name: 'Y', picUrl: 'http://p1.music.126.net/b.jpg' } },
+        { id: 3, name: '无权限记录', dt: 200000, fee: 0, ar: [{ name: 'C' }], al: { name: 'Z', picUrl: 'http://p1.music.126.net/c.jpg' } },
+      ],
+      privileges: [
+        { id: 1, st: 0, pl: 999000, fee: 0 },
+        { id: 2, st: -200, pl: 0, fee: 0 },
+      ],
+    }),
+  });
+
+  const daily = await adapter.fetchDaily(10);
+  assert.deepEqual(
+    daily.data.map((track: { originalId: number; playFlag: boolean }) => [track.originalId, track.playFlag]),
+    // 顶层数组按 id 对齐；缺失权限记录的曲目保守放行（交给 B 站回退兜底）。
+    [[1, true], [2, false], [3, true]],
+  );
+});
+
+test('API adapter skips the login gate for a configured public playlist', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const calls: string[] = [];
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    playlistId: '7044354223',
+    fetchImpl: async (url: URL) => {
+      calls.push(String(url));
+      return jsonResponse({ code: 200, songs: [providerSong()], privileges: [{ id: 347230, pl: 999000 }] });
+    },
+  });
+
+  // 公开歌单不需要账号授权，也不该白跑一次 login/status。
+  assert.deepEqual(await adapter.checkLogin(), { required: false, loggedIn: false });
+  assert.deepEqual(calls, []);
+  assert.equal((await adapter.fetchDaily(5)).data.length, 1);
+});
+
+test('API adapter classifies a 301 business response as an authorization failure', async () => {
+  const module = await loadAdapterModule();
+  assert.ok(module, 'apiEnhancedAdapter module must exist');
+
+  const adapter = module.createApiEnhancedAdapter({
+    baseUrl: 'http://127.0.0.1:3000',
+    cookie: 'MUSIC_U=expired-placeholder',
+    // api-enhanced 未登录时返回 301 + JSON body；这属于授权问题而非服务不可用。
+    fetchImpl: async () => jsonResponse({ code: 301, msg: '需要登录' }, 301),
+  });
+
+  await assert.rejects(
+    () => adapter.fetchDaily(3),
+    (error: unknown) => {
+      assert.equal(error instanceof module.MusicMetadataProviderError, true);
+      assert.equal((error as { code?: string }).code, 'MUSIC_PROVIDER_AUTH_REQUIRED');
+      return true;
+    },
+  );
 });
 
 test('API adapter rejects unsafe limits and sanitizes provider failures', async () => {
@@ -542,6 +619,57 @@ test('service returns stale cache on refresh failure and a stable error without 
       return true;
     },
   );
+});
+
+test('service maps a provider authorization failure to MUSIC_AUTH_REQUIRED', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+  const adapterModule = await loadAdapterModule();
+  assert.ok(adapterModule, 'apiEnhancedAdapter module must exist');
+
+  const service = module.createMusicMetadataService({
+    adapter: {
+      checkLogin: async () => ({ required: true, loggedIn: true }),
+      // provider 在 fetchDaily 阶段才回报需要登录（例如 cookie 中途失效）。
+      fetchDaily: async () => {
+        throw new adapterModule.MusicMetadataProviderError('MUSIC_PROVIDER_AUTH_REQUIRED');
+      },
+    },
+    cache: { readCurrent: async () => null, writeCurrent: async () => undefined },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  await assert.rejects(
+    () => service.getDaily(),
+    (error: unknown) => {
+      assert.equal(error instanceof module.MusicMetadataServiceError, true);
+      assert.equal((error as { code?: string }).code, 'MUSIC_AUTH_REQUIRED');
+      return true;
+    },
+  );
+});
+
+test('service refreshes a public playlist without requiring login', async () => {
+  const module = await loadServiceModule();
+  assert.ok(module, 'service module must exist');
+
+  let providerCalls = 0;
+  const service = module.createMusicMetadataService({
+    adapter: {
+      // 固定歌单模式：checkLogin 明确回报无需授权。
+      checkLogin: async () => ({ required: false, loggedIn: false }),
+      fetchDaily: async () => { providerCalls += 1; return { code: 200, data: [rawTrack()] }; },
+    },
+    cache: { readCurrent: async () => null, writeCurrent: async () => undefined },
+    now: () => new Date('2026-08-24T06:00:00.000Z'),
+    createRevision: () => 'revision_new',
+  });
+
+  const document = await service.getDaily();
+  assert.equal(providerCalls, 1);
+  assert.equal(document.tracks.length, 1);
+  assert.equal(document.playlistRevision, 'revision_new');
 });
 
 test('service rejects stale fallback beyond the three-day retention window', async () => {

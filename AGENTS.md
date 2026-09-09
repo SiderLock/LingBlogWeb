@@ -110,7 +110,7 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; static import only as build-time fallback) | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
 | `data/steam.json` | Steam API key & Steam ID config | **Yes** |
-| `data/ncm-api.json` | 自托管 api-enhanced 服务配置（`baseUrl`/`cookie`/`playlistId`，音乐歌单来源） | **Yes** |
+| `data/ncm-api.json` | 自托管 api-enhanced 服务配置（`baseUrl`/`cookie`/`playlistId`，音乐歌单来源）；模板见 `data/ncm-api.example.json` | **Yes** |
 | `data/music-capability.json` | 网易云可播能力门禁快照（`npm run music:capability` 校验） | No |
 | `data/analytics/*.json` | Visitor analytics runtime data | **Yes** |
 | `content/*.md` | Blog post bodies | No |
@@ -127,8 +127,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - `STEAM_API_KEY` — Steam Web API key (fallback if `data/steam.json` absent)
 - `STEAM_ID` — Steam 64-bit ID to query (fallback if `data/steam.json` absent)
 - `NCM_API_BASE_URL` — 自托管 NeteaseCloudMusicApiEnhanced 服务地址（默认 `http://127.0.0.1:3000`；`data/ncm-api.json` 优先）
-- `NCM_API_COOKIE` — 网易云登录 cookie（`MUSIC_U=…` 或整段 cookie；`data/ncm-api.json` 优先）
-- `NCM_API_PLAYLIST_ID` — 配置后每日快照改抓指定歌单（`/playlist/track/all`），未配置走每日推荐（`/recommend/songs`）
+- `NCM_API_COOKIE` — 网易云登录 cookie（`MUSIC_U=…` 或整段 cookie；`data/ncm-api.json` 优先）。适配器经 `Cookie` 头发送而非 `?cookie=`，避免 api-enhanced 的 `originalUrl` 日志把 cookie 明文落盘
+- `NCM_API_PLAYLIST_ID` — 配置后每日快照改抓指定歌单（`/playlist/track/all`），未配置走每日推荐（`/recommend/songs`）。歌单模式走公开接口、不做登录门禁；可播性按响应顶层 `privileges` 数组（`/api/v3/song/detail` 形态）或歌曲内嵌 `privilege`（推荐接口形态）判定
 
 ## Style conventions
 

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { createMusicMetadataCache } from './cache.js';
-import { createApiEnhancedAdapter } from './apiEnhancedAdapter.js';
+import { createApiEnhancedAdapter, MusicMetadataProviderError } from './apiEnhancedAdapter.js';
 import { normalizeDailyRecommendations, shanghaiDate } from './normalize.js';
 
 const DAY_MS = 86_400_000;
@@ -58,7 +58,8 @@ export function createMusicMetadataService({
   async function refresh(cached, requestedAt) {
     try {
       const login = await adapter.checkLogin();
-      if (login.loggedIn !== true) {
+      // required=false（固定歌单模式）不需要账号授权，跳过登录门禁。
+      if (login.required !== false && login.loggedIn !== true) {
         throw new MusicMetadataServiceError('MUSIC_AUTH_REQUIRED');
       }
       const raw = await adapter.fetchDaily(30);
@@ -72,13 +73,20 @@ export function createMusicMetadataService({
     } catch (error) {
       // 刷新失败：保留窗口内的旧缓存标记 stale 继续服务；过期或无缓存才报错。
       // 失败原因必须留痕（此前整条链路静默，stale 回退完全不可见）。
+      // provider 明确回报「需要登录」时升级为授权错误，前端与运维据此提示换 cookie。
+      const authFailure = error instanceof MusicMetadataServiceError
+        ? error.code === 'MUSIC_AUTH_REQUIRED'
+        : (error instanceof MusicMetadataProviderError && error.code === 'MUSIC_PROVIDER_AUTH_REQUIRED');
       const reason = error instanceof MusicMetadataServiceError
         ? error.code
-        : (error?.message ?? 'unknown error');
+        : (error?.code ?? error?.message ?? 'unknown error');
       warnRefreshFailure(`每日推荐刷新失败：${reason}`);
       if (cached && withinRetentionWindow(cached.date, requestedAt)) {
         warnRefreshFailure(`回退提供 ${cached.date} 的旧快照（响应 stale=true）`);
         return { ...cached, stale: true };
+      }
+      if (authFailure) {
+        throw new MusicMetadataServiceError('MUSIC_AUTH_REQUIRED');
       }
       if (error instanceof MusicMetadataServiceError) {
         throw error;

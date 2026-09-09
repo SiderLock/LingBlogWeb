@@ -1,0 +1,5 @@
+{
+  "baseUrl": "http://127.0.0.1:3000",
+  "cookie": "MUSIC_U=your-netease-login-cookie",
+  "playlistId": ""
+}

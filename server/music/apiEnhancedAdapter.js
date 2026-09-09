@@ -5,13 +5,22 @@ import { fileURLToPath } from 'node:url';
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG_PATH = path.resolve(moduleDirectory, '../../data/ncm-api.json');
 const DEFAULT_BASE_URL = 'http://127.0.0.1:3000';
-const REQUEST_TIMEOUT_MS = 15_000;
+// api-enhanced 自身要转发网易接口，跨网段部署时单次往返可达 17s+（历史 CLI 适配器
+// 实测值，其中 CPU 时间仅 1.4s，其余全是网络等待）。放宽到 30s，请求路径仍有
+// stale 快照兜底，不会因为 provider 慢而把前端卡住。
+const REQUEST_TIMEOUT_MS = 30_000;
+// api-enhanced 以业务码 301 表达「需要登录」（server.js 据此附加「需要登录」提示）。
+// 该响应通常同时是非 2xx，但若前置代理改写了状态码，也可能以 200 到达。
+const PROVIDER_AUTH_CODE = 301;
 
 export class MusicMetadataProviderError extends Error {
   constructor(code) {
-    super(code === 'MUSIC_PROVIDER_INVALID_RESPONSE'
-      ? 'Music provider returned an invalid response'
-      : 'Music provider is unavailable');
+    const messages = {
+      MUSIC_PROVIDER_INVALID_RESPONSE: 'Music provider returned an invalid response',
+      MUSIC_PROVIDER_AUTH_REQUIRED: 'Music provider requires an authorized account',
+      MUSIC_PROVIDER_UNAVAILABLE: 'Music provider is unavailable',
+    };
+    super(messages[code] ?? messages.MUSIC_PROVIDER_UNAVAILABLE);
     this.name = 'MusicMetadataProviderError';
     this.code = code;
   }
@@ -51,22 +60,42 @@ async function readNcmApiConfig(configPath) {
   return { baseUrl, cookie, playlistId };
 }
 
-function buildRequestUrl(baseUrl, pathname, cookie) {
-  let url;
+function buildRequestUrl(baseUrl, pathname) {
   try {
-    url = new URL(`${baseUrl.replace(/\/+$/, '')}${pathname}`);
+    return new URL(`${baseUrl.replace(/\/+$/, '')}${pathname}`);
   } catch {
     throw new TypeError('ncm-api baseUrl must be a valid absolute URL');
   }
-  // 登录态走 ?cookie= 透传（api-enhanced 文档推荐通道）；URL 只进请求不进日志。
-  if (cookie) {
-    url.searchParams.set('cookie', cookie);
+}
+
+// 顶层 privileges 数组 → 以曲目 id 为键的索引。
+// /api/v3/song/detail（/playlist/track/all 的底层实现）把权限信息放在响应的
+// 顶层 privileges 数组里，而不是嵌在每首歌对象上；推荐接口则通常内嵌 privilege。
+// 两种形态都要认，否则歌单模式下所有曲目都会因取不到权限而被误判为可播。
+function buildPrivilegeIndex(raw) {
+  const list = Array.isArray(raw?.privileges) ? raw.privileges : [];
+  const index = new Map();
+  for (const privilege of list) {
+    if (isPlainObject(privilege) && privilege.id !== undefined && privilege.id !== null) {
+      index.set(String(privilege.id), privilege);
+    }
   }
-  return url;
+  return index;
+}
+
+function resolvePrivilege(song, privilegeIndex) {
+  if (isPlainObject(song.privilege)) {
+    return song.privilege;
+  }
+  const id = song.id;
+  if (id === undefined || id === null) {
+    return null;
+  }
+  return privilegeIndex.get(String(id)) ?? null;
 }
 
 // api-enhanced 歌曲对象 → ncm-cli 时代的历史原始契约（normalize.js 继续按此消费）。
-function mapProviderSong(song, index) {
+function mapProviderSong(song, index, privilegeIndex) {
   if (!isPlainObject(song)) {
     throw new TypeError(`track ${index} must be an object`);
   }
@@ -75,6 +104,7 @@ function mapProviderSong(song, index) {
     : (Array.isArray(song.artists) ? song.artists : []);
   const album = isPlainObject(song.al) ? song.al : (isPlainObject(song.album) ? song.album : {});
   const durationMs = Number(song.dt ?? song.duration);
+  const privilege = resolvePrivilege(song, privilegeIndex);
   return {
     id: String(song.id ?? ''),
     originalId: song.id,
@@ -87,7 +117,7 @@ function mapProviderSong(song, index) {
     // 曲目由 provider 返回即视为可见；可播性按 privilege.pl 判定（pl<=0 为灰/无版权）。
     // privilege 缺失时保守放行，交由播放链路的 B 站回退兜底。
     visible: true,
-    playFlag: isPlainObject(song.privilege) ? Number(song.privilege.pl) > 0 : true,
+    playFlag: privilege ? Number(privilege.pl) > 0 : true,
     fee: typeof song.fee === 'number' ? song.fee : undefined,
   };
 }
@@ -130,13 +160,19 @@ export function createApiEnhancedAdapter({
     : ((...args) => globalThis.fetch(...args));
 
   async function requestJson(pathname, { baseUrl: base, cookie: loginCookie }) {
-    const requestUrl = buildRequestUrl(base, pathname, loginCookie);
+    const requestUrl = buildRequestUrl(base, pathname);
     const startedAt = Date.now();
+    const headers = { accept: 'application/json' };
+    // 登录态走 Cookie 头而不是 ?cookie=：api-enhanced 会把 req.originalUrl 打进
+    // info 日志，query 里的 cookie 会连同 MUSIC_U 明文落盘；header 不进 URL 日志。
+    if (loginCookie) {
+      headers.cookie = loginCookie;
+    }
     let response;
     try {
       response = await doFetch(requestUrl, {
         method: 'GET',
-        headers: { accept: 'application/json' },
+        headers,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         redirect: 'follow',
       });
@@ -153,19 +189,33 @@ export function createApiEnhancedAdapter({
     } catch {
       throw new MusicMetadataProviderError('MUSIC_PROVIDER_INVALID_RESPONSE');
     }
-    if (!response.ok) {
-      console.warn(`[music] ncm-api ${pathname} 响应非 2xx: status=${response.status}`);
-      throw new MusicMetadataProviderError('MUSIC_PROVIDER_UNAVAILABLE');
-    }
     if (!isPlainObject(parsed)) {
       throw new MusicMetadataProviderError('MUSIC_PROVIDER_INVALID_RESPONSE');
+    }
+    if (!response.ok) {
+      // api-enhanced 用业务码 301 表达「需要登录」，响应体是 JSON 而非空；
+      // 这类要归为授权问题，否则会被当成服务不可用，运维看不出该换 cookie。
+      const businessCode = Number(parsed.code);
+      if (businessCode === PROVIDER_AUTH_CODE || response.status === PROVIDER_AUTH_CODE) {
+        console.warn(`[music] ncm-api ${pathname} 需要登录: status=${response.status} code=${businessCode}`);
+        throw new MusicMetadataProviderError('MUSIC_PROVIDER_AUTH_REQUIRED');
+      }
+      console.warn(`[music] ncm-api ${pathname} 响应非 2xx: status=${response.status}`);
+      throw new MusicMetadataProviderError('MUSIC_PROVIDER_UNAVAILABLE');
     }
     return parsed;
   }
 
   return Object.freeze({
+    /**
+     * 返回 { required, loggedIn }：固定歌单模式走公开歌单接口，不设登录门禁，
+     * 也不做 login/status 网络往返；每日推荐模式必须校验账号登录态。
+     */
     async checkLogin() {
       const config = staticConfig ?? await readNcmApiConfig(configPath);
+      if (config.playlistId) {
+        return { required: false, loggedIn: false };
+      }
       const result = await requestJson('/login/status', config);
       const code = result.data?.code ?? result.code;
       const account = result.data?.account ?? result.account;
@@ -175,7 +225,7 @@ export function createApiEnhancedAdapter({
         // 原样记录 code 即可定位 cookie 是否失效；不透传任何响应细节。
         console.warn(`[music] ncm-api 登录检查未通过: code=${code ?? 'unknown'}`);
       }
-      return { loggedIn };
+      return { required: true, loggedIn };
     },
 
     async fetchDaily(limit = 30) {
@@ -184,18 +234,21 @@ export function createApiEnhancedAdapter({
       }
       const config = staticConfig ?? await readNcmApiConfig(configPath);
       let songs;
+      let privilegeIndex;
       if (config.playlistId) {
         const raw = await requestJson(`/playlist/track/all?id=${encodeURIComponent(config.playlistId)}&limit=${limit}&offset=0`, config);
         songs = assertProviderList(raw, (document) => document.songs, 'songs');
+        privilegeIndex = buildPrivilegeIndex(raw);
       } else {
         const raw = await requestJson('/recommend/songs', config);
         songs = assertProviderList(raw, (document) => document.data?.dailySongs, 'data.dailySongs');
+        privilegeIndex = buildPrivilegeIndex(raw);
       }
       // 单条脏数据剔除而不是炸整次快照：关键字段（id/name/duration）无效的曲目跳过。
       const tracks = [];
       for (const [index, song] of songs.entries()) {
         try {
-          const mapped = mapProviderSong(song, index);
+          const mapped = mapProviderSong(song, index, privilegeIndex);
           if (String(mapped.originalId ?? '') === '' || typeof mapped.name !== 'string' || mapped.name.trim() === ''
             || !Number.isFinite(mapped.duration) || mapped.duration <= 0) {
             throw new TypeError('missing required fields');
