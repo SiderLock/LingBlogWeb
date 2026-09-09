@@ -3,10 +3,30 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.13.1",
-    "lastGitSyncAt": "2026-09-07T16:01:13.042Z"
+    "currentReleaseId": "v5.13.3",
+    "lastGitSyncAt": "2026-09-09T05:44:29.083Z"
   },
   "releases": [
+    {
+      "id": "v5.13.3",
+      "version": "v5.13.3",
+      "kind": "patch",
+      "date": "2026-09-09",
+      "title": "后台编辑器 markdown 粘贴修复",
+      "summary": "对应提交 fa13838。粘贴 markdown 源码不再被退化 HTML 抢占，语法正常转成排版；键入链接语法即时成链；修复气泡菜单导入错误使其恢复渲染。",
+      "commit": "fa13838",
+      "featured": true
+    },
+    {
+      "id": "v5.13.2",
+      "version": "v5.13.2",
+      "kind": "patch",
+      "date": "2026-09-09",
+      "title": "api-enhanced 迁移遗留问题收口",
+      "summary": "对应提交 e770494、3393091。歌单模式可播性改读响应顶层 privileges 数组，修复无版权灰歌被误判可播；固定歌单跳过登录门禁、301 归为授权错误、登录态改走 Cookie 头避免明文落盘，另补 ncm-api 配置模板与文档。",
+      "commit": "e770494",
+      "featured": false
+    },
     {
       "id": "v5.13.1",
       "version": "v5.13.1",
@@ -15,7 +35,7 @@
       "title": "音乐歌单源迁移 api-enhanced",
       "summary": "对应提交 1789647、fa33fe1、2f81edc。歌单数据源由 ncm-cli 子进程整体迁移至自托管 NeteaseCloudMusicApiEnhanced 服务（登录校验 + 每日推荐，playlistId 可切固定歌单），适配层换 HTTP、管线与前端零改动；另含每日胶囊空闲态桥位填充与档案数据维护。鸣谢：https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced",
       "commit": "1789647",
-      "featured": true
+      "featured": false
     },
     {
       "id": "v5.13.0",
@@ -1369,6 +1389,85 @@
     }
   ],
   "entries": [
+    {
+      "id": "208",
+      "git": {
+        "sha": "e770494",
+        "subject": "修复 api-enhanced 迁移遗留问题：歌单模式可播性误判与登录门禁",
+        "date": "2026-09-09",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "api-enhanced 迁移收口",
+        "summary": "歌单模式可播性改读响应顶层 privileges 数组，修复无版权灰歌被误判可播；固定歌单跳过登录门禁、301 归为授权错误、登录态改走 Cookie 头。",
+        "detail": "对应提交 e770494。/playlist/track/all 底层转发 /api/v3/song/detail，权限信息在响应顶层 privileges 数组而非歌曲对象内，原先只读 song.privilege 导致歌单模式下所有曲目（含灰歌）被判为可播，现两种形态都按曲目 id 对齐判定。固定歌单走公开接口，checkLogin 改为返回 {required,loggedIn}，歌单模式 required=false 且不做 login/status 往返。api-enhanced 用业务码 301 表达需要登录，此前被当成 provider 不可用，现升级为 MUSIC_AUTH_REQUIRED。登录态改经 Cookie 头发送，避免 originalUrl 日志把 MUSIC_U 明文落盘；请求超时 15s 放宽到 30s 对齐跨网段实测耗时。补 5 项回归测试，31 项音乐元数据测试 + 41 项门禁测试 + vue-tsc + 构建全绿。",
+        "highlights": [
+          "顶层 privileges 可播性判定",
+          "固定歌单免登录门禁",
+          "301 归为授权错误",
+          "cookie 改走请求头"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.2",
+        "icon": "disc",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "209",
+      "git": {
+        "sha": "3393091",
+        "subject": "README 补记 data/ncm-api.json 配置说明与模板位置",
+        "date": "2026-09-09",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "ncm-api 配置模板与文档补记",
+        "summary": "新增 data/ncm-api.example.json 配置模板（与 admin.example.json 同等待遇），README 文件结构清单补记此前遗漏的 ncm-api.json 条目。",
+        "detail": "对应提交 3393091。ncm-api.example.json 入库、真实文件 data/ncm-api.json 走 gitignore，与 admin.example.json 保持一致；README 的「文件存储结构」补上 ncm-api.json（baseUrl + cookie + playlistId 三字段）与模板位置说明。",
+        "highlights": [
+          "ncm-api 配置模板",
+          "README 结构清单补记"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.2",
+        "icon": "file-text",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "210",
+      "git": {
+        "sha": "fa13838",
+        "subject": "修复后台编辑器 markdown 粘贴与输入识别问题",
+        "date": "2026-09-09",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "后台编辑器 markdown 粘贴修复",
+        "summary": "粘贴 markdown 源码时不再被退化 HTML 抢占，#、**、``` 等语法正常转成排版；键入 [文本](url) 即时成链，气泡菜单恢复渲染。",
+        "detail": "对应提交 fa13838。剪贴板同时带 text/html 时 ProseMirror 默认按 HTML 解析，而从编辑器/终端复制 md 源码时 HTML 只是换行标签拼接的退化形态，导致语法原样残留。新增 markdownPaste 判定：文本确实像 markdown 且 HTML 无块级语义标签时才改走 markdown 解析，从网页复制的真实富文本仍按 HTML 处理，Shift 粘贴仍尊重「粘贴为纯文本」。另修：Link 的 markdownLinks 默认关闭致键入链接语法无效，显式开启；StarterKit 3.x 已内置 Link，重复注册触发 Duplicate extension names 且配置互相覆盖，改为经 starterKit.link 配置；EditorBubbleMenu 误从 @tiptap/extension-bubble-menu 导入 ProseMirror 扩展而非 Vue 组件致气泡菜单不渲染，改从 @tiptap/vue-3/menus 导入。新增 8 项单测，真实 Chromium 验证粘贴/键入/气泡菜单，vue-tsc 与构建全绿。",
+        "highlights": [
+          "粘贴 md 不再被 HTML 抢占",
+          "键入链接语法即时成链",
+          "消除重复 link 扩展",
+          "气泡菜单恢复渲染"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v5.13.3",
+        "icon": "pen-tool",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "205",
       "git": {
