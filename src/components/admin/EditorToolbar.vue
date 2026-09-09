@@ -49,6 +49,30 @@ function insertHorizontalRule() {
   props.editor.chain().focus().setHorizontalRule().run()
 }
 
+function insertTable() {
+  props.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+}
+
+function addColumnAfter() {
+  props.editor.chain().focus().addColumnAfter().run()
+}
+
+function deleteColumn() {
+  props.editor.chain().focus().deleteColumn().run()
+}
+
+function addRowAfter() {
+  props.editor.chain().focus().addRowAfter().run()
+}
+
+function deleteRow() {
+  props.editor.chain().focus().deleteRow().run()
+}
+
+function deleteTable() {
+  props.editor.chain().focus().deleteTable().run()
+}
+
 function undo() {
   props.editor.chain().focus().undo().run()
 }
@@ -151,6 +175,28 @@ function redo() {
     <button @click="insertHorizontalRule" title="分割线">
       <AppIcon name="minus" :size="16" />
     </button>
+    <button @click="insertTable" title="插入表格">
+      <AppIcon name="table" :size="16" />
+    </button>
+
+    <template v-if="editor.isActive('table')">
+      <span class="toolbar-divider" />
+      <button @click="addRowAfter" title="下方插入行">
+        <AppIcon name="rows-3" :size="16" />
+      </button>
+      <button @click="deleteRow" title="删除当前行">
+        <AppIcon name="trash" :size="16" />
+      </button>
+      <button @click="addColumnAfter" title="右侧插入列">
+        <AppIcon name="columns-3" :size="16" />
+      </button>
+      <button @click="deleteColumn" title="删除当前列">
+        <AppIcon name="trash" :size="16" />
+      </button>
+      <button @click="deleteTable" title="删除表格">
+        <AppIcon name="x" :size="16" />
+      </button>
+    </template>
 
     <span class="toolbar-divider" />
 

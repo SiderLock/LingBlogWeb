@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { TableKit } from '@tiptap/extension-table'
 import { common, createLowlight } from 'lowlight'
 import { Markdown } from 'tiptap-markdown'
 import EditorToolbar from './EditorToolbar.vue'
@@ -105,6 +106,11 @@ const editor = useEditor({
     }),
     CodeBlockLowlight.configure({
       lowlight,
+    }),
+    // 表格：缺了这组节点，粘贴的 markdown 表格会被 schema 压平成一段纯文本。
+    // resizable 关闭——固定列宽在窄屏更稳，也避免与既有样式冲突。
+    TableKit.configure({
+      table: { resizable: false },
     }),
     Markdown.configure({
       html: true,
@@ -397,6 +403,49 @@ defineExpose({
   margin: var(--spacing-2xl) 0;
 }
 
+/* 表格：可横向滚动，单元格与表头有清晰边界，空单元格保留可点面积 */
+.rich-editor__content .tiptap .tableWrapper {
+  overflow-x: auto;
+  margin: var(--spacing-lg) 0;
+}
+
+.rich-editor__content .tiptap table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.rich-editor__content .tiptap th,
+.rich-editor__content .tiptap td {
+  position: relative;
+  min-width: 80px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  vertical-align: top;
+  text-align: left;
+}
+
+.rich-editor__content .tiptap th {
+  background: var(--color-surface-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.rich-editor__content .tiptap th p,
+.rich-editor__content .tiptap td p {
+  margin: 0;
+}
+
+/* 选中单元格时给 ProseMirror 的 cell selection 一层可见底色 */
+.rich-editor__content .tiptap .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--color-primary-rgb), 0.16);
+  pointer-events: none;
+}
+
 /* 字数统计状态栏 */
 .rich-editor__statusbar {
   display: flex;
@@ -434,6 +483,15 @@ defineExpose({
 
 [data-theme="dark"] .rich-editor__content .tiptap code {
   background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .rich-editor__content .tiptap th,
+[data-theme="dark"] .rich-editor__content .tiptap td {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .rich-editor__content .tiptap th {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 [data-theme="dark"] .rich-editor__statusbar {

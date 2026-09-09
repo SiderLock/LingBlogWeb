@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   containsMarkdownSyntax,
+  containsMarkdownTable,
   hasSemanticBlockHtml,
   shouldParsePastedMarkdown,
 } from '../src/utils/markdownPaste.ts';
 
 const richEditor = readFileSync(new URL('../src/components/admin/RichEditor.vue', import.meta.url), 'utf8');
 const bubbleMenu = readFileSync(new URL('../src/components/admin/EditorBubbleMenu.vue', import.meta.url), 'utf8');
+const blogDetail = readFileSync(new URL('../src/views/blog/BlogDetailView.vue', import.meta.url), 'utf8');
 
 test('markdown syntax detection covers block and inline markers', () => {
   for (const sample of [
@@ -93,6 +95,45 @@ test('rich editor routes markdown-source pastes through the markdown parser', ()
   assert.match(richEditor, /StarterKit\.configure\(/);
   assert.match(richEditor, /markdownLinks:\s*true/);
   assert.doesNotMatch(richEditor, /from '@tiptap\/extension-link'/);
+});
+
+test('markdown tables are detected as markdown syntax', () => {
+  // 纯表格粘贴此前不含标题/列表/行内标记，判据为 false，于是走 HTML 路径被压平。
+  const table = '| 模块 | 行数 |\n| --- | --- |\n| `a.py` | 1 |';
+  assert.equal(containsMarkdownTable(table), true);
+  assert.equal(containsMarkdownSyntax(table), true);
+  // 无前导竖线、对齐分隔行也算表格。
+  assert.equal(containsMarkdownTable('a | b\n--- | ---\n1 | 2'), true);
+  assert.equal(containsMarkdownTable('| a | b |\n| :-: | ---: |\n| 1 | 2 |'), true);
+
+  // 普通竖线文本不应误判：没有合法的分隔行。
+  assert.equal(containsMarkdownTable('价格 100 | 数量 2'), false);
+  assert.equal(containsMarkdownTable('a | b\n不是分隔行'), false);
+  assert.equal(containsMarkdownSyntax('价格 100 | 数量 2'), false);
+  // 单列表格 markdown-it 也认（分隔行含竖线即可）。
+  assert.equal(containsMarkdownTable('| a |\n| --- |\n| 1 |'), true);
+});
+
+test('a markdown table paste with degenerate html routes to the markdown parser', () => {
+  const text = '### 标题\n\n| 模块 | 行数 |\n| --- | --- |\n| `a.py` | 1 |';
+  assert.equal(shouldParsePastedMarkdown({
+    text,
+    html: '标题<br>| 模块 | 行数 |<br>| --- | --- |<br>| a.py | 1 |',
+  }), true);
+});
+
+test('rich editor registers table extensions so pasted tables survive the schema', () => {
+  // 缺了表格节点，粘贴的 <table> 会被 schema 压平成一段纯文本（用户报告的乱码行）。
+  assert.match(richEditor, /from '@tiptap\/extension-table'/);
+  assert.match(richEditor, /TableKit\.configure\(/);
+  assert.match(richEditor, /table:\s*\{\s*resizable:\s*false\s*\}/);
+});
+
+test('editor and article styles cover table layout', () => {
+  assert.match(richEditor, /\.tableWrapper[\s\S]*overflow-x:\s*auto/);
+  assert.match(richEditor, /\.tiptap table[\s\S]*border-collapse:\s*collapse/);
+  assert.match(blogDetail, /\.blog-detail__body table[\s\S]*overflow-x:\s*auto/);
+  assert.match(blogDetail, /\.blog-detail__body th[\s\S]*background:\s*var\(--color-surface-2\)/);
 });
 
 test('bubble menu imports the vue component rather than the prosemirror extension', () => {

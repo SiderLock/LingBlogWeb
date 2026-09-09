@@ -927,6 +927,43 @@ watch(slug, () => {
   color: var(--color-primary);
 }
 
+/* ============ Tables ============ */
+/* 表格用 display:block + overflow-x 换取窄屏横向滚动：markdown-it 不生成外层容器，
+   这里只能作用在 table 自身；border-collapse 仍由内部表格布局处理。 */
+.blog-detail__body table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: var(--spacing-xl) 0;
+  font-size: var(--font-size-sm);
+}
+
+.blog-detail__body th,
+.blog-detail__body td {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  line-height: var(--line-height-normal, 1.6);
+}
+
+.blog-detail__body th {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.blog-detail__body tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
+}
+
+.blog-detail__body td code {
+  white-space: nowrap;
+}
+
 /* ============ Code Blocks (Terminal Style) ============ */
 .blog-detail__body .code-block-wrapper {
   border-radius: 12px;

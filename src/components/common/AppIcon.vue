@@ -164,6 +164,17 @@ import {
   Heading,
   Tv,
   Gamepad2,
+  Table,
+  Rows3,
+  Columns3,
+  Bold,
+  Italic,
+  Strikethrough,
+  Quote,
+  FileCode,
+  ListOrdered,
+  Undo2,
+  Redo2,
 } from '@lucide/vue';
 
 interface Props {
@@ -389,6 +400,21 @@ const iconMap: Record<string, any> = {
   'align-justify': AlignJustify,
   'align-left': AlignLeft,
   heading: Heading,
+  
+  // 表格
+  table: Table,
+  'rows-3': Rows3,
+  'columns-3': Columns3,
+  
+  // 富文本编辑器工具栏
+  bold: Bold,
+  italic: Italic,
+  strikethrough: Strikethrough,
+  quote: Quote,
+  'file-code': FileCode,
+  'list-ordered': ListOrdered,
+  undo: Undo2,
+  redo: Redo2,
   
   // 其他
   history: History,

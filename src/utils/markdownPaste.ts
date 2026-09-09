@@ -11,15 +11,36 @@
 const BLOCK_MARKER_PATTERN = /^(?:#{1,6}[ \t]|>[ \t]?|[-*+][ \t]|\d+[.)][ \t]|`{3,}|~{3,}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$)/m;
 // 行内 markdown 标记：加粗、行内代码、链接。
 const INLINE_MARKER_PATTERN = /(?:\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\))/;
+// GFM 表格的分隔行（第二行），与 markdown-it table 规则的判据一致：
+// 首字符必须是 |、- 或 :，且整行只由这些字符和空白组成。
+const TABLE_DELIMITER_ROW_PATTERN = /^[ \t]*[|:-][-:| \t]*$/;
 // 具有块级语义的 HTML 标签：出现任一即认为 HTML 是可信的富内容。
 const SEMANTIC_HTML_PATTERN = /<(?:h[1-6]|ul|ol|li|pre|blockquote|table|thead|tbody|tr|td|th|hr|img|figure|dl|dt|dd)\b/i;
 
 export function containsMarkdownSyntax(text: string): boolean {
-  return BLOCK_MARKER_PATTERN.test(text) || INLINE_MARKER_PATTERN.test(text);
+  return BLOCK_MARKER_PATTERN.test(text)
+    || INLINE_MARKER_PATTERN.test(text)
+    || containsMarkdownTable(text);
 }
 
 export function hasSemanticBlockHtml(html: string): boolean {
   return SEMANTIC_HTML_PATTERN.test(html);
+}
+
+/**
+ * 文本是否含 GFM 表格：表头行含 `|`，紧随的下一行是合法分隔行。
+ * 只认这两行，与 markdown-it 的 table 块规则一致，避免把普通竖线文本误判成表格。
+ */
+export function containsMarkdownTable(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i + 1 < lines.length; i += 1) {
+    const header = lines[i];
+    const delimiter = lines[i + 1];
+    if (header.includes('|') && delimiter.includes('|') && TABLE_DELIMITER_ROW_PATTERN.test(delimiter)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface PastedContentDecision {
