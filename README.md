@@ -183,6 +183,7 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 - `data/timeline.json`：网站编年史与版本里程碑（schema v2：meta + releases + entries）。
 - `data/steam.json`：Steam API 配置（apiKey + steamId），本地私有文件，不提交到仓库。
 - `data/music-capability.json`：网易云音乐可播能力门禁快照（`npm run music:capability` 生成）。
+- `data/ncm-api.json`：自托管 api-enhanced 服务配置（baseUrl + cookie + playlistId），本地私有文件，不提交到仓库；模板见 `data/ncm-api.example.json`。
 - `content/<slug>.md`：对应文章正文 Markdown。
 - `data/admin.json`：管理后台账号信息，本地私有文件，不提交到仓库。
 - `data/analytics/*.json`：访客统计运行数据，本地私有文件，不提交到仓库。
