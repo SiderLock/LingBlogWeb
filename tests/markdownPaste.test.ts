@@ -5,6 +5,7 @@ import {
   containsMarkdownSyntax,
   containsMarkdownTable,
   hasSemanticBlockHtml,
+  isBarePreWrapper,
   shouldParsePastedMarkdown,
 } from '../src/utils/markdownPaste.ts';
 
@@ -134,6 +135,33 @@ test('editor and article styles cover table layout', () => {
   assert.match(richEditor, /\.tiptap table[\s\S]*border-collapse:\s*collapse/);
   assert.match(blogDetail, /\.blog-detail__body table[\s\S]*overflow-x:\s*auto/);
   assert.match(blogDetail, /\.blog-detail__body th[\s\S]*background:\s*var\(--color-surface-2\)/);
+});
+
+test('bare pre wrapper is treated as plain text, not rich html', () => {
+  const md = '| 类别 | 包名 |\n| --- | --- |\n| **LLM** | `openai` |';
+  // 代码编辑器把 markdown 源码整段塞进裸 <pre>：等价于 <br> 退化形态。
+  assert.equal(isBarePreWrapper(`<pre>${md}</pre>`), true);
+  assert.equal(isBarePreWrapper(`<pre class="x">${md}</pre>`), true);
+  // 浏览器读取剪贴板时会补上 <html><head></head><body> 外壳，必须能剥壳识别。
+  const shell = (body: string) => `<html><head></head><body>${body}</body></html>`;
+  assert.equal(isBarePreWrapper(shell(`<pre>${md}</pre>`)), true);
+  // 渲染后的代码（带高亮 span / code 标签 / 内联样式）不算裸 pre。
+  assert.equal(isBarePreWrapper(`<pre><span style="color:red">${md}</span></pre>`), false);
+  assert.equal(isBarePreWrapper(shell(`<pre><code>${md}</code></pre>`)), false);
+  assert.equal(isBarePreWrapper(`<pre>${md.replace(/\n/g, '<br>')}</pre>`), false);
+  assert.equal(isBarePreWrapper('<h1>标题</h1>'), false);
+});
+
+test('bare pre wrapped markdown source still routes to the markdown parser', () => {
+  const md = '| 类别 | 包名 |\n| --- | --- |\n| **LLM** | `openai` |';
+  const shell = (body: string) => `<html><head></head><body>${body}</body></html>`;
+  assert.equal(shouldParsePastedMarkdown({ text: md, html: `<pre>${md}</pre>` }), true);
+  assert.equal(shouldParsePastedMarkdown({ text: md, html: shell(`<pre>${md}</pre>`) }), true);
+  // 渲染后的 <pre><code> 是真实代码块，必须保持 HTML 解析。
+  assert.equal(shouldParsePastedMarkdown({ text: md, html: `<pre><code>${md}</code></pre>` }), false);
+  assert.equal(shouldParsePastedMarkdown({ text: md, html: shell(`<pre><code>${md}</code></pre>`) }), false);
+  // 真实 <table> 仍是富内容。
+  assert.equal(shouldParsePastedMarkdown({ text: md, html: '<table><tr><td>x</td></tr></table>' }), false);
 });
 
 test('bubble menu imports the vue component rather than the prosemirror extension', () => {

@@ -16,11 +16,31 @@ const INLINE_MARKER_PATTERN = /(?:\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[[^\]\n
 const TABLE_DELIMITER_ROW_PATTERN = /^[ \t]*[|:-][-:| \t]*$/;
 // 具有块级语义的 HTML 标签：出现任一即认为 HTML 是可信的富内容。
 const SEMANTIC_HTML_PATTERN = /<(?:h[1-6]|ul|ol|li|pre|blockquote|table|thead|tbody|tr|td|th|hr|img|figure|dl|dt|dd)\b/i;
+// 裸 <pre> 包裹：代码编辑器把整段文本原样塞进 pre，HTML 里没有任何额外格式。
+// 注意浏览器会在粘贴时补上 <html><head></head><body> 外壳，所以不能锚定 ^…$，
+// 改为「剥掉外壳后，整个 body 只剩一个 pre」。
+const BARE_PRE_WRAPPER_PATTERN = /^<pre(?:\s[^>]*)?>([\s\S]*)<\/pre>$/i;
+const HTML_SHELL_PATTERN = /^\s*(?:<meta[^>]*>)?<html[^>]*>\s*<head[^>]*>[\s\S]*?<\/head>\s*<body[^>]*>([\s\S]*?)<\/body>\s*<\/html>\s*$/i;
+// pre 内部仍有这些标签或内联样式，说明是渲染后的代码（带高亮/结构），不能当纯文本。
+const PRE_INNER_FORMATTING_PATTERN = /<(?:code|span|div|p|table|thead|tbody|tr|td|th|h[1-6]|ul|ol|li|img|a|strong|em|b|i|br)\b|\sstyle\s*=/i;
 
 export function containsMarkdownSyntax(text: string): boolean {
   return BLOCK_MARKER_PATTERN.test(text)
     || INLINE_MARKER_PATTERN.test(text)
     || containsMarkdownTable(text);
+}
+
+/**
+ * 裸 <pre> 包裹的纯文本：等价于 <br> 退化形态，不算「富内容」。
+ * 例如从代码编辑器复制 markdown 源码时，剪贴板 HTML 往往只是 `<pre>原文</pre>`，
+ * 浏览器读取时又补上 <html><body> 外壳，因此先剥壳再判断。
+ */
+export function isBarePreWrapper(html: string): boolean {
+  const trimmed = html.trim();
+  const shell = HTML_SHELL_PATTERN.exec(trimmed);
+  const inner = (shell ? shell[1] : trimmed).trim();
+  const match = BARE_PRE_WRAPPER_PATTERN.exec(inner);
+  return Boolean(match) && !PRE_INNER_FORMATTING_PATTERN.test(match![1]);
 }
 
 export function hasSemanticBlockHtml(html: string): boolean {
@@ -56,7 +76,8 @@ export interface PastedContentDecision {
  * - Shift 粘贴：尊重用户意图，按字面文本插入；
  * - 只有纯文本、没有 HTML：交给编辑器默认的文本粘贴路径（tiptap-markdown 已接管）；
  * - 文本不含 markdown 语法：按 HTML 处理；
- * - HTML 含块级语义标签：按 HTML 处理，保留原始富格式。
+ * - HTML 含块级语义标签：按 HTML 处理，保留原始富格式；
+ * - HTML 只是裸 <pre> 包裹的原文：等价退化形态，按 markdown 解析。
  */
 export function shouldParsePastedMarkdown({
   text,
@@ -67,5 +88,5 @@ export function shouldParsePastedMarkdown({
   if (typeof text !== 'string' || text.trim() === '') return false;
   if (typeof html !== 'string' || html.trim() === '') return false;
   if (!containsMarkdownSyntax(text)) return false;
-  return !hasSemanticBlockHtml(html);
+  return isBarePreWrapper(html) || !hasSemanticBlockHtml(html);
 }
