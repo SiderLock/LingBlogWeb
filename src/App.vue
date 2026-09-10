@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onUnmounted, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
 import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
@@ -16,6 +16,44 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
 const isAdminRoute = computed(() => route.path.startsWith('/admin-guanli'));
 
 useSceneTransition(router);
+
+/**
+ * 路由切换后的焦点接管。
+ *
+ * 点掉的链接随旧页面一起销毁，焦点会掉回 <body>——键盘与读屏用户因此丢失
+ * "现在在哪一页"。这里把焦点交给新页面的主标题（没有则交给 main），并用
+ * tabindex="-1" 让它可编程聚焦而不进入 Tab 序列。
+ *
+ * 只在 path 真正变化时执行：query 变化（博客列表筛选、编年史 ?release=）
+ * 属于"同页状态更新"，抢焦点会把用户从搜索框里踢出去。
+ */
+let focusTargetEl: HTMLElement | null = null;
+
+function releaseFocusTarget() {
+  if (!focusTargetEl) return;
+  focusTargetEl.removeAttribute('tabindex');
+  focusTargetEl = null;
+}
+
+watch(() => route.path, async (_next, previous) => {
+  if (previous === undefined) return;
+  // 等 DOM 换页完成再判断：此刻被点掉的旧节点才真正脱离文档，
+  // "焦点还在页面里"的判断必须发生在那之后，否则每次都会被自己挡掉
+  await nextTick();
+  const active = document.activeElement;
+  // 用户已经在页面内操作（例如自动聚焦的输入框）时不打断
+  if (active instanceof HTMLElement && active !== document.body && document.contains(active)) return;
+  const heading = document.querySelector<HTMLElement>('.scene-shell__content h1');
+  const target = heading ?? document.querySelector<HTMLElement>('.scene-shell__content main');
+  if (!target) return;
+  releaseFocusTarget();
+  focusTargetEl = target;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  // preventScroll：滚动位置由 router scrollBehavior 决定，焦点接管不得覆盖它
+  target.focus({ preventScroll: true });
+});
+
+onUnmounted(releaseFocusTarget);
 </script>
 
 <template>
@@ -54,6 +92,14 @@ useSceneTransition(router);
 /* 页面切换动效由持久 SceneShell 的场景编排驱动（main.css 的 data-scene-phase
    体系）；此处仅保留 View Transition 相关样式。旧的 .page-fade/slide/scale
    类从未被任何 <Transition> 引用，已清理。 */
+
+/* 焦点接管用的 h1/main（tabindex="-1"）不该画出焦点环——它是一次程序化落位，
+   不是用户 Tab 过来的。用 [tabindex="-1"] 限定，键盘可达元素仍走各自的
+   :focus-visible 规则。 */
+.scene-shell__content h1[tabindex='-1']:focus,
+.scene-shell__content main[tabindex='-1']:focus {
+  outline: none;
+}
 
 /* 原生 View Transition：正文按页面层级决定前进/返回方向。 */
 html[data-route-transition]::view-transition-old(root),

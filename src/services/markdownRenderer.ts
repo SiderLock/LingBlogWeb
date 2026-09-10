@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { getSafeLinkAttributes, normalizeUrl } from '../utils/url';
 import { makeMarkdownLinkInert } from '../utils/markdownLinks';
+import { registerCodeSnippet } from '../utils/codeSnippets';
 
 /**
  * 博客详情页专属的 markdown 渲染管线。
@@ -69,23 +70,74 @@ const markdown: MarkdownIt = new MarkdownIt({
     if (lang === 'mermaid') {
       return `<div class="mermaid">${markdown.utils.escapeHtml(str)}</div>`;
     }
+
+    // 源码走 JS 侧寄存，DOM 里只留短 id：原实现把 encodeURIComponent(str)
+    // 写进 data-code，同一段代码在 DOM 中出现两次且膨胀 1.5–3 倍
+    const snippetId = registerCodeSnippet(str);
+    const safeLang = lang ? markdown.utils.escapeHtml(lang) : '';
+    const languageLabel = safeLang
+      ? `<span class="code-lang">${safeLang}</span>`
+      : '<span class="code-lang">text</span>';
+    const languageClass = safeLang ? ` class="hljs language-${safeLang}"` : '';
+
+    // 语法高亮包按需加载。未命中语言（或加载失败）时不再退回"裸 pre"——
+    // 那条路径连复制按钮都没有，长代码块读起来反而更难受。降级为无高亮但结构完整。
+    let body: string | null = null;
     if (lang && highlighter?.getLanguage(lang)) {
       try {
         const highlighted = highlighter.highlight(str, { language: lang }).value;
-        return `<div class="code-block-wrapper">
-  <div class="code-block-header">
-    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
-    <span class="code-lang">${lang}</span>
-    <button class="copy-code-btn" data-code="${encodeURIComponent(str)}">复制</button>
-  </div>
-  <pre class="hljs"><code class="hljs language-${lang}">${highlighted}</code></pre>
-</div>`;
+        body = `<code class="hljs language-${safeLang}">${highlighted}</code>`;
       } catch {
-        // 忽略错误
+        body = null;
       }
     }
-    return `<pre class="hljs"><code>${markdown.utils.escapeHtml(str)}</code></pre>`;
+    if (body === null) {
+      body = `<code${languageClass}>${markdown.utils.escapeHtml(str)}</code>`;
+    }
+
+    return `<div class="code-block-wrapper">
+  <div class="code-block-header">
+    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
+    ${languageLabel}
+    <button type="button" class="copy-code-btn" data-code-id="${snippetId}" aria-label="复制这段${safeLang ? ` ${safeLang} ` : ''}代码">复制</button>
+  </div>
+  <pre class="hljs">${body}</pre>
+</div>`;
   },
+});
+
+/**
+ * 任务列表（`- [ ]` / `- [x]`）。
+ *
+ * markdown-it 默认不认这个语法，会原样输出 `[x] 文案`——作者在 Tiptap 里写下的
+ * 待办清单到了详情页就变成一串方括号。这里把它转成真正禁用的 checkbox：
+ * 阅读态不可勾选（内容以源码为准），但语义、对齐与勾选态都可读。
+ */
+const TASK_MARKER = /^\[([ xX])\]\s+/;
+
+markdown.core.ruler.after('inline', 'task-lists', (state) => {
+  const tokens = state.tokens;
+  for (let index = 2; index < tokens.length; index += 1) {
+    const inline = tokens[index];
+    if (inline.type !== 'inline' || !inline.children?.length) continue;
+    if (tokens[index - 1]?.type !== 'paragraph_open') continue;
+    const listItem = tokens[index - 2];
+    if (listItem?.type !== 'list_item_open') continue;
+
+    const first = inline.children[0];
+    if (first.type !== 'text') continue;
+    const match = TASK_MARKER.exec(first.content);
+    if (!match) continue;
+
+    const checked = match[1].toLowerCase() === 'x';
+    first.content = first.content.slice(match[0].length);
+    const checkbox = new state.Token('html_inline', '', 0);
+    checkbox.content = `<input class="task-list-checkbox" type="checkbox" disabled${checked ? ' checked' : ''}>`;
+    inline.children.unshift(checkbox);
+    listItem.attrJoin('class', 'task-list-item');
+    if (checked) listItem.attrJoin('class', 'task-list-item--done');
+  }
+  return true;
 });
 
 // KaTeX 数学公式支持 — 按需动态加载
@@ -197,9 +249,20 @@ export async function ensureRenderersReady(content: string): Promise<void> {
   ]);
 }
 
-/** markdown → HTML，含 DOMPurify 白名单清洗（ADD_ATTR 清单与原实现一致）。 */
+/**
+ * markdown → HTML，含 DOMPurify 白名单清洗。
+ *
+ * ADD_ATTR 说明：`target/rel/aria-label` 来自外链改写；`style` 供 KaTeX 定位；
+ * `data-rn` 是手绘标注标记；`data-code-id` 是代码块复制按钮的源码寄存 id
+ * （旧实现的 `data-code` 已下线——它把整段源码塞进属性里）。
+ * `data-lightbox` / `data-heading-anchor` 由正文 DOM 后处理补写，不在渲染管线里。
+ */
 export function renderMarkdown(content: string): string {
   return DOMPurify.sanitize(markdown.render(content), {
-    ADD_ATTR: ['target', 'rel', 'aria-label', 'aria-disabled', 'tabindex', 'data-code', 'data-external-link', 'data-link-invalid', 'style', 'data-rn'],
+    ADD_ATTR: [
+      'target', 'rel', 'aria-label', 'aria-disabled', 'tabindex',
+      'data-code-id', 'data-external-link', 'data-link-invalid', 'data-rn',
+      'style',
+    ],
   });
 }

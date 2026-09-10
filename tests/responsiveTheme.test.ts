@@ -25,7 +25,8 @@ test('display typography is scoped to editorial content while body stays sans-se
   assert.match(main, /h1,\s*\.page-title,\s*\.display-title\s*\{\s*font-family:\s*var\(--font-family-title\)/);
   assert.match(blogList, /\.blog-card__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(blogDetail, /\.blog-hero__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
-  assert.match(blogDetail, /\.blog-detail__body :deep\(blockquote\)[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  /* 正文样式自 v5.10 起由 scoped :deep 穿透改为全局 .blog-detail__body 命名空间 */
+  assert.match(blogDetail, /\.blog-detail__body blockquote[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(preview, /\.blog-bento__heading h2[\s\S]*var\(--font-family-display-serif\)/);
   assert.match(highlights, /\.friend-section__heading h2[\s\S]*var\(--font-family-display-serif\)/);
   assert.match(main, /body\s*\{[\s\S]*font-family:\s*var\(--font-family-body\)/);

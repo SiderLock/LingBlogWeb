@@ -33,7 +33,7 @@ const appStore = useAppStore();
 const sceneStore = useSceneStore();
 const themeStore = useThemeStore();
 const focusModeStore = useFocusModeStore();
-const { navigateWithTransition } = useViewTransition(router);
+const { navigateWithTransition, goBackOrPush } = useViewTransition(router);
 
 const sceneMode = computed(() => props.mode ?? resolveTopBarMode({ path: route.path, name: String(route.name ?? ''), meta: route.meta }));
 const layout = computed(() => resolveTopBarLayout(sceneMode.value));
@@ -73,7 +73,8 @@ function handleBack() {
     emit('back');
     return;
   }
-  void router.push(route.name === 'BlogDetail' ? '/blog' : '/');
+  // 有历史就真正回退（浏览器前进键随之可用），直接打开时降级到语义兜底路由
+  goBackOrPush(route.name === 'BlogDetail' ? '/blog' : '/');
 }
 
 function handleKeydown(event: KeyboardEvent) {

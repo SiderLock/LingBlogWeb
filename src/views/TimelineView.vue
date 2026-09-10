@@ -6,6 +6,7 @@ import ReleaseDetail from '../components/chronicle/ReleaseDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
 import { useTimelineDocument } from '../composables/useTimelineDocument';
+import { primeRouteScroll } from '../router';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
 
@@ -123,8 +124,6 @@ function sha6(seed: string): string {
   return Math.abs(hash).toString(16).slice(0, 6);
 }
 
-const totalCommits = computed(() => releaseGroups.value.reduce((sum, group) => sum + group.commitCount, 0));
-
 const stage = ref<'score' | 'detail'>('score');
 const selectedReleaseId = ref<string | null>(null);
 const statusMessage = ref('');
@@ -157,7 +156,7 @@ function queryReleaseValue() {
 function clearReleaseQuery() {
   const query = { ...route.query };
   delete query.release;
-  void router.replace({ name: 'Timeline', query });
+  return router.replace({ name: 'Timeline', query });
 }
 
 function persistScroll() {
@@ -166,10 +165,65 @@ function persistScroll() {
   } catch { /* 忽略 */ }
 }
 
+/**
+ * 待恢复的滚动位置。
+ *
+ * 版本卡是渐进渲染的（首屏 12 张，完整数据还会由 /api/timeline 热替换），
+ * 恢复时刻文档高度往往还没长到目标位置——此时 scrollTo 会被浏览器静默夹到
+ * 当时的 max scroll，表现为"返回列表只滚回一半甚至归零"。
+ *
+ * 因此把目标位置挂起，按一组时间点重试，直到文档真的够高；
+ * 最后一次无论够不够高都落到当下可达的位置。用户一旦有滚动意图就立即放弃，
+ * 绝不用一个过期位置去覆盖用户的手动滚动。
+ */
+const SCROLL_RESTORE_RETRY_MS = [0, 120, 320, 700, 1200, 2000, 3000];
+let pendingScrollRestore: number | null = null;
+let restoreTimers: ReturnType<typeof setTimeout>[] = [];
+
+function clearRestoreTimers() {
+  restoreTimers.forEach(timer => clearTimeout(timer));
+  restoreTimers = [];
+}
+
+function applyScrollRestore(force: boolean) {
+  const target = pendingScrollRestore;
+  if (target === null || disposed) return;
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  if (!force && max < target) return;
+  pendingScrollRestore = null;
+  clearRestoreTimers();
+  window.scrollTo({ top: Math.min(target, max), behavior: 'auto' });
+}
+
+function scheduleScrollRestore(top: number) {
+  clearRestoreTimers();
+  pendingScrollRestore = Math.max(0, Math.round(top) || 0);
+  SCROLL_RESTORE_RETRY_MS.forEach((delay, index) => {
+    const isLastAttempt = index === SCROLL_RESTORE_RETRY_MS.length - 1;
+    restoreTimers.push(setTimeout(() => applyScrollRestore(isLastAttempt), delay));
+  });
+  void nextTick(() => applyScrollRestore(false));
+}
+
+/** 用户一动滚轮/手指/方向键，就把待恢复位置作废。 */
+function abandonScrollRestore() {
+  if (pendingScrollRestore === null) return;
+  pendingScrollRestore = null;
+  clearRestoreTimers();
+}
+
+function handleRestoreKeydown(event: KeyboardEvent) {
+  if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) return;
+  abandonScrollRestore();
+}
+
 function restoreScroll() {
+  // 直接带 ?release= 打开详情页时不该恢复列表的旧滚动位置，
+  // 否则用户一进来就停在一个与详情无关的中段
+  if (queryReleaseValue()) return;
   try {
     const stored = window.sessionStorage.getItem('chronicle:release-scroll');
-    if (stored) window.scrollTo({ top: Number(stored) || 0, behavior: 'auto' });
+    if (stored) scheduleScrollRestore(Number(stored) || 0);
   } catch { /* 忽略 */ }
 }
 
@@ -179,7 +233,7 @@ function closeBoard() {
   selectedReleaseId.value = null;
   statusMessage.value = '';
   persistScroll();
-  if (queryReleaseValue()) clearReleaseQuery();
+  if (queryReleaseValue()) void clearReleaseQuery();
   void router.push('/');
 }
 
@@ -200,20 +254,26 @@ function navigateToRelease(group: ReleaseGroup) {
   sourceState.value = { releaseId: group.id, scrollY: 0 };
   selectedReleaseId.value = group.id;
   void router.push({ name: 'Timeline', query: { release: group.id } });
-  void nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  // 换版本时直接落顶：再叠一层 smooth 滚动会和 detail-enter 的入场动画打架
+  void nextTick(() => {
+    if (!disposed) window.scrollTo({ top: 0, behavior: 'auto' });
+  });
 }
 
-function backToBoard() {
+async function backToBoard() {
   clearTransitionTimer();
   const source = sourceState.value;
   selectedReleaseId.value = null;
   stage.value = 'score';
   statusMessage.value = '';
-  if (queryReleaseValue()) clearReleaseQuery();
-  void nextTick(() => {
-    if (disposed) return;
-    if (source?.scrollY) window.scrollTo({ top: source.scrollY, behavior: 'auto' });
-  });
+  // 先把落点写进路由的滚动记忆，再摘掉 ?release=：
+  // 同 path 的 query 变化没有 savedPosition，只有显式登记才能让 scrollBehavior
+  // 落在列表原位，否则会被它统一写回 { top: 0 }
+  primeRouteScroll('/timeline', source?.scrollY ?? 0);
+  if (queryReleaseValue()) await clearReleaseQuery();
+  if (disposed) return;
+  // 路由的应用时机早于列表渲染完成（版本卡是渐进渲染的），因此再挂一次重试
+  scheduleScrollRestore(source?.scrollY ?? 0);
 }
 
 const sourceState = ref<{ releaseId: string; scrollY: number } | null>(null);
@@ -239,22 +299,38 @@ function syncQuery() {
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
-  if (stage.value === 'detail') backToBoard();
+  if (stage.value === 'detail') void backToBoard();
   else if (stage.value === 'score') closeBoard();
 }
 
 watch(() => route.query.release, syncQuery, { immediate: true });
 
+// 版本列表（含热替换后的完整数据）每次变化都重试一次待恢复的滚动位置
+watch(releaseGroups, () => {
+  void nextTick(() => applyScrollRestore(false));
+});
+
 onMounted(() => {
   setPageMeta({ title: '网站编年史', description: '翎巡的个人网站编年史与版本记录', type: 'website' });
   restoreScroll();
   window.addEventListener('keydown', handleKeydown);
+  // 用户自己开始滚动时，待恢复的位置立即作废
+  window.addEventListener('wheel', abandonScrollRestore, { passive: true });
+  window.addEventListener('touchstart', abandonScrollRestore, { passive: true });
+  window.addEventListener('pointerdown', abandonScrollRestore, { passive: true });
+  window.addEventListener('keydown', handleRestoreKeydown);
 });
 
 onUnmounted(() => {
   disposed = true;
+  pendingScrollRestore = null;
+  clearRestoreTimers();
   clearTransitionTimer();
   window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('wheel', abandonScrollRestore);
+  window.removeEventListener('touchstart', abandonScrollRestore);
+  window.removeEventListener('pointerdown', abandonScrollRestore);
+  window.removeEventListener('keydown', handleRestoreKeydown);
   motionLifecycle.stop();
 });
 </script>
@@ -268,7 +344,6 @@ onUnmounted(() => {
       <ClassicTimelineBoard
         v-if="stage === 'score'"
         :groups="releaseGroups"
-        :total-commits="totalCommits"
         :title="pageCopy.scoreTitle"
         :intro="pageCopy.coverIntro"
         :lifting-group-id="cardLifting ? selectedReleaseId : null"
@@ -281,6 +356,8 @@ onUnmounted(() => {
         :group="selectedGroup"
         :previous="previousGroup"
         :next="nextGroup"
+        :position="selectedIndex >= 0 ? selectedIndex + 1 : undefined"
+        :total="releaseGroups.length"
         @back="backToBoard"
         @navigate="navigateToRelease"
       />
@@ -306,24 +383,13 @@ onUnmounted(() => {
 }
 .timeline-view__container { position: relative; z-index: 1; width: 100%; }
 .timeline-view__kinetic-string { position: absolute; z-index: 3; top: clamp(236px, 33vh, 340px); left: 8%; right: 8%; display: block; height: 2px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 64%, var(--surface-card-border)) 12%, color-mix(in srgb, var(--accent) 36%, var(--surface-card-border)) 88%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 24%, transparent); opacity: 0; transform-origin: left center; transition: top .62s var(--ease-out-expo), opacity .25s var(--ease-standard), transform .62s var(--ease-out-expo); }
-.timeline-view[data-stage='cover'] .timeline-view__kinetic-string { opacity: .12; transform: scaleX(.34); }
-.timeline-view[data-stage='opening'] .timeline-view__kinetic-string { top: clamp(286px, 43vh, 460px); opacity: .9; transform: scaleX(1); }
 .timeline-view[data-stage='score'] .timeline-view__kinetic-string { top: clamp(286px, 43vh, 460px); opacity: .78; transform: scaleX(1); }
-.timeline-view[data-stage='closing'] .timeline-view__kinetic-string { top: clamp(286px, 43vh, 460px); opacity: .9; transform: scaleX(1); }
 .timeline-view[data-stage='detail'] .timeline-view__kinetic-string { top: 250px; opacity: .25; transform: scaleX(.5); }
 .timeline-view--empty .timeline-view__kinetic-string { display: none; }
 .timeline-view--card-lifting .classic-timeline__card { pointer-events: none; }
-.timeline-view[data-stage='opening'] .archive-cover { animation: archive-retract .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='opening'] .classic-timeline { animation: score-enter .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='closing'] .archive-cover { animation: archive-return .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='closing'] .classic-timeline { animation: score-retract .62s var(--ease-out-expo) both; }
-.timeline-view[data-stage='detail'] .timeline-event-detail { animation: detail-enter .42s var(--ease-out-expo) both; }
+.timeline-view[data-stage='detail'] .release-detail { animation: detail-enter .42s var(--ease-out-expo) both; }
 .timeline-view__status { width: min(680px, 100%); margin: 22px auto; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface-card-border)); border-radius: 12px; color: var(--text-muted); background: var(--surface-card-bg); text-align: center; font-size: .8rem; }
-@keyframes archive-retract { 0% { opacity: 1; transform: none; } 45% { opacity: .45; transform: translateY(-5px) scale(.994); } 100% { opacity: 0; transform: translateY(-18px) scale(.985); } }
-@keyframes score-enter { 0% { opacity: 0; transform: translateY(24px); } 45% { opacity: .8; transform: translateY(5px); } 100% { opacity: 1; transform: none; } }
-@keyframes archive-return { 0% { opacity: 0; transform: translateY(-18px) scale(.985); } 55% { opacity: .55; transform: translateY(-4px) scale(.995); } 100% { opacity: 1; transform: none; } }
-@keyframes score-retract { 0% { opacity: 1; transform: none; } 45% { opacity: .8; transform: translateY(5px); } 100% { opacity: 0; transform: translateY(24px); } }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) { .timeline-view { padding: 72px 14px 60px; } }
-@media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='opening'] .archive-cover, .timeline-view[data-stage='opening'] .classic-timeline, .timeline-view[data-stage='closing'] .archive-cover, .timeline-view[data-stage='closing'] .classic-timeline, .timeline-view[data-stage='detail'] .timeline-event-detail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='detail'] .release-detail { animation: none; } }
 </style>

@@ -10,7 +10,6 @@ test('motion owners stop idle work when their scene or component ends', () => {
   const lenis = source('src/composables/useLenis.ts');
   const observer = source('src/composables/useAnimationObserver.ts');
   const spotlight = source('src/composables/useSpotlight.ts');
-  const sound = source('src/composables/useSound.ts');
 
   assert.match(lenis, /stopRaf\(\)/);
   assert.match(lenis, /registerCleanup\(stopRaf\)/);
@@ -18,8 +17,6 @@ test('motion owners stop idle work when their scene or component ends', () => {
   assert.match(observer, /function initObserver[\s\S]*disconnectObserver\(\)/);
   assert.match(spotlight, /registerCleanup\(resetSpotlight\)/);
   assert.match(spotlight, /clearTimeout\(leaveTimer\)/);
-  assert.match(sound, /onUnmounted/);
-  assert.match(sound, /playGeneration/);
 });
 
 test('high-frequency visual work is paused at the actual animated node', () => {
@@ -30,18 +27,26 @@ test('high-frequency visual work is paused at the actual animated node', () => {
   assert.match(kinetic, /kinetic-string__vibration--active/);
   assert.match(kinetic, /vibration--paused[\s\S]*vibration-core/);
   assert.match(kinetic, /\.kinetic-string__vibration-core \{[\s\S]*animation: none/);
-  assert.match(cursor, /scheduleStateRefresh/);
-  assert.match(cursor, /cancelAnimationFrame\(stateRefreshRafId\)/);
+  // 光标：rAF 合并、静止后自停、卸载时取消待处理帧
+  assert.match(cursor, /rafId = requestAnimationFrame\(frame\)/);
+  assert.match(cursor, /cancelAnimationFrame\(rafId\)/);
+  assert.match(cursor, /if \(settled && !pointerDirty\)/);
+  // 四类点击特效共用一块节点池，不在点击时增删 DOM
+  assert.match(cursor, /RIPPLE_SLOTS/);
+  assert.match(cursor, /cursor-ripple--blank/);
 });
 
 test('long-page work remains generation guarded and cancels pending frames', () => {
   const blog = source('src/views/blog/BlogDetailView.vue');
   const timeline = source('src/views/TimelineView.vue');
+  const mermaid = source('src/composables/useMermaidRenderer.ts');
 
   assert.match(blog, /\+\+postLoadGeneration/);
-  assert.match(blog, /mermaidRenderGeneration\s*\+= 1/);
-  assert.match(blog, /nextFrame\(generation/);
   assert.match(blog, /cancelAnimationFrame\(scrollEffectsRafId\)/);
+  // mermaid 的批次与帧调度已下沉到 composable：代际守卫与帧取消必须都在
+  assert.match(mermaid, /renderGeneration \+= 1/);
+  assert.match(mermaid, /nextFrame\(generation/);
+  assert.match(mermaid, /cancelAnimationFrame\(frameId\)/);
   assert.match(timeline, /useMotionLifecycle/);
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });

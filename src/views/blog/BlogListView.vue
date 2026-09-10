@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAppStore } from '../../stores/app';
 import { useViewTransition } from '@/composables/useViewTransition';
 import Fuse from 'fuse.js';
@@ -10,16 +10,19 @@ import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
 import { trackSpotlightMove } from '@/composables/useSpotlight';
 
+const route = useRoute();
 const router = useRouter();
 const store = useAppStore();
 const { startCoverTransition } = useViewTransition(router);
 
-const searchText = ref('');
-const debouncedSearch = ref('');
-const activeTag = ref<string | null>(null);
+const searchInput = ref<HTMLInputElement | null>(null);
+const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '');
+const debouncedSearch = ref(searchText.value);
+const activeTag = ref<string | null>(typeof route.query.tag === 'string' && route.query.tag ? route.query.tag : null);
 const fuse = ref<Fuse<BlogPostMeta> | null>(null);
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+let querySyncSuspended = false;
 let revealObserver: IntersectionObserver | undefined;
 
 setPageMeta({
@@ -33,6 +36,39 @@ watch(searchText, (val) => {
   debounceTimer = setTimeout(() => {
     debouncedSearch.value = val;
   }, 200);
+});
+
+/**
+ * 筛选条件写回 URL。
+ *
+ * 此前 search/tag 只活在组件内：点进一篇文章再返回，筛选被清空、滚动位置也丢了，
+ * 长列表里等于每次都要重新找。写进 query 之后，返回（走 scrollBehavior 的
+ * 位置记忆）能完整复现"筛到哪儿、看到哪儿"，顺带让筛选结果可分享、可收藏。
+ */
+watch([searchText, activeTag], () => {
+  if (querySyncSuspended) return;
+  const query: Record<string, string> = {};
+  const trimmed = searchText.value.trim();
+  if (trimmed) query.q = trimmed;
+  if (activeTag.value) query.tag = activeTag.value;
+  const current = { q: typeof route.query.q === 'string' ? route.query.q : '', tag: typeof route.query.tag === 'string' ? route.query.tag : '' };
+  const next = { q: query.q ?? '', tag: query.tag ?? '' };
+  if (current.q === next.q && current.tag === next.tag) return;
+  // replace 而非 push：筛选不是"页面跳转"，不该在历史里堆一串条目
+  void router.replace({ name: 'BlogList', query });
+});
+
+/** 浏览器前进/后退改动了 query 时，反向同步回组件状态。 */
+watch(() => route.query, (query) => {
+  if (route.name !== 'BlogList') return;
+  const nextQuery = typeof query.q === 'string' ? query.q : '';
+  const nextTag = typeof query.tag === 'string' && query.tag ? query.tag : null;
+  if (nextQuery === searchText.value && nextTag === activeTag.value) return;
+  querySyncSuspended = true;
+  searchText.value = nextQuery;
+  debouncedSearch.value = nextQuery;
+  activeTag.value = nextTag;
+  void nextTick(() => { querySyncSuspended = false; });
 });
 
 watch(
@@ -95,6 +131,28 @@ function clearFilters() {
   activeTag.value = null;
 }
 
+/**
+ * 列表页键盘约定（与详情页 Esc 语义一致）：
+ * `/` 聚焦搜索框（终端式页面的通用约定），Esc 逐级清空 → 失焦。
+ */
+function handleKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+
+  if (event.key === '/' && !typing) {
+    event.preventDefault();
+    searchInput.value?.focus();
+    return;
+  }
+  if (event.key === 'Escape') {
+    if (searchText.value) {
+      clearFilters();
+      return;
+    }
+    if (typing) target?.blur();
+  }
+}
+
 function updateSpotlight(event: MouseEvent) {
   trackSpotlightMove(event, event.currentTarget as HTMLElement);
 }
@@ -146,10 +204,12 @@ function setupReveal() {
 
 onMounted(() => {
   nextTick(setupReveal);
+  window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
   revealObserver?.disconnect();
+  window.removeEventListener('keydown', handleKeydown);
   if (debounceTimer) clearTimeout(debounceTimer);
 });
 
@@ -166,13 +226,16 @@ watch(filteredPosts, () => {
       <div class="cmd-finder surface-sheen">
         <span class="cmd-finder__prompt">&gt;</span>
         <input
+          ref="searchInput"
           v-model="searchText"
           class="cmd-finder__input"
           placeholder="Search logs_"
           type="text"
           aria-label="搜索文章"
           role="searchbox"
+          enterkeyhint="search"
         />
+        <kbd v-if="!searchText" class="cmd-finder__shortcut" aria-hidden="true">/</kbd>
         <span
           class="cmd-finder__cursor"
           :class="{ 'cmd-finder__cursor--hidden': searchText.length > 0 }"
@@ -226,6 +289,7 @@ watch(filteredPosts, () => {
             tabindex="0"
             role="article"
             :aria-label="post.title"
+            data-cursor-label="阅读"
             :style="{ '--reveal-delay': `${Math.min(index * 50, 300)}ms` }"
             @click="openPost(post.slug, $event)"
             @keydown.enter="openPost(post.slug, $event)"
@@ -332,6 +396,23 @@ watch(filteredPosts, () => {
   color: var(--accent);
   font-family: var(--font-family-mono);
   user-select: none;
+}
+
+/* `/` 快捷键提示：只在搜索框为空时露面，不跟光标竖线抢位置 */
+.cmd-finder__shortcut {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--surface-card-border);
+  border-radius: 6px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+
+@media (max-width: 768px) {
+  .cmd-finder__shortcut { display: none; }
 }
 
 .cmd-finder__input {

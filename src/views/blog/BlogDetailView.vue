@@ -13,6 +13,7 @@ import BlogPostNav from '../../components/blog/BlogPostNav.vue';
 import BlogRelatedPosts from '../../components/blog/BlogRelatedPosts.vue';
 import { api } from '../../services/api';
 import { ensureRenderersReady, renderMarkdown } from '../../services/markdownRenderer';
+import { decorateArticleContent, resolveCopySource } from '../../services/articleContent';
 import type { BlogPostPayload } from '../../types/models';
 import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
@@ -22,6 +23,7 @@ import { useRoughNotation } from '../../composables/useRoughNotation';
 import { useArticleToc } from '../../composables/useArticleToc';
 import { useMermaidRenderer } from '../../composables/useMermaidRenderer';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
+import ArticleLightbox from '../../components/blog/ArticleLightbox.vue';
 
 /** 相关文章展示上限 */
 const RELATED_POSTS_LIMIT = 3;
@@ -35,16 +37,20 @@ const appStore = useAppStore();
 const themeStore = useThemeStore();
 const { publishedPosts } = storeToRefs(appStore);
 const { isDark } = storeToRefs(themeStore);
-const { navigateWithTransition } = useViewTransition(router);
+const { navigateWithTransition, goBackOrPush } = useViewTransition(router);
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
-let copyButtonCleanup: (() => void) | undefined;
+let articleCleanup: (() => void) | undefined;
 const copyResetTimers = new Set<number>();
 let disposed = false;
+
+// 图片放大层：正文里的图片点击/回车都走它，空点击或 Esc 关闭
+const lightboxSrc = ref('');
+const lightboxAlt = ref('');
 
 // 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
@@ -157,12 +163,13 @@ async function loadPost() {
 
 /**
  * 正文 DOM 后处理。原实现拆散在 80 行里的七件事，现在各自内聚：
- * 聚焦模式绑定（这里）/ TOC 与追踪（useArticleToc）/ 图片懒加载（这里，双保险）/ 
- * 复制按钮（setupCopyButtons）/ mermaid（useMermaidRenderer）/ 手绘标注（useRoughNotation）。
+ * 聚焦模式绑定（这里）/ TOC 与追踪（useArticleToc）/ 呈现增强（articleContent）/
+ * 图片懒加载（这里，双保险）/ 正文交互（setupArticleInteractions）/
+ * mermaid（useMermaidRenderer）/ 手绘标注（useRoughNotation）。
  */
 function prepareArticleContent() {
-  copyButtonCleanup?.();
-  copyButtonCleanup = undefined;
+  articleCleanup?.();
+  articleCleanup = undefined;
 
   const article = articleRef.value;
   if (!article) {
@@ -176,6 +183,10 @@ function prepareArticleContent() {
   // 生成 TOC + 活跃章节追踪（内部含指示器初始定位）
   setupTocTracking(article);
 
+  // 呈现增强：标题锚点 / 图片 figure 化 / 表格滚动容器 / 首字下沉。
+  // 必须在 TOC 之后——锚点依赖 setupTracking 补齐的 heading id。
+  decorateArticleContent(article);
+
   // 懒加载文章内图片。渲染器已为 markdown 图片注入过一次；这里是二次兜底：
   // html:true 允许作者手写原生 <img>，它们不经过 markdown 渲染器。
   article.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
@@ -183,7 +194,7 @@ function prepareArticleContent() {
     img.decoding = 'async';
   });
 
-  setupCopyButtons(article);
+  setupArticleInteractions(article);
 
   // 内容进入 DOM 后渲染 mermaid 图表
   void mermaidRenderer.render();
@@ -193,42 +204,94 @@ function prepareArticleContent() {
   void setupRoughNotation();
 }
 
-function setupCopyButtons(article: HTMLElement) {
-  const handleCopyClick = async (event: Event) => {
+/**
+ * 正文交互统一走一次事件委托：复制代码 / 标题锚点 / 图片放大。
+ * 三件事共用同一个 <article> 根节点，v-html 重渲染不会解绑。
+ */
+function setupArticleInteractions(article: HTMLElement) {
+  const handleClick = (event: Event) => {
     const target = event.target as Element | null;
-    const button = target?.closest<HTMLButtonElement>('.copy-code-btn');
-    if (!button || !article.contains(button)) {
+    if (!target || !article.contains(target)) return;
+
+    const copyButton = target.closest<HTMLButtonElement>('.copy-code-btn');
+    if (copyButton) {
+      void copyCode(copyButton);
       return;
     }
 
-    const code = decodeURIComponent(button.dataset.code || '');
-    try {
-      await navigator.clipboard.writeText(code);
-      if (disposed) return;
-      toast.add({
-        severity: 'success',
-        summary: '复制成功',
-        detail: '代码已复制到剪贴板',
-        life: 2000,
-      });
-      button.textContent = '已复制';
-      const timer = window.setTimeout(() => {
-        copyResetTimers.delete(timer);
-        button.textContent = '复制';
-      }, 2000);
-      copyResetTimers.add(timer);
-    } catch {
-      toast.add({
-        severity: 'error',
-        summary: '复制失败',
-        detail: '无法复制到剪贴板',
-        life: 3000,
-      });
+    const anchor = target.closest<HTMLAnchorElement>('.heading-anchor');
+    if (anchor) {
+      // 默认锚点跳转是瞬时硬跳且把 hash 写进历史；这里改成与 TOC 一致的平滑滚动
+      event.preventDefault();
+      const id = anchor.getAttribute('href')?.slice(1) ?? '';
+      if (id) scrollToHeading(id);
+      return;
     }
+
+    const image = target.closest<HTMLImageElement>('img[data-lightbox]');
+    if (image) openLightbox(image);
   };
 
-  article.addEventListener('click', handleCopyClick);
-  copyButtonCleanup = () => article.removeEventListener('click', handleCopyClick);
+  const handleKeydown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target as Element | null;
+    const image = target?.closest<HTMLImageElement>('img[data-lightbox]');
+    if (!image) return;
+    event.preventDefault();
+    openLightbox(image);
+  };
+
+  article.addEventListener('click', handleClick);
+  article.addEventListener('keydown', handleKeydown);
+  articleCleanup = () => {
+    article.removeEventListener('click', handleClick);
+    article.removeEventListener('keydown', handleKeydown);
+  };
+}
+
+async function copyCode(button: HTMLButtonElement) {
+  const code = resolveCopySource(button);
+  if (code === null) {
+    toast.add({ severity: 'error', summary: '复制失败', detail: '代码内容已失效，请刷新页面', life: 3000 });
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(code);
+    if (disposed) return;
+    toast.add({
+      severity: 'success',
+      summary: '复制成功',
+      detail: '代码已复制到剪贴板',
+      life: 2000,
+    });
+    button.textContent = '已复制';
+    button.dataset.copied = 'true';
+    const timer = window.setTimeout(() => {
+      copyResetTimers.delete(timer);
+      button.textContent = '复制';
+      delete button.dataset.copied;
+    }, 2000);
+    copyResetTimers.add(timer);
+  } catch {
+    toast.add({
+      severity: 'error',
+      summary: '复制失败',
+      detail: '无法复制到剪贴板',
+      life: 3000,
+    });
+  }
+}
+
+function openLightbox(image: HTMLImageElement) {
+  const src = image.getAttribute('src');
+  if (!src) return;
+  lightboxSrc.value = src;
+  lightboxAlt.value = (image.getAttribute('alt') ?? '').trim();
+}
+
+function closeLightbox() {
+  lightboxSrc.value = '';
+  lightboxAlt.value = '';
 }
 
 function openPost(targetSlug: string) {
@@ -236,7 +299,7 @@ function openPost(targetSlug: string) {
 }
 
 function goBack() {
-  navigateWithTransition({ name: 'BlogList' });
+  goBackOrPush({ name: 'BlogList' });
 }
 
 function handleResize() {
@@ -271,6 +334,7 @@ onMounted(() => {
   window.addEventListener('scroll', requestScrollEffectsUpdate, { passive: true });
   // TOC 指示器：窗口尺寸变化时重新计算位置
   window.addEventListener('resize', handleResize);
+  window.addEventListener('keydown', handleKeydown);
   pageResizeObserver = new ResizeObserver(refreshScrollMetrics);
   pageResizeObserver.observe(document.body);
   refreshScrollMetrics();
@@ -280,18 +344,35 @@ onMounted(() => {
 onUnmounted(() => {
   disposed = true;
   postLoadGeneration += 1;
-  copyButtonCleanup?.();
+  articleCleanup?.();
   copyResetTimers.forEach(timer => window.clearTimeout(timer));
   copyResetTimers.clear();
   cleanupRoughNotation();
   window.removeEventListener('scroll', requestScrollEffectsUpdate);
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener('keydown', handleKeydown);
   pageResizeObserver?.disconnect();
   pageResizeObserver = undefined;
   if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
   scrollEffectsRafId = null;
   motionLifecycle.stop();
 });
+
+/**
+ * 详情页键盘约定：Esc 关闭放大层 → 退出沉浸模式 → 返回列表。
+ * 逐级退让，避免一次 Esc 直接把人弹出文章。
+ */
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  if (lightboxSrc.value) {
+    closeLightbox();
+    return;
+  }
+  if (isFocused.value) return; // 沉浸模式的 Esc 由 store / 顶栏接管
+  const target = event.target as HTMLElement | null;
+  if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  goBack();
+}
 
 watch(slug, () => {
   void loadPost();
@@ -361,7 +442,14 @@ watch(slug, () => {
                 <p class="blog-detail__summary">{{ post.summary }}</p>
               </header>
 
-              <article ref="articleRef" class="blog-detail__body article-content" v-html="renderedContent" v-memo="[renderedContent]"></article>
+              <article
+                v-if="renderedContent"
+                ref="articleRef"
+                class="blog-detail__body article-content"
+                v-html="renderedContent"
+                v-memo="[renderedContent]"
+              ></article>
+              <p v-else class="blog-detail__empty-body">这篇还没有正文。</p>
 
               <footer class="blog-detail__footer">
                 <!-- Post navigation -->
@@ -391,6 +479,13 @@ watch(slug, () => {
       :active-id="activeSectionId"
       @top="scrollToPosition(0)"
       @navigate="scrollToHeading"
+    />
+
+    <ArticleLightbox
+      :open="lightboxSrc !== ''"
+      :src="lightboxSrc"
+      :alt="lightboxAlt"
+      @close="closeLightbox"
     />
   </div>
 </template>
@@ -620,6 +715,17 @@ watch(slug, () => {
   gap: var(--spacing-2xl);
 }
 
+/* 空正文占位：此前内容为空时正文区是一片空白，读者会以为页面没加载完 */
+.blog-detail__empty-body {
+  margin: 0;
+  padding: var(--spacing-2xl);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-tertiary);
+  text-align: center;
+  font-size: var(--font-size-sm);
+}
+
 /* ============ Error ============ */
 .blog-detail__error {
   padding: var(--spacing-3xl);
@@ -825,6 +931,138 @@ watch(slug, () => {
   font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
+  /* 锚点落点偏移与 useArticleToc 的 SCROLL_ANCHOR_OFFSET(80px) 同源：
+     两者必须一致，否则目录点击与 # 锚点会落在不同位置 */
+  scroll-margin-top: 80px;
+}
+
+/* === 标题锚点：hover/focus 时才浮现，不干扰正文节奏 === */
+.blog-detail__body .heading-anchor {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.28em;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  font-family: var(--font-family-mono);
+  font-size: 0.62em;
+  font-weight: 700;
+  line-height: 1.6;
+  vertical-align: 0.24em;
+  text-decoration: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.24s var(--ease-out-expo), background-color 0.2s ease;
+}
+
+.blog-detail__body h2:hover .heading-anchor,
+.blog-detail__body h3:hover .heading-anchor,
+.blog-detail__body h2:focus-within .heading-anchor,
+.blog-detail__body h3:focus-within .heading-anchor {
+  opacity: 0.72;
+  transform: none;
+}
+
+.blog-detail__body .heading-anchor:hover,
+.blog-detail__body .heading-anchor:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  text-decoration: none;
+}
+
+/* 触屏没有 hover：锚点常驻，否则永远点不到 */
+@media (hover: none) {
+  .blog-detail__body .heading-anchor { opacity: 0.5; transform: none; }
+}
+
+/* === 图片：figure + 图注 + 可放大提示 === */
+.blog-detail__body .article-figure {
+  margin: var(--spacing-xl) 0;
+}
+
+.blog-detail__body .article-figure img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+  transition: transform 0.32s var(--ease-out-expo), box-shadow 0.32s var(--ease-standard);
+}
+
+.blog-detail__body .article-figure img:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.blog-detail__body .article-figure img:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--accent));
+  outline-offset: 3px;
+}
+
+.blog-detail__body .article-figure__caption {
+  margin-top: 10px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* === 表格：窄屏改为容器内横向滚动，而不是撑破正文列 === */
+.blog-detail__body .article-table-scroll {
+  max-width: 100%;
+  margin: var(--spacing-xl) 0;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  overscroll-behavior-x: contain;
+}
+
+.blog-detail__body .article-table-scroll:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--accent));
+  outline-offset: 3px;
+}
+
+.blog-detail__body .article-table-scroll > table {
+  margin: 0;
+}
+
+/* === 任务列表 === */
+.blog-detail__body .task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.blog-detail__body .task-list-item::marker {
+  content: '';
+}
+
+.blog-detail__body .task-list-checkbox {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-top: 0.34em;
+  accent-color: var(--color-primary);
+  opacity: 0.9;
+}
+
+.blog-detail__body .task-list-item--done {
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--color-text-tertiary) 55%, transparent);
+}
+
+/* === 首字下沉：给长文一个明确的起点 === */
+.blog-detail__body p[data-dropcap]::first-letter {
+  float: left;
+  margin: 0.06em 0.1em 0 0;
+  color: var(--color-primary);
+  font-family: var(--font-family-display-serif);
+  font-size: 3.1em;
+  font-weight: 600;
+  line-height: 0.86;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-detail__body .heading-anchor,
+  .blog-detail__body .article-figure img { transition: none; }
 }
 
 .blog-detail__body h2 {

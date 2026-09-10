@@ -92,11 +92,41 @@ export function cancelCoverTransition() {
 }
 
 export function useViewTransition(router: Router) {
-  /** 普通页面跳转交给全局 SceneTransitionCoordinator 的路由守卫。 */
+  /**
+   * 页面跳转。目标与当前完全一致时不再 push（重复导航会被 vue-router 判为
+   * redundant），改为平滑回顶——这是点击"当前所在的那个导航项"时的通用预期。
+   */
   function navigateWithTransition(to: RouteLocationRaw) {
-    if (router.resolve(to).fullPath === router.currentRoute.value.fullPath) return;
+    if (router.resolve(to).fullPath === router.currentRoute.value.fullPath) {
+      scrollToTopUnlessReduced();
+      return;
+    }
     cancelCoverTransition();
     void router.push(to);
+  }
+
+  /**
+   * 语义化返回：历史栈里有上一条站内记录就真正 back()，
+   * 直接打开详情页（无历史）时降级为 push 到兜底路由。
+   *
+   * 之前一律 push：浏览器的前进键从此形同虚设，返回后按"前进"回不到刚看的文章。
+   */
+  function goBackOrPush(fallback: RouteLocationRaw) {
+    cancelCoverTransition();
+    const state = typeof window === 'undefined'
+      ? null
+      : (window.history.state as { back?: string | null } | null);
+    if (state?.back) {
+      router.back();
+      return;
+    }
+    void router.push(fallback);
+  }
+
+  function scrollToTopUnlessReduced() {
+    if (typeof window === 'undefined') return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
 
   /**
@@ -159,7 +189,13 @@ export function useViewTransition(router: Router) {
     }
   }
 
-  return { navigateWithTransition, startCoverTransition, isCoverTransitionActive, isVtActive };
+  return {
+    navigateWithTransition,
+    goBackOrPush,
+    startCoverTransition,
+    isCoverTransitionActive,
+    isVtActive,
+  };
 }
 
 export { isCoverTransitionActive, isVtActive };

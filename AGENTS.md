@@ -17,7 +17,9 @@ npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner (`node --test tests/*.test.ts`，24 个测试文件覆盖场景切换/编年史/音乐/服务端校验等)，通过 `npm run test:music-*` 或 `node --test tests/<file>.ts` 运行。
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner（`node --test tests/*.test.ts`，30 个测试文件覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等；注意 `node --test tests/` 在 Node 22 下不成立，必须给出 glob 或具体文件名），通过 `npm run test:music-*` 或 `node --test tests/<file>.ts` 运行。
+
+已知历史遗留红灯（与本次改动无关，改动前即失败）：`homeLayout.test.ts` 的开屏文案与友链网络两条、`responsiveTheme.test.ts` 的友链移动端一条——它们断言的是被后续版本重设计掉的实现。
 
 ## Git 提交约定
 
@@ -65,8 +67,18 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - `src/components/home/SplashScreen.vue` — 开屏动画
 - `src/components/home/FloatingNavPod.vue` — 灵动快捷舱
 - `src/components/admin/RichEditor.vue` — Tiptap 富文本编辑器
-- `src/components/common/CustomCursor.vue` — 自定义光标
-- `src/views/TimelineView.vue` — Git-Branch 编年史（commit hash + 分支标签 + 年份分组）
+- `src/components/common/CustomCursor.vue` — 自定义光标（状态判定与形变数学在 `src/utils/cursorInteraction.ts`）
+- `src/views/TimelineView.vue` — Git-Branch 编年史（版本卡 + 年份分组 + 筛选 + 渐进展示）
+- `src/components/chronicle/ClassicTimelineBoard.vue` — 编年史版本卡列表（筛选/分面/年份标尺/载入更早版本）
+- `src/components/chronicle/ReleaseDetail.vue` — 版本详情（提交明细 + 类型分布 + ←/→ 版本切换）
+- `src/components/blog/ArticleLightbox.vue` — 正文图片放大层
+- `src/services/articleContent.ts` — 正文 DOM 后处理（标题锚点 / 图片 figure / 表格滚动容器 / 首字下沉）
+- `src/utils/routeScrollMemory.ts` — 跨路由滚动位置记忆（纯函数）
+- `src/utils/chronicle.ts` — 编年史提交类型色板 + 年份分组/筛选/分面/渐进窗口（纯函数）
+- `src/utils/articleSlug.ts` — 正文标题锚点 slug（保留 CJK）+ 去重（纯函数）
+- `src/utils/codeSnippets.ts` — 代码块源码寄存表（DOM 里只留短 id）
+
+> 编年史旧范式（`ArchiveCover.vue` / `ScoreTimeline.vue` / `TimelineEventCard.vue` / `TimelineEventDetail.vue`，以及 `utils/timeline.ts`、`utils/timelineView.ts` 里的月份模型）自 v5.13 起已不在产物链路上，仅由 `tests/timelineView.test.ts` 覆盖；改动编年史时不要参照它们。
 
 ### Routing
 
@@ -88,7 +100,9 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 - **音乐系统**：顶栏每日推荐胶囊（网易云音乐，北京时间 06:00 定时快照）+ 常驻迷你黑胶甲板播放器（队列抽屉），网易主声源 + B 站回退声源；歌单元数据来自自托管的 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 服务（默认每日推荐 `/recommend/songs`，配置 `playlistId` 后改为固定歌单 `/playlist/track/all`），适配器/能力门禁/每日快照由 `server/music/` 提供
 - **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
 - **Mermaid 图表 + KaTeX 公式**：博客 Markdown 渲染支持 Mermaid 图表和 KaTeX 数学公式，两者均按需动态加载（检测到图表/公式标记才 import，不阻塞首屏）
-- **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果
+- **自定义光标 + 聚光灯**：`CustomCursor` 全局自定义光标（rAF 合并 + translate3d 直接写 DOM，绕过 Vue 响应式），`useSpotlight` 鼠标跟随聚光灯效果。点击特效分四类语义（见 `utils/cursorInteraction.ts`）：`action` 真实控件 / `surface` 聚光卡片 / `blank` **空点击**（虚线圈缓慢散开，最轻）/ `text` 正文（光标条脉冲）；另有速度方向形变、长按蓄力环、双击补拍、空闲呼吸、文本拖选透镜、滚动收拢。`data-cursor-label="…"` 可让任意元素在光标环上带文字
+- **跨界面滚动位置记忆**：`router.beforeEach` 记录离开时的 `scrollY`，`scrollBehavior` 在无 `savedPosition` 时恢复（`utils/routeScrollMemory.ts`）。同 path 的 query 变化（`/timeline ⇄ /timeline?release=`）无法自动推导，由视图调用 `primeRouteScroll(fullPath, y)` 显式登记；渐进渲染的列表需配合"重试到文档够高"再落位
+- **博客正文交互**：`ArticleLightbox` 图片放大层（点击/Esc/空点击关闭）、语义化标题锚点（`#` 深链，slug 保留中文）、任务列表 checkbox、表格窄屏滚动容器、首字下沉；正文交互统一走 `<article>` 上的一次事件委托
 - **草稿自动保存**：`useDraft` 在编辑器输入时自动保存草稿到 localStorage（15s 防抖）
 - **聚焦模式**：`useFocusMode` 在博客阅读区悬停 3s 后进入聚焦模式
 
@@ -168,5 +182,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - **content-visibility: auto**: Applied to `.snap-section`, `.blog-card` with `contain-intrinsic-size: auto <height>`. Browser skips Layout/Paint/Composite for offscreen elements.
 - **content-visibility is NOT used on `.blog-detail__article`**: skipped-content geometry is an estimate, which broke TOC jump targets/active-section highlight and caused mobile scroll jank on long posts. Article perf relies on `v-memo` + lazy images instead.
 - **v-memo**: `BlogDetailView` article content uses `v-memo="[renderedContent]"` to skip vnode diff when content hasn't changed (scroll, focus mode, etc.).
-- **CustomCursor rAF**: Mouse coordinates stored in plain variables (not Vue refs), position applied via `requestAnimationFrame` + `translate3d` direct DOM write. State ref only updated when value changes.
+- **CustomCursor rAF**: Mouse coordinates stored in plain variables (not Vue refs), position applied via `requestAnimationFrame` + `translate3d` direct DOM write. State ref only updated when value changes. 点击涟漪是**预建节点池**（5 槽位轮转）+ WAAPI 合成器动画，点击路径零 DOM 增删；静止 45 帧后循环自停。
+- **代码块源码寄存**: 复制按钮只带 `data-code-id`（内容哈希，≤8 字符），源码存在 `utils/codeSnippets.ts` 的内存表里。旧实现把 `encodeURIComponent(源码)` 写进 `data-code` 属性，同一段代码在 DOM 中出现两次且膨胀 1.5–3 倍。
+- **编年史渐进渲染**: 140+ 版本卡首屏只渲染 12 张（`CHRONICLE_INITIAL_WINDOW`），每次追加 18 张，其余交给筛选与年份分组——一次性进 DOM 会让首屏解析与滚动显现级联全部变重。
 - **CSS layer**: `cssLayer.order` is `'primevue'` (Tailwind was never installed; primeflex removed).

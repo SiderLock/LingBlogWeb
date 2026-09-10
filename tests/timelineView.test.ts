@@ -69,29 +69,37 @@ test('title highlight splits safely and preserves original order when absent', (
   assert.deepEqual(splitTimelineHighlight('', 'Code'), [{ text: '', highlighted: false }]);
 });
 
-test('chronicle components expose the full string exchange, lift, and quiet-empty states', () => {
+test('chronicle components expose the board, lift, and quiet-empty states', () => {
   const root = resolve(import.meta.dirname, '..');
   const view = readFileSync(resolve(root, 'src/views/TimelineView.vue'), 'utf8');
-  const cover = readFileSync(resolve(root, 'src/components/chronicle/ArchiveCover.vue'), 'utf8');
-  const score = readFileSync(resolve(root, 'src/components/chronicle/ScoreTimeline.vue'), 'utf8');
-  const detail = readFileSync(resolve(root, 'src/components/chronicle/TimelineEventDetail.vue'), 'utf8');
-  const card = readFileSync(resolve(root, 'src/components/chronicle/TimelineEventCard.vue'), 'utf8');
+  const board = readFileSync(resolve(root, 'src/components/chronicle/ClassicTimelineBoard.vue'), 'utf8');
+  const detail = readFileSync(resolve(root, 'src/components/chronicle/ReleaseDetail.vue'), 'utf8');
 
-  assert.match(cover, /archive-cover__entry-string/);
+  // 视图：动感弦 + 两段式舞台（score ⇄ detail），只有这两个状态可达
   assert.match(view, /timeline-view__kinetic-string/);
-  assert.match(view, /data-stage='opening'/);
-  assert.match(view, /data-stage='closing'/);
-  assert.match(score, /score-timeline--opening/);
-  assert.match(score, /score-timeline__string--central/);
-  assert.match(score, /score-timeline--compressing/);
-  assert.match(view, /sourceRestoration/);
-  assert.match(view, /source\.scrollY/);
-  assert.match(card, /timeline-event-card--lifting/);
-  assert.match(score, /score-timeline__empty/);
-  assert.match(cover, /archive-cover__empty/);
+  assert.match(view, /data-stage='score'/);
+  assert.match(view, /data-stage='detail'/);
+  assert.doesNotMatch(view, /data-stage='(cover|opening|closing)'/);
+  assert.match(view, /source\?\.scrollY/);
+  assert.match(view, /primeRouteScroll\('\/timeline'/);
+  assert.match(view, /scheduleScrollRestore/);
   assert.match(view, /timeline-view__kinetic-string \{ transition: none; transform: none; \}/);
-  assert.match(detail, /months: readonly TimelineMonth\[\]/);
-  assert.match(detail, /timeline-event-detail__month-nav/);
-  assert.match(detail, /emit\('select-month'/);
-  assert.match(view, /selectDetailMonth/);
+
+  // 版本列表：抬升态、空态、返回入口走独立 emit（不再借用 select 传哨兵对象）
+  assert.match(board, /classic-timeline__event--lifting/);
+  assert.match(board, /classic-timeline__empty/);
+  assert.match(board, /back: \[\]/);
+  assert.match(board, /emit\('back'\)/);
+  assert.doesNotMatch(board, /__back__/);
+  // 长列表的检索与渐进展示
+  assert.match(board, /classic-timeline__facets/);
+  assert.match(board, /classic-timeline__more/);
+  assert.match(board, /classic-timeline__year-heading/);
+
+  // 版本详情：导航事件、提交侧栏（日期 + 可复制哈希）、键盘左右切换
+  assert.match(detail, /emit\('navigate'/);
+  assert.match(detail, /release-detail__commit-side/);
+  assert.match(detail, /release-detail__commit-sha/);
+  assert.match(detail, /ArrowLeft/);
+  assert.match(detail, /release-detail__distribution/);
 });

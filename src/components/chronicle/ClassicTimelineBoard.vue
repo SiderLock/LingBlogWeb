@@ -3,6 +3,19 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import GithubHeatmap from '../home/GithubHeatmap.vue';
 import type { TimelineEvent } from '../../types/models';
+import {
+  CHRONICLE_INITIAL_WINDOW,
+  CHRONICLE_WINDOW_STEP,
+  chronicleKindLabel,
+  commitTypeColor,
+  commitTypeLabel,
+  EMPTY_CHRONICLE_FILTER,
+  filterReleases,
+  groupReleasesByYear,
+  growReleaseWindow,
+  releaseTypeFacets,
+  type ChronicleFilter,
+} from '../../utils/chronicle';
 
 export interface ReleaseGroup {
   id: string;
@@ -25,40 +38,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [group: ReleaseGroup];
+  back: [];
 }>();
-
-type CommitMeta = {
-  branch: string;
-  label: string;
-  color: string;
-  background: string;
-};
-
-const commitMeta: Record<TimelineEvent['type'], CommitMeta> = {
-  milestone: { branch: 'milestone', label: 'Milestone', color: '#f59e42', background: 'rgba(245, 158, 66, .12)' },
-  feature: { branch: 'feature', label: 'Feature', color: '#28c840', background: 'rgba(40, 200, 64, .11)' },
-  update: { branch: 'main', label: 'Update', color: '#58a6ff', background: 'rgba(88, 166, 255, .11)' },
-  launch: { branch: 'release', label: 'Launch', color: '#c45eff', background: 'rgba(196, 94, 255, .11)' },
-  optimization: { branch: 'refactor', label: 'Optimize', color: '#febc2e', background: 'rgba(254, 188, 46, .12)' },
-  fix: { branch: 'hotfix', label: 'Fix', color: '#ff5f57', background: 'rgba(255, 95, 87, .11)' },
-  refactor: { branch: 'refactor', label: 'Refactor', color: '#febc2e', background: 'rgba(254, 188, 46, .12)' },
-  perf: { branch: 'perf', label: 'Perf', color: '#20c9a6', background: 'rgba(32, 201, 166, .11)' },
-};
-
-const KIND_LABELS: Record<string, string> = {
-  major: 'MAJOR',
-  minor: 'MINOR',
-  patch: 'PATCH',
-  milestone: 'MILESTONE',
-  unreleased: '未发布',
-};
 
 function versionLabel(group: ReleaseGroup): string {
   return group.version ?? '未发布';
-}
-
-function kindLabel(group: ReleaseGroup): string {
-  return KIND_LABELS[group.kind] ?? group.kind.toUpperCase();
 }
 
 function formatDate(date: string): string {
@@ -66,6 +50,44 @@ function formatDate(date: string): string {
 }
 
 const allEvents = computed(() => props.groups.flatMap(group => group.events));
+
+/* === 筛选 + 渐进展示 ===
+   140+ 个版本卡一次性进 DOM：首屏解析、布局与滚动显现级联全部变重，
+   用户也几乎不可能一路滚到底。这里做两件事：
+   1) 先渲染最近的一小段，其余按需"载入更早版本"；
+   2) 提供关键字 + 提交类型筛选，让"找某个版本/某类改动"不必靠滚动。
+   筛选条件变化时窗口回到初始值，避免"筛完只剩 3 条却还显示载入更多"。 */
+const filter = ref<ChronicleFilter>({ ...EMPTY_CHRONICLE_FILTER, types: [] });
+const visibleCount = ref(CHRONICLE_INITIAL_WINDOW);
+
+const facets = computed(() => releaseTypeFacets(props.groups));
+
+const filteredGroups = computed(() => filterReleases(props.groups, filter.value));
+const visibleGroups = computed(() => filteredGroups.value.slice(0, visibleCount.value));
+const hiddenCount = computed(() => Math.max(0, filteredGroups.value.length - visibleGroups.value.length));
+const yearGroups = computed(() => groupReleasesByYear(visibleGroups.value));
+const isFiltering = computed(() => (
+  filter.value.query.trim().length > 0 || filter.value.types.length > 0
+));
+
+watch(filter, () => {
+  visibleCount.value = CHRONICLE_INITIAL_WINDOW;
+}, { deep: true });
+
+function toggleType(type: TimelineEvent['type']) {
+  const current = filter.value.types;
+  filter.value.types = current.includes(type)
+    ? current.filter(candidate => candidate !== type)
+    : [...current, type];
+}
+
+function clearFilters() {
+  filter.value = { ...EMPTY_CHRONICLE_FILTER, types: [] };
+}
+
+function loadMore() {
+  visibleCount.value = growReleaseWindow(visibleCount.value, filteredGroups.value.length, CHRONICLE_WINDOW_STEP);
+}
 
 /* === 滚动显现：卡片进入视口才浮现，同批进入的按 60ms 级联错峰 ===
    编年史文档会从构建期快照被 /api/timeline 热替换，watch 里补扫新增行；
@@ -103,7 +125,7 @@ onMounted(() => {
   observeRevealTargets();
 });
 
-watch(() => props.groups, () => { void nextTick(observeRevealTargets); });
+watch([() => props.groups, visibleGroups], () => { void nextTick(observeRevealTargets); });
 
 onUnmounted(() => {
   revealObserver?.disconnect();
@@ -116,7 +138,7 @@ const stats = computed(() => {
   return [...count.entries()]
     .sort(([, left], [, right]) => right - left)
     .slice(0, 4)
-    .map(([type, value]) => ({ label: commitMeta[type].label, value, color: commitMeta[type].color }));
+    .map(([type, value]) => ({ label: commitTypeLabel(type), value, color: commitTypeColor(type) }));
 });
 </script>
 
@@ -132,7 +154,12 @@ const stats = computed(() => {
           <h1 id="classic-timeline-title">{{ title }}</h1>
           <p>{{ intro }}</p>
         </div>
-        <button type="button" class="classic-timeline__back" @click="emit('select', { id: '__back__' } as never)">
+        <button
+          type="button"
+          class="classic-timeline__back"
+          data-cursor-label="返回"
+          @click="emit('back')"
+        >
           ← 返回入口
         </button>
       </div>
@@ -149,46 +176,106 @@ const stats = computed(() => {
       <GithubHeatmap />
     </div>
 
-    <div v-if="groups.length > 0" class="classic-timeline__groups">
-      <div class="classic-timeline__release-list">
-        <span class="classic-timeline__year-line" aria-hidden="true"></span>
-        <article
-          v-for="(group, groupIndex) in groups"
-          :key="group.id"
-          class="classic-timeline__event"
-          :class="{ 'classic-timeline__event--lifting': liftingGroupId === group.id }"
+    <div v-if="groups.length > 0" class="classic-timeline__toolbar" role="search">
+      <label class="classic-timeline__search">
+        <span aria-hidden="true">$</span>
+        <input
+          v-model="filter.query"
+          type="search"
+          placeholder="grep 版本号 / 标题 / 摘要"
+          aria-label="筛选版本"
+        />
+      </label>
+      <div v-if="facets.length" class="classic-timeline__facets" role="group" aria-label="按提交类型筛选">
+        <button
+          v-for="facet in facets"
+          :key="facet.type"
+          type="button"
+          class="classic-timeline__facet"
+          :class="{ 'is-active': filter.types.includes(facet.type) }"
+          :aria-pressed="filter.types.includes(facet.type)"
+          :style="{ '--facet-color': facet.color }"
+          @click="toggleType(facet.type)"
         >
-          <div class="classic-timeline__axis" aria-hidden="true">
-            <span class="classic-timeline__node"><span></span></span>
-          </div>
-          <button
-            type="button"
-            class="classic-timeline__card glass-card"
-            :class="[`classic-timeline__card--${group.kind}`, { 'classic-timeline__card--latest': groupIndex === 0 }]"
-            :data-version="group.version ?? ''"
-            :aria-label="`查看版本详情：${versionLabel(group)}`"
-            @click="emit('select', group)"
-          >
-            <span class="classic-timeline__meta">
-              <span class="classic-timeline__version">{{ versionLabel(group) }}</span>
-              <span class="classic-timeline__kind">{{ kindLabel(group) }}</span>
-              <time :datetime="group.date">{{ formatDate(group.date) }}</time>
-              <span class="classic-timeline__commits">{{ group.commitCount }} commits</span>
-            </span>
-            <span class="classic-timeline__title">{{ group.title }}</span>
-            <span class="classic-timeline__summary">{{ group.summary }}</span>
-            <span class="classic-timeline__typebar" aria-hidden="true">
-              <i
-                v-for="t in group.typeCounts"
-                :key="t.type"
-                :title="`${t.label} × ${t.count}`"
-                :style="{ background: t.color }"
-              ></i>
-            </span>
-            <span class="classic-timeline__open" aria-hidden="true">↗</span>
-          </button>
-        </article>
+          <i aria-hidden="true"></i>{{ facet.label }}<small>{{ facet.count }}</small>
+        </button>
       </div>
+      <p class="classic-timeline__result" role="status" aria-live="polite">
+        <template v-if="isFiltering">
+          {{ filteredGroups.length }} / {{ groups.length }} 个版本
+          <button type="button" class="classic-timeline__reset" @click="clearFilters">清除</button>
+        </template>
+        <template v-else>
+          {{ groups.length }} 个版本 · {{ allEvents.length }} commits
+        </template>
+      </p>
+    </div>
+
+    <div v-if="yearGroups.length > 0" class="classic-timeline__groups">
+      <section v-for="yearGroup in yearGroups" :key="yearGroup.year" class="classic-timeline__year">
+        <h2 class="classic-timeline__year-heading">
+          <span class="classic-timeline__year-label">{{ yearGroup.label }}</span>
+          <span class="classic-timeline__year-meta">
+            {{ yearGroup.releases.length }} 版本 · {{ yearGroup.commitCount }} commits
+          </span>
+        </h2>
+        <div class="classic-timeline__release-list">
+          <span class="classic-timeline__year-line" aria-hidden="true"></span>
+          <article
+            v-for="group in yearGroup.releases"
+            :key="group.id"
+            class="classic-timeline__event"
+            :class="{ 'classic-timeline__event--lifting': liftingGroupId === group.id }"
+          >
+            <div class="classic-timeline__axis" aria-hidden="true">
+              <span class="classic-timeline__node"><span></span></span>
+            </div>
+            <button
+              type="button"
+              class="classic-timeline__card glass-card"
+              :class="[`classic-timeline__card--${group.kind}`, { 'classic-timeline__card--latest': group.id === groups[0]?.id }]"
+              :data-version="group.version ?? ''"
+              data-cursor-label="打开"
+              :aria-label="`查看版本详情：${versionLabel(group)}`"
+              @click="emit('select', group)"
+            >
+              <span class="classic-timeline__meta">
+                <span class="classic-timeline__version">{{ versionLabel(group) }}</span>
+                <span class="classic-timeline__kind">{{ chronicleKindLabel(group.kind) }}</span>
+                <time :datetime="group.date">{{ formatDate(group.date) }}</time>
+                <span class="classic-timeline__commits">{{ group.commitCount }} commits</span>
+              </span>
+              <span class="classic-timeline__title">{{ group.title }}</span>
+              <span class="classic-timeline__summary">{{ group.summary }}</span>
+              <span class="classic-timeline__typebar" aria-hidden="true">
+                <i
+                  v-for="t in group.typeCounts"
+                  :key="t.type"
+                  :title="`${t.label} × ${t.count}`"
+                  :style="{ background: t.color }"
+                ></i>
+              </span>
+              <span class="classic-timeline__open" aria-hidden="true">↗</span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <button
+        v-if="hiddenCount > 0"
+        type="button"
+        class="classic-timeline__more"
+        @click="loadMore"
+      >
+        <span aria-hidden="true">↓</span>
+        载入更早版本
+        <small>还有 {{ hiddenCount }} 个</small>
+      </button>
+    </div>
+
+    <div v-else-if="groups.length > 0" class="classic-timeline__empty">
+      <p>没有匹配的版本记录。</p>
+      <button type="button" class="classic-timeline__reset classic-timeline__reset--block" @click="clearFilters">清除筛选</button>
     </div>
 
     <p v-else class="classic-timeline__empty">暂无公开编年史记录。</p>
@@ -232,7 +319,7 @@ const stats = computed(() => {
 .classic-timeline__heading-row p { max-width: 42ch; margin: 0; color: var(--text-muted); font-size: .94rem; line-height: 1.7; }
 .classic-timeline__back { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 36px; padding: 5px 0 5px 14px; border: 0; border-left: 1px solid var(--color-primary); color: var(--text-muted); background: transparent; cursor: pointer; font: 600 .72rem/1 var(--font-family-mono); }
 .classic-timeline__back:hover, .classic-timeline__back:focus-visible { color: var(--color-primary); }
-.classic-timeline__back:focus-visible, .classic-timeline__card:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
+.classic-timeline__back:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
 .classic-timeline__stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; font-family: var(--font-family-mono); }
 .classic-timeline__stat { display: inline-flex; align-items: baseline; gap: 6px; padding-left: 16px; color: var(--text-muted); }
 .classic-timeline__stat + .classic-timeline__stat { border-left: 1px solid var(--timeline-line); }
@@ -240,9 +327,62 @@ const stats = computed(() => {
 .classic-timeline__stat strong { font-size: 1rem; }
 .classic-timeline__stat small { color: var(--text-muted); font-size: .64rem; text-transform: uppercase; }
 
-.classic-timeline__heatmap { margin-bottom: 56px; animation: board-rise .55s var(--ease-out-expo) .09s both; }
+.classic-timeline__heatmap { margin-bottom: 40px; animation: board-rise .55s var(--ease-out-expo) .09s both; }
 .classic-timeline__heatmap :deep(.heatmap-glass-card) { border-color: var(--timeline-border); border-radius: 20px; background: var(--timeline-surface); box-shadow: var(--surface-card-shadow); }
 .classic-timeline__heatmap :deep(.heatmap-header), .classic-timeline__heatmap :deep(.heatmap-footer) { border-color: var(--timeline-border); }
+
+/* === 筛选工具条 === */
+.classic-timeline__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 26px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--timeline-line);
+  animation: board-rise .55s var(--ease-out-expo) .14s both;
+}
+.classic-timeline__search { display: inline-flex; align-items: center; gap: 9px; flex: 1 1 280px; min-width: 0; padding: 9px 13px; border: 1px solid var(--timeline-border); border-radius: 11px; background: color-mix(in srgb, var(--timeline-surface) 72%, transparent); transition: border-color .22s ease, box-shadow .22s ease; }
+.classic-timeline__search:focus-within { border-color: color-mix(in srgb, var(--color-primary) 60%, var(--timeline-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.classic-timeline__search span { color: var(--color-mint); font: 700 .84rem/1 var(--font-family-mono); }
+.classic-timeline__search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-main); font: .84rem/1.4 var(--font-family-mono); outline: none; }
+.classic-timeline__search input::placeholder { color: var(--text-muted); opacity: .8; }
+
+.classic-timeline__facets { display: inline-flex; flex-wrap: wrap; gap: 7px; }
+.classic-timeline__facet { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border: 1px solid var(--timeline-border); border-radius: 999px; background: transparent; color: var(--text-muted); cursor: pointer; font: 600 .72rem/1 var(--font-family-mono); transition: border-color .2s ease, color .2s ease, background-color .2s ease; }
+.classic-timeline__facet i { width: 7px; height: 7px; border-radius: 50%; background: var(--facet-color); }
+.classic-timeline__facet small { color: var(--text-muted); font-size: .64rem; }
+.classic-timeline__facet:hover { color: var(--text-main); border-color: color-mix(in srgb, var(--facet-color) 55%, var(--timeline-border)); }
+.classic-timeline__facet.is-active { color: var(--text-main); border-color: var(--facet-color); background: color-mix(in srgb, var(--facet-color) 13%, transparent); }
+.classic-timeline__facet:focus-visible,
+.classic-timeline__search input:focus-visible,
+.classic-timeline__more:focus-visible,
+.classic-timeline__reset:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 2px; }
+
+.classic-timeline__result { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 0 auto; color: var(--text-muted); font: .72rem/1 var(--font-family-mono); }
+.classic-timeline__reset { padding: 0; border: 0; border-bottom: 1px solid currentColor; background: transparent; color: var(--color-primary); cursor: pointer; font: inherit; }
+.classic-timeline__reset--block { min-height: 32px; padding: 0 14px; border: 1px solid var(--color-primary); border-radius: 999px; }
+
+/* === 年份分组：年份标尺在滚动时吸附在顶栏下方，长列表里有明确的位置感 === */
+.classic-timeline__year { position: relative; }
+.classic-timeline__year-heading {
+  position: sticky;
+  top: 76px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 7px 12px 7px 0;
+  font-weight: 500;
+  /* 吸附时压住卡片：用页面底色做一层渐隐背板，避免文字与卡片互相糊住 */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-base, var(--public-page-bg, #fff)) 92%, transparent) 62%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.classic-timeline__year-label { font: 700 1.02rem/1 var(--font-family-mono); letter-spacing: .1em; color: var(--color-primary); }
+.classic-timeline__year-meta { color: var(--text-muted); font: .68rem/1 var(--font-family-mono); }
+.classic-timeline__year + .classic-timeline__year { margin-top: 30px; }
 
 /* 版本卡列表：一卡 = 一个版本，按时间自新而旧 */
 .classic-timeline__release-list { position: relative; display: flex; flex-direction: column; }
@@ -268,6 +408,7 @@ const stats = computed(() => {
 .classic-timeline__card { position: relative; flex: 1; min-width: 0; padding: 20px 24px 18px; border: 1px solid var(--timeline-border); border-radius: 17px; color: var(--text-main); background: linear-gradient(135deg, var(--commit-bg, transparent), transparent 34%), var(--timeline-surface); box-shadow: var(--surface-card-shadow); text-align: left; cursor: pointer; font: inherit; transition: border-color .25s var(--ease-standard), box-shadow .3s var(--ease-standard), transform .3s var(--ease-spring), scale .2s var(--ease-out-expo); }
 .classic-timeline__card::before { content: ''; position: absolute; top: 18px; bottom: 18px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--commit-color, var(--color-primary)); opacity: .58; }
 .classic-timeline__card:hover { border-color: color-mix(in srgb, var(--commit-color, var(--color-primary)) 72%, var(--timeline-border)); box-shadow: var(--surface-card-shadow-hover), 0 0 22px var(--commit-bg, transparent); transform: translateX(4px); }
+.classic-timeline__card:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
 .classic-timeline__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 11px; color: var(--text-muted); font: .72rem/1 var(--font-family-mono); }
 .classic-timeline__version { padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent); border-radius: 999px; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, transparent); font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
 .classic-timeline__kind { font-size: .62rem; letter-spacing: .1em; color: var(--text-muted); }
@@ -324,9 +465,32 @@ const stats = computed(() => {
   border-color: var(--color-primary);
 }
 .classic-timeline__card--latest::before { opacity: 1; }
+
+/* 载入更早版本：虚线 + 与轴线对齐，读起来像是列表的自然续接 */
+.classic-timeline__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  margin: 18px 0 0 26px;
+  padding: 0 18px;
+  border: 1px dashed color-mix(in srgb, var(--color-primary) 40%, var(--timeline-border));
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: 600 .8rem/1 var(--font-family-mono);
+  transition: color .22s ease, border-color .22s ease, background-color .22s ease;
+}
+.classic-timeline__more small { color: var(--text-muted); font-size: .68rem; }
+.classic-timeline__more:hover { color: var(--color-primary); border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 6%, transparent); }
+
 .classic-timeline__footer { display: flex; align-items: center; gap: 8px; margin-top: 56px; padding: 20px 4px; border-top: 1px solid var(--timeline-line); color: var(--text-muted); font: .78rem/1.5 var(--font-family-mono); }
 .classic-timeline__cursor { color: var(--color-mint); font-weight: 700; }
-.classic-timeline__empty { padding: 48px 0; color: var(--text-muted); text-align: center; }
+.classic-timeline__empty { display: grid; gap: 14px; justify-items: center; padding: 48px 0; color: var(--text-muted); text-align: center; }
+.classic-timeline__empty p { margin: 0; }
 
 @media (max-width: 768px) {
   .classic-timeline { padding: 6px 0 40px; }
@@ -339,8 +503,11 @@ const stats = computed(() => {
   .classic-timeline__heading-row { display: grid; gap: 20px; }
   .classic-timeline h1 { font-size: clamp(2.2rem, 11vw, 3.3rem); }
   .classic-timeline__back { justify-self: start; }
-  .classic-timeline__heatmap { margin-bottom: 38px; }
+  .classic-timeline__heatmap { margin-bottom: 30px; }
   .classic-timeline__heatmap :deep(.heatmap-glass-card) { padding: 17px; border-radius: 18px; }
+  .classic-timeline__toolbar { gap: 10px; }
+  .classic-timeline__result { margin-left: 0; }
+  .classic-timeline__year-heading { top: 62px; }
   .classic-timeline__release-list .classic-timeline__year-line { left: 7px; }
   .classic-timeline__event { gap: 10px; margin-bottom: 14px; }
   .classic-timeline__axis { flex-basis: 16px; }
@@ -352,6 +519,7 @@ const stats = computed(() => {
   .classic-timeline__meta { gap: 7px; margin-bottom: 9px; }
   .classic-timeline__title { padding-right: 20px; font-size: 1rem; }
   .classic-timeline__summary { font-size: .8rem; line-height: 1.65; }
+  .classic-timeline__more { margin-left: 16px; }
   .classic-timeline__footer { margin-top: 38px; font-size: .68rem; }
 }
 
@@ -373,7 +541,8 @@ const stats = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .classic-timeline__event, .classic-timeline__node, .classic-timeline__card, .classic-timeline__open, .classic-timeline__card::after, .classic-timeline__typebar i { transition: none; }
-  .classic-timeline__header, .classic-timeline__heatmap { animation: none; }
+  .classic-timeline__header, .classic-timeline__heatmap, .classic-timeline__toolbar { animation: none; }
+  .classic-timeline__year-heading { position: static; }
   /* 显现机制整体旁路：未显现的行直接全量显示 */
   .classic-timeline__event:not(.is-revealed), .classic-timeline__footer:not(.is-revealed) { opacity: 1; transform: none; }
   .classic-timeline__event.is-revealed, .classic-timeline__footer.is-revealed { animation: none; }

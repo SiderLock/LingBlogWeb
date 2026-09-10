@@ -1,8 +1,46 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import type { RouteLocationNormalized } from 'vue-router';
 import { getAdminToken } from '../services/adminToken';
 import { TRACKS } from '../data/tracks';
+import {
+  findRouteScroll,
+  rememberRouteScroll,
+  resolveScrollTarget,
+  type RouteScrollEntry,
+} from '../utils/routeScrollMemory';
 
 const HOME_TRACK_HASHES = new Set(TRACKS.map(track => `#${track.slug}`));
+
+/**
+ * 站点内"返回"按钮走的是 router.push，浏览器不会给 savedPosition，
+ * 于是每次返回列表都被弹回顶部。这里自己记一份"离开时的滚动位置"。
+ */
+let scrollMemory: RouteScrollEntry[] = [];
+
+function rememberLeavingScroll(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+): void {
+  if (typeof window === 'undefined') return;
+  if (from.matched.length === 0) return;
+  // 首页轨道由 Lenis + useKineticScroll 接管，外部写 scrollY 会打乱轨道吸附
+  if (from.path === '/') return;
+  // 同页锚点跳转（/blog/x → /blog/x#section）不覆盖整页位置。
+  // 同 path 的 query 变化（编年史 列表 ⇄ ?release=）走 primeRouteScroll 显式声明。
+  if (from.path === to.path) return;
+  scrollMemory = rememberRouteScroll(scrollMemory, from.fullPath, window.scrollY);
+}
+
+/**
+ * 主动登记某个路由的落点。
+ *
+ * 同 path 的 query 变化（/timeline ⇄ /timeline?release=x）无法靠"离开时快照"
+ * 推导——列表和详情共用一条路由记录。这类视图在切回列表前显式声明目标位置，
+ * 由 scrollBehavior 统一应用，避免视图自己 scrollTo 与路由的滚动处理互相覆盖。
+ */
+export function primeRouteScroll(fullPath: string, y: number): void {
+  scrollMemory = rememberRouteScroll(scrollMemory, fullPath, y);
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -83,12 +121,17 @@ const router = createRouter({
     },
   ],
   scrollBehavior(to, _from, savedPosition) {
-    if (savedPosition) return savedPosition;
+    if (savedPosition) {
+      // 浏览器后退：savedPosition 是权威位置，同时刷新记忆表以便再次前进时复用
+      const top = resolveScrollTarget(scrollMemory, to.fullPath, savedPosition.top);
+      return { left: savedPosition.left, top: top ?? 0 };
+    }
     // 首页 hash 表示动效轨道，不是 DOM 锚点；实际位置由 useKineticScroll + Lenis 管理。
     if (to.path === '/' && HOME_TRACK_HASHES.has(to.hash)) return false;
     if (to.hash) return { el: to.hash, behavior: 'smooth' };
-    // 跨页面转场由快照负责连续感，立即归顶避免新页面在快照中继续滑动。
-    return { top: 0 };
+    // 列表 ⇄ 详情互切时恢复离开前的位置；跨页面转场由快照负责连续感，无记录则回顶
+    const remembered = findRouteScroll(scrollMemory, to.fullPath);
+    return { top: remembered ?? 0 };
   },
 });
 
@@ -115,7 +158,8 @@ function restoreTheme() {
   adminThemeOverridden = false;
 }
 
-router.beforeEach((to) => {
+router.beforeEach((to, from) => {
+  rememberLeavingScroll(to, from);
   if (to.meta.requiresAuth) {
     const token = getAdminToken();
     if (!token) {

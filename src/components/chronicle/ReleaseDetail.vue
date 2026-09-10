@@ -1,30 +1,26 @@
 <script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { Check, Link2 } from '@lucide/vue';
 import type { TimelineEvent } from '../../types/models';
 import type { ReleaseGroup } from './ClassicTimelineBoard.vue';
-
-type CommitMeta = { label: string; color: string; background: string };
-
-const commitMeta: Record<TimelineEvent['type'], CommitMeta> = {
-  milestone: { label: 'Milestone', color: '#f59e42', background: 'rgba(245, 158, 66, .12)' },
-  feature: { label: 'Feature', color: '#28c840', background: 'rgba(40, 200, 64, .11)' },
-  update: { label: 'Update', color: '#58a6ff', background: 'rgba(88, 166, 255, .11)' },
-  launch: { label: 'Launch', color: '#c45eff', background: 'rgba(196, 94, 255, .11)' },
-  optimization: { label: 'Optimize', color: '#febc2e', background: 'rgba(254, 188, 46, .12)' },
-  fix: { label: 'Fix', color: '#ff5f57', background: 'rgba(255, 95, 87, .11)' },
-  refactor: { label: 'Refactor', color: '#febc2e', background: 'rgba(254, 188, 46, .12)' },
-  perf: { label: 'Perf', color: '#20c9a6', background: 'rgba(32, 201, 166, .11)' },
-};
+import { chronicleKindLabel, commitTypeColor, commitTypeLabel } from '../../utils/chronicle';
 
 const props = defineProps<{
   group: ReleaseGroup;
   previous: ReleaseGroup | null;
   next: ReleaseGroup | null;
+  /** 当前版本在整条时间线里的序号（从 1 开始）与总数，用于给出"我在哪" */
+  position?: number;
+  total?: number;
 }>();
 
 const emit = defineEmits<{
   back: [];
   navigate: [group: ReleaseGroup];
 }>();
+
+const copiedId = ref('');
+let copyResetTimer: number | undefined;
 
 function shortSha(sha: string | null): string {
   return sha ? sha.slice(0, 7) : '——';
@@ -34,26 +30,115 @@ function formatDate(date: string): string {
   return date.replaceAll('-', '.');
 }
 
-function typeLabel(type: TimelineEvent['type']): string {
-  return commitMeta[type]?.label ?? type.toUpperCase();
+const typeLabel = commitTypeLabel;
+
+const hasEvents = computed(() => props.group.events.length > 0);
+
+/** 提交类型分布条：一眼看出这个版本是"修 bug 为主"还是"加功能为主"。 */
+const typeBreakdown = computed(() => {
+  const counts = new Map<TimelineEvent['type'], number>();
+  props.group.events.forEach((event) => {
+    counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
+  });
+  return [...counts.entries()]
+    .sort(([, left], [, right]) => right - left)
+    .map(([type, count]) => ({
+      type,
+      label: commitTypeLabel(type),
+      color: commitTypeColor(type),
+      count,
+      share: props.group.events.length ? count / props.group.events.length : 0,
+    }));
+});
+
+async function copyText(text: string, key: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return;
+  }
+  copiedId.value = key;
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
+  copyResetTimer = window.setTimeout(() => {
+    copiedId.value = '';
+    copyResetTimer = undefined;
+  }, 1800);
 }
+
+function copySha(event: TimelineEvent) {
+  if (!event.gitSha) return;
+  void copyText(event.gitSha, `sha:${event.id}`);
+}
+
+function copyLink() {
+  const url = new URL(window.location.href);
+  url.searchParams.set('release', props.group.id);
+  void copyText(url.toString(), 'link');
+}
+
+/**
+ * 版本详情键盘导航：←/→ 在版本之间移动，与页脚的两个按钮同义。
+ * 输入框/可编辑区内不拦截，避免和文本操作抢键。
+ */
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target as HTMLElement | null;
+  if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  const group = event.key === 'ArrowLeft' ? props.previous : props.next;
+  if (!group) return;
+  event.preventDefault();
+  emit('navigate', group);
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
+});
 </script>
 
 <template>
   <section class="release-detail" aria-labelledby="release-detail-title">
-    <button type="button" class="release-detail__back" @click="emit('back')">
-      <span aria-hidden="true">←</span> 返回版本列表
-    </button>
+    <div class="release-detail__topbar">
+      <button type="button" class="release-detail__back" data-cursor-label="返回" @click="emit('back')">
+        <span aria-hidden="true">←</span> 返回版本列表
+      </button>
+      <span v-if="position && total" class="release-detail__position">
+        第 {{ position }} / {{ total }} 个版本
+      </span>
+    </div>
 
     <header class="release-detail__header">
       <div class="release-detail__badges">
         <span class="release-detail__version">{{ group.version ?? '未发布' }}</span>
-        <span class="release-detail__kind">{{ group.kind.toUpperCase() }}</span>
+        <span class="release-detail__kind">{{ chronicleKindLabel(group.kind) }}</span>
         <time class="release-detail__date" :datetime="group.date">{{ formatDate(group.date) }}</time>
         <span class="release-detail__count">{{ group.commitCount }} commits</span>
+        <button type="button" class="release-detail__copy" @click="copyLink">
+          <Check v-if="copiedId === 'link'" :size="13" aria-hidden="true" />
+          <Link2 v-else :size="13" aria-hidden="true" />
+          {{ copiedId === 'link' ? '链接已复制' : '复制版本链接' }}
+        </button>
       </div>
       <h1 id="release-detail-title" class="release-detail__title">{{ group.title }}</h1>
       <p v-if="group.summary" class="release-detail__summary">{{ group.summary }}</p>
+
+      <!-- 类型分布条：把"这个版本改了什么"压成一条可直接读的比例带 -->
+      <div v-if="hasEvents" class="release-detail__distribution" role="img" aria-label="提交类型分布">
+        <span
+          v-for="item in typeBreakdown"
+          :key="item.type"
+          class="release-detail__distribution-seg"
+          :style="{ width: `${item.share * 100}%`, background: item.color }"
+        ></span>
+      </div>
+      <ul v-if="hasEvents" class="release-detail__legend">
+        <li v-for="item in typeBreakdown" :key="item.type">
+          <i :style="{ background: item.color }" aria-hidden="true"></i>
+          {{ item.label }}<small>{{ item.count }}</small>
+        </li>
+      </ul>
     </header>
 
     <div class="release-detail__commits">
@@ -61,14 +146,28 @@ function typeLabel(type: TimelineEvent['type']): string {
         <span aria-hidden="true">$</span>
         git log {{ group.version ?? 'HEAD' }} --oneline
       </h2>
-      <ol v-if="group.events.length" class="release-detail__commit-list">
+      <ol v-if="hasEvents" class="release-detail__commit-list">
         <li v-for="event in group.events" :key="event.id" class="release-detail__commit">
           <span class="release-detail__commit-type" :data-type="event.type">{{ typeLabel(event.type) }}</span>
           <div class="release-detail__commit-main">
             <p class="release-detail__commit-subject">{{ event.title }}</p>
             <p v-if="event.description && event.description !== event.title" class="release-detail__commit-desc">{{ event.description }}</p>
           </div>
-          <span class="release-detail__commit-sha">{{ shortSha(event.gitSha ?? null) }}</span>
+          <div class="release-detail__commit-side">
+            <time class="release-detail__commit-date" :datetime="event.date">{{ formatDate(event.date) }}</time>
+            <button
+              v-if="event.gitSha"
+              type="button"
+              class="release-detail__commit-sha"
+              :class="{ 'is-copied': copiedId === `sha:${event.id}` }"
+              :aria-label="`复制提交哈希 ${shortSha(event.gitSha)}`"
+              @click="copySha(event)"
+            >
+              <Check v-if="copiedId === `sha:${event.id}`" :size="12" aria-hidden="true" />
+              {{ copiedId === `sha:${event.id}` ? '已复制' : shortSha(event.gitSha) }}
+            </button>
+            <span v-else class="release-detail__commit-sha release-detail__commit-sha--empty">{{ shortSha(null) }}</span>
+          </div>
         </li>
       </ol>
       <p v-else class="release-detail__commit-empty">
@@ -98,28 +197,50 @@ function typeLabel(type: TimelineEvent['type']): string {
         <span aria-hidden="true">→</span>
       </button>
     </nav>
+    <p class="release-detail__hint">提示：可用 ← / → 键在版本之间切换</p>
   </section>
 </template>
 
 <style scoped>
 .release-detail { position: relative; z-index: 1; width: min(880px, 100%); margin: 0 auto; color: var(--text-main); }
 
+.release-detail__topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+
 .release-detail__back {
   display: inline-flex; align-items: center; gap: 8px;
-  margin-bottom: 26px; padding: 6px 0;
+  padding: 6px 0;
   border: 0; background: transparent; cursor: pointer;
   color: var(--text-muted); font: 600 .78rem/1 var(--font-family-mono);
   transition: color .2s ease;
 }
 .release-detail__back:hover, .release-detail__back:focus-visible { color: var(--color-primary); }
 
+.release-detail__position { color: var(--text-muted); font: 600 .7rem/1 var(--font-family-mono); letter-spacing: .06em; }
+
 .release-detail__header { margin-bottom: 34px; }
 .release-detail__badges { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-family: var(--font-family-mono); }
 .release-detail__version { padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 10%, transparent); color: var(--color-primary); font-size: .92rem; font-weight: 700; letter-spacing: .02em; }
 .release-detail__kind { font-size: .66rem; font-weight: 700; letter-spacing: .12em; color: var(--text-muted); }
 .release-detail__date, .release-detail__count { font-size: .74rem; color: var(--text-muted); }
+.release-detail__copy {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-left: auto; min-height: 30px; padding: 0 12px;
+  border: 1px solid var(--surface-card-border, var(--border-glass)); border-radius: 999px;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+  font: 600 .7rem/1 var(--font-family-mono);
+  transition: color .2s ease, border-color .2s ease;
+}
+.release-detail__copy:hover { color: var(--color-primary); border-color: var(--color-primary); }
 .release-detail__title { margin: 0 0 14px; font: 600 clamp(1.5rem, 3.4vw, 2.5rem)/1.2 var(--font-family-display-serif); letter-spacing: -.02em; }
 .release-detail__summary { max-width: 68ch; margin: 0; color: var(--text-muted); font-size: .94rem; line-height: 1.75; }
+
+.release-detail__distribution { display: flex; gap: 2px; height: 6px; margin-top: 22px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--text-main) 8%, transparent); }
+.release-detail__distribution-seg { display: block; min-width: 3px; border-radius: 999px; }
+
+.release-detail__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+.release-detail__legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font: 600 .68rem/1 var(--font-family-mono); }
+.release-detail__legend i { width: 7px; height: 7px; border-radius: 50%; }
+.release-detail__legend small { font-size: .66rem; opacity: .8; }
 
 .release-detail__commits { margin-bottom: 40px; }
 .release-detail__commits-label {
@@ -162,6 +283,7 @@ function typeLabel(type: TimelineEvent['type']): string {
      前 8 行逐行错峰，更多行统一在 .46s 后出现（git log 滚出的感觉） */
   animation: commit-rise .4s var(--ease-out-expo) both;
 }
+.release-detail__commit:hover { background: color-mix(in srgb, var(--text-main) 3%, transparent); }
 @keyframes commit-rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -203,7 +325,20 @@ function typeLabel(type: TimelineEvent['type']): string {
 .release-detail__commit-main { flex: 1; min-width: 0; }
 .release-detail__commit-subject { margin: 0; font-size: .92rem; font-weight: 600; color: var(--text-main); line-height: 1.5; }
 .release-detail__commit-desc { margin: 4px 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.65; }
-.release-detail__commit-sha { flex-shrink: 0; align-self: center; color: var(--text-muted); font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em; }
+
+.release-detail__commit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; align-self: center; }
+.release-detail__commit-date { color: var(--text-muted); font: 600 .66rem/1 var(--font-family-mono); letter-spacing: .04em; }
+/* 提交哈希从纯展示改为可点复制：这是详情页里最常被带走的一小段文本 */
+.release-detail__commit-sha {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: var(--text-muted);
+  cursor: pointer; font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em;
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+}
+.release-detail__commit-sha:hover { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 45%, transparent); }
+.release-detail__commit-sha.is-copied { color: var(--color-mint); border-color: color-mix(in srgb, var(--color-mint) 45%, transparent); }
+.release-detail__commit-sha--empty { cursor: default; }
 
 .release-detail__nav { display: flex; justify-content: space-between; gap: 14px; margin-top: 8px; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--text-main) 10%, transparent); }
 .release-detail__nav-btn {
@@ -222,10 +357,14 @@ function typeLabel(type: TimelineEvent['type']): string {
 .release-detail__nav-label { display: flex; flex-direction: column; gap: 2px; font-size: .86rem; font-weight: 600; }
 .release-detail__nav-label small { font: 600 .6rem/1 var(--font-family-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
 
+.release-detail__hint { margin: 14px 0 0; color: var(--text-muted); font: .66rem/1.5 var(--font-family-mono); text-align: center; }
+
 @media (max-width: 640px) {
+  .release-detail__copy { margin-left: 0; }
   .release-detail__commit { flex-wrap: wrap; gap: 8px; }
-  .release-detail__commit-sha { order: 3; margin-left: 0; }
+  .release-detail__commit-side { flex-direction: row; align-items: center; gap: 10px; width: 100%; justify-content: flex-end; }
   .release-detail__nav { flex-direction: column; }
   .release-detail__nav-btn, .release-detail__nav-btn--next { max-width: 100%; width: 100%; }
+  .release-detail__hint { display: none; }
 }
 </style>

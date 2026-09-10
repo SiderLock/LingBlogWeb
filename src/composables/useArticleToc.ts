@@ -1,4 +1,5 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue';
+import { createHeadingIds } from '../utils/articleSlug';
 
 /**
  * 文章目录（TOC）：生成、活跃章节追踪、弹簧指示器、锚点跳转。
@@ -58,8 +59,14 @@ export function useArticleToc() {
     activeSectionObserver = undefined;
 
     const headings = Array.from(article.querySelectorAll<HTMLHeadingElement>('h2, h3'));
+    // 语义化锚点：slug 取自标题文本（保留中文），作者已写 id 的标题优先沿用。
+    // 旧实现的 section-N 既不可读也不可分享，见 utils/articleSlug。
+    const ids = createHeadingIds(headings.map(heading => ({
+      id: heading.id,
+      text: heading.textContent?.trim() ?? '',
+    })));
     tocItems.value = headings.map((heading, index) => {
-      const id = heading.id || `section-${index + 1}`;
+      const id = ids[index] || `section-${index + 1}`;
       heading.id = id;
       return {
         id,
