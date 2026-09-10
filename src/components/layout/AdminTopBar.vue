@@ -130,5 +130,8 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 :where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .admin-topbar__surface { gap: 6px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { gap: 1px; padding-left: 3px; } .admin-topbar__link { min-width: 44px; padding-inline: 5px; } .admin-topbar__link span { display: none; } .admin-topbar__title { max-width: 9rem; } }
+/* 小屏与公开页顶栏取同一套几何：8px + 44px + 刘海安全区。
+   后台各页的内容顶距按 64px 让位（见各 View 的移动端 padding）。 */
+@media (max-width: 768px) { .admin-topbar { --admin-topbar-height: 44px; } .admin-topbar__surface { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; border-radius: 14px; } }
 @media (max-width: 560px) { .admin-topbar__surface { inset-inline: 6px; gap: 2px; padding-inline: 4px; } .admin-topbar__identity { flex: 0 0 auto; } .admin-topbar__brand { padding-inline: 2px; } .admin-topbar__brand span:last-child, .admin-topbar__title, .admin-topbar__autosave { display: none; } .admin-topbar__context { flex: 0 0 auto; min-width: 0; justify-content: flex-end; gap: 2px; } .admin-topbar__action { width: 44px; height: 44px; padding: 0; font-size: 0; flex: 0 0 44px; } .admin-topbar__action svg { flex: 0 0 auto; } }
 </style>

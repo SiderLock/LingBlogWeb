@@ -557,7 +557,13 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .analytics-view {
-    padding: var(--spacing-lg);
+    /* 顶距让过移动端固定后台顶栏（8px + 44px + 安全区） */
+    padding: calc(64px + env(safe-area-inset-top, 0px)) var(--spacing-md) calc(var(--spacing-2xl) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .analytics-view__title {
+    font-size: var(--font-size-2xl);
+    margin-bottom: var(--spacing-lg);
   }
 
   .analytics-view__charts {

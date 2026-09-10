@@ -360,11 +360,25 @@ onUnmounted(() => {
 .release-detail__hint { margin: 14px 0 0; color: var(--text-muted); font: .66rem/1.5 var(--font-family-mono); text-align: center; }
 
 @media (max-width: 640px) {
-  .release-detail__copy { margin-left: 0; }
-  .release-detail__commit { flex-wrap: wrap; gap: 8px; }
-  .release-detail__commit-side { flex-direction: row; align-items: center; gap: 10px; width: 100%; justify-content: flex-end; }
+  .release-detail__topbar { gap: 10px; margin-bottom: 18px; }
+  .release-detail__position { font-size: .64rem; }
+  /* 触控目标：返回与哈希复制都提到 40px 以上 */
+  .release-detail__back { min-height: 40px; }
+  .release-detail__copy { margin-left: 0; min-height: 40px; }
+  .release-detail__title { font-size: clamp(1.35rem, 6.6vw, 1.8rem); }
+  .release-detail__summary { font-size: .88rem; line-height: 1.68; }
+  .release-detail__legend { gap: 6px 12px; }
+  .release-detail__commits-label { font-size: .68rem; padding: 9px 12px; }
+  /* 提交行改为两行网格：徽章 + 日期/哈希在上，说明文字占满下方整行。
+     原来徽章固定 74px 挤在左侧、正文只剩 200px 宽，中文一行不到十个字。 */
+  .release-detail__commit { flex-wrap: wrap; gap: 6px 10px; padding: 12px 12px 13px; }
+  .release-detail__commit-type { min-width: 62px; font-size: .58rem; padding: 3px 6px; }
+  .release-detail__commit-main { flex: 1 1 100%; order: 3; }
+  .release-detail__commit-subject { font-size: .88rem; }
+  .release-detail__commit-side { order: 2; flex-direction: row; align-items: center; gap: 10px; margin-left: auto; }
+  .release-detail__commit-sha { min-height: 40px; padding: 4px 10px; }
   .release-detail__nav { flex-direction: column; }
-  .release-detail__nav-btn, .release-detail__nav-btn--next { max-width: 100%; width: 100%; }
+  .release-detail__nav-btn, .release-detail__nav-btn--next { max-width: 100%; width: 100%; min-height: 56px; }
   .release-detail__hint { display: none; }
 }
 </style>

@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .blog-editor-page {
-    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-2xl);
+    padding: calc(64px + env(safe-area-inset-top, 0px)) var(--spacing-md) calc(var(--spacing-2xl) + env(safe-area-inset-bottom, 0px));
   }
 
   .blog-editor-page__header {

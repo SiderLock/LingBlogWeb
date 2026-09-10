@@ -1369,7 +1369,9 @@ label {
 
 @media (max-width: 960px) {
   .admin-dashboard {
-    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-2xl);
+    /* 顶距让过移动端固定后台顶栏（8px + 44px + 安全区） */
+    padding: calc(64px + env(safe-area-inset-top, 0px)) var(--spacing-md) calc(var(--spacing-2xl) + env(safe-area-inset-bottom, 0px));
+    gap: var(--spacing-lg);
   }
   
   .admin-dashboard__header {

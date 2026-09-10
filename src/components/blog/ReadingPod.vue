@@ -251,17 +251,19 @@ function scrollToHeading(id: string) {
 @media (max-width: 768px) {
   .reading-pod {
     right: 12px;
-    bottom: calc(80px + env(safe-area-inset-bottom));
+    /* 博客详情页没有首页那个右下快捷舱，不必为它让位；
+       只需让开浏览器底部手势条，同时保证 44px 触控目标 */
+    bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
   .reading-pod__btn {
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
   }
 
   .reading-pod__svg {
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
   }
 }
 </style>

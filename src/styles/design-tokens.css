@@ -223,6 +223,28 @@
   --public-on-image-shadow: rgba(20, 14, 11, 0.58);
   --code-surface: #2c241e;
   --code-text: #eadbce;
+
+  /* ============ 滚动边缘渐隐（Apple 式"内容自上下边缘溶解"） ============
+     两个机制，都刻意避开 backdrop-filter：
+     1. --public-scrim-*：顶栏下方一层视口固定的渐变，内容滚过顶栏时柔和溶解
+        而不是被硬切；取样自页面顶端底色，随主题/场景切换。
+     2. --edge-fade-*：横向滚动条带（热力图/筛选行/表格/代码块）两端的 mask
+        渐隐，纯合成器操作，不触发重绘、不产生新的模糊层。
+     --public-scrim-rgb 是"页面顶端近似底色"的 rgb 三元组，供渐变按透明度取用。 */
+  --public-scrim-rgb: 255, 252, 248;
+  /* 顶栏（12px 起、64px 高）覆盖的区间内基本做实，内容一进这条带就化开；
+     越过顶栏下沿后再用约 50px 把它交还给页面，避免出现色带硬边。 */
+  --public-scrim-top: linear-gradient(
+    180deg,
+    rgba(var(--public-scrim-rgb), 0.97) 0%,
+    rgba(var(--public-scrim-rgb), 0.93) 46%,
+    rgba(var(--public-scrim-rgb), 0.62) 66%,
+    rgba(var(--public-scrim-rgb), 0) 100%
+  );
+  --public-scrim-height: 136px;
+  --edge-fade-x: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  --edge-fade-x-start: linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+  --edge-fade-x-end: linear-gradient(90deg, transparent 0, #000 24px, #000 100%);
   
   /* 字体大小 — 流体缩放 */
   --font-size-xs: 0.75rem;                                              /* 12px 固定 */
@@ -964,6 +986,9 @@
   --public-on-image-shadow: rgba(10, 7, 5, 0.68);
   --code-surface: #211a16;
   --code-text: #f0dfd0;
+
+  /* 深色页面顶端是近黑，顶栏溶解层取样同一族 */
+  --public-scrim-rgb: 13, 9, 7;
 }
 
 /* 深色主题平滑过渡 */
@@ -1056,6 +1081,9 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --text-main: #191c21;
   --text-muted: rgba(25, 29, 35, 0.54);
   --text-dim: rgba(25, 29, 35, 0.32);
+
+  /* 冷瓷底：顶栏溶解层取样冷瓷顶色而非暖白 */
+  --public-scrim-rgb: 250, 251, 252;
 }
 
 html[data-theme="dark"],

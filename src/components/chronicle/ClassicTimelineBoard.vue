@@ -505,22 +505,55 @@ const stats = computed(() => {
   .classic-timeline__back { justify-self: start; }
   .classic-timeline__heatmap { margin-bottom: 30px; }
   .classic-timeline__heatmap :deep(.heatmap-glass-card) { padding: 17px; border-radius: 18px; }
+
+  /* 统计行：小屏折成三排会把首屏顶下去一大截，改为横向滚动条带。
+     两端 mask 渐隐，右侧露出一截"还有更多"的暗示。 */
+  .classic-timeline__stats {
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin-top: 20px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+  .classic-timeline__stats::-webkit-scrollbar { display: none; }
+  .classic-timeline__stat { flex: 0 0 auto; }
+
   .classic-timeline__toolbar { gap: 10px; }
   .classic-timeline__result { margin-left: 0; }
-  .classic-timeline__year-heading { top: 62px; }
+
+  /* 类型分面同理：一行里横向滑动，而不是折成三排把工具条撑成半屏 */
+  .classic-timeline__facets {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+  .classic-timeline__facets::-webkit-scrollbar { display: none; }
+  .classic-timeline__facet { flex: 0 0 auto; min-height: 34px; }
+
+  .classic-timeline__search { flex: 1 1 100%; }
+  .classic-timeline__year-heading { top: 60px; padding-block: 5px; }
+  .classic-timeline__year-label { font-size: .92rem; }
   .classic-timeline__release-list .classic-timeline__year-line { left: 7px; }
   .classic-timeline__event { gap: 10px; margin-bottom: 14px; }
   .classic-timeline__axis { flex-basis: 16px; }
   .classic-timeline__node { width: 12px; height: 12px; margin-top: 14px; box-shadow: 0 0 0 3px var(--bg-base); }
   .classic-timeline__node span { width: 4px; height: 4px; }
-  .classic-timeline__card { padding: 16px 15px; border-radius: 15px; }
+  .classic-timeline__card { padding: 15px 15px 14px; border-radius: 15px; }
   .classic-timeline__card::before { top: 14px; bottom: 14px; width: 2px; }
   .classic-timeline__card::after { display: none; }
-  .classic-timeline__meta { gap: 7px; margin-bottom: 9px; }
+  .classic-timeline__meta { gap: 7px; margin-bottom: 9px; font-size: .68rem; }
   .classic-timeline__title { padding-right: 20px; font-size: 1rem; }
   .classic-timeline__summary { font-size: .8rem; line-height: 1.65; }
-  .classic-timeline__more { margin-left: 16px; }
+  .classic-timeline__more { margin-left: 16px; min-height: 44px; }
   .classic-timeline__footer { margin-top: 38px; font-size: .68rem; }
+  .classic-timeline__reset { min-height: 30px; }
 }
 
 /* 按压反馈：独立 scale 属性，不与悬停 translateX 打架；触屏按下同样生效 */

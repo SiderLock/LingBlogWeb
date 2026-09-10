@@ -151,7 +151,10 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
 - Icons: Lucide (`@lucide/vue`) — sole icon system, primeicons 已移除
 - Animations: CSS Animations + `motion` (WAAPI, no GSAP)
-- Mobile breakpoint: 768px, glassmorphism (`backdrop-filter: blur`)
+- Mobile breakpoint: 768px
+- **移动端不做毛玻璃**：`main.css` 的「移动端 GPU 预算层」在小屏统一关掉全站 `backdrop-filter`、关掉整屏 `mix-blend-mode`，并把常驻 `will-change` 收敛。玻璃改用高不透明度表面等效表达——不是降级设计，是换一种更便宜的画法；桌面端维持毛玻璃。
+- **边缘渐隐（"内容溶解"）**：`--public-scrim-top` 是顶栏下方的视口固定渐变（`SceneShell` 的 `.scene-shell__scrim`，仅公共场景），博客阅读页另有底部同源渐变层；横向滚动条带用 `--edge-fade-x` 系列 mask。两者都刻意避开 `backdrop-filter`——mask 与纯渐变只走合成器。
+- **清晰感 = 安静底 + 明确表面**：公共页背景的径向色斑压到近乎只剩色温，内容卡片改用高不透明度表面，正文颜色向主色收敛。半透明卡片叠在高饱和底色上正是"发糊"的根因。
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
 
@@ -167,6 +170,8 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
 - Vinyl record rotation is driven inline in HomeView（飞行背景元素的 `rotate()`，角度取自 `useKineticScroll` 的滚动进度）
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
+- 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
+- `MobileWarningDialog` 已下线：移动端完成适配后，那条"个别页面布局可能还不够理想"的提示与现状矛盾。
 
 ## Build optimization
 

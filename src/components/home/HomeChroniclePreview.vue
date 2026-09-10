@@ -1133,6 +1133,8 @@ function formatMonth(month: (typeof months.value)[number]): string {
   .home-chronicle__terminal-copy p { -webkit-line-clamp: 2; }
   .home-chronicle__latest { grid-row: auto; min-height: 0; }
   .home-chronicle__latest-desc { -webkit-line-clamp: 2; }
+  /* 年份芯片原为 23px 高，触屏上点不准；抬高到 36px 仍保持一排可容纳 */
+  .home-chronicle__back-years button { min-height: 36px; padding-inline: 12px; }
 }
 
 @media (min-width: 769px) {

@@ -350,9 +350,12 @@ watch(filteredPosts, () => {
 
 <style scoped>
 .blog-list-view {
+  /* 背景刻意"安静"：苹果式清晰感来自"安静底 + 明确表面"，
+     而不是色彩堆叠。原来两层高饱和径向色斑隔着半透明卡片透上来，
+     正文对比度被拉低、边缘发糊——这里把色斑压到几乎只剩色温。 */
   background:
-    radial-gradient(circle at 12% 8%, rgba(245, 158, 66, 0.1), transparent 30rem),
-    radial-gradient(circle at 88% 36%, rgba(206, 147, 216, 0.07), transparent 34rem),
+    radial-gradient(circle at 12% 6%, rgba(245, 158, 66, 0.055), transparent 32rem),
+    radial-gradient(circle at 88% 34%, rgba(206, 147, 216, 0.04), transparent 36rem),
     var(--public-page-bg, var(--bg-base));
   min-height: 100vh;
   padding: clamp(76px, 8vw, 108px) max(16px, 4vw) clamp(56px, 7vw, 80px);
@@ -465,28 +468,23 @@ watch(filteredPosts, () => {
   padding: 6px 18px;
   border: 1px solid var(--surface-card-border);
   border-radius: var(--radius-full);
-  background: var(--surface-card-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--surface-card-bg-strong) 88%, transparent);
   color: var(--text-muted);
   font-size: var(--font-size-sm);
   font-family: var(--font-family-mono);
   cursor: pointer;
-  transition: all var(--transition-normal);
+  transition: border-color var(--transition-normal), color var(--transition-normal), background-color var(--transition-normal);
 }
 
 .holo-tag:hover {
   border-color: var(--accent);
   color: var(--text-main);
-  box-shadow: 0 0 12px var(--accent-glow);
-  transform: translateY(-1px);
 }
 
 .holo-tag--active {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  box-shadow: 0 0 16px var(--accent-glow);
 }
 
 .result-count {
@@ -510,9 +508,11 @@ watch(filteredPosts, () => {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--surface-card-bg);
-  backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
-  -webkit-backdrop-filter: blur(var(--surface-card-blur)) saturate(136%);
+  /* 不透明表面换清晰度：原来 0.76 透明 + 18px 背景模糊，文字等于压在
+     一层实时采样的底色上，笔画边缘发虚；同时那层 backdrop-filter 是长列表
+     里最贵的一项 GPU 开销（24 张卡片 = 24 个采样区）。改成高不透明度表面，
+     文字立刻"立"起来，也不再需要逐帧重采样。 */
+  background: color-mix(in srgb, var(--surface-card-bg-strong) 94%, transparent);
   border: 1px solid var(--surface-card-border);
   border-radius: var(--surface-card-radius);
   box-shadow: var(--surface-card-shadow);
@@ -562,7 +562,14 @@ watch(filteredPosts, () => {
 .blog-card__cover-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 34%, var(--surface-card-bg) 100%);
+  /* 与卡片表面同源取色，封面到底部无缝融进正文区（原来取的是半透明卡片底，
+     卡片改成高不透明表面后这里会露出一条明显的色带） */
+  background: linear-gradient(
+    180deg,
+    transparent 42%,
+    color-mix(in srgb, var(--surface-card-bg-strong) 55%, transparent) 78%,
+    color-mix(in srgb, var(--surface-card-bg-strong) 94%, transparent) 100%
+  );
 }
 
 .blog-card:focus-visible .blog-card__cover {
@@ -570,7 +577,7 @@ watch(filteredPosts, () => {
 }
 
 .blog-card__body {
-  padding: var(--spacing-lg);
+  padding: var(--spacing-lg) var(--spacing-lg) calc(var(--spacing-lg) - 2px);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
@@ -579,18 +586,19 @@ watch(filteredPosts, () => {
 
 .blog-card__title {
   margin: 0;
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-semibold);
+  font-size: calc(var(--font-size-xl) + 0.05rem);
+  font-weight: 600;
   color: var(--text-main);
   font-family: var(--font-family-display-serif);
-  line-height: var(--line-height-snug);
+  line-height: 1.32;
+  letter-spacing: -0.012em;
 }
 
 .blog-card__summary {
   margin: 0;
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-relaxed);
-  color: var(--text-muted);
+  line-height: 1.62;
+  color: color-mix(in srgb, var(--text-main) 68%, transparent);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -709,36 +717,93 @@ watch(filteredPosts, () => {
 
 @media (max-width: 768px) {
   .blog-list-view {
-    padding: 72px 14px 56px;
+    /* 顶栏在移动端是 8px + 44px，内容顶到 64px 起才不会被压住 */
+    padding: 68px 14px 48px;
+  }
+
+  .blog-list-container {
+    gap: 16px;
   }
 
   .cmd-finder {
-    padding: 16px 20px;
+    padding: 13px 16px;
+    border-radius: 16px;
   }
 
   .cmd-finder__input,
   .cmd-finder__prompt {
-    font-size: 1.125rem;
+    font-size: 1.0625rem;
+  }
+
+  .cmd-finder__cursor {
+    height: 1.15rem;
+  }
+
+  /* 标签行在小屏改为横向滚动条带：折行两排会把首屏内容一路推下去。
+     两端用 mask 渐隐而不是硬切，滚动起点/终点都不出现"半个标签"的断口。 */
+  .holo-tags {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin-inline: -14px;
+    padding: 2px 14px;
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+
+  .holo-tags::-webkit-scrollbar {
+    display: none;
+  }
+
+  .holo-tag {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    /* 触屏无 hover，标签的"选中/未选中"必须一眼可辨，不靠悬停 */
+    min-height: 34px;
+    padding: 7px 16px;
   }
 
   .blog-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .blog-card {
+    /* 移动端卡片不再开 content-visibility：小屏视口内卡片本来就少，
+       而 auto 高度估算会在首帧造成滚动条长度跳变 */
+    content-visibility: visible;
+    contain-intrinsic-size: auto;
   }
 
   .blog-card__cover {
-    height: 160px;
+    height: 168px;
+  }
+
+  .blog-card__body {
+    padding: 15px 16px 14px;
+  }
+
+  .blog-card__title {
+    font-size: 1.075rem;
+  }
+
+  .blog-empty-state {
+    padding: 56px 20px;
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .blog-card:hover {
-    transform: translateY(-6px) scale(1.006);
+    transform: translateY(-6px);
     border-color: var(--surface-card-border-hover);
     box-shadow: var(--surface-card-shadow-hover);
   }
 
   .blog-card:hover .blog-card__cover {
-    transform: scale(1.035);
+    transform: scale(1.045);
   }
 }
 

@@ -2,7 +2,6 @@
 import { computed, defineAsyncComponent, nextTick, onUnmounted, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import CustomCursor from './components/common/CustomCursor.vue';
-import MobileWarningDialog from './components/common/MobileWarningDialog.vue';
 import SceneShell from './components/layout/SceneShell.vue';
 import SiteTopBar from './components/layout/SiteTopBar.vue';
 import { useSceneTransition } from './composables/useSceneTransition';
@@ -70,7 +69,6 @@ onUnmounted(releaseFocusTarget);
 
     <template #global-overlays>
       <CustomCursor v-if="!isAdminRoute" />
-      <MobileWarningDialog />
       <Toast v-if="needsGlobalOverlays" position="top-right" />
       <ConfirmDialog v-if="needsConfirmDialog" />
 

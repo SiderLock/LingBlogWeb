@@ -214,6 +214,27 @@ function handleMouseMove(e: MouseEvent) {
 
   .heatmap-body {
     min-height: 64px;
+    /* 贡献图是 663×104 的固定画布：小屏等比缩到 390 宽会把格子压成 3px，
+       既点不中也看不出深浅。改为保留可读的最小宽度 + 容器内横向滚动，
+       两端用 mask 渐隐，滚动到边界时不会出现"半格"的硬切口。 */
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+
+  .heatmap-body::-webkit-scrollbar {
+    display: none;
+  }
+
+  .heatmap-svg {
+    /* 21 周可见即可读；663 是原生宽度，缩到 560 仍保证格子 ≥ 7px */
+    width: 560px;
+    min-width: 560px;
+    flex: 0 0 auto;
   }
 
   .heatmap-footer {

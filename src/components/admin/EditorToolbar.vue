@@ -246,8 +246,7 @@ function redo() {
 
 .editor-toolbar button.active {
   background: rgba(var(--color-primary-rgb), 0.1);
-  color: var(--color-primary);
-}
+  color: var(--color-primary);}
 
 .toolbar-divider {
   width: 1px;
@@ -260,5 +259,20 @@ function redo() {
 :global([data-theme="dark"]) .editor-toolbar {
   background: rgba(30, 35, 45, 0.95);
   border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* 触屏：32px 的工具按钮在手机上偏小，抬到 36px 并放宽间距。
+   工具条本来就会换行，多出的几像素不会挤坏版式。 */
+@media (max-width: 768px) and (hover: none) {
+  .editor-toolbar {
+    gap: 6px;
+    /* 容器本身是 sticky 的，小屏上顶到固定后台顶栏下面才不被压住 */
+    top: 0;
+  }
+
+  .editor-toolbar button {
+    min-width: 36px;
+    height: 36px;
+  }
 }
 </style>

@@ -390,6 +390,6 @@ onUnmounted(() => {
 .timeline-view[data-stage='detail'] .release-detail { animation: detail-enter .42s var(--ease-out-expo) both; }
 .timeline-view__status { width: min(680px, 100%); margin: 22px auto; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface-card-border)); border-radius: 12px; color: var(--text-muted); background: var(--surface-card-bg); text-align: center; font-size: .8rem; }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-@media (max-width: 768px) { .timeline-view { padding: 72px 14px 60px; } }
+@media (max-width: 768px) { .timeline-view { padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(56px + env(safe-area-inset-bottom, 0px)); } .timeline-view__kinetic-string { display: none; } .timeline-view__status { margin: 16px auto; font-size: .76rem; } }
 @media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='detail'] .release-detail { animation: none; } }
 </style>

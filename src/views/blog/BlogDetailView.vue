@@ -384,6 +384,10 @@ watch(slug, () => {
     <PageDecorations />
     <ScrollProgress :progress="scrollProgress" />
 
+    <!-- 底部溶解层：与顶栏溶解层同源，长文滚到底时内容在视口下沿柔和收住，
+         悬浮的阅读舱也不再压在一行正文字上。纯渐变，不用模糊。 -->
+    <div class="blog-detail__bottom-fade" aria-hidden="true"></div>
+
     <main class="blog-detail__layout">
       <!-- Desktop TOC sidebar -->
       <BlogTocSidebar :items="tocItems" :active-id="activeSectionId" @navigate="scrollToHeading" />
@@ -496,6 +500,27 @@ watch(slug, () => {
   position: relative;
 }
 
+/* 阅读页底部溶解：视口固定、不拦截交互，颜色与顶栏溶解层同源 */
+.blog-detail__bottom-fade {
+  position: fixed;
+  z-index: var(--z-sticky);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 96px;
+  background: linear-gradient(
+    0deg,
+    rgba(var(--public-scrim-rgb), 0.9) 0%,
+    rgba(var(--public-scrim-rgb), 0.55) 42%,
+    rgba(var(--public-scrim-rgb), 0) 100%
+  );
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .blog-detail__bottom-fade { height: 72px; }
+}
+
 .blog-detail__layout {
   display: flex;
   gap: var(--spacing-lg);
@@ -555,7 +580,13 @@ watch(slug, () => {
 .blog-hero__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--public-on-image-shadow) 25%, transparent) 0%, var(--public-on-image-shadow) 100%);
+  /* 底部渐深：标题压在图上是长文页唯一的重叠文字，渐变得够沉才立得住 */
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--public-on-image-shadow) 18%, transparent) 0%,
+    color-mix(in srgb, var(--public-on-image-shadow) 42%, transparent) 52%,
+    color-mix(in srgb, var(--public-on-image-shadow) 92%, transparent) 100%
+  );
 }
 
 .blog-hero__content {
@@ -593,10 +624,10 @@ watch(slug, () => {
   overflow: hidden;
   border: 1px solid var(--surface-card-border);
   border-radius: var(--surface-card-radius);
-  background: var(--surface-card-bg-strong);
+  /* 长文阅读的清晰度优先：表面再不透明一点，正文与底色的对比度更稳；
+     同时保持无 backdrop-filter（长卡片滚动时逐帧重采样代价过高）。 */
+  background: color-mix(in srgb, var(--surface-card-bg-strong) 96%, transparent);
   box-shadow: var(--surface-card-shadow);
-  /* 毛玻璃豁免：文章卡片长且内容多，backdrop-filter 在移动端滚动时代价过高
-     （DESIGN_SYSTEM 移动端性能约定），此处显式关闭（原为模板行内样式）。 */
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   /* 注意：这里刻意不加 content-visibility: auto。
@@ -606,15 +637,22 @@ watch(slug, () => {
      正文性能由 v-memo（跳过 vnode diff）+ 图片懒加载承担。 */
 }
 
+/* 卡片顶缘由 3px 彩色横条收成 1px 发丝线：长文页的第一屏不该被一条装饰带
+   抢走注意力，清晰感来自层次而非色块 */
 .blog-detail__article::before {
   content: '';
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
-  opacity: 0.6;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-primary) 60%, transparent) 22%,
+    color-mix(in srgb, var(--color-accent) 60%, transparent) 78%,
+    transparent
+  );
 }
 
 /* ============ Header / Meta Bar ============ */
@@ -676,37 +714,19 @@ watch(slug, () => {
   transform: translateY(-1px);
 }
 
+/* 摘要块：去掉悬停光泽扫过——长文页的首屏元素不该在鼠标经过时"闪一下"，
+   改成一条更细的语义色标 + 更实的底色，读起来更定。 */
 .blog-detail__summary {
   margin: 0;
-  color: var(--color-text-secondary);
-  line-height: var(--line-height-relaxed);
+  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+  line-height: 1.72;
   font-size: var(--font-size-lg);
-  padding: var(--spacing-lg) var(--spacing-xl);
-  background: var(--color-surface-2);
-  border-left: 4px solid var(--color-primary);
+  padding: calc(var(--spacing-lg) - 2px) var(--spacing-xl);
+  background: color-mix(in srgb, var(--color-surface-2) 82%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--color-primary) 72%, transparent);
   border-radius: var(--radius-md);
   position: relative;
   overflow: hidden;
-  transition: all var(--transition-normal);
-}
-
-.blog-detail__summary::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(var(--color-primary-rgb), 0.05), transparent);
-  transition: left 0.6s;
-}
-
-.blog-detail__summary:hover {
-  box-shadow: var(--shadow-sm);
-}
-
-.blog-detail__summary:hover::before {
-  left: 100%;
 }
 
 /* ============ Footer 容器（卡片内容在 BlogPostNav / BlogRelatedPosts） ============ */
@@ -829,39 +849,44 @@ watch(slug, () => {
   }
 
   .blog-detail__layout {
-    padding: var(--spacing-md) var(--spacing-md) var(--spacing-2xl);
-    gap: var(--spacing-lg);
-  }
-}
-
-@media (max-width: 768px) {
-  .blog-detail__layout {
-    padding: var(--spacing-lg) var(--spacing-md) var(--spacing-2xl);
+    /* 顶：让过移动端固定顶栏（8px + 44px）与刘海安全区 */
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(96px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
   }
 
   .blog-detail__article {
-    padding: var(--spacing-lg);
+    padding: 18px 16px 20px;
+    border-radius: 18px;
+    gap: 20px;
   }
 
   .blog-hero {
-    height: 240px;
-    border-radius: var(--radius-lg);
+    height: 220px;
+    border-radius: 18px;
   }
 
   .blog-hero__content {
-    padding: var(--spacing-lg);
+    padding: 16px;
+  }
+
+  .blog-hero__title {
+    font-size: clamp(1.4rem, 6.4vw, 1.85rem);
+    letter-spacing: -0.01em;
+  }
+
+  .blog-detail__summary {
+    padding: 14px 16px;
+    font-size: 1rem;
+    line-height: 1.66;
   }
 
   .blog-detail__meta-bar {
-    gap: var(--spacing-sm);
+    gap: 8px 12px;
+    padding-bottom: 14px;
   }
 
   .meta-item {
     font-size: var(--font-size-xs);
-  }
-
-  .blog-detail__article::before {
-    background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
   }
 }
 </style>
@@ -874,16 +899,25 @@ watch(slug, () => {
 -->
 <style>
 /* ============ Article Body ============ */
+/* 正文的"清晰感"来自三件事：足够的对比度、稳定的行高、克制的字距。
+   颜色不再直接用 secondary（在暖底上偏灰褐、长段落读久了发糊），
+   改为向正文主色收敛的混合值——深色模式下自动等价于原亮度。 */
 .blog-detail__body {
   font-size: var(--reading-font-size, var(--font-size-base));
   line-height: var(--reading-line-height, var(--line-height-relaxed));
+  color: color-mix(in srgb, var(--color-text) 86%, transparent);
+  letter-spacing: 0.004em;
 }
 
 .blog-detail__body p {
   line-height: var(--reading-line-height, 1.85);
-  color: var(--color-text-secondary);
+  color: inherit;
   margin: var(--spacing-lg) 0;
-  transition: color var(--transition-fast);
+}
+
+/* 相邻段落之间给一点额外呼吸：苹果式长文的节奏靠留白而非分隔线 */
+.blog-detail__body p + p {
+  margin-top: calc(var(--spacing-lg) + 2px);
 }
 
 .blog-detail__body a {
@@ -1348,17 +1382,35 @@ watch(slug, () => {
 
 /* ============ Mobile（正文内容部分） ============ */
 @media (max-width: 768px) {
+  .blog-detail__body {
+    /* 小屏正文基准字号：16px 在 390 宽下每行约 22 字，是中文长文最舒服的区间 */
+    font-size: max(16px, var(--reading-font-size, 16px));
+  }
+
   .blog-detail__body h2 {
     font-size: var(--font-size-lg);
+    margin-top: var(--spacing-2xl);
+    scroll-margin-top: 64px;
   }
 
   .blog-detail__body h3 {
     font-size: var(--font-size-base);
+    margin-top: var(--spacing-xl);
+    scroll-margin-top: 64px;
   }
 
   .blog-detail__body pre {
     overflow-x: auto;
     max-width: 100%;
+    /* 横向滚动区的两端渐隐：小屏上代码块几乎必然溢出，
+        渐隐比硬切更容易看出"这里可以横滑" */
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+
+  .blog-detail__body .article-table-scroll {
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
   }
 
   .blog-detail__body img {
@@ -1366,9 +1418,24 @@ watch(slug, () => {
     height: auto;
   }
 
+  /* 首字下沉在小屏会挤压首行，取消 */
+  .blog-detail__body p[data-dropcap]::first-letter {
+    float: none;
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+  }
+
   .blog-detail__body h2::before,
   .blog-detail__body blockquote::before {
     display: none;
+  }
+
+  /* 标题锚点在触屏上按下即触发，给足热区 */
+  .blog-detail__body .heading-anchor {
+    padding: 0 0.5em;
+    font-size: 0.72em;
   }
 }
 

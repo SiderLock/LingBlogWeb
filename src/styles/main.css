@@ -303,6 +303,64 @@ html:has(.home-layout) {
   background: linear-gradient(180deg, var(--color-primary-light), var(--color-primary));
 }
 
+/* ============ 移动端 GPU 预算层 ============
+   移动端 GPU 的瓶颈不在"动画多"，而在**大面积实时模糊 + 大图层混合**：
+   每一次 backdrop-filter 都要把背景重新采样一遍，滚动时逐帧发生；
+   全屏径向渐变 + mix-blend-mode 还会强制整屏合成。
+   这里在触屏/窄屏下统一做减法——不是关掉设计语言，而是换成等效但便宜的表达：
+   玻璃 → 高不透明度表面；大范围光晕 → 静态渐变；悬停形变 → 触屏本来没有。 */
+@media (max-width: 768px) {
+  /* 1) 毛玻璃降级：全站停止 backdrop-filter，改用高不透明表面。
+        顶栏、卡片、胶囊在滚动时不再逐帧重采样背景。 */
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* 2) 大范围混合模式关闭：soft-light/screen 之类的整屏混合在移动 GPU 上是
+        全屏 pass，收益只是"极淡的氛围" */
+  .noise-overlay,
+  .aurora-bg,
+  .scene-background__noise {
+    mix-blend-mode: normal !important;
+  }
+
+  /* 3) will-change 收敛：常驻 will-change 会让图层长期占用显存，
+        小屏显存更紧张，只在真正会动的元素上保留 */
+  .blog-card,
+  .classic-timeline__card,
+  .site-topbar__frame {
+    will-change: auto;
+  }
+
+  /* 4) 后台触控目标下限：PrimeVue 的分页箭头、下拉触发器、
+        以及自研的月份折叠/区间切换按钮在桌面尺寸下只有 16–28px，
+        触屏上点不准；这些控件周围都有留白，抬高不会挤坏版式。 */
+  .scene-shell[data-scene-mode='admin'] .p-tabview-nav-next,
+  .scene-shell[data-scene-mode='admin'] .p-tabview-nav-prev,
+  .scene-shell[data-scene-mode='admin'] .p-tabview-next-button,
+  .scene-shell[data-scene-mode='admin'] .p-tabview-prev-button,
+  .scene-shell[data-scene-mode='admin'] .p-autocomplete-dropdown {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .admin-timeline-editor__month-toggle,
+  .visitors-card__range {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+}
+
+/* 触屏设备：没有悬停语义，一切 hover 位移/发光都不该有机会触发 */
+@media (hover: none) {
+  .blog-card:hover {
+    transform: none;
+  }
+}
+
 /* ============ PrimeVue 组件覆盖 ============ */
 .p-component {
   font-family: var(--font-family-ui);
@@ -600,8 +658,10 @@ html[data-route-updating][data-route-direction="back"] .timeline-view {
 /* 音乐试听进行中（html[data-music-live]）：整站顶部一层极淡的呼吸光晕，
    由 MusicDailyPill 的共享会话状态驱动。soft-light + 低透明度保证不干扰阅读，
    pointer-events none 不拦截任何交互；跨域 iframe 拿不到真实频谱，属节拍化氛围联动。
-   三态与底部快捷舱同口径：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（辉光冻结变淡）。 */
-@media (prefers-reduced-motion: no-preference) {
+   三态与底部快捷舱同口径：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（辉光冻结变淡）。
+   移动端排除：全屏 soft-light 混合 + 常驻动画在移动 GPU 上是整屏 pass，
+   而它带来的只是"几乎看不出"的氛围——不值得占这份预算。 */
+@media (prefers-reduced-motion: no-preference) and (min-width: 769px) {
   html[data-music-live] body::after {
     content: "";
     position: fixed;

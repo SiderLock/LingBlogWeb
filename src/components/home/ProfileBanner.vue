@@ -492,7 +492,7 @@ function handleTagSpotlight(e: MouseEvent) {
   .profile-panel__identity-details { display: grid; min-width: 0; gap: 2px; }
   .profile-panel__title,
   .profile-panel__email { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding: 10px 0 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-left: 0; scrollbar-width: none; }
+  .profile-links { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding: 10px 0 0; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); border-left: 0; scrollbar-width: none; -webkit-mask-image: var(--edge-fade-x); mask-image: var(--edge-fade-x); }
   .profile-links::-webkit-scrollbar { display: none; }
   .profile-link { flex: 0 0 auto; }
   .profile-story { grid-template-columns: 1fr; gap: 20px; }
@@ -527,6 +527,15 @@ function handleTagSpotlight(e: MouseEvent) {
   border-bottom: 1px solid transparent;
   border-radius: 0;
   background: transparent;
+}
+
+/* 触控目标：社交链接已改为下划线文本样式，28px 高在手机上点不准。
+   放在这条基础规则之后，避免被上面的 min-height 覆盖。 */
+@media (max-width: 768px) {
+  .profile-link {
+    min-height: 40px;
+    padding-block: 8px;
+  }
 }
 
 .profile-link:hover,
