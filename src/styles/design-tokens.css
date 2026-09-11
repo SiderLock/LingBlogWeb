@@ -233,23 +233,25 @@
   --code-text: #eadbce;
 
   /* ============ 滚动边缘渐隐（Apple 式"内容自上下边缘溶解"） ============
-     两个机制，都刻意避开 backdrop-filter：
-     1. --public-scrim-*：顶栏下方一层视口固定的渐变，内容滚过顶栏时柔和溶解
-        而不是被硬切；取样自页面顶端底色，随主题/场景切换。
+     两个机制：
+     1. --public-scrim-*：顶栏下方一层视口固定的渐进模糊 + 淡色底（唯一主动使用
+        backdrop-filter 的装饰层，且高度只到顶栏下沿 +24px；见下方四个令牌）。
+        取样自页面顶端底色，随主题/场景切换。
      2. --edge-fade-*：横向滚动条带（热力图/筛选行/表格/代码块）两端的 mask
         渐隐，纯合成器操作，不触发重绘、不产生新的模糊层。
-     --public-scrim-rgb 是"页面顶端近似底色"的 rgb 三元组，供渐变按透明度取用。 */
+     --public-scrim-rgb 是"页面顶端近似底色"的 rgb 三元组，供 tint 按透明度取用。 */
   --public-scrim-rgb: 255, 252, 248;
-  /* 顶栏（12px 起、64px 高）覆盖的区间内基本做实，内容一进这条带就化开；
-     越过顶栏下沿后再用约 50px 把它交还给页面，避免出现色带硬边。 */
-  --public-scrim-top: linear-gradient(
-    180deg,
-    rgba(var(--public-scrim-rgb), 0.97) 0%,
-    rgba(var(--public-scrim-rgb), 0.93) 46%,
-    rgba(var(--public-scrim-rgb), 0.62) 66%,
-    rgba(var(--public-scrim-rgb), 0) 100%
-  );
-  --public-scrim-height: 136px;
+
+  /* 溶解层 = 渐进模糊 + 淡色底，两者都被同一道 mask 沿高度衰减。
+     之所以不再用"一片越往下越淡的色罩"：色罩只能靠加宽来盖住顶栏，宽了就吃内容，
+     而且平铺的色块本身没有纵深——这正是"太宽"与"不够沉浸"的共同来源。
+     改模糊之后，顶栏高度（12–76px）就是它的天然上限：模糊在顶栏区间内做实，
+     越过下沿 ~24px 归零，总高 100px 比此前的 136px 还短，强度反而更高。
+     令牌拆四个：rgb 底色 / height 总高 / blur 模糊半径 / solid mask 实心截止点。 */
+  --public-scrim-height: 100px;
+  --public-scrim-blur: 10px;
+  --public-scrim-tint: 0.82;
+  --public-scrim-solid: 58%;
   --edge-fade-x: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
   --edge-fade-x-start: linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
   --edge-fade-x-end: linear-gradient(90deg, transparent 0, #000 24px, #000 100%);

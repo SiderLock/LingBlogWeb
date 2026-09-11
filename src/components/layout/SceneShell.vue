@@ -10,19 +10,29 @@ const sceneMode = computed(() => resolveSceneMode({
   meta: route.meta,
 }));
 const showsTopbar = computed(() => sceneMode.value !== 'auth');
+
+/**
+ * 溶解层的强度分档。它的强度只该由"顶栏下面压着的是什么"决定：
+ * - deep：博客详情页。顶栏下沿紧贴一张全幅头图（桌面 96px / 移动 64px 就开始了），
+ *   图像在磨砂下化开是这套效果最好的用武之地，给足纵深。
+ * - default：列表页 / 编年史。顶栏下面是搜索框、卡片边缘或粘性年份标尺——
+ *   给元素边缘糊上一层反而显得脏，所以只保留"刚好盖住顶栏再收住"的量。
+ */
+const scrimTier = computed(() => (route.name === 'BlogDetail' ? 'deep' : 'default'));
 </script>
 
 <template>
   <div class="scene-shell" :data-scene-mode="sceneMode">
     <SceneBackground :mode="sceneMode" />
 
-    <!-- 顶部溶解层：页面内容滚过常驻顶栏时柔和融入底色，而不是被硬切一刀。
-         位于内容之上、顶栏之下；纯渐变，不用 backdrop-filter，
-         移动端零模糊层开销。仅公共场景启用——首页顶栏会随轨道隐没，
-         后台有自己的表面语言。 -->
+    <!-- 顶部溶解层：内容滚过常驻顶栏时在磨砂里化开，而不是被一片色罩盖住。
+         强度分档见 scrimTier；高度只到顶栏下沿 +24px，比此前的固定色罩还短。
+         移动端由 main.css 的 GPU 预算层统一关掉 backdrop-filter，
+         这里退化为同高度的淡色底——仍然成立，只是不付模糊的钱。 -->
     <div
       v-if="sceneMode === 'public'"
       class="scene-shell__scrim"
+      :data-scrim-tier="scrimTier"
       aria-hidden="true"
     ></div>
 
@@ -76,22 +86,48 @@ const showsTopbar = computed(() => sceneMode.value !== 'auth');
   z-index: var(--z-modal);
 }
 
-/* 顶栏溶解层：固定在视口顶端，位于内容之上、顶栏之下 */
+/* 顶栏溶解层：固定在视口顶端，位于内容之上、顶栏之下。
+   模糊与淡色底共用同一道 mask——mask 负责让"模糊强度"本身沿高度衰减，
+   于是顶栏区间是实心磨砂、下沿外 ~24px 归零，中间没有硬边。 */
 .scene-shell__scrim {
   position: fixed;
   z-index: var(--z-sticky);
   top: 0;
   left: 0;
   right: 0;
-  height: var(--public-scrim-height, 128px);
-  background: var(--public-scrim-top);
+  height: var(--public-scrim-height, 100px);
   pointer-events: none;
+  background: rgba(var(--public-scrim-rgb), var(--public-scrim-tint, 0.82));
+  backdrop-filter: blur(var(--public-scrim-blur, 10px)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--public-scrim-blur, 10px)) saturate(135%);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 var(--public-scrim-solid, 58%),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 var(--public-scrim-solid, 58%),
+    transparent 100%
+  );
 }
 
-/* 小屏顶栏更矮，过厚的溶解层会吃掉首屏内容，按比例收薄 */
+/* deep：博客详情页。顶栏下沿紧贴全幅头图，值得多给 18px 纵深与一档模糊 */
+.scene-shell__scrim[data-scrim-tier='deep'] {
+  height: calc(var(--public-scrim-height, 100px) + 18px);
+  --public-scrim-blur: 14px;
+}
+
+/* 小屏顶栏 8px + 44px = 52px，溶解层收到 76px 即可（仍是顶栏下沿 +24px） */
 @media (max-width: 768px) {
   .scene-shell__scrim {
-    height: calc(var(--public-scrim-height, 128px) * 0.6);
+    height: calc(var(--public-scrim-height, 100px) * 0.76);
+  }
+
+  .scene-shell__scrim[data-scrim-tier='deep'] {
+    height: calc((var(--public-scrim-height, 100px) + 18px) * 0.76);
   }
 }
 </style>

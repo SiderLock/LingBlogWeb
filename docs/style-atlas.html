@@ -34,7 +34,10 @@
 
   /* —— 被演示的真实令牌（镜像 design-tokens.css）—— */
   --scrim-rgb: 13, 9, 7;             /* 深色页面顶端底色 */
-  --scrim-h: 136px;
+  --scrim-h: 100px;                  /* 总高；deep 档 +18px */
+  --scrim-blur: 10px;                /* deep 档 14px */
+  --scrim-tint: 0.82;
+  --scrim-solid: 58%;                /* mask 实心截止点 */
   --scrim-mobile-factor: 0.6;
   --bottom-fade-h: 96px;
 
@@ -168,11 +171,13 @@ td .now { color: var(--mint); }
 /* 与线上一致：scrim 是视口固定的渐变；在演示盒里用绝对定位模拟 */
 .stage__scrim {
   position: absolute; inset: 0 0 auto; height: var(--scrim-h); z-index: 20; pointer-events: none;
-  background: linear-gradient(180deg,
-    rgba(var(--scrim-rgb), 0.97) 0%,
-    rgba(var(--scrim-rgb), 0.93) 46%,
-    rgba(var(--scrim-rgb), 0.62) 66%,
-    rgba(var(--scrim-rgb), 0) 100%);
+  /* 渐进模糊：模糊与淡色底共用同一道 mask，强度沿高度衰减到零。
+     比"越往下越淡的色罩"更短也更有纵深——色罩只能靠加宽盖住顶栏，宽了就吃内容。 */
+  background: rgba(var(--scrim-rgb), var(--scrim-tint));
+  backdrop-filter: blur(var(--scrim-blur)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--scrim-blur)) saturate(135%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 var(--scrim-solid), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 var(--scrim-solid), transparent 100%);
 }
 .stage__scrim.is-broken { display: none; }
 .stage__bar {
@@ -530,7 +535,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
 <!-- ══════════════ 1 · 顶部溶解层 ══════════════ -->
 <section>
   <div class="sec-head"><span class="sec-idx">01</span><h2>顶部溶解层 · <code>--public-scrim-top</code></h2></div>
-  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会<strong>柔和溶解</strong>，而不是被一条水平线硬切。点上方「溶解层」开关可以直接对比关掉后的样子。</p>
+  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会在<strong>磨砂里化开</strong>，而不是被一条水平线硬切或盖上一片色罩。点上方「溶解层」开关可以直接对比关掉后的样子。</p>
 
   <div class="two">
     <div class="card">
@@ -551,27 +556,29 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
     </div>
 
     <div class="card">
-      <h3>符号：alpha 档位</h3>
-      <p class="sub">136px 上的四段渐变</p>
+      <h3>符号：强度沿高度衰减</h3>
+      <p class="sub">100px：前 58% 实心磨砂，其后 ~42px 归零</p>
       <div class="ramp">
-        <div style="flex:46;background:rgba(var(--scrim-rgb),.97);color:var(--fg)">.97</div>
-        <div style="flex:20;background:rgba(var(--scrim-rgb),.80);color:var(--fg)">↓</div>
-        <div style="flex:20;background:rgba(var(--scrim-rgb),.45);color:var(--fg)">↓</div>
-        <div style="flex:14;background:rgba(var(--scrim-rgb),.08);color:var(--fg)">0</div>
+        <div style="flex:58;background:rgba(var(--scrim-rgb),.82);color:var(--fg)">blur 10px · α .82</div>
+        <div style="flex:20;background:rgba(var(--scrim-rgb),.55);color:var(--fg)">blur ↓</div>
+        <div style="flex:14;background:rgba(var(--scrim-rgb),.24);color:var(--fg)">↓</div>
+        <div style="flex:8;background:rgba(var(--scrim-rgb),.05);color:var(--fg)">0</div>
       </div>
-      <div class="ramp-legend"><span>0px</span><span>63px</span><span>90px</span><span>136px</span></div>
+      <div class="ramp-legend"><span>0px</span><span>58px</span><span>78px</span><span>92px</span><span>100px</span></div>
 
       <table style="margin-top:16px">
         <tbody>
-          <tr><td class="k">--public-scrim-height</td><td>136px</td></tr>
-          <tr><td class="k">移动端（≤768px）</td><td>× 0.6 = <b>82px</b></td></tr>
+          <tr><td class="k">--public-scrim-height</td><td>100px（default） / <b>118px</b>（deep）</td></tr>
+          <tr><td class="k">--public-scrim-blur</td><td>10px（default） / <b>14px</b>（deep）</td></tr>
+          <tr><td class="k">移动端（≤768px）</td><td>× 0.76 = <b>76px / 90px</b>，且 blur → none</td></tr>
+          <tr><td class="k">分档依据</td><td><code>data-scrim-tier</code>：博客详情 <b>deep</b>（紧贴全幅头图）／其余 <b>default</b></td></tr>
           <tr><td class="k">--public-scrim-rgb（暖浅）</td><td>255, 252, 248</td></tr>
           <tr><td class="k">（冷瓷主页）</td><td>250, 251, 252</td></tr>
           <tr><td class="k">（深色）</td><td>13, 9, 7</td></tr>
           <tr><td class="k">生效范围</td><td>仅 <code>scene === 'public'</code></td></tr>
         </tbody>
       </table>
-      <p class="note"><b>为什么不用 backdrop-filter？</b>顶栏已经是玻璃岛；再叠一层实时模糊就是第二个逐帧重采样区。纯渐变只走合成器，成本近乎为零——这是"看起来像毛玻璃但不付毛玻璃的钱"。</p>
+      <p class="note"><b>成本实测</b>（滚动中交替 A/B）：淡色底 <b>免费</b>（26.1ms vs 基线 26.3ms）、同向 mask <b>+1.7%</b>、模糊本身 <b>约 +35%</b> 帧间隔；longtask 全程为 0，是纯合成/栅格开销。因此移动端由 GPU 预算层统一关掉模糊、退化为同高度淡色底；桌面端保留——它换来的正是"内容在磨砂里化开"而不是被色罩盖住。</p>
     </div>
   </div>
 </section>

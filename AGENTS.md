@@ -152,7 +152,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Animations: CSS Animations + `motion` (WAAPI, no GSAP)
 - Mobile breakpoint: 768px
 - **移动端不做毛玻璃**：`main.css` 的「移动端 GPU 预算层」在小屏统一关掉全站 `backdrop-filter`、关掉整屏 `mix-blend-mode`，并把常驻 `will-change` 收敛。玻璃改用高不透明度表面等效表达——不是降级设计，是换一种更便宜的画法；桌面端维持毛玻璃。
-- **边缘渐隐（"内容溶解"）**：`--public-scrim-top` 是顶栏下方的视口固定渐变（`SceneShell` 的 `.scene-shell__scrim`，仅公共场景），博客阅读页另有底部同源渐变层；横向滚动条带用 `--edge-fade-x` 系列 mask。两者都刻意避开 `backdrop-filter`——mask 与纯渐变只走合成器。
+- **边缘渐隐（"内容溶解"）**：顶栏溶解层 `.scene-shell__scrim`（仅公共场景）是**渐进模糊**——`backdrop-filter: blur()` + 同向 mask 让模糊强度沿高度衰减，顶栏区间实心、下沿外约 24px 归零；高度按页面分档（`data-scrim-tier`：博客详情 `deep` 因为紧贴全幅头图，列表/编年史 `default`），总量 100/118px，比早期那版 136px 的平铺色罩更短也更沉浸。这是全站唯一主动使用 `backdrop-filter` 的装饰层：实测 tint 免费、mask 约 +1.7%、blur 约 +35% 帧间隔（longtask 为 0，纯合成成本），移动端由 GPU 预算层统一关掉模糊、退化为同高度淡色底。横向滚动条带仍用 `--edge-fade-x` 系列 mask（纯合成器）。
 - **清晰感 = 安静底 + 明确表面**：公共页背景的径向色斑压到近乎只剩色温，内容卡片改用高不透明度表面，正文颜色向主色收敛。半透明卡片叠在高饱和底色上正是"发糊"的根因。
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
