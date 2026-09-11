@@ -106,6 +106,11 @@ function normalizeEntry(entry: unknown): TimelineEvent | null {
   const date = typeof git.date === 'string' ? git.date : '';
   if (!date) return null;
   const type = typeof git.type === 'string' ? git.type as TimelineEvent['type'] : 'update';
+  // 归档长文与亮点：只有非空才带上，避免给每条记录塞空字符串/空数组
+  const detail = typeof content.detail === 'string' ? content.detail.trim() : '';
+  const highlights = Array.isArray(content.highlights)
+    ? content.highlights.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : [];
   return {
     id: String(record.id ?? sha6(date + String(record.id ?? ''))),
     date,
@@ -115,6 +120,8 @@ function normalizeEntry(entry: unknown): TimelineEvent | null {
     icon: typeof presentation.icon === 'string' ? presentation.icon : 'history',
     releaseId: typeof presentation.releaseId === 'string' ? presentation.releaseId : null,
     gitSha: typeof git.sha === 'string' ? git.sha : null,
+    ...(detail ? { detail } : {}),
+    ...(highlights.length ? { highlights } : {}),
   };
 }
 

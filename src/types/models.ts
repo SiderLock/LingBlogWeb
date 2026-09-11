@@ -168,6 +168,10 @@ export interface TimelineEvent {
   releaseId?: string | null;
   /** 真实 git 提交哈希（旧 legacy 数据可能为空） */
   gitSha?: string | null;
+  /** 归档长文：问题、判断依据与实测结果。版本详情页按需展开 */
+  detail?: string;
+  /** 亮点短句（≤8 条），以 chip 形式常驻展示 */
+  highlights?: string[];
 }
 
 export type TimelineReleaseKind = 'major' | 'minor' | 'patch' | 'milestone';

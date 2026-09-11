@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Check, Link2 } from '@lucide/vue';
 import type { TimelineEvent } from '../../types/models';
 import type { ReleaseGroup } from './ClassicTimelineBoard.vue';
@@ -33,6 +33,49 @@ function formatDate(date: string): string {
 const typeLabel = commitTypeLabel;
 
 const hasEvents = computed(() => props.group.events.length > 0);
+
+/**
+ * 展开的归档长文。按 entry id 记录，跨版本切换时清空——
+ * 详情页会在版本之间来回切，保留上一条的展开态只会让人误以为新版本也展开了。
+ */
+const expandedIds = ref<Set<string>>(new Set());
+
+function isExpanded(id: string): boolean {
+  return expandedIds.value.has(id);
+}
+
+function toggleDetail(id: string) {
+  const next = new Set(expandedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expandedIds.value = next;
+}
+
+/**
+ * 摘要之外是否还有可展开的内容。
+ * 归档里存在 detail 与 summary 完全相同的历史数据，那种情况下不该给出一个
+ * 点开毫无变化的按钮——判据是"去掉空白后仍有增量"，而不是"字段非空"。
+ */
+function hasExpandableDetail(event: TimelineEvent): boolean {
+  const detail = (event.detail ?? '').trim();
+  if (!detail) return false;
+  return detail !== (event.description ?? '').trim() && detail !== (event.title ?? '').trim();
+}
+
+/** 摘要为空但存在 detail 的历史条目：把 detail 当作常驻正文，不给折叠。 */
+function isDetailStandalone(event: TimelineEvent): boolean {
+  return Boolean(event.detail?.trim()) && !(event.description ?? '').trim() && !hasExpandableDetail(event);
+}
+
+function highlightsOf(event: TimelineEvent): string[] {
+  return (event.highlights ?? []).filter(item => item.trim() !== '');
+}
+
+// 换版本时收起全部展开项：组件在版本之间复用（只有 group prop 变），
+// 不清空的话新版本会带着上一个版本的展开态出现。
+watch(() => props.group.id, () => {
+  if (expandedIds.value.size) expandedIds.value = new Set();
+});
 
 /** 提交类型分布条：一眼看出这个版本是"修 bug 为主"还是"加功能为主"。 */
 const typeBreakdown = computed(() => {
@@ -152,6 +195,35 @@ onUnmounted(() => {
           <div class="release-detail__commit-main">
             <p class="release-detail__commit-subject">{{ event.title }}</p>
             <p v-if="event.description && event.description !== event.title" class="release-detail__commit-desc">{{ event.description }}</p>
+
+            <!-- 亮点：常驻的短句 chip 行，是归档长文的"摘要中的摘要" -->
+            <ul v-if="highlightsOf(event).length" class="release-detail__highlights">
+              <li v-for="(highlight, index) in highlightsOf(event)" :key="index">{{ highlight }}</li>
+            </ul>
+
+            <!-- 归档长文：默认收起。正文即 detail 的历史条目（无摘要）直接常驻展开 -->
+            <p
+              v-if="isDetailStandalone(event)"
+              class="release-detail__commit-detail"
+            >{{ event.detail }}</p>
+
+            <template v-else-if="hasExpandableDetail(event)">
+              <button
+                type="button"
+                class="release-detail__more"
+                :aria-expanded="isExpanded(event.id)"
+                :aria-controls="`commit-detail-${event.id}`"
+                @click="toggleDetail(event.id)"
+              >
+                <span class="release-detail__more-caret" aria-hidden="true">{{ isExpanded(event.id) ? '▾' : '▸' }}</span>
+                {{ isExpanded(event.id) ? '收起全文' : '展开全文' }}
+              </button>
+              <p
+                v-show="isExpanded(event.id)"
+                :id="`commit-detail-${event.id}`"
+                class="release-detail__commit-detail"
+              >{{ event.detail }}</p>
+            </template>
           </div>
           <div class="release-detail__commit-side">
             <time class="release-detail__commit-date" :datetime="event.date">{{ formatDate(event.date) }}</time>
@@ -325,6 +397,51 @@ onUnmounted(() => {
 .release-detail__commit-main { flex: 1; min-width: 0; }
 .release-detail__commit-subject { margin: 0; font-size: .92rem; font-weight: 600; color: var(--text-main); line-height: 1.5; }
 .release-detail__commit-desc { margin: 4px 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.65; }
+
+/* 亮点 chip：归档 digest。用 mono 小字 + 极淡底，不与标题抢层级 */
+.release-detail__highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.release-detail__highlights li {
+  padding: 2px 9px;
+  border: 1px solid var(--surface-card-border, var(--border-glass));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 4%, transparent);
+  color: var(--text-muted);
+  font: 600 .68rem/1.7 var(--font-family-mono);
+}
+
+.release-detail__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: 600 .7rem/1.6 var(--font-family-mono);
+  letter-spacing: .04em;
+}
+.release-detail__more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.release-detail__more:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 2px; border-radius: 4px; }
+.release-detail__more-caret { font-size: .8em; }
+
+/* 展开后的归档长文：左侧一道发丝线把它与摘要区分开，行高按长文调宽 */
+.release-detail__commit-detail {
+  margin: 8px 0 0;
+  padding-left: 11px;
+  border-left: 2px solid color-mix(in srgb, var(--text-main) 14%, transparent);
+  color: color-mix(in srgb, var(--text-main) 82%, transparent);
+  font-size: .82rem;
+  line-height: 1.78;
+}
 
 .release-detail__commit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; align-self: center; }
 .release-detail__commit-date { color: var(--text-muted); font: 600 .66rem/1 var(--font-family-mono); letter-spacing: .04em; }
