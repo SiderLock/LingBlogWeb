@@ -157,6 +157,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - **清晰感 = 安静底 + 明确表面**：公共页背景的径向色斑压到近乎只剩色温，内容卡片改用高不透明度表面，正文颜色向主色收敛。半透明卡片叠在高饱和底色上正是"发糊"的根因。
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
+- **可视化样式图谱**：`docs/style-atlas.html` —— 单文件、离线可开，把溶解层 / 边缘渐隐 / 表面清晰度 / 点击语言 / 移动端预算逐项做成「live 演示 + 符号剖面」。改动上述令牌时同步该文件 `:root` 里的镜像变量。
 
 ## Key gotchas
 

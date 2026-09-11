@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nebula Nexus · 样式图谱</title>
+<style>
+/* ============================================================
+   Nebula Nexus 样式图谱（style-atlas）
+   每一节 = 一个真实生效的样式 + 一张符号化的参数/剖面图。
+   live 演示用的是与 src/styles/design-tokens.css 完全相同的取值，
+   改令牌时请同步本文件的 :root 变量。
+   ============================================================ */
+
+:root {
+  --bg: #0d0b09;
+  --bg-soft: #161210;
+  --panel: #1a1512;
+  --panel-2: #221b16;
+  --line: rgba(255, 238, 223, 0.13);
+  --line-soft: rgba(255, 238, 223, 0.07);
+  --fg: #f2e9df;
+  --fg-2: rgba(242, 233, 223, 0.66);
+  --fg-3: rgba(242, 233, 223, 0.4);
+  --accent: #ffb369;
+  --mint: #20c9a6;
+  --fix: #ff5f57;
+  --feat: #28c840;
+  --blue: #58a6ff;
+  --violet: #c45eff;
+  --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+  --serif: Georgia, "Noto Serif SC", "Songti SC", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  /* —— 被演示的真实令牌（镜像 design-tokens.css）—— */
+  --scrim-rgb: 13, 9, 7;             /* 深色页面顶端底色 */
+  --scrim-h: 136px;
+  --scrim-mobile-factor: 0.6;
+  --bottom-fade-h: 96px;
+
+  --card-surface: color-mix(in srgb, rgba(39, 31, 43, 0.9) 94%, transparent);
+  --card-surface-legacy: rgba(27, 22, 31, 0.76);
+  --card-blur-legacy: 18px;
+  --card-radius: 22px;
+  --body-text: color-mix(in srgb, #ffffff 86%, transparent);
+}
+
+html[data-theme="light"] {
+  --bg: #f7f8fa;
+  --bg-soft: #eef1f5;
+  --panel: #ffffff;
+  --panel-2: #f4f6f9;
+  --line: rgba(34, 38, 44, 0.14);
+  --line-soft: rgba(34, 38, 44, 0.07);
+  --fg: #191c21;
+  --fg-2: rgba(25, 29, 35, 0.66);
+  --fg-3: rgba(25, 29, 35, 0.4);
+  --accent: #47586b;
+  --mint: #2f8f7c;
+
+  --scrim-rgb: 250, 251, 252;
+  --card-surface: color-mix(in srgb, rgba(255, 255, 255, 0.9) 94%, transparent);
+  --card-surface-legacy: rgba(255, 255, 255, 0.76);
+  --body-text: color-mix(in srgb, #22262c 86%, transparent);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 96px; }
+
+/* ---------- 页头 ---------- */
+.hero { padding: 64px 0 36px; border-bottom: 1px solid var(--line); }
+.hero__kicker {
+  font: 700 0.72rem/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 14px;
+}
+.hero h1 { margin: 0 0 12px; font: 500 clamp(2rem, 5vw, 3.1rem)/1.05 var(--serif); letter-spacing: -0.03em; }
+.hero p { margin: 0; max-width: 62ch; color: var(--fg-2); }
+.hero__bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+
+.btn {
+  min-height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--fg-2); cursor: pointer; font: 600 0.78rem/1 var(--mono);
+  transition: color .2s, border-color .2s, background-color .2s;
+}
+.btn:hover, .btn:focus-visible { color: var(--fg); border-color: var(--accent); }
+.btn.is-on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+
+/* ---------- 章节 ---------- */
+section { padding: 54px 0 0; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.sec-idx { font: 700 0.74rem/1 var(--mono); color: var(--accent); letter-spacing: .1em; }
+.sec-head h2 { margin: 0; font: 600 clamp(1.25rem, 2.6vw, 1.7rem)/1.25 var(--serif); letter-spacing: -0.015em; }
+.sec-lead { margin: 0 0 22px; max-width: 74ch; color: var(--fg-2); font-size: 0.94rem; }
+.sec-lead code, .note code, td code, .kv code {
+  font: 0.86em/1.5 var(--mono); padding: 1px 6px; border-radius: 5px;
+  background: var(--panel-2); border: 1px solid var(--line-soft); color: var(--fg);
+}
+
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+
+.card {
+  padding: 18px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--panel);
+}
+.card h3 { margin: 0 0 4px; font-size: 0.95rem; font-weight: 600; }
+.card .sub { margin: 0 0 14px; color: var(--fg-3); font: 0.72rem/1.5 var(--mono); }
+
+.note { margin: 14px 0 0; padding: 11px 14px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--fg-2); font-size: 0.85rem; }
+.note b { color: var(--fg); }
+
+/* ---------- 表格 ---------- */
+table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+th { font: 600 0.72rem/1.4 var(--mono); color: var(--fg-3); text-transform: uppercase; letter-spacing: .08em; }
+tbody tr:last-child td { border-bottom: 0; }
+td.k { font-family: var(--mono); font-size: 0.78rem; white-space: nowrap; }
+td .was { color: var(--fix); }
+td .now { color: var(--mint); }
+
+/* ============================================================
+   ① 图层剖面（z-index 契约）
+   ============================================================ */
+.stack { display: grid; gap: 10px; }
+.stack-row { display: grid; grid-template-columns: 96px 1fr 74px; gap: 12px; align-items: center; font-size: 0.84rem; }
+.stack-z { font: 600 0.76rem/1 var(--mono); color: var(--accent); text-align: right; }
+.stack-bar { height: 30px; border-radius: 8px; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 12px; font-size: 0.76rem; }
+.stack-name { font-family: var(--mono); font-size: 0.74rem; color: var(--fg-3); }
+.z1   { background: color-mix(in srgb, var(--blue) 16%, transparent); }
+.z1020{ background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.z1030{ background: color-mix(in srgb, var(--accent) 42%, transparent); }
+.z1040{ background: color-mix(in srgb, var(--violet) 18%, transparent); }
+.z1050{ background: color-mix(in srgb, var(--violet) 30%, transparent); }
+
+/* ============================================================
+   ② 溶解层 live 演示
+   ============================================================ */
+.stage {
+  position: relative; height: 236px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px;
+  background:
+    radial-gradient(circle at 18% 10%, rgba(245, 158, 66, .10), transparent 18rem),
+    radial-gradient(circle at 84% 60%, rgba(206, 147, 216, .07), transparent 20rem),
+    var(--bg-soft);
+}
+/* 与线上一致：scrim 是视口固定的渐变；在演示盒里用绝对定位模拟 */
+.stage__scrim {
+  position: absolute; inset: 0 0 auto; height: var(--scrim-h); z-index: 20; pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(var(--scrim-rgb), 0.97) 0%,
+    rgba(var(--scrim-rgb), 0.93) 46%,
+    rgba(var(--scrim-rgb), 0.62) 66%,
+    rgba(var(--scrim-rgb), 0) 100%);
+}
+.stage__scrim.is-broken { display: none; }
+.stage__bar {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: min(78%, 420px); height: 50px; z-index: 30;
+  display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  font: 600 0.74rem/1 var(--mono); color: var(--fg-2);
+}
+.stage__scroller { position: absolute; inset: 0; overflow-y: auto; padding: 84px 18px 18px; scrollbar-width: thin; }
+.stage__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 10px; padding: 15px 16px; border-radius: 12px;
+  border: 1px solid var(--line-soft); background: var(--panel); font-size: 0.84rem;
+}
+.stage__row span:last-child { font: 0.72rem/1 var(--mono); color: var(--fg-3); }
+
+/* ---------- 渐变档位条 ---------- */
+.ramp { display: flex; height: 40px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.ramp div { display: grid; place-items: center; font: 600 0.68rem/1 var(--mono); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.ramp-legend { display: flex; justify-content: space-between; margin-top: 6px; font: 0.66rem/1 var(--mono); color: var(--fg-3); }
+
+/* ============================================================
+   ③ 边缘渐隐
+   ============================================================ */
+.strip {
+  display: flex; gap: 8px; padding: 12px 4px; overflow-x: auto; scrollbar-width: none;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2);
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip.is-masked {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+.chip {
+  flex: 0 0 auto; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); font: 0.76rem/1 var(--mono); color: var(--fg-2);
+}
+
+/* ============================================================
+   ④ 安静底 vs 饱和底
+   ============================================================ */
+.swatch {
+  position: relative; height: 158px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+.swatch--loud {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(245, 158, 66, 0.28), transparent 15rem),
+    radial-gradient(circle at 88% 36%, rgba(206, 147, 216, 0.22), transparent 16rem),
+    var(--bg-soft);
+}
+.swatch--quiet {
+  background:
+    radial-gradient(circle at 12% 6%, rgba(245, 158, 66, 0.055), transparent 16rem),
+    radial-gradient(circle at 88% 34%, rgba(206, 147, 216, 0.04), transparent 18rem),
+    var(--bg-soft);
+}
+.swatch__card {
+  position: absolute; left: 18px; right: 18px; top: 22px; bottom: 22px;
+  border-radius: 14px; border: 1px solid var(--line); padding: 14px;
+  display: grid; align-content: center; gap: 6px;
+}
+.swatch__card--legacy {
+  background: var(--card-surface-legacy);
+  backdrop-filter: blur(var(--card-blur-legacy)) saturate(136%);
+  -webkit-backdrop-filter: blur(var(--card-blur-legacy)) saturate(136%);
+}
+.swatch__card--now { background: var(--card-surface); }
+.swatch__card strong { font-family: var(--serif); font-size: 1.02rem; letter-spacing: -0.01em; }
+.swatch__card p { margin: 0; font-size: 0.8rem; color: var(--fg-2); }
+.swatch__tag {
+  position: absolute; top: 8px; right: 10px; font: 600 0.64rem/1 var(--mono);
+  padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg-3);
+}
+
+/* ============================================================
+   ⑤ 卡片运动
+   ============================================================ */
+.motion { position: relative; height: 132px; display: grid; place-items: center; }
+.motion__card {
+  width: 132px; height: 74px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); display: grid; place-items: center;
+  font: 600 0.7rem/1 var(--mono); color: var(--fg-3);
+}
+.motion__card.is-old { transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.motion__card.is-new { transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.motion:hover .motion__card.is-old { transform: translateX(14px) scale(1.02); }
+.motion:hover .motion__card.is-new { transform: translateY(-9px); }
+
+/* ============================================================
+   ⑥ 光标点击语言
+   ============================================================ */
+.ripples { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.ripple { display: grid; justify-items: center; gap: 10px; padding: 16px 10px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--panel-2); }
+.ripple h4 { margin: 0; font: 600 0.8rem/1.3 var(--mono); }
+.ripple p { margin: 0; text-align: center; color: var(--fg-3); font: 0.68rem/1.5 var(--mono); }
+
+/* ============================================================
+   ⑧ 移动端预算 决策流
+   ============================================================ */
+.flow { display: grid; gap: 0; }
+.flow-row {
+  display: grid; grid-template-columns: minmax(140px, 1.1fr) 40px minmax(140px, 1.1fr) minmax(120px, 1.3fr);
+  gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line-soft); font-size: 0.82rem;
+}
+.flow-row:last-child { border-bottom: 0; }
+.flow-row.head { font: 600 0.68rem/1.4 var(--mono); color: var(--fg-3); text-transform: uppercase; letter-spacing: .08em; }
+.flow-arrow { display: grid; place-items: center; color: var(--accent); font-family: var(--mono); }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font: 0.72rem/1.5 var(--mono); border: 1px solid var(--line-soft); }
+.tag--off { color: var(--fix); border-color: color-mix(in srgb, var(--fix) 40%, transparent); background: color-mix(in srgb, var(--fix) 10%, transparent); }
+.tag--on  { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 40%, transparent); background: color-mix(in srgb, var(--mint) 10%, transparent); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font: 0.72rem/1.6 var(--mono); color: var(--fg-3); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+
+footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--fg-3); font-size: 0.8rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 720px) {
+  .stack-row { grid-template-columns: 74px 1fr; }
+  .stack-name { display: none; }
+  .flow-row { grid-template-columns: 1fr; gap: 4px; }
+  .flow-arrow { display: none; }
+  .flow-row.head { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="hero__kicker">Nebula Nexus · Style Atlas</p>
+  <h1>样式图谱</h1>
+  <p>把这两轮改动里的每一项样式拆成两半来看：左半是<strong>真实生效的 live 演示</strong>（用的就是线上令牌值），右半是<strong>符号化的剖面与参数</strong>。每一节的取值都镜像自 <code>src/styles/design-tokens.css</code> 与 <code>src/styles/main.css</code>。</p>
+  <div class="hero__bar">
+    <button class="btn" id="theme">◐ 切换 深色 / 浅色</button>
+    <button class="btn is-on" id="toggleScrim">溶解层：开</button>
+    <button class="btn is-on" id="toggleMask">边缘渐隐：开</button>
+  </div>
+</header>
+
+<!-- ══════════════ 0 · 图层剖面 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">00</span><h2>图层剖面：溶解层站在谁上面</h2></div>
+  <p class="sec-lead">整套"上下渐变"能成立的前提是层级正确。溶解层必须<strong>高于内容、低于顶栏</strong>，否则要么遮住文字，要么被顶栏挡住失去意义。</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>z-index 契约</h3>
+      <p class="sub">SceneShell 内的实际堆叠</p>
+      <div class="stack">
+        <div class="stack-row"><span class="stack-z">1050</span><span class="stack-bar z1050">浮层 / Toast / 确认框</span><span class="stack-name">--z-modal</span></div>
+        <div class="stack-row"><span class="stack-z">1040</span><span class="stack-bar z1040">模态遮罩</span><span class="stack-name">--z-modal-backdrop</span></div>
+        <div class="stack-row"><span class="stack-z">1030</span><span class="stack-bar z1030">顶栏</span><span class="stack-name">--z-fixed</span></div>
+        <div class="stack-row"><span class="stack-z">1020</span><span class="stack-bar z1020">顶部溶解层 ★</span><span class="stack-name">--z-sticky</span></div>
+        <div class="stack-row"><span class="stack-z">1</span><span class="stack-bar z1">页面内容</span><span class="stack-name">.scene-shell__content</span></div>
+      </div>
+      <p class="note">溶解层只做两件事：<code>pointer-events: none</code>（绝不拦截点击）与纯渐变填充（不产生模糊层）。</p>
+    </div>
+
+    <div class="card">
+      <h3>侧视剖面</h3>
+      <p class="sub">视口顶 0 → 136px</p>
+      <svg viewBox="0 0 400 250" width="100%" role="img" aria-label="溶解层侧视剖面图">
+        <defs>
+          <linearGradient id="gScrim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="var(--accent)" stop-opacity="0.97"/>
+            <stop offset="46%"  stop-color="var(--accent)" stop-opacity="0.93"/>
+            <stop offset="66%"  stop-color="var(--accent)" stop-opacity="0.62"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="gContent" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--fg-3)" stop-opacity=".12"/>
+            <stop offset="100%" stop-color="var(--fg-3)" stop-opacity=".3"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 标签栏 -->
+        <text x="330" y="10" fill="var(--fg-3)" font-size="8" font-family="ui-monospace">viewport 0</text>
+
+        <!-- 视口框 -->
+        <rect x="18" y="16" width="300" height="220" rx="10" fill="none" stroke="var(--line)"/>
+
+        <!-- 内容条 -->
+        <g>
+          <rect x="30" y="32" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="54" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="76" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="98" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="120" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="142" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="164" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="186" width="276" height="16" rx="4" fill="url(#gContent)"/>
+          <rect x="30" y="208" width="276" height="16" rx="4" fill="url(#gContent)"/>
+        </g>
+
+        <!-- 溶解层 -->
+        <rect x="18" y="16" width="300" height="130" fill="url(#gScrim)"/>
+
+        <!-- 顶栏下沿 -->
+        <line x1="18" y1="78" x2="318" y2="78" stroke="var(--accent)" stroke-dasharray="3 3" stroke-width="1"/>
+        <line x1="318" y1="78" x2="326" y2="78" stroke="var(--accent)" stroke-width="1"/>
+        <text x="330" y="81" fill="var(--accent)" font-size="8.5" font-family="ui-monospace">78px</text>
+        <text x="330" y="92" fill="var(--fg-3)" font-size="7.5" font-family="ui-monospace">顶栏下沿</text>
+
+        <!-- 渐变归零 -->
+        <line x1="18" y1="146" x2="318" y2="146" stroke="var(--fg-3)" stroke-dasharray="3 3" stroke-width="1"/>
+        <line x1="318" y1="146" x2="326" y2="146" stroke="var(--fg-3)" stroke-width="1"/>
+        <text x="330" y="149" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace">146px</text>
+        <text x="330" y="160" fill="var(--fg-3)" font-size="7.5" font-family="ui-monospace">渐变归零</text>
+
+        <!-- 顶栏 -->
+        <rect x="88" y="28" width="160" height="50" rx="25" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="168" y="58" fill="var(--fg-2)" font-size="9.5" font-family="ui-monospace" text-anchor="middle">topbar 12→76px</text>
+
+        <!-- 底部标注 -->
+        <text x="30" y="230" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace">0.97 → 0.93 → 0.62 → 0</text>
+      </svg>
+      <p class="note">顶栏区间（12–76px）内 alpha 保持 ≥0.93，内容一进这条带就化开；越过下沿再用约 60px 交还页面，避免出现色带硬边。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 1 · 顶部溶解层 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">01</span><h2>顶部溶解层 · <code>--public-scrim-top</code></h2></div>
+  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会<strong>柔和溶解</strong>，而不是被一条水平线硬切。点上方「溶解层」开关可以直接对比关掉后的样子。</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>live</h3>
+      <p class="sub">在盒子里滚动 ↓</p>
+      <div class="stage" id="stage">
+        <div class="stage__scrim" id="scrim"></div>
+        <div class="stage__bar"><span>✦</span><span>首页</span><span>博客</span><span>编年史</span></div>
+        <div class="stage__scroller">
+          <div class="stage__row"><span>v5.13.5 裸 pre 粘贴修复</span><span>09.09</span></div>
+          <div class="stage__row"><span>v5.13.4 后台编辑器表格支持</span><span>09.09</span></div>
+          <div class="stage__row"><span>v5.13.3 markdown 粘贴修复</span><span>09.09</span></div>
+          <div class="stage__row"><span>v5.13.2 api-enhanced 收口</span><span>09.09</span></div>
+          <div class="stage__row"><span>v5.13.1 音乐歌单源迁移</span><span>09.07</span></div>
+          <div class="stage__row"><span>v5.13.0 编年史翻转卡重设计</span><span>09.01</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>符号：alpha 档位</h3>
+      <p class="sub">136px 上的四段渐变</p>
+      <div class="ramp">
+        <div style="flex:46;background:rgba(var(--scrim-rgb),.97);color:var(--fg)">.97</div>
+        <div style="flex:20;background:rgba(var(--scrim-rgb),.80);color:var(--fg)">↓</div>
+        <div style="flex:20;background:rgba(var(--scrim-rgb),.45);color:var(--fg)">↓</div>
+        <div style="flex:14;background:rgba(var(--scrim-rgb),.08);color:var(--fg)">0</div>
+      </div>
+      <div class="ramp-legend"><span>0px</span><span>63px</span><span>90px</span><span>136px</span></div>
+
+      <table style="margin-top:16px">
+        <tbody>
+          <tr><td class="k">--public-scrim-height</td><td>136px</td></tr>
+          <tr><td class="k">移动端（≤768px）</td><td>× 0.6 = <b>82px</b></td></tr>
+          <tr><td class="k">--public-scrim-rgb（暖浅）</td><td>255, 252, 248</td></tr>
+          <tr><td class="k">（冷瓷主页）</td><td>250, 251, 252</td></tr>
+          <tr><td class="k">（深色）</td><td>13, 9, 7</td></tr>
+          <tr><td class="k">生效范围</td><td>仅 <code>scene === 'public'</code></td></tr>
+        </tbody>
+      </table>
+      <p class="note"><b>为什么不用 backdrop-filter？</b>顶栏已经是玻璃岛；再叠一层实时模糊就是第二个逐帧重采样区。纯渐变只走合成器，成本近乎为零——这是"看起来像毛玻璃但不付毛玻璃的钱"。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 2 · 底部溶解层 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">02</span><h2>底部溶解层 · 阅读页</h2></div>
+  <p class="sec-lead">长文滚到底时内容在视口下沿收住，悬浮的阅读舱不再压在一行正文字上。与顶部同源取色，只是方向反过来。</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>符号：方向对照</h3>
+      <p class="sub">同一组 rgb，两条相反的渐变</p>
+      <svg viewBox="0 0 340 150" width="100%" role="img" aria-label="顶部与底部溶解层方向对照">
+        <defs>
+          <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".97"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="gBottom" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".9"/>
+            <stop offset="42%" stop-color="var(--accent)" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+
+        <rect x="14" y="14" width="150" height="118" rx="9" fill="var(--panel-2)" stroke="var(--line)"/>
+        <rect x="14" y="14" width="150" height="92" fill="url(#gTop)"/>
+        <text x="89" y="30" fill="var(--fg-2)" font-size="9.5" font-family="ui-monospace" text-anchor="middle">.scene-shell__scrim</text>
+        <text x="89" y="46" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">136px · 向下淡出</text>
+        <line x1="14" y1="76" x2="164" y2="76" stroke="var(--fg-3)" stroke-dasharray="3 3"/>
+        <text x="89" y="122" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">内容向上滚入</text>
+
+        <rect x="176" y="14" width="150" height="118" rx="9" fill="var(--panel-2)" stroke="var(--line)"/>
+        <rect x="176" y="14" width="150" height="96" fill="url(#gBottom)"/>
+        <text x="251" y="30" fill="var(--fg-2)" font-size="9.5" font-family="ui-monospace" text-anchor="middle">.blog-detail__bottom-fade</text>
+        <text x="251" y="46" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">96px · 向上淡出</text>
+        <line x1="176" y1="76" x2="326" y2="76" stroke="var(--fg-3)" stroke-dasharray="3 3"/>
+        <text x="251" y="122" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">阅读舱浮在上方</text>
+      </svg>
+    </div>
+
+    <div class="card">
+      <h3>live</h3>
+      <p class="sub">页面下沿 96px（移动端 72px）</p>
+      <div class="stage" style="height:200px">
+        <div class="stage__scroller" style="padding:18px">
+          <div class="stage__row"><span>正文段落一</span><span>&nbsp;</span></div>
+          <div class="stage__row"><span>正文段落二</span><span>&nbsp;</span></div>
+          <div class="stage__row"><span>正文段落三</span><span>&nbsp;</span></div>
+          <div class="stage__row"><span>正文段落四</span><span>&nbsp;</span></div>
+        </div>
+        <div style="position:absolute;inset:auto 0 0;height:96px;z-index:20;pointer-events:none;
+                    background:linear-gradient(0deg, rgba(var(--scrim-rgb),.9) 0%, rgba(var(--scrim-rgb),.55) 42%, rgba(var(--scrim-rgb),0) 100%)"></div>
+        <div style="position:absolute;right:12px;bottom:14px;z-index:30;width:46px;height:46px;border-radius:50%;
+                    border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;
+                    font:600 .6rem/1 var(--mono);color:var(--accent)">100</div>
+      </div>
+      <table style="margin-top:14px">
+        <tbody>
+          <tr><td class="k">高度</td><td>96px / 移动端 72px</td></tr>
+          <tr><td class="k">档位</td><td>0.9 → 0.55（42%）→ 0</td></tr>
+          <tr><td class="k">作用域</td><td>仅 <code>BlogDetailView</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 3 · 边缘渐隐 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">03</span><h2>边缘渐隐 · <code>--edge-fade-x</code></h2></div>
+  <p class="sec-lead">横向滚动条带（热力图、编年史统计行、类型分面、标签行、表格、代码块）两端的 24px mask。滚到边界不会出现"半格/半个标签"的硬切口，同时暗示"这里可以横滑"。</p>
+
+  <div class="card">
+    <h3>live：开关对比</h3>
+    <p class="sub">同一个条带，唯一差别是 mask-image</p>
+    <div class="two">
+      <div>
+        <p class="sub" style="margin-bottom:8px">✓ 有 mask（线上）</p>
+        <div class="strip is-masked">
+          <span class="chip">Feature 63</span><span class="chip">Fix 33</span><span class="chip">Optimize 25</span>
+          <span class="chip">Refactor 17</span><span class="chip">Update 10</span><span class="chip">Milestone 8</span>
+        </div>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:8px">✗ 无 mask（硬切）</p>
+        <div class="strip">
+          <span class="chip">Feature 63</span><span class="chip">Fix 33</span><span class="chip">Optimize 25</span>
+          <span class="chip">Refactor 17</span><span class="chip">Update 10</span><span class="chip">Milestone 8</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="two" style="margin-top:20px">
+      <div>
+        <h3 style="font-size:.86rem">符号：mask alpha 坡道</h3>
+        <svg viewBox="0 0 340 78" width="100%" role="img" aria-label="mask 透明度坡道">
+          <rect x="14" y="16" width="312" height="30" rx="6" fill="var(--panel-2)" stroke="var(--line)"/>
+          <path d="M14 40 L38 22 L302 22 L326 40" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="38" y1="16" x2="38" y2="56" stroke="var(--fg-3)" stroke-dasharray="2 3"/>
+          <line x1="302" y1="16" x2="302" y2="56" stroke="var(--fg-3)" stroke-dasharray="2 3"/>
+          <text x="14" y="72" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="start">α=0</text>
+          <text x="38" y="72" fill="var(--accent)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">24px</text>
+          <text x="170" y="72" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="middle">α=1（完整可见）</text>
+          <text x="326" y="72" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace" text-anchor="end">α=0</text>
+        </svg>
+      </div>
+      <div>
+        <h3 style="font-size:.86rem">三个变体</h3>
+        <table>
+          <tbody>
+            <tr><td class="k">--edge-fade-x</td><td>两端渐隐（默认）</td></tr>
+            <tr><td class="k">--edge-fade-x-start</td><td>只淡右端（已滚到最左）</td></tr>
+            <tr><td class="k">--edge-fade-x-end</td><td>只淡左端（已滚到最右）</td></tr>
+          </tbody>
+        </table>
+        <p class="note">mask 是合成器操作：不重绘、不新建模糊层。相比之下用一层"两侧白色渐变遮罩"要额外一次混合。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 4 · 安静底 + 明确表面 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">04</span><span style="display:none"></span><h2>安静底 + 明确表面：清晰感的真正来源</h2></div>
+  <p class="sec-lead">这是整轮改动里最关键的一条判断：<strong>文字发糊不是缺少模糊，而是半透明卡片叠在高饱和底色上</strong>。左图是改前（0.76 alpha + 18px 背景模糊 + 强色斑），右图是改后（0.94 不透明表面 + 色斑压到只剩色温）。</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>改前 ✗</h3>
+      <p class="sub">--surface-card-bg 0.76 + blur(18px) saturate(136%)</p>
+      <div class="swatch swatch--loud">
+        <span class="swatch__tag">loud backdrop</span>
+        <div class="swatch__card swatch__card--legacy">
+          <strong>翎巡的个人主页上线辣！</strong>
+          <p>我的天哪！是个人主页发布！我们没救了！—— 正文压在一层实时采样的底色上，笔画边缘发虚。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>改后 ✓</h3>
+      <p class="sub">color-mix(bg-strong 94%) + 无 backdrop-filter</p>
+      <div class="swatch swatch--quiet">
+        <span class="swatch__tag">quiet backdrop</span>
+        <div class="swatch__card swatch__card--now">
+          <strong>翎巡的个人主页上线辣！</strong>
+          <p>我的天哪！是个人主页发布！我们没救了！—— 高不透明表面上对比度稳住，字"立"起来了。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:18px">
+    <div class="card">
+      <h3>色斑强度：只留色温</h3>
+      <table>
+        <tbody>
+          <tr><td class="k">橙色斑</td><td><span class="was">0.10</span> → <span class="now">0.055</span></td></tr>
+          <tr><td class="k">紫色斑</td><td><span class="was">0.07</span> → <span class="now">0.04</span></td></tr>
+          <tr><td class="k">卡片表面</td><td><span class="was">0.76</span> → <span class="now">≈0.85</span>（strong 94%）</td></tr>
+          <tr><td class="k">卡片 backdrop-filter</td><td><span class="was">blur(18px)</span> → <span class="now">none</span></td></tr>
+        </tbody>
+      </table>
+      <p class="note">列表页若真按 24 张卡片算，<code>blur(18px)</code> 就是 <b>24 个逐帧重采样的采样区</b>——摘掉它同时是清晰度优化与 GPU 优化。</p>
+    </div>
+
+    <div class="card">
+      <h3>正文与标题同步收敛</h3>
+      <table>
+        <tbody>
+          <tr><td class="k">正文颜色</td><td><code>--color-text-secondary</code> → <code>color-mix(text 86%)</code></td></tr>
+          <tr><td class="k">标题字距</td><td>0 → <code>-0.012em</code>（卡片）</td></tr>
+          <tr><td class="k">文章卡顶缘</td><td><span class="was">3px 彩条</span> → <span class="now">1px 发丝线</span></td></tr>
+          <tr><td class="k">摘要块</td><td><span class="was">悬停光泽扫过</span> → <span class="now">去掉</span></td></tr>
+        </tbody>
+      </table>
+      <p class="note">共同点是<strong>做减法</strong>：长文页的第一屏不该被装饰带和掠过动画抢注意力。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 5 · 卡片运动 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">05</span><h2>卡片悬停运动</h2></div>
+  <p class="sec-lead">把鼠标移上去看两条运动曲线的差别。改前是"斜着推 + 轻微放大"，改后只保留纯垂直上浮——位移方向单一，视觉重心不左右漂。</p>
+
+  <div class="two">
+    <div class="card">
+      <h3>改前 ✗</h3>
+      <p class="sub">translateX(4px) · 或 translateY(-6px) scale(1.006)</p>
+      <div class="motion"><div class="motion__card is-old">hover me</div></div>
+    </div>
+    <div class="card">
+      <h3>改后 ✓</h3>
+      <p class="sub">translateY(-6px)，仅位移</p>
+      <div class="motion"><div class="motion__card is-new">hover me</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 6 · 光标点击语言 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">06</span><h2>光标点击语言：四类语义</h2></div>
+  <p class="sec-lead">同样一次点击，落在什么上面决定它长什么样。四类节奏刻意拉开差距——空白处最轻最慢，真实控件最重最快。</p>
+
+  <div class="card">
+    <div class="ripples">
+      <div class="ripple">
+        <svg viewBox="0 0 90 90" width="90" height="90" role="img" aria-label="action 涟漪">
+          <circle cx="45" cy="45" r="30" fill="none" stroke="var(--accent)" stroke-opacity=".25" stroke-width="1.5"/>
+          <circle cx="45" cy="45" r="19" fill="none" stroke="var(--accent)" stroke-opacity=".6" stroke-width="1.5"/>
+          <circle cx="45" cy="45" r="9" fill="var(--accent)" fill-opacity=".45"/>
+          <circle cx="45" cy="45" r="2.5" fill="var(--fg)"/>
+        </svg>
+        <h4 style="color:var(--accent)">action</h4>
+        <p>真实控件<br>52px · .35→1.6 · 520ms<br>+ 内芯迸发</p>
+      </div>
+      <div class="ripple">
+        <svg viewBox="0 0 90 90" width="90" height="90" role="img" aria-label="surface 涟漪">
+          <circle cx="45" cy="45" r="24" fill="none" stroke="var(--accent)" stroke-opacity=".42" stroke-width="1.5"/>
+          <circle cx="45" cy="45" r="14" fill="none" stroke="var(--accent)" stroke-opacity=".22" stroke-width="1.5"/>
+          <circle cx="45" cy="45" r="2.5" fill="var(--fg)"/>
+        </svg>
+        <h4>surface</h4>
+        <p>聚光卡片<br>46px · .3→1.2 · 470ms<br>单层</p>
+      </div>
+      <div class="ripple">
+        <svg viewBox="0 0 90 90" width="90" height="90" role="img" aria-label="blank 涟漪">
+          <circle cx="45" cy="45" r="34" fill="none" stroke="var(--fg-3)" stroke-opacity=".5" stroke-width="1" stroke-dasharray="4 4"/>
+          <circle cx="45" cy="45" r="20" fill="none" stroke="var(--fg-3)" stroke-opacity=".3" stroke-width="1" stroke-dasharray="4 4"/>
+          <circle cx="45" cy="45" r="2" fill="var(--fg-3)"/>
+        </svg>
+        <h4>blank 空点击</h4>
+        <p>空白处<br>30px · .5→2.6 · 760ms<br>虚线 · 最轻最慢</p>
+      </div>
+      <div class="ripple">
+        <svg viewBox="0 0 90 90" width="90" height="90" role="img" aria-label="text 涟漪">
+          <circle cx="45" cy="45" r="12" fill="none" stroke="var(--accent)" stroke-opacity=".7" stroke-width="1"/>
+          <rect x="43.5" y="26" width="3" height="38" rx="1.5" fill="var(--fg)" fill-opacity=".85"/>
+        </svg>
+        <h4>text</h4>
+        <p>正文<br>22px · .8→1.5 · 300ms<br>光标条脉冲</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:18px">
+    <div class="card">
+      <h3>状态语言（非点击）</h3>
+      <table>
+        <tbody>
+          <tr><td class="k">default</td><td>7px 白芯双色调点 + 28px 拖尾环</td></tr>
+          <tr><td class="k">hover</td><td>环 ×1.0 + 主色 9% 填充 + 外晕</td></tr>
+          <tr><td class="k">text</td><td>环淡出，21px 光标条交叉淡入</td></tr>
+          <tr><td class="k">spotlight</td><td>环 ×0.9 + 虚线描边</td></tr>
+          <tr><td class="k">charging</td><td>长按 260ms 起：conic-gradient 充能弧</td></tr>
+          <tr><td class="k">selecting</td><td>scaleX(.16) scaleY(1.25) 选择透镜</td></tr>
+          <tr><td class="k">idle</td><td>静止 2.4s：3.4s 呼吸（opacity .45↔1）</td></tr>
+          <tr><td class="k">scrolling</td><td>滚动中环 ×0.5，停手 140ms 复位</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>速度方向形变</h3>
+      <p class="sub">环沿自身每帧位移方向拉伸</p>
+      <svg viewBox="0 0 320 120" width="100%" role="img" aria-label="光标速度形变">
+        <circle cx="52" cy="60" r="26" fill="none" stroke="var(--fg-3)" stroke-width="1.5"/>
+        <text x="52" y="106" fill="var(--fg-3)" font-size="9" font-family="ui-monospace" text-anchor="middle">静止 stretch=0</text>
+
+        <g transform="translate(150 60)">
+          <ellipse rx="34" ry="22" fill="none" stroke="var(--accent)" stroke-width="1.5" transform="rotate(0)"/>
+          <path d="M-46 0 H-30 M30 0 H46" stroke="var(--accent)" stroke-width="1.2"/>
+          <text y="46" fill="var(--accent)" font-size="9" font-family="ui-monospace" text-anchor="middle">右移 0°</text>
+        </g>
+
+        <g transform="translate(258 60)">
+          <ellipse rx="34" ry="22" fill="none" stroke="var(--accent)" stroke-width="1.5" transform="rotate(-35)"/>
+          <path d="M-46 0 H-30 M30 0 H46" stroke="var(--accent)" stroke-width="1.2" transform="rotate(-35)"/>
+          <text y="46" fill="var(--accent)" font-size="9" font-family="ui-monospace" text-anchor="middle">斜向 -35°</text>
+        </g>
+      </svg>
+      <p class="note"><code>stretch = √(speed / 52) × 0.34</code>，开方压缩让低速就有可感知形变，高速封顶不拉成一根线。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 7 · 移动端 GPU 预算 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">07</span><h2>移动端 GPU 预算层</h2></div>
+  <p class="sec-lead">不是逐页打补丁，而是在 <code>main.css</code> 里加一层统一的降级：<strong>换一种更便宜的画法</strong>，而不是把设计删掉。桌面端原样保留。</p>
+
+  <div class="card">
+    <div class="flow">
+      <div class="flow-row head"><span>项目</span><span></span><span>桌面</span><span>移动（≤768px）</span></div>
+      <div class="flow-row">
+        <span class="k">backdrop-filter</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">blur(14–18px)</span>
+        <span><span class="tag tag--off">none</span> 全站，改用高不透明表面</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">mix-blend-mode</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">soft-light</span>
+        <span><span class="tag tag--off">normal</span> 关掉整屏混合 pass</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">will-change</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">transform / opacity</span>
+        <span><span class="tag tag--off">auto</span> 释放常驻显存</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">音乐氛围层</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">全屏 soft-light 呼吸</span>
+        <span><span class="tag tag--off">不渲染</span> 收益极淡、成本是全屏 pass</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">content-visibility</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">auto（卡片）</span>
+        <span><span class="tag tag--off">visible</span> 小屏避免高度估算导致滚动条跳变</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">贡献热力图</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">等比缩到 100%</span>
+        <span><span class="tag tag--off">min-width 560px</span> + 容器横滑 + 边缘渐隐</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">顶栏几何</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">12px / 64px</span>
+        <span><span class="tag tag--off">8px / 44px</span> + env(safe-area-inset-top)</span>
+      </div>
+      <div class="flow-row">
+        <span class="k">内容顶距</span><span class="flow-arrow">→</span>
+        <span class="tag tag--on">72–96px</span>
+        <span><span class="tag tag--off">64px + 安全区</span> 否则首屏标题被顶栏压住</span>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i style="background:var(--mint)"></i>桌面 / 保留</span>
+      <span><i style="background:var(--fix)"></i>移动端 / 关闭或替换</span>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:18px">
+    <div class="card">
+      <h3>触控目标下限</h3>
+      <table>
+        <tbody>
+          <tr><td class="k">社交链接</td><td><span class="was">28px</span> → <span class="now">40px</span></td></tr>
+          <tr><td class="k">年份芯片</td><td><span class="was">23px</span> → <span class="now">36px</span></td></tr>
+          <tr><td class="k">版本返回 / 哈希复制</td><td><span class="was">24 / 30px</span> → <span class="now">40px</span></td></tr>
+          <tr><td class="k">后台分页箭头 / 下拉</td><td><span class="was">16 / 19px</span> → <span class="now">34px</span></td></tr>
+          <tr><td class="k">月份折叠 / 区间切换</td><td><span class="was">25 / 28px</span> → <span class="now">34px</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>横向滚动化（替代压缩）</h3>
+      <table>
+        <tbody>
+          <tr><td class="k">编年史统计行</td><td>折行 3 排 → 单行横滑</td></tr>
+          <tr><td class="k">类型分面</td><td>折行 3 排 → 单行横滑</td></tr>
+          <tr><td class="k">标签行</td><td>折行 → 单行横滑</td></tr>
+          <tr><td class="k">贡献热力图</td><td>3px 格子 → 7px 格子 + 横滑</td></tr>
+          <tr><td class="k">提交明细行</td><td>徽章挤左 → 两行网格</td></tr>
+        </tbody>
+      </table>
+      <p class="note">共同手法：<b>与其把内容压到不可读，不如让它横滑并给出渐隐暗示。</b></p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ 8 · 落地位置 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">08</span><h2>这些样式落在哪</h2></div>
+  <table>
+    <thead><tr><th>样式</th><th>定义处</th><th>消费方</th></tr></thead>
+    <tbody>
+      <tr><td>溶解层令牌</td><td class="k">design-tokens.css<br>--public-scrim-*</td><td class="k">SceneShell · BlogDetailView</td></tr>
+      <tr><td>边缘渐隐令牌</td><td class="k">design-tokens.css<br>--edge-fade-x*</td><td class="k">GithubHeatmap · ClassicTimelineBoard · BlogListView · BlogDetailView · ProfileBanner</td></tr>
+      <tr><td>移动端 GPU 预算层</td><td class="k">main.css</td><td class="k">全站（≤768px）</td></tr>
+      <tr><td>卡片表面与运动</td><td class="k">BlogListView.vue</td><td class="k">博客列表</td></tr>
+      <tr><td>正文清晰度</td><td class="k">BlogDetailView.vue</td><td class="k">博客详情正文</td></tr>
+      <tr><td>点击语言</td><td class="k">utils/cursorInteraction.ts</td><td class="k">CustomCursor.vue</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer>
+  Nebula Nexus · 样式图谱 —— 取值镜像自提交 <code>1868dbd</code> 与 <code>9223166</code>。
+  改令牌时请同步本文件 <code>:root</code> 里的镜像变量。
+</footer>
+
+</div>
+
+<script>
+// 主题切换
+const html = document.documentElement;
+document.getElementById('theme').addEventListener('click', () => {
+  html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+
+// 溶解层开关（对比"硬切"）
+const scrimBtn = document.getElementById('toggleScrim');
+scrimBtn.addEventListener('click', () => {
+  const scrim = document.getElementById('scrim');
+  const on = scrim.classList.toggle('is-broken') === false;
+  scrimBtn.classList.toggle('is-on', on);
+  scrimBtn.textContent = on ? '溶解层：开' : '溶解层：关（硬切）';
+});
+
+// 边缘渐隐开关
+const maskBtn = document.getElementById('toggleMask');
+maskBtn.addEventListener('click', () => {
+  const on = !document.querySelector('.strip').classList.contains('is-masked');
+  document.querySelectorAll('.strip').forEach((el, i) => {
+    // 第二个条带永远保持"无 mask"，作为对照组
+    if (i === 0) el.classList.toggle('is-masked', on);
+  });
+  maskBtn.classList.toggle('is-on', on);
+  maskBtn.textContent = on ? '边缘渐隐：开' : '边缘渐隐：关';
+});
+
+// 演示盒：自动来回滚动，省得手动拖
+const scroller = document.querySelector('.stage__scroller');
+if (scroller) {
+  let dir = 1;
+  setInterval(() => {
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    if (max <= 0) return;
+    scroller.scrollTop += dir * 1.2;
+    if (scroller.scrollTop >= max - 1) dir = -1;
+    if (scroller.scrollTop <= 1) dir = 1;
+  }, 24);
+}
+</script>
+</body>
+</html>
