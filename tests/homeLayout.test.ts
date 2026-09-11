@@ -54,16 +54,29 @@ test('hero interactive listeners can be safely rebound after motion pauses', () 
   assert.match(heroSectionSource, /onUnmounted\(\(\) =>[\s\S]*clearInteractiveListeners\(\)/);
 });
 
-test('splash copy uses the kinetic string metaphor instead of vinyl language', () => {
+test('splash copy keeps the kinetic string metaphor instead of vinyl language', () => {
   assert.match(splashSource, /琴弦/);
   assert.doesNotMatch(splashSource, /唱片/);
+  // 逐字入场：标题与副标题都按字拆分，延迟由 --char-delay 驱动
+  assert.match(splashSource, /splash-title__char/);
+  assert.match(splashSource, /'--char-delay': titleDelay\(index\)/);
+  assert.match(splashSource, /splash-subtitle__char/);
+  // 「琴弦」二字带专属拨弦动画，与标题下的弦共用一个时刻
+  assert.match(splashSource, /splash-subtitle__char--string/);
+  assert.match(splashSource, /splash-string__line/);
 });
 
-test('friends track exposes a real node-and-edge relationship network', () => {
-  assert.match(homeHighlightsSource, /friend-network__lines/);
-  assert.match(homeHighlightsSource, /<line/);
-  assert.match(homeHighlightsSource, /networkAnchor/);
+test('friends track renders the capsule grid and a rail for overflow', () => {
+  // 2026-09-11 用户确认：胶囊矩阵是友链的终态形态，SVG 关系网络不再回归。
+  // 这条测试原先断言 be9fa90 的放射状 <line>/networkAnchor 实现，那套结构
+  // 已在 f1a2280 被整体替换；此处改为描述现状 + 数量增长时的横向轨道。
   assert.match(homeHighlightsSource, /FriendCapsule/);
+  assert.match(homeHighlightsSource, /class="friend-grid"/);
+  assert.match(homeHighlightsSource, /friend-grid--rail/);
+  assert.doesNotMatch(homeHighlightsSource, /friend-network__lines|networkAnchor/);
+  // 容量判断：超过容量才切轨道态，少量友链渲染结果不变
+  assert.match(homeHighlightsSource, /DESKTOP_CAPACITY/);
+  assert.match(homeHighlightsSource, /railActive = computed/);
 });
 
 test('friend capsules normalize links before rendering anchors', () => {

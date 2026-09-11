@@ -19,7 +19,6 @@ npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全
 
 No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner（`node --test tests/*.test.ts`，30 个测试文件覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等；注意 `node --test tests/` 在 Node 22 下不成立，必须给出 glob 或具体文件名），通过 `npm run test:music-*` 或 `node --test tests/<file>.ts` 运行。
 
-已知历史遗留红灯（与本次改动无关，改动前即失败）：`homeLayout.test.ts` 的开屏文案与友链网络两条、`responsiveTheme.test.ts` 的友链移动端一条——它们断言的是被后续版本重设计掉的实现。
 
 ## Git 提交约定
 
@@ -157,6 +156,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - **清晰感 = 安静底 + 明确表面**：公共页背景的径向色斑压到近乎只剩色温，内容卡片改用高不透明度表面，正文颜色向主色收敛。半透明卡片叠在高饱和底色上正是"发糊"的根因。
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
+- **开屏动效**：`SplashScreen.vue` 的入场节奏由脚本顶部的 `TITLE_CHAR_STAGGER_MS` / `SUBTITLE_CHAR_STAGGER_MS` / `TITLE_START_MS` / `SUBTITLE_START_MS` 集中驱动，CSS 只消费 `--char-delay`；`LAST_ELEMENT_SETTLE_MS + READ_HOLD_MS` 决定自动退场时刻。改文案长度不需要动 CSS。文案里的「琴弦」二字与标题下的弦线共用一个拨弦时刻（`splash-string-pluck`），触屏下逐字模糊自动置零。
 - **可视化样式图谱**：`docs/style-atlas.html` —— 单文件、离线可开，把溶解层 / 边缘渐隐 / 表面清晰度 / 点击语言 / 移动端预算逐项做成「live 演示 + 符号剖面」。改动上述令牌时同步该文件 `:root` 里的镜像变量。
 
 ## Key gotchas
@@ -173,6 +173,10 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
 - 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
 - `MobileWarningDialog` 已下线：移动端完成适配后，那条"个别页面布局可能还不够理想"的提示与现状矛盾。
+- **首页轨道内的滚动区只能横向**：`HomeView` 的 `handleDiscreteWheel → scrollWithinTrack` 会拦截竖向滚轮，并在轨道内滚到边界后直接切轨——轨道内部的竖向滚动容器永远拿不到滚轮。需要"容器内滚动"时用横向（触屏原生 pan-x，桌面配左右按钮）。
+- **grid/flex 子项默认 `min-width: auto`**：内含横向滚动轨道时会被内容宽度顶穿容器（实测 `.friend-section` 被撑到 1694px 而父级只有 1037px）。容器要显式写 `grid-template-columns: minmax(0, 1fr)` 或给子项 `min-width: 0`。
+- **横向轨道的列宽不能用 `1fr`**：`1fr` 会随列数把每列摊薄，列数再多也永远填得满，"装不下"根本不会发生。用固定宽度（如 `grid-auto-columns: 320px`）才会真正溢出。
+- **叠加动画的 `animation-fill-mode` 别用 `both`**：同一元素上两条都动 `transform` 的动画，后一条用 `both` 时会在延迟到达前就把它的 0% 关键帧填上去，把前一条的动画吃掉（开屏"琴弦拉开"曾因此完全不可见）。后一条只给 `forwards`。
 
 ## Build optimization
 

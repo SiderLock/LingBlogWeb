@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -11,12 +12,86 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
+/** 胶囊矩阵是友链的终态形态；数量增长时由横向轨道承接（见下方 rail 逻辑）。 */
+const MAX_RENDERED_FRIENDS = 60;
+const friendSpotlight = computed(() => (props.profile?.friendLinks ?? []).slice(0, MAX_RENDERED_FRIENDS));
+
+/* === 横向轨道：胶囊多到一屏放不下时接管 ===
+   为什么是横向而不是纵向：首页的轨道引擎（HomeView 的 handleDiscreteWheel →
+   scrollWithinTrack）会拦截竖向滚轮，并在轨道内滚到边界后直接切轨；轨道内部的
+   竖向滚动区永远拿不到滚轮。横向滚动在触屏上由原生 pan-x 接管、在桌面由
+   拖拽 / 触控板横滑 / 左右按钮驱动，是唯一不与该引擎打架的方向。
+
+   容量按"不打滑时能完整看到几张"算：桌面三列两行 = 6，移动端单列四张 = 4。
+   超过容量才切轨道态，因此今天的少量友链渲染结果一个像素都不会变。 */
+const DESKTOP_CAPACITY = 6;
+const MOBILE_CAPACITY = 4;
+const capacity = ref(DESKTOP_CAPACITY);
+const railActive = computed(() => friendSpotlight.value.length > capacity.value);
+
+const gridRef = ref<HTMLElement | null>(null);
+const atStart = ref(true);
+const atEnd = ref(false);
+/** 轨道态下是否真的产生了横向溢出：控制两端渐隐与翻页按钮的显隐 */
+const railScrollable = ref(false);
+
+let mobileQuery: MediaQueryList | undefined;
+
+function syncCapacity() {
+  capacity.value = mobileQuery?.matches ? MOBILE_CAPACITY : DESKTOP_CAPACITY;
+}
+
+function syncRailEdges() {
+  const el = gridRef.value;
+  if (!el) return;
+  const max = el.scrollWidth - el.clientWidth;
+  railScrollable.value = max > 2;
+  atStart.value = el.scrollLeft <= 2;
+  atEnd.value = max <= 2 || el.scrollLeft >= max - 2;
+}
+
+function scrollByPage(direction: -1 | 1) {
+  const el = gridRef.value;
+  if (!el) return;
+  // 一页 = 可视宽度减去一张卡的宽度，保留一张卡的上下文
+  const step = Math.max(180, el.clientWidth - 280);
+  el.scrollBy({ left: direction * step, behavior: 'smooth' });
+}
+
+let resizeObserver: ResizeObserver | undefined;
+
+onMounted(() => {
+  mobileQuery = window.matchMedia('(max-width: 768px)');
+  syncCapacity();
+  mobileQuery.addEventListener('change', syncCapacity);
+  syncRailEdges();
+  if (typeof ResizeObserver !== 'undefined' && gridRef.value) {
+    resizeObserver = new ResizeObserver(syncRailEdges);
+    resizeObserver.observe(gridRef.value);
+  }
+  window.addEventListener('resize', syncRailEdges);
+});
+
+onUnmounted(() => {
+  mobileQuery?.removeEventListener('change', syncCapacity);
+  mobileQuery = undefined;
+  resizeObserver?.disconnect();
+  resizeObserver = undefined;
+  window.removeEventListener('resize', syncRailEdges);
+});
+
+// 友链数量 / 轨道态变化后重新测量（首屏 profile 是异步到达的，切换轨道会重挂载）
+watch([friendSpotlight, railActive], () => {
+  void Promise.resolve().then(() => {
+    syncCapacity();
+    syncRailEdges();
+  });
+});
 </script>
 
 <template>
   <section class="highlights">
-    <!-- 友链区域：轻量关系网络 + 微光胶囊矩阵 -->
+    <!-- 友链区域：胶囊矩阵 + 数量增长时的横向轨道 -->
     <article class="friend-section">
       <div class="friend-section__heading">
         <div>
@@ -29,11 +104,44 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
 
       <!-- 胶囊矩阵 -->
       <div v-if="friendSpotlight.length > 0" class="friend-matrix friend-network" aria-label="友链关系网络">
-        <div class="friend-network__terminal" aria-hidden="true">
-          <span>&gt; cd ~/friends_network</span>
-          <span>{{ String(friendSpotlight.length).padStart(2, '0') }} NODE<span v-if="friendSpotlight.length !== 1">S</span> ONLINE</span>
+        <!-- 终端行兼作轨道控制条：翻页按钮排在这里，而不是浮在矩阵右上角
+             （浮层会压住右侧的计数文字）。文字对读屏隐藏，按钮保留可访问名。 -->
+        <div class="friend-network__terminal">
+          <span aria-hidden="true">&gt; cd ~/friends_network</span>
+          <span class="friend-network__status">
+            <span aria-hidden="true">{{ String(friendSpotlight.length).padStart(2, '0') }} NODE<span v-if="friendSpotlight.length !== 1">S</span> ONLINE</span>
+            <span v-if="railScrollable" class="friend-rail">
+              <button
+                type="button"
+                class="friend-rail__btn"
+                :disabled="atStart"
+                aria-label="查看上一组友链"
+                @click="scrollByPage(-1)"
+              >
+                <ChevronLeft :size="15" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="friend-rail__btn"
+                :disabled="atEnd"
+                aria-label="查看下一组友链"
+                @click="scrollByPage(1)"
+              >
+                <ChevronRight :size="15" aria-hidden="true" />
+              </button>
+            </span>
+          </span>
         </div>
-        <div class="friend-grid">
+
+        <div
+          ref="gridRef"
+          class="friend-grid"
+          :class="{ 'friend-grid--rail': railActive, 'friend-grid--rail--scrollable': railScrollable }"
+          :tabindex="railScrollable ? 0 : undefined"
+          :role="railScrollable ? 'region' : undefined"
+          :aria-label="railScrollable ? '友链列表，可横向滚动' : undefined"
+          @scroll.passive="syncRailEdges"
+        >
           <FriendCapsule
             v-for="friend in friendSpotlight"
             :key="friend.id"
@@ -55,6 +163,10 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
 <style scoped>
 .highlights {
   display: grid;
+  /* 显式写 minmax(0, 1fr)：grid 子项默认 min-width:auto，会被内部横向轨道的
+     内容宽度顶穿容器（实测 .friend-section 被撑到 1694px，而父级只有 1037px），
+     轨道态一开就整段溢出屏幕。minmax(0, …) 把轨道约束在容器宽度内。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-2xl);
   margin: var(--spacing-2xl) 0;
 }
@@ -183,6 +295,41 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
   letter-spacing: .08em;
 }
 .friend-network__terminal span:last-child { color: var(--color-mint); }
+
+/* === 胶囊轨道：数量增长时的承接方式 ===
+   放得下就是原来的三列网格（一像素不变）；放不下时 .friend-grid--rail 接管，
+   改为两行、按列流动、横向滚动。刻意只动 grid-auto-flow 与溢出，
+   胶囊本身的外观不动——"胶囊即终态"这条不破。 */
+.friend-network__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+/* 翻页按钮内嵌在终端行右侧，不额外占一行也不覆盖任何文字 */
+.friend-rail {
+  display: inline-flex;
+  gap: 6px;
+}
+.friend-rail__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--home-liquid-border, var(--border-glass));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--public-surface) 88%, transparent);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease, opacity .2s ease;
+}
+.friend-rail__btn:not(:disabled):hover,
+.friend-rail__btn:not(:disabled):focus-visible {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+.friend-rail__btn:disabled { opacity: .34; cursor: default; }
+.friend-rail__btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
+
 .friend-grid {
   position: relative;
   z-index: 1;
@@ -192,6 +339,35 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
   /* 限宽居中：友链较少时单卡不至孤零零贴左，多卡时三列节奏不变 */
   max-width: 980px;
   margin: 20px auto 0;
+}
+
+/* 轨道态：两行 + 按列流动 + 横向滚动。
+   列宽必须是**固定值**而不是 1fr——1fr 会随列数把每列摊薄，
+   列数再多也永远填得满，"装不下"这件事根本不会发生。 */
+.friend-grid--rail {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, minmax(0, auto));
+  grid-auto-columns: 320px;
+  max-width: none;
+  margin-inline: 0;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.friend-grid--rail::-webkit-scrollbar { display: none; }
+.friend-grid--rail .friend-grid__item { scroll-snap-align: start; }
+/* 只有真能滚时才上两端渐隐——给一个滚不动的容器加 mask 会被读成渲染缺陷 */
+.friend-grid--rail--scrollable {
+  -webkit-mask-image: var(--edge-fade-x);
+  mask-image: var(--edge-fade-x);
+}
+.friend-grid--rail:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, white);
+  outline-offset: 4px;
+  border-radius: 16px;
 }
 .friend-grid :deep(.capsule) {
   width: 100%;
@@ -225,11 +401,26 @@ const friendSpotlight = computed(() => props.profile?.friendLinks ?? []);
     border-radius: 18px;
   }
   .friend-network__terminal { display: none; }
+  /* 小屏没有翻页按钮（触屏直接滑），按钮一并收起 */
+  .friend-rail { display: none; }
   .friend-grid {
     grid-template-columns: 1fr;
     gap: 10px;
     margin-top: 14px;
   }
+  /* 移动端轨道：单行横向滑，两端渐隐。小屏一列铺开会让整段变得很长，
+     而横向与首页的轨道引擎互不干扰（触屏原生 pan-x）。 */
+  .friend-grid--rail {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-template-rows: minmax(0, auto);
+    grid-auto-columns: min(78vw, 280px);
+    gap: 10px;
+    margin-inline: -14px;
+    padding: 2px 14px 4px;
+    scroll-snap-type: x mandatory;
+  }
+  .friend-grid--rail .friend-grid__item { scroll-snap-align: center; }
   .friend-grid :deep(.capsule) {
     min-height: 76px;
     padding: 12px 14px;

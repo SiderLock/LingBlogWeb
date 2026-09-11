@@ -54,10 +54,18 @@ test('public layouts close empty space at each supported viewport tier', () => {
   assert.match(blogDetail, /@media \(max-width: 768px\)/);
 });
 
-test('friends become a horizontally browsable relationship list on mobile', () => {
-  assert.match(highlights, /friend-network[\s\S]*overflow-x:\s*auto/);
-  assert.match(highlights, /@media \(max-width: 768px\)[\s\S]*friend-network[\s\S]*display:\s*flex/);
-  assert.match(highlights, /@media \(max-width: 768px\)[\s\S]*friend-network[\s\S]*scroll-snap-type:\s*x\s*mandatory/);
+test('friends overflow into a horizontally browsable rail on mobile', () => {
+  // 友链的终态是胶囊矩阵；数量超过一屏容量时切横向轨道（.friend-grid--rail）。
+  // 方向必须是横向：首页轨道引擎会拦截竖向滚轮（HomeView 的 scrollWithinTrack），
+  // 轨道内部的竖向滚动区永远拿不到滚轮。
+  assert.match(highlights, /\.friend-grid--rail \{[\s\S]*overflow-x:\s*auto/);
+  assert.match(highlights, /\.friend-grid--rail \{[\s\S]*grid-auto-flow:\s*column/);
+  // 列宽必须固定：用 1fr 会随列数摊薄，列数再多也不会溢出
+  assert.match(highlights, /\.friend-grid--rail \{[\s\S]*grid-auto-columns:\s*320px/);
+  assert.match(highlights, /friend-grid--rail--scrollable[\s\S]*mask-image:\s*var\(--edge-fade-x\)/);
+  assert.match(highlights, /@media \(max-width: 768px\)[\s\S]*friend-grid--rail[\s\S]*scroll-snap-type:\s*x\s*mandatory/);
+  // grid 子项默认 min-width:auto 会被轨道顶穿容器，必须显式约束
+  assert.match(highlights, /\.highlights \{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(friendCapsule, /\.capsule:focus-visible/);
 });
 

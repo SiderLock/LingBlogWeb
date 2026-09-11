@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight } from '@lucide/vue';
 import FeatherLogo from '../common/FeatherLogo.vue';
 
@@ -11,11 +11,41 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{ (event: 'reveal'): void; (event: 'complete'): void }>();
 
-const AUTO_EXIT_DELAY_MS = 1900;
+/**
+ * 入场节奏表（毫秒）。文字动效全部由这张表驱动，CSS 里的 delay 全部走变量，
+ * 改节奏只需改这里——此前散落成 7 条硬编码 animation-delay，调一次要翻半个文件。
+ */
+const TITLE_CHAR_STAGGER_MS = 46;
+const SUBTITLE_CHAR_STAGGER_MS = 24;
+const TITLE_START_MS = 260;
+const SUBTITLE_START_MS = 880;
+
+/** 最后一批元素落定的时刻，用于推导自动退场时间。 */
+const LAST_ELEMENT_SETTLE_MS = 2160;
+/** 落定后再留的稳定阅读时间。 */
+const READ_HOLD_MS = 620;
+
+const AUTO_EXIT_DELAY_MS = LAST_ELEMENT_SETTLE_MS + READ_HOLD_MS;
 const NORMAL_EXIT_MS = 620;
 const SKIP_EXIT_MS = 360;
 const REDUCED_HOLD_MS = 220;
 const REDUCED_EXIT_MS = 160;
+
+/**
+ * 逐字拆分的文案。用 Array.from 而不是 split('')——后者会把 emoji 与
+ * 组合字符拆坏；中文标题两者等价，但这里的写法对将来改文案是安全的。
+ * 每个字带上序号，CSS 用 --char-index 推导 delay，无需内联动画定义。
+ */
+const titleChars = computed(() => Array.from(props.title));
+const SUBTITLE_TEXT = '在光与代码之间，与同一段琴弦共振';
+const subtitleChars = computed(() => Array.from(SUBTITLE_TEXT));
+
+/** 「琴弦」在副标题里的起止序号：拨弦动画只作用在这两个字上。 */
+const STRING_START_INDEX = computed(() => SUBTITLE_TEXT.indexOf('琴弦'));
+const stringRange = computed(() => {
+  const start = STRING_START_INDEX.value;
+  return start < 0 ? null : { start, end: start + 1 };
+});
 
 const internalVisible = ref(props.visible);
 const isLeaving = ref(false);
@@ -24,6 +54,22 @@ let phaseTimer: number | undefined;
 let exitTimer: number | undefined;
 let hasRevealed = false;
 let hasCompleted = false;
+
+/** 逐字延迟，单位秒；超出一定字数后压缩间距，避免长标题把节奏拖长。 */
+function charDelay(index: number, startMs: number, staggerMs: number): string {
+  const compressed = index > 12 ? 12 + (index - 12) * 0.5 : index;
+  return `${(startMs + compressed * staggerMs) / 1000}s`;
+}
+
+const titleDelay = (index: number) => charDelay(index, TITLE_START_MS, TITLE_CHAR_STAGGER_MS);
+const subtitleDelay = (index: number) => charDelay(index, SUBTITLE_START_MS, SUBTITLE_CHAR_STAGGER_MS);
+
+/** 拨弦时刻：最后一个「弦」字落定之后。 */
+const stringPluckDelay = computed(() => {
+  const range = stringRange.value;
+  const index = range ? range.end : 0;
+  return `${(SUBTITLE_START_MS + index * SUBTITLE_CHAR_STAGGER_MS + 120) / 1000}s`;
+});
 
 function clearTimers() {
   if (phaseTimer !== undefined) {
@@ -77,8 +123,6 @@ function playIntroTimeline() {
     phaseTimer = window.setTimeout(() => beginExit(REDUCED_EXIT_MS), REDUCED_HOLD_MS);
     return;
   }
-
-  // 最后一个元素约 1.2s 完成入场，再留近 1s 的稳定阅读时间。
   phaseTimer = window.setTimeout(() => beginExit(), AUTO_EXIT_DELAY_MS);
 }
 
@@ -112,7 +156,7 @@ onUnmounted(clearTimers);
       v-if="internalVisible"
       class="splash-overlay"
       :class="{ 'splash-overlay--leaving': isLeaving }"
-      :style="{ '--splash-exit-duration': `${exitDuration}ms` }"
+      :style="{ '--splash-exit-duration': `${exitDuration}ms`, '--splash-pluck-delay': stringPluckDelay }"
       role="dialog"
       aria-modal="true"
       aria-label="网站欢迎界面"
@@ -137,8 +181,36 @@ onUnmounted(clearTimers);
           </div>
         </div>
 
-        <h1 class="splash-title">{{ props.title }}</h1>
-        <p class="splash-subtitle">在光与代码之间，留下自己的轨迹</p>
+        <!-- 逐字入场：外层带 aria-label，逐字 span 对读屏隐藏，
+             避免"翎 / 巡 / 的 …"被逐个念出来 -->
+        <h1 class="splash-title" :aria-label="props.title">
+          <span
+            v-for="(char, index) in titleChars"
+            :key="`t-${index}`"
+            class="splash-title__char"
+            :style="{ '--char-delay': titleDelay(index) }"
+            aria-hidden="true"
+          >{{ char }}</span>
+        </h1>
+
+        <!-- 标题下的琴弦：先自中心拉开，再在「琴弦」落定时被拨动一次 -->
+        <div class="splash-string" aria-hidden="true">
+          <span class="splash-string__line"></span>
+        </div>
+
+        <p class="splash-subtitle" :aria-label="SUBTITLE_TEXT">
+          <span
+            v-for="(char, index) in subtitleChars"
+            :key="`s-${index}`"
+            class="splash-subtitle__char"
+            :class="{
+              'splash-subtitle__char--string':
+                stringRange && index >= stringRange.start && index <= stringRange.end,
+            }"
+            :style="{ '--char-delay': subtitleDelay(index) }"
+            aria-hidden="true"
+          >{{ char }}</span>
+        </p>
 
         <div class="splash-signal" aria-hidden="true">
           <span></span><span></span><span></span><span></span><span></span>
@@ -318,23 +390,87 @@ onUnmounted(clearTimers);
 .splash-orbit--outer {
   inset: 0;
   border-style: dashed;
-  animation: splash-orbit-spin 16s linear infinite;
 }
 
 .splash-orbit--inner {
   inset: 12px;
   border-color: color-mix(in srgb, var(--splash-accent) 24%, transparent);
-  animation: splash-orbit-spin 11s linear infinite reverse;
 }
 
 .splash-title {
-  margin: 28px 0 12px;
+  display: block;
+  margin: 28px 0 4px;
   color: var(--splash-text);
   font-family: var(--font-family-title);
   font-size: clamp(2rem, 5vw, 3.35rem);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.045em;
+  text-align: center;
+}
+
+/* 逐字入场：位移 + 模糊收敛（"从虚到实"）。每个字是独立小元素，
+   filter 的影响面只有一个字；模糊量走 --char-blur 变量，
+   触屏/窄屏直接设为 0（见文件末尾的移动端块），只保留位移与透明度。 */
+.splash-title__char {
+  display: inline-block;
+  white-space: pre;
+  animation: splash-char-in 0.78s var(--ease-out-expo) both;
+  animation-delay: var(--char-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@keyframes splash-char-in {
+  0% { opacity: 0; transform: translate3d(0, 0.42em, 0) rotate(3.5deg); filter: blur(var(--char-blur, 9px)); }
+  55% { filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* === 标题下的琴弦 ===
+   先自中心向两侧拉开（scaleX 0→1），再在「琴弦」二字落定时被拨动一次。
+   全程只动 transform，不触发重排/重绘。 */
+.splash-string {
+  position: relative;
+  display: block;
+  width: min(340px, 74vw);
+  height: 14px;
+  margin: 6px 0 16px;
+}
+
+.splash-string__line {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  transform-origin: center;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--splash-accent) 55%, transparent) 18%,
+    color-mix(in srgb, var(--splash-accent) 78%, transparent) 50%,
+    color-mix(in srgb, var(--splash-accent) 55%, transparent) 82%,
+    transparent
+  );
+  animation:
+    splash-string-draw 0.72s var(--ease-out-expo) 0.72s both,
+    splash-string-pluck 0.86s cubic-bezier(.2, .9, .2, 1) var(--splash-pluck-delay, 1.6s) forwards;
+}
+
+@keyframes splash-string-draw {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+/* 阻尼振动：三次残留振荡后归位——像被拨过的弦 */
+@keyframes splash-string-pluck {
+  0% { transform: scaleX(1) translateY(0); }
+  12% { transform: scaleX(1.012) translateY(-3px); }
+  26% { transform: scaleX(0.996) translateY(2.2px); }
+  42% { transform: scaleX(1.006) translateY(-1.3px); }
+  60% { transform: scaleX(0.999) translateY(0.7px); }
+  80% { transform: scaleX(1.001) translateY(-0.25px); }
+  100% { transform: scaleX(1) translateY(0); }
 }
 
 .splash-subtitle {
@@ -343,6 +479,37 @@ onUnmounted(clearTimers);
   font-size: clamp(0.9rem, 1.8vw, 1.02rem);
   line-height: 1.7;
   letter-spacing: 0.04em;
+}
+
+/* 逐字浮现：位移更小、间距更密，读起来是"文本渗出来"而不是"整块升起" */
+.splash-subtitle__char {
+  display: inline-block;
+  white-space: pre;
+  animation: splash-sub-fade 0.62s var(--ease-out-expo) both;
+  animation-delay: var(--char-delay, 0s);
+}
+
+@keyframes splash-sub-fade {
+  from { opacity: 0; transform: translate3d(0, 0.34em, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 「琴弦」二字：在弦被拨动的同一刻弹一下，字与弦共用一个动作。
+   注意 fill-mode 只能用 forwards：用 both 的话，在延迟到达前它就会把
+   0% 关键帧（transform: none）填上去，把上面那条逐字浮现的位移吃掉。 */
+.splash-subtitle__char--string {
+  color: var(--splash-text);
+  animation:
+    splash-sub-fade 0.62s var(--ease-out-expo) var(--char-delay, 0s) both,
+    splash-string-char 0.7s cubic-bezier(.2, .9, .2, 1) var(--splash-pluck-delay, 1.6s) forwards;
+}
+
+@keyframes splash-string-char {
+  0% { transform: none; }
+  18% { transform: translateY(-2.5px) scale(1.09); }
+  40% { transform: translateY(1.2px) scale(0.985); }
+  62% { transform: translateY(-0.6px) scale(1.004); }
+  100% { transform: none; }
 }
 
 .splash-signal {
@@ -425,23 +592,39 @@ onUnmounted(clearTimers);
   letter-spacing: 0.16em;
 }
 
+/* 入场编排：外层块级元素只做"淡入落位"，文字本身由逐字动画负责。
+   delay 全部对齐脚本里的时间表（TITLE_START_MS / SUBTITLE_START_MS）。 */
 .splash-eyebrow,
 .splash-logo-stage,
-.splash-title,
-.splash-subtitle,
 .splash-signal,
 .splash-skip-btn,
 .splash-footnote {
   animation: splash-content-in 0.72s var(--ease-out-expo) both;
 }
 
-.splash-eyebrow { animation-delay: 0.08s; }
+.splash-eyebrow { animation-delay: 0.06s; }
 .splash-logo-stage { animation-delay: 0.14s; }
-.splash-title { animation-delay: 0.24s; }
-.splash-subtitle { animation-delay: 0.32s; }
-.splash-signal { animation-delay: 0.4s; }
-.splash-skip-btn { animation-delay: 0.46s; }
-.splash-footnote { animation-delay: 0.52s; }
+.splash-signal { animation-delay: 1.34s; }
+.splash-skip-btn { animation-delay: 1.42s; }
+.splash-footnote { animation-delay: 1.5s; }
+
+/* logo 轨道随入场一起"点亮"，比单纯淡入更有启动感 */
+.splash-orbit {
+  animation:
+    splash-orbit-fade 0.9s var(--ease-out-expo) 0.2s both,
+    splash-orbit-spin 16s linear infinite;
+}
+
+.splash-orbit--inner {
+  animation:
+    splash-orbit-fade 0.9s var(--ease-out-expo) 0.32s both,
+    splash-orbit-spin 11s linear infinite reverse;
+}
+
+@keyframes splash-orbit-fade {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
 
 .splash-overlay--leaving {
   pointer-events: none;
@@ -514,6 +697,9 @@ onUnmounted(clearTimers);
   .splash-subtitle { max-width: 18rem; font-size: 0.86rem; }
   .splash-glow { filter: blur(44px); }
   .splash-glow--3 { display: none; }
+  /* 触屏：逐字模糊是为大屏的"从虚到实"服务的，小屏上 8 个字同时做
+     逐帧高斯重绘不划算——直接置零，只保留位移与透明度。 */
+  .splash-title__char { --char-blur: 0px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -521,8 +707,9 @@ onUnmounted(clearTimers);
   .splash-content,
   .splash-eyebrow,
   .splash-logo-stage,
-  .splash-title,
-  .splash-subtitle,
+  .splash-title__char,
+  .splash-subtitle__char,
+  .splash-string__line,
   .splash-signal,
   .splash-skip-btn,
   .splash-footnote,

@@ -48,8 +48,17 @@ const { navigateWithTransition, startCoverTransition } = useViewTransition(route
 
 const SPLASH_STORAGE_KEY = 'splash_last_seen';
 const SPLASH_COOLDOWN_MS = 60 * 60 * 1000;
-function shouldShowSplash(): boolean {
-  if (!store.config?.splashEnabled) return false;
+
+/**
+ * 是否处于"可以放开屏"的冷却窗口。
+ *
+ * 只看本地冷却，**不读 store.config**：config 是异步拉取的，HomeView setup 时
+ * 几乎必然还是 null。旧实现把 `store.config?.splashEnabled` 也塞进这个同步判断，
+ * 于是 showSplash 首次求值就永久锁成 false——开屏能不能出现变成一场
+ * "模块加载 vs 接口返回"的竞速，本地跑通常直接跳过。
+ * 现在改为：冷却期内先放行，config 到达后若明确关闭再撤回（见下方 watch）。
+ */
+function isSplashWithinCooldown(): boolean {
   try {
     const lastSeenStr = localStorage.getItem(SPLASH_STORAGE_KEY);
     if (!lastSeenStr) return true;
@@ -61,14 +70,24 @@ function shouldShowSplash(): boolean {
 function markSplashSeen() {
   try { localStorage.setItem(SPLASH_STORAGE_KEY, Date.now().toString()); } catch { /* ignore */ }
 }
-const showSplash = ref(shouldShowSplash());
+const showSplash = ref(isSplashWithinCooldown());
 const splashRevealing = ref(false);
+
+// config 到达后校正：站点明确关掉开屏时撤下，且不写冷却（下次仍可放开屏）
+watch(
+  () => store.config?.splashEnabled,
+  (enabled) => {
+    if (enabled === false && showSplash.value) {
+      showSplash.value = false;
+      splashRevealing.value = false;
+    }
+  },
+);
 
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
 const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
-const splashEnabled = computed(() => store.config?.splashEnabled ?? false);
 const pageCopy = computed(() => store.resolvedPageCopy);
 const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value);
 
@@ -671,7 +690,7 @@ onMounted(() => {
   nextTick(() => setupFlyingScroll());
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
-  // 开屏彩排：splash 揭幕（~1.9s）前完成，用户第一次滚动零冷启动。
+  // 开屏彩排：splash 揭幕（~2.8s，含逐字入场与稳定阅读）前完成，用户第一次滚动零冷启动。
   rehearseTimer = window.setTimeout(rehearseScrollPipeline, 700);
   // 离散轨道引擎：wheel 劫持 + 触摸手势引擎通过模板事件绑定（触摸为非被动监听）
 });
@@ -874,7 +893,7 @@ watch(heroTitle, () => {
   <div
     class="home-layout"
     :class="{
-      'home-layout--splash': splashEnabled && showSplash,
+      'home-layout--splash': showSplash,
       'home-layout--revealing': splashRevealing,
       'home-layout--motion-paused': motionPaused,
     }"
@@ -930,7 +949,7 @@ watch(heroTitle, () => {
           :signatures="heroSignatures"
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"
-          :intro-active="splashEnabled && showSplash && !splashRevealing"
+          :intro-active="showSplash && !splashRevealing"
           :contacts="resolveContactLinks(store.profile)"
         />
       </section>
@@ -999,7 +1018,7 @@ watch(heroTitle, () => {
     />
 
     <SplashScreen
-      v-if="splashEnabled && showSplash"
+      v-if="showSplash"
       :visible="showSplash"
       :title="store.config?.siteTitle ?? ''"
       @reveal="handleSplashReveal"

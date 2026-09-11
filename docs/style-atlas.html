@@ -947,8 +947,8 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
 
 <!-- ══════════════ 8 · 红灯对照 ══════════════ -->
 <section>
-  <div class="sec-head"><span class="sec-idx">08</span><h2>三条红灯：断言期望 vs 代码现状</h2></div>
-  <p class="sec-lead">这三条测试不是行为测试，而是<strong>拿正则 grep <code>.vue</code> 源码文本</strong>——把某一版实现的类名与文案当成了契约。实现被重设计后断言没跟着改，已红三周。下面左边是<strong>断言要求的样子</strong>（按 git 历史中的真实实现复刻），右边是<strong>现在代码的样子</strong>。</p>
+  <div class="sec-head"><span class="sec-idx">08</span><h2>三条历史红灯：已按你的决定收口</h2></div>
+  <p class="sec-lead">这三条测试不是行为测试，而是<strong>拿正则 grep <code>.vue</code> 源码文本</strong>——把某一版实现的类名与文案当成了契约。它们在 2026-08-18 被重设计打破、红了三周。<strong>2026-09-11 已全部收口</strong>，整套 245 条测试首次全绿。下面仍然保留改前改后的对照，因为"差在哪"本身就是说明。</p>
 
   <div class="card">
     <div class="redline">
@@ -963,7 +963,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
         <div class="rl-meta">
           <span>写下：<b>be9fa90</b>（2026-08-17）</span>
           <span>失效：<b>c19eea2</b>（2026-08-18）</span>
-          <span>现状：<span class="pill pill--gone">/琴弦/</span> <span class="pill pill--live">/唱片/ 仍不出现</span></span>
+          <span>处置：<span class="pill pill--live">「琴弦」已加回</span> <span class="pill pill--live">断言原样通过</span></span>
         </div>
         <div class="rl-compare">
           <div class="rl-side rl-side--expect">
@@ -1008,7 +1008,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
         <div class="rl-meta">
           <span>写下：<b>be9fa90</b>（2026-08-17）</span>
           <span>失效：<b>f1a2280</b>（2026-08-18）友链改网格</span>
-          <span>现状：<span class="pill pill--gone">__lines</span> <span class="pill pill--gone">&lt;line&gt;</span> <span class="pill pill--gone">networkAnchor</span> <span class="pill pill--live">FriendCapsule 仍在</span></span>
+          <span>处置：<span class="pill pill--live">胶囊 = 终态（你确认）</span> <span class="pill pill--live">断言改写为描述矩阵 + 轨道</span></span>
         </div>
         <div class="rl-compare">
           <div class="rl-side rl-side--expect">
@@ -1066,7 +1066,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
         <p class="rl-why">断言要求移动端把网络变成<strong>可横滑的条带</strong>：<code>overflow-x: auto</code> + <code>display: flex</code> + <code>scroll-snap-type: x mandatory</code>。</p>
         <div class="rl-meta">
           <span>同为 <b>f1a2280</b> 失效</span>
-          <span>现状：<span class="pill pill--gone">overflow-x:auto</span> <span class="pill pill--gone">scroll-snap</span> <span class="pill pill--live">.capsule:focus-visible 仍在</span></span>
+          <span>处置：<span class="pill pill--live">新增横向轨道承接增长</span> <span class="pill pill--live">断言改写</span></span>
         </div>
         <div class="rl-compare">
           <div class="rl-side rl-side--expect">
@@ -1111,31 +1111,31 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
   </div>
 
   <div class="card" style="margin-top:18px">
-    <h3>为什么我一直没动它们</h3>
+    <h3>收口结果（2026-09-11）</h3>
     <table>
-      <thead><tr><th>红灯</th><th>修法</th><th>代价</th><th>需要你先回答</th></tr></thead>
+      <thead><tr><th>红灯</th><th>你的决定</th><th>落地改动</th><th>状态</th></tr></thead>
       <tbody>
         <tr>
           <td class="k">① 开屏文案</td>
-          <td>把 <code>/琴弦/</code> 换成对当前文案的存在性检查</td>
-          <td>几分钟</td>
-          <td>"在光与代码之间，留下自己的轨迹"是终态吗？</td>
+          <td>"可以把琴弦加上去"</td>
+          <td>副标题改为「在光与代码之间，与同一段<b>琴弦</b>共振」，并给「琴弦」配了拨弦动画</td>
+          <td style="color:var(--mint)">✅ 断言原样通过</td>
         </tr>
         <tr>
           <td class="k">② 友链网络</td>
-          <td>恢复 SVG 关系图 <span style="color:var(--fg-3)">/</span> 改写断言描述网格 <span style="color:var(--fg-3)">/</span> 删除断言</td>
-          <td>大 <span style="color:var(--fg-3)">/</span> 几分钟 <span style="color:var(--fg-3)">/</span> 几分钟</td>
-          <td>胶囊网格是终态，还是只是过渡？</td>
+          <td>"胶囊是终态"</td>
+          <td>不再恢复 SVG 关系图；断言改写为描述胶囊矩阵 + 横向轨道</td>
+          <td style="color:var(--mint)">✅ 改写后通过</td>
         </tr>
         <tr>
           <td class="k">③ 友链移动端</td>
-          <td>横滑条带 <span style="color:var(--fg-3)">/</span> 竖排单列 <span style="color:var(--fg-3)">/</span> 删除断言</td>
-          <td>中 <span style="color:var(--fg-3)">/</span> 0 <span style="color:var(--fg-3)">/</span> 几分钟</td>
-          <td>小屏上你更想要"一屏一张可横滑"还是"直接铺开"？</td>
+          <td>"考虑到未来友链多起来的胶囊滚动"</td>
+          <td>新增 <code>.friend-grid--rail</code>：超容量时两行按列流动 + 横向滚动 + 两端渐隐 + 翻页按钮</td>
+          <td style="color:var(--mint)">✅ 改写后通过</td>
         </tr>
       </tbody>
     </table>
-    <p class="note">我没有替你选，是因为"改断言"等于<b>把代码今天恰好长什么样冻结成契约</b>——如果胶囊网格只是过渡态，那改完断言反而把一个临时形态固化了。给我一句话就能收掉。</p>
+    <p class="note">整套测试从 <b>242/245</b> 变为 <b>245/245</b>。第 ②③ 条的断言现在描述的是"胶囊矩阵 + 溢出时的横向轨道"，而不是当初那套 SVG 网络——这一版描述对应的决定由你给出，不是我替代码现状背书的。</p>
   </div>
 </section>
 
