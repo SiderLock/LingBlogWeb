@@ -655,13 +655,20 @@ html[data-route-updating][data-route-direction="back"] .timeline-view {
   visibility: hidden;
 }
 
-/* 音乐试听进行中（html[data-music-live]）：整站顶部一层极淡的呼吸光晕，
-   由 MusicDailyPill 的共享会话状态驱动。soft-light + 低透明度保证不干扰阅读，
-   pointer-events none 不拦截任何交互；跨域 iframe 拿不到真实频谱，属节拍化氛围联动。
-   三态与底部快捷舱同口径：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（辉光冻结变淡）。
-   移动端排除：全屏 soft-light 混合 + 常驻动画在移动 GPU 上是整屏 pass，
-   而它带来的只是"几乎看不出"的氛围——不值得占这份预算。 */
-@media (prefers-reduced-motion: no-preference) and (min-width: 769px) {
+/* 音乐试听进行中（html[data-music-live]）：整站顶部一层极淡的光晕，
+   由 MusicDailyPill 的共享会话状态驱动，pointer-events none 不拦截交互。
+   三态与底部快捷舱同口径：无属性 = 空闲；"on" = 出声中；"paused" = 暂听（辉光变淡）。
+
+   ⚠ 这里曾经是 soft-light 混合 + 3.6s 无限呼吸动画，实测它就是"音乐播放时前端卡顿"
+   的根因：对整屏 fixed 图层做混合，动画每帧都要把整个视口重新混合一遍。
+   在编年史页实测帧间隔 p50 从 33.4ms 翻倍到 66.7ms，首页这种本就吃满帧预算的页面
+   再叠 +17ms。二分结论是"无限动画 × 整屏混合"两者缺一不可地叠加成 2× 开销——
+   只去掉其中一个仍剩一半。
+
+   现在改为：普通透明度叠加（无混合）+ 状态切换时一次性淡入（transition，不是无限动画）。
+   静止后零帧开销，视觉上只是从"呼吸的色调"变成"稳定的色调"——8% 透明度下
+   两者的观感差异不可辨，但帧预算差一倍。 */
+@media (prefers-reduced-motion: no-preference) {
   html[data-music-live] body::after {
     content: "";
     position: fixed;
@@ -674,17 +681,11 @@ html[data-route-updating][data-route-direction="back"] .timeline-view {
         color-mix(in srgb, var(--accent, #c9a86a) 30%, transparent),
         transparent 62%
       );
-    mix-blend-mode: soft-light;
-    opacity: 0.08;
-    animation: music-ambient-breathe 3.6s ease-in-out infinite;
+    opacity: 0.1;
+    transition: opacity 0.6s var(--ease-standard, ease);
   }
 
   html[data-music-live="paused"] body::after {
-    opacity: 0.05;
-    animation-play-state: paused;
-  }
-
-  @keyframes music-ambient-breathe {
-    50% { opacity: 0.15; }
+    opacity: 0.055;
   }
 }
