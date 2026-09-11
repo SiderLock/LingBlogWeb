@@ -573,7 +573,10 @@ onUnmounted(() => {
 /* ===== 右下队列抽屉 ===== */
 /* 抽屉容器即卡片本体：固定定位 + 玻璃卡样式合一（此前拆成两层导致内层类
    未挂载，整个面板失去外观与点击能力）。grid 三行：头部/列表/页脚。 */
-.music-flyout { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 96px; z-index: calc(var(--z-popover, 1000) + 4); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(400px, calc(100vw - 48px)); max-height: min(640px, calc(100vh - 140px)); overflow: hidden; transform-origin: bottom right; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 20px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 97%, transparent); box-shadow: 0 24px 70px rgba(20, 14, 10, .28); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); color: var(--text-main); }
+.music-flyout { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 96px; z-index: calc(var(--z-popover, 1000) + 4); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(400px, calc(100vw - 48px)); max-height: min(640px, calc(100vh - 140px)); overflow: hidden; transform-origin: bottom right; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 20px; /* 近乎不透明的浮层表面：此前是在 0.72–0.78 的玻璃令牌上再 color-mix 到 97%，
+     实际 α 只有 0.658，底下的正文与幽灵版本号会直接透出来。改用专用令牌，
+     桌面端仍靠 backdrop-filter 保留玻璃质感，移动端关掉模糊后也是实心面板。 */
+  background: var(--surface-popover-bg, var(--bg-glass-strong)); box-shadow: 0 24px 70px rgba(20, 14, 10, .28); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); color: var(--text-main); }
 .music-flyout__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 13px; border-bottom: 1px solid var(--border-glass); }
 .music-flyout__heading { display: grid; min-width: 0; gap: 2px; }
 .music-flyout__eyebrow { margin: 0; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700; letter-spacing: .13em; }

@@ -139,6 +139,14 @@
   --bg-base: #f6f8fa;
   --bg-glass: rgba(255, 255, 255, 0.6);
   --bg-glass-strong: rgba(255, 255, 255, 0.75);
+  /* 浮层表面（Popover / 抽屉 / 悬浮面板）。
+     与 --surface-card-* 的区别是使用场景：卡片在文档流里、背景是可预期的页面底色；
+     浮层压在任意内容之上（首页唱片、长文正文、密集列表），任何透明度都会让底下的
+     文字与图形透出来被读成"没做完"。此前歌单抽屉是把 --bg-glass-strong（0.72–0.78）
+     再 color-mix 到 97%，实际 α 只有 0.658——时间线的幽灵版本号能直接透过面板读出来。
+     这里给一个近乎不透明的专用表面：桌面端配合 backdrop-filter 仍是玻璃质感，
+     移动端关掉模糊后也依然是一块实心面板，不会因为降级而漏底。 */
+  --surface-popover-bg: rgba(255, 253, 250, 0.97);
   --border-glass: rgba(0, 0, 0, 0.05);
   --shadow-glass: 0 10px 40px rgba(0, 0, 0, 0.04);
   --border-glass-hover: rgba(245, 158, 66, 0.3);
@@ -928,6 +936,15 @@
   --bg-base: #0d0914;
   --bg-glass: rgba(15, 12, 20, 0.45);
   --bg-glass-strong: rgba(34, 29, 24, 0.72);
+  /* 浮层表面（Popover / 抽屉 / 悬浮面板）。
+     与 --surface-card-* 的区别是使用场景：卡片在文档流里、背景是可预期的页面底色；
+     浮层压在任意内容之上（首页唱片、长文正文、密集列表），任何透明度都会让底下的
+     文字与图形透出来被读成"没做完"。此前歌单抽屉是把 --bg-glass-strong（0.72–0.78）
+     再 color-mix 到 97%，实际 α 只有 0.658——时间线的幽灵版本号能直接透过面板读出来。
+     这里给一个近乎不透明的专用表面：桌面端配合 backdrop-filter 仍是玻璃质感，
+     移动端关掉模糊后也依然是一块实心面板，不会因为降级而漏底。 */
+  --surface-popover-bg: rgba(28, 23, 30, 0.97);
+
   --border-glass: rgba(255, 255, 255, 0.08);
   --shadow-glass: 0 10px 30px rgba(0, 0, 0, 0.4);
   --border-glass-hover: rgba(255, 255, 255, 0.15);
@@ -1065,6 +1082,15 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --accent-glow: rgba(71, 88, 107, 0.22);
   --bg-glass: rgba(255, 255, 255, 0.55);
   --bg-glass-strong: rgba(250, 251, 253, 0.78);
+  /* 浮层表面（Popover / 抽屉 / 悬浮面板）。
+     与 --surface-card-* 的区别是使用场景：卡片在文档流里、背景是可预期的页面底色；
+     浮层压在任意内容之上（首页唱片、长文正文、密集列表），任何透明度都会让底下的
+     文字与图形透出来被读成"没做完"。此前歌单抽屉是把 --bg-glass-strong（0.72–0.78）
+     再 color-mix 到 97%，实际 α 只有 0.658——时间线的幽灵版本号能直接透过面板读出来。
+     这里给一个近乎不透明的专用表面：桌面端配合 backdrop-filter 仍是玻璃质感，
+     移动端关掉模糊后也依然是一块实心面板，不会因为降级而漏底。 */
+  --surface-popover-bg: rgba(252, 253, 255, 0.97);
+
   --border-glass: rgba(34, 38, 44, 0.06);
   --border-glass-hover: rgba(var(--color-primary-rgb), 0.28);
   --shadow-glass: 0 10px 40px rgba(31, 42, 56, 0.07);
