@@ -129,6 +129,17 @@ td.k { font-family: var(--mono); font-size: 0.78rem; white-space: nowrap; }
 td .was { color: var(--fix); }
 td .now { color: var(--mint); }
 
+/* 窄屏保护：表格里的 code 片段不可断行，会把文档撑到 950px。
+   小屏改为块级滚动容器（此时表格本来就该横滑而不是压缩），
+   桌面维持真正的 table 布局与 100% 宽度。 */
+@media (max-width: 1023px) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 /* ============================================================
    ① 图层剖面（z-index 契约）
    ============================================================ */
@@ -262,6 +273,135 @@ td .now { color: var(--mint); }
 .ripple p { margin: 0; text-align: center; color: var(--fg-3); font: 0.68rem/1.5 var(--mono); }
 
 /* ============================================================
+   ⑨ 红灯对照（断言期望 vs 代码现状）
+   ============================================================ */
+.redline { display: grid; gap: 0; }
+.rl-row {
+  display: grid; grid-template-columns: 1fr; gap: 12px;
+  padding: 20px 0; border-bottom: 1px solid var(--line-soft);
+}
+.rl-row:last-child { border-bottom: 0; }
+.rl-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.rl-title h3 { margin: 0; font-size: 1rem; }
+.rl-loc { font: 0.7rem/1.5 var(--mono); color: var(--fg-3); }
+.rl-why { margin: 0; color: var(--fg-2); font-size: 0.86rem; }
+.rl-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; font: 0.7rem/1.6 var(--mono); color: var(--fg-3); }
+
+.rl-compare { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.rl-side { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.rl-side__head {
+  display: flex; align-items: center; gap: 8px; padding: 9px 13px;
+  border-bottom: 1px solid var(--line-soft); font: 600 0.7rem/1 var(--mono);
+}
+.rl-side--expect .rl-side__head { color: var(--fix); background: color-mix(in srgb, var(--fix) 9%, transparent); }
+.rl-side--actual .rl-side__head { color: var(--mint); background: color-mix(in srgb, var(--mint) 9%, transparent); }
+.rl-side__body { padding: 16px; }
+.rl-side__foot { padding: 9px 13px; border-top: 1px solid var(--line-soft); font: 0.68rem/1.6 var(--mono); color: var(--fg-3); }
+
+.pill { display: inline-block; padding: 1px 7px; border-radius: 5px; font: 0.7rem/1.5 var(--mono); border: 1px solid var(--line-soft); }
+.pill--gone { color: var(--fix); border-color: color-mix(in srgb, var(--fix) 40%, transparent); background: color-mix(in srgb, var(--fix) 10%, transparent); text-decoration: line-through; }
+.pill--live { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 40%, transparent); background: color-mix(in srgb, var(--mint) 10%, transparent); }
+
+/* —— 开屏对照 —— */
+.splash-mock {
+  position: relative; height: 190px; border-radius: 12px; overflow: hidden;
+  display: grid; place-items: center; text-align: center; padding: 20px;
+  background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%), var(--bg-soft);
+  border: 1px solid var(--line-soft);
+}
+.splash-mock__eyebrow { font: 600 0.62rem/1 var(--mono); letter-spacing: .18em; color: var(--fg-3); margin: 0 0 12px; }
+.splash-mock__logo {
+  width: 42px; height: 42px; margin: 0 auto 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center;
+  font-size: 1.1rem; color: var(--accent);
+}
+.splash-mock__title { margin: 0 0 8px; font: 600 1.28rem/1.2 var(--serif); letter-spacing: -.02em; }
+.splash-mock__sub { margin: 0; font-size: 0.82rem; color: var(--fg-2); max-width: 22ch; }
+.splash-mock__sub.is-missing {
+  color: var(--fix); border: 1px dashed color-mix(in srgb, var(--fix) 45%, transparent);
+  border-radius: 8px; padding: 6px 10px;
+}
+
+/* —— 友链：SVG 关系网络（复刻 c19eea2）—— */
+.net-mock {
+  position: relative; height: 300px; border-radius: 12px; border: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent); overflow: hidden;
+}
+.net-mock svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.net-mock svg line {
+  stroke: color-mix(in srgb, var(--accent) 34%, transparent);
+  stroke-width: .35; stroke-dasharray: 1.4 1.6; vector-effect: non-scaling-stroke;
+}
+.net-mock__hub {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  background: var(--panel); color: var(--accent);
+  font: 600 0.58rem/1 var(--mono); letter-spacing: .12em;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.net-mock__node {
+  position: absolute; left: var(--nx); top: var(--ny); transform: translate(-50%, -50%);
+  width: 132px; display: flex; align-items: center; gap: 9px; padding: 8px 11px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+.net-mock__node i {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.net-mock__node b { font-size: 0.76rem; font-weight: 600; }
+.net-mock__node small { display: block; font: 0.62rem/1.4 var(--mono); color: var(--fg-3); }
+
+/* —— 友链：胶囊网格（复刻 HEAD）—— */
+.grid-mock {
+  position: relative; border-radius: 12px; border: 1px solid var(--line-soft);
+  padding: 16px; background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+}
+.grid-mock__terminal {
+  display: flex; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+  font: 0.66rem/1.5 var(--mono); color: var(--fg-3);
+}
+.grid-mock__terminal span:last-child { color: var(--mint); }
+.grid-mock__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.grid-mock__grid.is-mobile { grid-template-columns: 1fr; }
+.capsule-mock {
+  display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  box-shadow: inset 0 1px 0 var(--line-soft);
+}
+.capsule-mock i {
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.capsule-mock b { display: block; font-size: 0.78rem; }
+.capsule-mock small { display: block; font: 0.64rem/1.45 var(--mono); color: var(--fg-3); }
+
+/* —— 移动端条带对照 —— */
+.strip-mock { display: flex; gap: 10px; padding: 5px 0; }
+.strip-mock.is-scroll {
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin-inline: -6px; padding-inline: 6px;
+}
+.strip-mock.is-scroll::-webkit-scrollbar { display: none; }
+.strip-mock.is-scroll .capsule-mock { flex: 0 0 74%; scroll-snap-align: start; }
+.strip-mock.is-stack { flex-direction: column; }
+.strip-mock.is-stack .capsule-mock { width: 100%; }
+
+.phone { width: min(100%, 300px); margin-inline: auto; }
+.phone__frame {
+  border: 1px solid var(--line); border-radius: 20px; padding: 12px;
+  background: var(--bg-soft);
+}
+.phone__bar {
+  height: 22px; margin-bottom: 10px; border-radius: 999px; border: 1px solid var(--line-soft);
+  background: var(--panel); display: flex; align-items: center; padding: 0 8px;
+  font: 0.58rem/1 var(--mono); color: var(--fg-3);
+}
+.phone__hint { margin: 8px 0 0; text-align: center; font: 0.64rem/1.5 var(--mono); color: var(--fg-3); }
+
+/* ============================================================
    ⑧ 移动端预算 决策流
    ============================================================ */
 .flow { display: grid; gap: 0; }
@@ -297,7 +437,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
 <header class="hero">
   <p class="hero__kicker">Nebula Nexus · Style Atlas</p>
   <h1>样式图谱</h1>
-  <p>把这两轮改动里的每一项样式拆成两半来看：左半是<strong>真实生效的 live 演示</strong>（用的就是线上令牌值），右半是<strong>符号化的剖面与参数</strong>。每一节的取值都镜像自 <code>src/styles/design-tokens.css</code> 与 <code>src/styles/main.css</code>。</p>
+  <p>把这两轮改动里的每一项样式拆成两半来看：左半是<strong>真实生效的 live 演示</strong>（用的就是线上令牌值），右半是<strong>符号化的剖面与参数</strong>。每一节的取值都镜像自 <code>src/styles/design-tokens.css</code> 与 <code>src/styles/main.css</code>。第 <b>08</b> 节单独对照三条历史红灯：断言期望的样子 vs 代码现在的样子。</p>
   <div class="hero__bar">
     <button class="btn" id="theme">◐ 切换 深色 / 浅色</button>
     <button class="btn is-on" id="toggleScrim">溶解层：开</button>
@@ -805,9 +945,203 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
   </div>
 </section>
 
-<!-- ══════════════ 8 · 落地位置 ══════════════ -->
+<!-- ══════════════ 8 · 红灯对照 ══════════════ -->
 <section>
-  <div class="sec-head"><span class="sec-idx">08</span><h2>这些样式落在哪</h2></div>
+  <div class="sec-head"><span class="sec-idx">08</span><h2>三条红灯：断言期望 vs 代码现状</h2></div>
+  <p class="sec-lead">这三条测试不是行为测试，而是<strong>拿正则 grep <code>.vue</code> 源码文本</strong>——把某一版实现的类名与文案当成了契约。实现被重设计后断言没跟着改，已红三周。下面左边是<strong>断言要求的样子</strong>（按 git 历史中的真实实现复刻），右边是<strong>现在代码的样子</strong>。</p>
+
+  <div class="card">
+    <div class="redline">
+
+      <!-- ① 开屏文案 -->
+      <div class="rl-row">
+        <div class="rl-title">
+          <h3>① 开屏文案</h3>
+          <span class="rl-loc">tests/homeLayout.test.ts:57</span>
+        </div>
+        <p class="rl-why">断言要求副标题必须出现「琴弦」，且不得出现「唱片」。</p>
+        <div class="rl-meta">
+          <span>写下：<b>be9fa90</b>（2026-08-17）</span>
+          <span>失效：<b>c19eea2</b>（2026-08-18）</span>
+          <span>现状：<span class="pill pill--gone">/琴弦/</span> <span class="pill pill--live">/唱片/ 仍不出现</span></span>
+        </div>
+        <div class="rl-compare">
+          <div class="rl-side rl-side--expect">
+            <div class="rl-side__head">✗ 断言期望</div>
+            <div class="rl-side__body">
+              <div class="splash-mock">
+                <div>
+                  <p class="splash-mock__eyebrow">FLYWILL / WELCOME</p>
+                  <div class="splash-mock__logo">✦</div>
+                  <h4 class="splash-mock__title">翎巡的个人主页</h4>
+                  <p class="splash-mock__sub">让灵感、代码与沿途风景，在同一段<mark style="background:color-mix(in srgb,var(--fix) 30%,transparent);color:inherit;padding:0 3px;border-radius:3px">琴弦</mark>上共振</p>
+                </div>
+              </div>
+            </div>
+            <div class="rl-side__foot">be9fa90 时的真实文案</div>
+          </div>
+          <div class="rl-side rl-side--actual">
+            <div class="rl-side__head">✓ 代码现状</div>
+            <div class="rl-side__body">
+              <div class="splash-mock">
+                <div>
+                  <p class="splash-mock__eyebrow">FLYWILL / WELCOME</p>
+                  <div class="splash-mock__logo">✦</div>
+                  <h4 class="splash-mock__title">翎巡的个人主页</h4>
+                  <p class="splash-mock__sub">在光与代码之间，留下自己的轨迹</p>
+                </div>
+              </div>
+            </div>
+            <div class="rl-side__foot">c19eea2 起沿用至今，「琴弦」与「唱片」都不出现</div>
+          </div>
+        </div>
+        <p class="note">这条测试的<b>意图仍然成立</b>——<code>doesNotMatch(/唱片/)</code> 依然通过，黑胶话术确实没有回归。失败的只是"必须出现琴弦"这个正面要求。所以修法是：把阳性断言换成对当前文案的存在性检查，而不是回滚你的文案。</p>
+      </div>
+
+      <!-- ② 友链网络 -->
+      <div class="rl-row">
+        <div class="rl-title">
+          <h3>② 友链关系网络</h3>
+          <span class="rl-loc">tests/homeLayout.test.ts:62</span>
+        </div>
+        <p class="rl-why">断言要求源码里存在 <code>friend-network__lines</code>、<code>&lt;line&gt;</code>、<code>networkAnchor</code>——即一套 SVG 节点-连线关系图。</p>
+        <div class="rl-meta">
+          <span>写下：<b>be9fa90</b>（2026-08-17）</span>
+          <span>失效：<b>f1a2280</b>（2026-08-18）友链改网格</span>
+          <span>现状：<span class="pill pill--gone">__lines</span> <span class="pill pill--gone">&lt;line&gt;</span> <span class="pill pill--gone">networkAnchor</span> <span class="pill pill--live">FriendCapsule 仍在</span></span>
+        </div>
+        <div class="rl-compare">
+          <div class="rl-side rl-side--expect">
+            <div class="rl-side__head">✗ 断言期望：放射状关系网络</div>
+            <div class="rl-side__body">
+              <div class="net-mock">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <line x1="50" y1="50" x2="50" y2="13"/>
+                  <line x1="50" y1="50" x2="82" y2="31"/>
+                  <line x1="50" y1="50" x2="82" y2="69"/>
+                  <line x1="50" y1="50" x2="50" y2="87"/>
+                  <line x1="50" y1="50" x2="18" y2="69"/>
+                  <line x1="50" y1="50" x2="18" y2="31"/>
+                </svg>
+                <span class="net-mock__hub">ME</span>
+                <div class="net-mock__node" style="--nx:50%;--ny:13%"><i></i><span><b>友人 A</b><small>节点 1</small></span></div>
+                <div class="net-mock__node" style="--nx:82%;--ny:31%"><i></i><span><b>友人 B</b><small>节点 2</small></span></div>
+                <div class="net-mock__node" style="--nx:82%;--ny:69%"><i></i><span><b>友人 C</b><small>节点 3</small></span></div>
+                <div class="net-mock__node" style="--nx:50%;--ny:87%"><i></i><span><b>友人 D</b><small>节点 4</small></span></div>
+                <div class="net-mock__node" style="--nx:18%;--ny:69%"><i></i><span><b>友人 E</b><small>节点 5</small></span></div>
+                <div class="net-mock__node" style="--nx:18%;--ny:31%"><i></i><span><b>友人 F</b><small>节点 6</small></span></div>
+              </div>
+            </div>
+            <div class="rl-side__foot">c19eea2 时的真实结构：absolute 定位 + 中心 hub + SVG 虚线</div>
+          </div>
+          <div class="rl-side rl-side--actual">
+            <div class="rl-side__head">✓ 代码现状：胶囊网格</div>
+            <div class="rl-side__body">
+              <div class="grid-mock">
+                <div class="grid-mock__terminal">
+                  <span>&gt; cd ~/friends_network</span>
+                  <span>06 NODES ONLINE</span>
+                </div>
+                <div class="grid-mock__grid">
+                  <div class="capsule-mock"><i></i><span><b>友人 A</b><small>节点 1</small></span></div>
+                  <div class="capsule-mock"><i></i><span><b>友人 B</b><small>节点 2</small></span></div>
+                  <div class="capsule-mock"><i></i><span><b>友人 C</b><small>节点 3</small></span></div>
+                  <div class="capsule-mock"><i></i><span><b>友人 D</b><small>节点 4</small></span></div>
+                  <div class="capsule-mock"><i></i><span><b>友人 E</b><small>节点 5</small></span></div>
+                  <div class="capsule-mock"><i></i><span><b>友人 F</b><small>节点 6</small></span></div>
+                </div>
+              </div>
+            </div>
+            <div class="rl-side__foot">HEAD 的真实结构：<code>friend-matrix friend-network</code> &gt; <code>friend-network__terminal</code> + <code>friend-grid</code>（类名还在，图没了）</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ 友链移动端 -->
+      <div class="rl-row">
+        <div class="rl-title">
+          <h3>③ 友链的移动端形态</h3>
+          <span class="rl-loc">tests/responsiveTheme.test.ts:57</span>
+        </div>
+        <p class="rl-why">断言要求移动端把网络变成<strong>可横滑的条带</strong>：<code>overflow-x: auto</code> + <code>display: flex</code> + <code>scroll-snap-type: x mandatory</code>。</p>
+        <div class="rl-meta">
+          <span>同为 <b>f1a2280</b> 失效</span>
+          <span>现状：<span class="pill pill--gone">overflow-x:auto</span> <span class="pill pill--gone">scroll-snap</span> <span class="pill pill--live">.capsule:focus-visible 仍在</span></span>
+        </div>
+        <div class="rl-compare">
+          <div class="rl-side rl-side--expect">
+            <div class="rl-side__head">✗ 断言期望：单行横滑 · 强制吸附</div>
+            <div class="rl-side__body">
+              <div class="phone">
+                <div class="phone__frame">
+                  <div class="phone__bar">✦ 欢迎来到翎巡…</div>
+                  <div class="strip-mock is-scroll">
+                    <div class="capsule-mock"><i></i><span><b>友人 A</b><small>flex: 0 0 min(82vw, 260px)</small></span></div>
+                    <div class="capsule-mock"><i></i><span><b>友人 B</b><small>scroll-snap-align: start</small></span></div>
+                    <div class="capsule-mock"><i></i><span><b>友人 C</b><small>← 可横滑</small></span></div>
+                  </div>
+                </div>
+                <p class="phone__hint">← 试着横滑这个条带 →</p>
+              </div>
+            </div>
+            <div class="rl-side__foot">c19eea2 时：<code>display: flex</code> + <code>overflow-x: auto</code> + <code>scroll-snap-type: x mandatory</code>，节点宽 82vw</div>
+          </div>
+          <div class="rl-side rl-side--actual">
+            <div class="rl-side__head">✓ 代码现状：竖排单列</div>
+            <div class="rl-side__body">
+              <div class="phone">
+                <div class="phone__frame">
+                  <div class="phone__bar">✦ 欢迎来到翎巡…</div>
+                  <div class="strip-mock is-stack">
+                    <div class="capsule-mock"><i></i><span><b>友人 A</b><small>grid-template-columns: 1fr</small></span></div>
+                    <div class="capsule-mock"><i></i><span><b>友人 B</b><small>无横向滚动</small></span></div>
+                    <div class="capsule-mock"><i></i><span><b>友人 C</b><small>无吸附</small></span></div>
+                  </div>
+                </div>
+                <p class="phone__hint">纵向铺开，页面变长</p>
+              </div>
+            </div>
+            <div class="rl-side__foot">HEAD：<code>.friend-grid { grid-template-columns: 1fr }</code>，一行一张卡</div>
+          </div>
+        </div>
+        <p class="note">② 与 ③ 是<b>同一个根因、同一天</b>失效的：断言描述的是"SVG 关系网络 + 移动端横滑"这一整套设计，而它在 f1a2280 里被整体换成了胶囊网格。所以修法只有两条路——要么恢复 SVG 网络，要么把断言改写成描述网格。</p>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>为什么我一直没动它们</h3>
+    <table>
+      <thead><tr><th>红灯</th><th>修法</th><th>代价</th><th>需要你先回答</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">① 开屏文案</td>
+          <td>把 <code>/琴弦/</code> 换成对当前文案的存在性检查</td>
+          <td>几分钟</td>
+          <td>"在光与代码之间，留下自己的轨迹"是终态吗？</td>
+        </tr>
+        <tr>
+          <td class="k">② 友链网络</td>
+          <td>恢复 SVG 关系图 <span style="color:var(--fg-3)">/</span> 改写断言描述网格 <span style="color:var(--fg-3)">/</span> 删除断言</td>
+          <td>大 <span style="color:var(--fg-3)">/</span> 几分钟 <span style="color:var(--fg-3)">/</span> 几分钟</td>
+          <td>胶囊网格是终态，还是只是过渡？</td>
+        </tr>
+        <tr>
+          <td class="k">③ 友链移动端</td>
+          <td>横滑条带 <span style="color:var(--fg-3)">/</span> 竖排单列 <span style="color:var(--fg-3)">/</span> 删除断言</td>
+          <td>中 <span style="color:var(--fg-3)">/</span> 0 <span style="color:var(--fg-3)">/</span> 几分钟</td>
+          <td>小屏上你更想要"一屏一张可横滑"还是"直接铺开"？</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">我没有替你选，是因为"改断言"等于<b>把代码今天恰好长什么样冻结成契约</b>——如果胶囊网格只是过渡态，那改完断言反而把一个临时形态固化了。给我一句话就能收掉。</p>
+  </div>
+</section>
+
+<!-- ══════════════ 9 · 落地位置 ══════════════ -->
+<section>
+  <div class="sec-head"><span class="sec-idx">09</span><h2>这些样式落在哪</h2></div>
   <table>
     <thead><tr><th>样式</th><th>定义处</th><th>消费方</th></tr></thead>
     <tbody>
