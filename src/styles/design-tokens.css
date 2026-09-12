@@ -771,12 +771,12 @@
     display: none !important;
   }
   
-  /* 移动端卡片 — 通过 body #app 提升权重，避免 !important */
+  /* 移动端卡片 — 通过 body #app 提升权重，避免 !important。
+     这里刻意不写 backdrop-filter——main.css 的「移动端 GPU 预算层」已用 !important 全站关停毛玻璃，
+     在此再加一条只会被静默覆盖，徒然让人误以为移动端有毛玻璃。 */
   body #app .card {
     padding: var(--spacing-lg);
     background: var(--bg-glass-strong);
-    backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
-    -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(1.05);
     border: 1px solid var(--border-glass);
     box-shadow: var(--shadow-glass);
   }
