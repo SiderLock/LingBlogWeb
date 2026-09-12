@@ -17,6 +17,7 @@
     "image-cache:refresh": "node ./server/refresh-image-cache.js",
     "music:capability": "node ./scripts/verify-music-capability.mjs",
     "music:guard": "node ./scripts/verify-music-scope.mjs",
+    "test": "node --test \"tests/*.test.ts\"",
     "test:music-capability": "node --test tests/musicCapability.test.ts tests/musicScopeGuard.test.ts",
     "test:music-metadata": "node --test tests/musicMetadata.test.ts tests/musicMetadataUi.test.ts",
     "preview": "vite preview"
