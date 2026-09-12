@@ -1,0 +1,35 @@
+# 行尾规范化 —— 本仓库在 Windows 与 WSL 两侧交替操作。
+#
+# 不加这份文件时：编辑器把工作区写成 CRLF、而索引里存的是 LF，git 会把每个文件都
+# 报成「已修改」，而实际内容零差异。一次审计中 86 个文件的 diff 全是这种行尾噪音
+# （`git diff --shortstat --ignore-cr-at-eol` 输出为空即为证）。
+#
+# 规则：一律以 LF 存入版本库。`text=auto` 让 git 在比对时忽略工作区的 CRLF，
+# 因此即便某个 Windows 编辑器又写回 CRLF，也不会再产生假的「已修改」。
+
+* text=auto eol=lf
+
+# 二进制：禁止任何行尾或编码转换
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.avif  binary
+*.ico   binary
+*.bmp   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.eot   binary
+*.pdf   binary
+*.zip   binary
+*.gz    binary
+*.br    binary
+
+# Windows 批处理与 PowerShell 需 CRLF 才能正常执行。
+# 当前仓库尚无此类文件，留作保护，避免将来加入时被 LF 化。
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
