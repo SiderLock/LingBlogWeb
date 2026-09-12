@@ -243,15 +243,24 @@ xl:  1180px — 主要内容宽度
 
 ## 9. 毛玻璃效果
 
-全站核心视觉风格：
+**桌面端**核心视觉风格，由 `src/styles/design-tokens.css` 的玻璃令牌驱动（勿写死数值）：
 
 ```css
-background: rgba(255, 255, 255, 0.75);
-backdrop-filter: blur(12px) saturate(140%) brightness(1.05);
-border: 1px solid rgba(255, 255, 255, 0.5); /* 顶部高光 */
+background: var(--glass-bg);                            /* rgba(255,255,255,0.52) */
+backdrop-filter: blur(var(--glass-blur))                /* 18px */
+                 saturate(var(--glass-saturation))      /* 172% */
+                 brightness(var(--glass-brightness));   /* 1.05 */
+border: 1px solid var(--glass-border);                  /* 顶部高光 */
 ```
 
-移动端增强：blur 提升至 16px。
+**移动端不做毛玻璃。** `src/styles/main.css` 的「移动端 GPU 预算层」在 `@media (max-width: 768px)` 下以
+`*, *::before, *::after { backdrop-filter: none !important }` 全站关停，玻璃改用高不透明度表面**等效表达**
+——不是降级设计，是换一种更便宜的画法。原因是大面积实时模糊要逐帧重采样背景，移动 GPU 上代价过高。
+
+> 排查提示：`main.css` 与 `design-tokens.css` 的移动端媒体查询里各有一条
+> `body #app .card { backdrop-filter: blur(16px) … }`。该规则**在移动端不生效**——预算层带 `!important`，
+> 按 CSS 级联规则胜过这条无 `!important` 的高特异性规则。看到它们不要以为移动端有毛玻璃，
+> 也不要为了"恢复"它去动预算层。
 
 ---
 
