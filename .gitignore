@@ -13,6 +13,14 @@ dist-ssr
 *.local
 .codegraph/
 
+# AI 工具产物：各家 agent 的本地配置与运行态，含会话记录与机器相关路径，不入版本库
+.claude/
+.omo/
+.superpowers/
+.zcode/
+.dsh-vision-toolkit/
+.mimocode/
+
 # Local credentials
 data/admin.json
 data/steam.json
