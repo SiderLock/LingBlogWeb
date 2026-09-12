@@ -23,6 +23,30 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 > **代理变量的坑**：`musicCapability` / `musicScopeGuard` 里有 4 个用例断言子进程 `stderr` 必须为空。若 shell 里设了 `HTTP_PROXY` / `HTTPS_PROXY`（或 `NODE_USE_ENV_PROXY=1`），Node 会打印 `UNDICI-EHPA` 实验性警告，这 4 个用例会**误红**。那是环境噪音而非代码缺陷——清掉代理变量即全绿。
 
 
+## 预先授权的工作流
+
+以下操作在本仓库**已知安全**：全本地执行、无生产访问、无外部副作用。直接跑，失败时修掉由本次改动引起的问题并重跑，**不要每步请求批准**。
+
+- `npm test` —— 245 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
+- `npx vue-tsc -b` —— 类型检查。
+- `npm run build` —— 只写本地产物 `dist/`。约 1 分钟，按需跑。
+- `npm run music:guard` / `npm run music:capability` —— 离线校验快照。
+- 只读排查：`git status` / `git diff` / `git log`、代码检索、读文件。
+
+仍需按正常授权对待的：`git push`（本仓库一律禁止）、开分支、增删依赖、改动已入册的编年史数据，以及超出当前任务范围的写操作。
+
+## 「完成」的判据
+
+任务要同时满足下列条件才算完成。**不要做出第一版实现就停下来等评审**——把下面几步做完再交付。
+
+1. 实现完整，不留未完成的占位或注释掉的半成品。
+2. `npm test` 全绿（245 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
+3. `npx vue-tsc -b` 通过。
+4. 触及构建链、依赖或资源处理时，`npm run build` 通过。
+5. 按 `## Git 提交约定` 提交。
+
+**无法验证的部分必须明说**：需要登录态的后台页面、依赖真实浏览器交互或外部服务的行为，要指出"哪一部分未经验证"，不要含糊带过。
+
 ## Git 提交约定
 
 - **提交信息必须用中文，说清「目的」**——为什么改、达成什么，**不是**改动文件清单。
