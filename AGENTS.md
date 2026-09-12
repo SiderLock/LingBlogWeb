@@ -10,6 +10,7 @@ npm run dev          # Vite dev server only
 npm run server       # Express API only (nodemon watch)
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
+npm test             # 全部单测：node --test "tests/*.test.ts"（30 文件 / 245 用例）
 npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
 npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
 npm run music:capability       # 网易云能力门禁校验（校验 data/music-capability.json 快照）
@@ -17,7 +18,9 @@ npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner（`node --test tests/*.test.ts`，30 个测试文件覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等；注意 `node --test tests/` 在 Node 22 下不成立，必须给出 glob 或具体文件名），通过 `npm run test:music-*` 或 `node --test tests/<file>.ts` 运行。
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 30 个文件（245 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
+
+> **代理变量的坑**：`musicCapability` / `musicScopeGuard` 里有 4 个用例断言子进程 `stderr` 必须为空。若 shell 里设了 `HTTP_PROXY` / `HTTPS_PROXY`（或 `NODE_USE_ENV_PROXY=1`），Node 会打印 `UNDICI-EHPA` 实验性警告，这 4 个用例会**误红**。那是环境噪音而非代码缺陷——清掉代理变量即全绿。
 
 
 ## Git 提交约定
@@ -39,6 +42,29 @@ TypeScript strict mode is on. Key flags that will cause build failures:
 - `erasableSyntaxOnly: true` — no `enum`, no `namespace`, no parameter properties
 
 Run `npx vue-tsc -b` to verify types before committing.
+
+## Key gotchas
+
+布局与动画类的坑排在最前——它们**不会让构建失败**，只会在浏览器里悄悄出错。
+
+- **首页轨道内的滚动区只能横向**：`HomeView` 的 `handleDiscreteWheel → scrollWithinTrack` 会拦截竖向滚轮，并在轨道内滚到边界后直接切轨——轨道内部的竖向滚动容器永远拿不到滚轮。需要"容器内滚动"时用横向（触屏原生 pan-x，桌面配左右按钮）。
+- **grid/flex 子项默认 `min-width: auto`**：内含横向滚动轨道时会被内容宽度顶穿容器。容器要显式写 `grid-template-columns: minmax(0, 1fr)` 或给子项 `min-width: 0`。
+- **横向轨道的列宽不能用 `1fr`**：`1fr` 会随列数把每列摊薄，列数再多也永远填得满，"装不下"根本不会发生。用固定宽度（如 `grid-auto-columns: 320px`）才会真正溢出。
+- **叠加动画的 `animation-fill-mode` 别用 `both`**：同一元素上两条都动 `transform` 的动画，后一条用 `both` 时会在延迟到达前就把它的 0% 关键帧填上去，把前一条的动画吃掉。后一条只给 `forwards`。
+- 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
+- Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
+- Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
+- Vinyl record rotation is driven inline in HomeView（角度取自 `useKineticScroll` 的滚动进度）
+- **移动端卡片不要写 `backdrop-filter`**：`main.css` 的「移动端 GPU 预算层」已用 `!important` 全站关停，写了只会被静默覆盖。
+- `server/index.js` is ~1258 lines, single file — all routes, auth, file I/O live here
+- `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
+- No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
+- Admin auth uses in-memory `Map` for tokens — tokens lost on server restart
+- Login has rate limiting: 8 attempts per 15-minute window per IP
+- File writes use atomic pattern: write to `.tmp` then `move()` with per-file write locks
+- Image uploads go to `public/uploads/YYYY/MM/`, 10MB limit
+
+> 上述坑的实测数据、以及已下线功能（`MobileWarningDialog`、`manualChunks`、编年史旧范式、音效）的注记见 `docs/rationale-and-history.md`。
 
 ## Architecture
 
@@ -159,37 +185,18 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - Animations: CSS Animations + `motion` (WAAPI, no GSAP)
 - Mobile breakpoint: 768px
 - **移动端不做毛玻璃**：`main.css` 的「移动端 GPU 预算层」在小屏统一关掉全站 `backdrop-filter`、关掉整屏 `mix-blend-mode`，并把常驻 `will-change` 收敛。玻璃改用高不透明度表面等效表达——不是降级设计，是换一种更便宜的画法；桌面端维持毛玻璃。
-- **边缘渐隐（"内容溶解"）**：顶栏溶解层 `.scene-shell__scrim`（仅公共场景）是**渐进模糊**——`backdrop-filter: blur()` + 同向 mask 让模糊强度沿高度衰减，顶栏区间实心、下沿外约 24px 归零；高度按页面分档（`data-scrim-tier`：博客详情 `deep` 因为紧贴全幅头图，列表/编年史 `default`），总量 100/118px，比早期那版 136px 的平铺色罩更短也更沉浸。这是全站唯一主动使用 `backdrop-filter` 的装饰层：实测 tint 免费、mask 约 +1.7%、blur 约 +35% 帧间隔（longtask 为 0，纯合成成本），移动端由 GPU 预算层统一关掉模糊、退化为同高度淡色底。横向滚动条带仍用 `--edge-fade-x` 系列 mask（纯合成器）。
+- **边缘渐隐（"内容溶解"）**：顶栏溶解层 `.scene-shell__scrim`（仅公共场景）是**渐进模糊**——`backdrop-filter: blur()` + 同向 mask 让模糊强度沿高度衰减，顶栏区间实心、下沿外约 24px 归零；高度按页面分档（`data-scrim-tier`：博客详情 `deep` 因为紧贴全幅头图，列表/编年史 `default`），总量 100/118px。这是全站唯一主动使用 `backdrop-filter` 的装饰层（合成成本实测数据见 `docs/rationale-and-history.md`），移动端由 GPU 预算层统一关掉模糊、退化为同高度淡色底。横向滚动条带仍用 `--edge-fade-x` 系列 mask（纯合成器）。
 - **清晰感 = 安静底 + 明确表面**：公共页背景的径向色斑压到近乎只剩色温，内容卡片改用高不透明度表面，正文颜色向主色收敛。半透明卡片叠在高饱和底色上正是"发糊"的根因。
 - Easing curves: 3 standard curves in `design-tokens.css` (`--ease-out-expo`, `--ease-spring`, `--ease-standard`)
 - Full design spec: `DESIGN_SYSTEM.md`
 - **开屏动效**：`SplashScreen.vue` 的入场节奏由脚本顶部的 `TITLE_CHAR_STAGGER_MS` / `SUBTITLE_CHAR_STAGGER_MS` / `TITLE_START_MS` / `SUBTITLE_START_MS` 集中驱动，CSS 只消费 `--char-delay`；`LAST_ELEMENT_SETTLE_MS + READ_HOLD_MS` 决定自动退场时刻。改文案长度不需要动 CSS。文案里的「琴弦」二字与标题下的弦线共用一个拨弦时刻（`splash-string-pluck`），触屏下逐字模糊自动置零。
 - **可视化样式图谱**：`docs/style-atlas.html` —— 单文件、离线可开，把溶解层 / 边缘渐隐 / 表面清晰度 / 点击语言 / 移动端预算逐项做成「live 演示 + 符号剖面」。改动上述令牌时同步该文件 `:root` 里的镜像变量。
 
-## Key gotchas
-
-- `server/index.js` is ~1258 lines, single file — all routes, auth, file I/O live here
-- No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
-- Admin auth uses in-memory `Map` for tokens — tokens lost on server restart
-- Login has rate limiting: 8 attempts per 15-minute window per IP
-- File writes use atomic pattern: write to `.tmp` then `move()` with per-file write locks
-- Image uploads go to `public/uploads/YYYY/MM/`, 10MB limit
-- `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
-- Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
-- Vinyl record rotation is driven inline in HomeView（飞行背景元素的 `rotate()`，角度取自 `useKineticScroll` 的滚动进度）
-- Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
-- 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
-- `MobileWarningDialog` 已下线：移动端完成适配后，那条"个别页面布局可能还不够理想"的提示与现状矛盾。
-- **首页轨道内的滚动区只能横向**：`HomeView` 的 `handleDiscreteWheel → scrollWithinTrack` 会拦截竖向滚轮，并在轨道内滚到边界后直接切轨——轨道内部的竖向滚动容器永远拿不到滚轮。需要"容器内滚动"时用横向（触屏原生 pan-x，桌面配左右按钮）。
-- **grid/flex 子项默认 `min-width: auto`**：内含横向滚动轨道时会被内容宽度顶穿容器（实测 `.friend-section` 被撑到 1694px 而父级只有 1037px）。容器要显式写 `grid-template-columns: minmax(0, 1fr)` 或给子项 `min-width: 0`。
-- **横向轨道的列宽不能用 `1fr`**：`1fr` 会随列数把每列摊薄，列数再多也永远填得满，"装不下"根本不会发生。用固定宽度（如 `grid-auto-columns: 320px`）才会真正溢出。
-- **叠加动画的 `animation-fill-mode` 别用 `both`**：同一元素上两条都动 `transform` 的动画，后一条用 `both` 时会在延迟到达前就把它的 0% 关键帧填上去，把前一条的动画吃掉（开屏"琴弦拉开"曾因此完全不可见）。后一条只给 `forwards`。
-
 ## Build optimization
 
 `vite.config.ts` contains production build optimizations:
 
-- **No manual chunks**: chunking is delegated to Vite 8 / Rolldown's automatic splitting along dynamic `import()` boundaries (hand-written `manualChunks` made the homepage eagerly download Mermaid/Markdown/Tiptap and was removed).
+- **No manual chunks**: chunking is delegated to Vite 8 / Rolldown's automatic splitting along dynamic `import()` boundaries. **不要手写 `manualChunks`**——那会让首页急切下载 Mermaid / Markdown / Tiptap。
 - **KaTeX dynamic import**: `katex` and `@traptitech/markdown-it-katex` are loaded via dynamic import in `src/services/markdownRenderer.ts` only when math delimiters (`$...$`) are detected; hljs core + language packs and Mermaid follow the same on-demand pattern, so none of them load on the homepage.
 - **Brotli/Gzip pre-compression**: `vite-plugin-compression2` generates `.br` + `.gz` files at build time.
 - **Console stripping**: Production builds use Terser (`minify: 'terser'`) with `drop_console` + `drop_debugger`. Dev uses Oxc (`minify: 'oxc'`).
@@ -200,6 +207,6 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 - **content-visibility is NOT used on `.blog-detail__article`**: skipped-content geometry is an estimate, which broke TOC jump targets/active-section highlight and caused mobile scroll jank on long posts. Article perf relies on `v-memo` + lazy images instead.
 - **v-memo**: `BlogDetailView` article content uses `v-memo="[renderedContent]"` to skip vnode diff when content hasn't changed (scroll, focus mode, etc.).
 - **CustomCursor rAF**: Mouse coordinates stored in plain variables (not Vue refs), position applied via `requestAnimationFrame` + `translate3d` direct DOM write. State ref only updated when value changes. 点击涟漪是**预建节点池**（5 槽位轮转）+ WAAPI 合成器动画，点击路径零 DOM 增删；静止 45 帧后循环自停。
-- **代码块源码寄存**: 复制按钮只带 `data-code-id`（内容哈希，≤8 字符），源码存在 `utils/codeSnippets.ts` 的内存表里。旧实现把 `encodeURIComponent(源码)` 写进 `data-code` 属性，同一段代码在 DOM 中出现两次且膨胀 1.5–3 倍。
+- **代码块源码寄存**: 复制按钮只带 `data-code-id`（内容哈希，≤8 字符），源码存在 `utils/codeSnippets.ts` 的内存表里。**不要把源码写进 DOM 属性**——同一段代码会在 DOM 里出现两次且体积膨胀（实测数据见 `docs/rationale-and-history.md`）。
 - **编年史渐进渲染**: 140+ 版本卡首屏只渲染 12 张（`CHRONICLE_INITIAL_WINDOW`），每次追加 18 张，其余交给筛选与年份分组——一次性进 DOM 会让首屏解析与滚动显现级联全部变重。
 - **CSS layer**: `cssLayer.order` is `'primevue'` (Tailwind was never installed; primeflex removed).
