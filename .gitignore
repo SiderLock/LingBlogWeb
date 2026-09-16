@@ -44,3 +44,6 @@ server/data/cache/
 *.njsproj
 *.sln
 *.sw?
+
+# 背景方案对比脚本的中间产物（截图），文档本身已入库存于 docs/
+.bg-options/
