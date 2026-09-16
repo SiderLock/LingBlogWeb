@@ -1077,9 +1077,10 @@ watch(heroTitle, () => {
     0 18px 48px rgba(31, 42, 56, 0.1),
     0 3px 12px rgba(31, 42, 56, 0.05);
 
-  /* 轨道色场强度降档：五轨扫过多色相改为低饱和钢青微光（暗色走默认值） */
-  --track-wash-strong: 15%;
-  --track-wash-soft: 10%;
+  /* 轨道色场强度降档：五轨扫过多色相改为低饱和钢青微光（暗色走默认值）。
+     档位与 design-tokens 的场景光晕同批下调（方案 A），两者叠加才是最终底色。 */
+  --track-wash-strong: 10%;
+  --track-wash-soft: 7%;
 }
 
 .home-layout--splash {

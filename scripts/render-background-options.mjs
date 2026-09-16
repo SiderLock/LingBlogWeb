@@ -34,15 +34,24 @@ const HOME = `html[data-theme='light'] .home-layout`;
 const VARIANTS = [
   {
     key: 'D',
-    name: '现状（对照）',
-    tag: '保持现状',
-    note: '不改任何东西的基线。文字已过 AA（上一轮调高了令牌不透明度），但余量只有 4.7 出头，几乎贴着 4.5 的下限；底色距纯白 40 级，是四个方案里最闷的。',
-    css: '',
+    name: '调整前（历史基线）',
+    tag: '已废弃',
+    note: '方案 A 上线前线上跑的那一版。已显式写成覆写值，所以无论站点当前用的是哪一档，这一栏始终复现"改之前"的样子，文档不会因为后续改动而失真。',
+    // 这两组是 A 上线前 design-tokens.css / HomeView.vue 里的实际值。
+    // 写成显式覆写而不是留空，是为了让基线不随站点当前状态漂移。
+    css: `
+${SCENE}{
+  --scene-background-base: linear-gradient(168deg, #fafbfc 0%, #f1f4f7 52%, #e9edf2 100%);
+  --scene-glow-gold: rgba(71, 88, 107, 0.13);
+  --scene-glow-pink: rgba(102, 121, 140, 0.07);
+  --scene-glow-violet: rgba(85, 103, 122, 0.05);
+}
+${HOME}{ --track-wash-strong: 15%; --track-wash-soft: 10%; }`,
   },
   {
     key: 'A',
     name: 'A · 冷瓷提亮',
-    tag: '推荐起点',
+    tag: '已采用',
     note: '保留「冷瓷·钢青」的性格，只把基色提亮一档、三层光晕减半。观感从"灰蒙蒙"变"干净"，相对 B 仍留得住一点冷调。改动只有 6 个变量，回滚容易。',
     css: `
 ${SCENE}{
@@ -56,7 +65,7 @@ ${HOME}{ --track-wash-strong: 10%; --track-wash-soft: 7%; }`,
   {
     key: 'B',
     name: 'B · 近中性白',
-    tag: '最亮',
+    tag: "备选",
     note: '基色接近中性白、光晕压到 1/3。文字余量最大（次级 5.2 / 三级 5.7），但冷色的性格基本被洗掉，更接近"通用浅色博客"。',
     css: `
 ${SCENE}{
@@ -70,7 +79,7 @@ ${HOME}{ --track-wash-strong: 6%; --track-wash-soft: 4%; }`,
   {
     key: 'C',
     name: 'C · 暖调统一',
-    tag: '最大改动',
+    tag: "备选",
     note: '放弃 v5.8.2 起的「浅色主页冷峻化」，与博客/编年史统一为暖调。最能解决"两个站点"的割裂，但代价是连文字/玻璃/极光令牌都要一并回温，且必须同步改 DESIGN_SYSTEM.md 里的分歧说明。',
     css: `
 ${SCENE}{
@@ -332,7 +341,7 @@ const html = `<!doctype html>
     这也解释了为什么"左下角总是最暗"。
   </div>
 
-  <h2>二、四方案并排</h2>
+  <h2>二、四方案并排（A 已上线）</h2>
   <p>底色对照（虚线框为现有公共页，供参照）：</p>
   <div class="strip">
     ${swatches}
@@ -370,8 +379,10 @@ const html = `<!doctype html>
     </div>
   </div>
   <div class="callout">
-    <b>建议：先上 A。</b>用最小改动把"发闷"解决掉大半，又不推翻既有设计决策；
-    若上完仍觉得冷调本身不想要，再走 C —— 那时只需把 A 的基色换成暖色，前面的工作不浪费。
+    <b>A 已采用并上线。</b>本页保留为决策记录：D 栏显式写成上线前的值，所以无论站点
+    当前用哪一档，这里始终能复现"改之前"的对照。日后要再调档，改脚本顶部 VARIANTS 重跑即可。
+    当时选 A 的理由：用最小改动把"发闷"解决掉大半，又不推翻既有设计决策；若上完仍觉得冷调
+    本身不想要，再走 C —— 那时只需把 A 的基色换成暖色，前面的工作不浪费。
   </div>
 
   <h2>六、复现方式</h2>

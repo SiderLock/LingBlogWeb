@@ -110,6 +110,11 @@
   --radius-lg: 16px;
   --radius-xl: 24px;
   --radius-full: 9999px;
+  /* 卡片圆角刻度。此前 16/17/20/22/24 各处混用，同一屏里相邻卡片差 2–3px
+     会显得随意；收敛成三档，按卡片体量取用。 */
+  --radius-card-lg: 22px;
+  --radius-card-md: 18px;
+  --radius-card-sm: 14px;
   
   /* ============ 阴影系统 ============ */
   --shadow-sm: 0 2px 8px var(--color-shadow-light);
@@ -151,9 +156,7 @@
   --shadow-glass: 0 10px 40px rgba(0, 0, 0, 0.04);
   --border-glass-hover: rgba(245, 158, 66, 0.3);
 
-  /* 公共页面卡片材质：统一博客、详情页和 Timeline 的视觉重量。
-     阴影分层模拟真实受光：顶缘受光高光 / 底缘背光遮影 / 内侧 1px 玻璃厚度环 /
-     接触阴影 / 环境投影（远）/ 环境投影（近）。 */
+  /* 公共页面卡片材质：统一博客、详情页和 Timeline 的视觉重量。 */
   --surface-card-bg: rgba(255, 255, 255, 0.76);
   --surface-card-bg-strong: rgba(255, 255, 255, 0.9);
   --surface-card-border: rgba(83, 63, 48, 0.1);
@@ -162,22 +165,29 @@
   --surface-card-edge-bottom: rgba(83, 63, 48, 0.055);
   --surface-card-edge-ring: rgba(255, 255, 255, 0.3);
   --surface-card-contact: rgba(56, 42, 32, 0.07);
+  /* 阴影分层模拟真实受光：顶缘受光高光 / 底缘背光遮影 / 内侧 1px 玻璃厚度环 /
+     接触阴影 / 近场投影 / 远场环境光。
+     近场与远场改用负 spread：原来两张大模糊（42px / 10px）摊得又宽又淡，
+     在米色底上几乎看不出抬升，卡片像"贴"在页面上。收拢扩散半径后投影
+     集中在卡片正下方，同样的层数换来明显的立体感，且仍是静态 paint，
+     没有新增任何逐帧开销。 */
   --surface-card-shadow:
     inset 0 1px 0 var(--surface-card-highlight),
     inset 0 -1px 0 var(--surface-card-edge-bottom),
     inset 0 0 0 1px var(--surface-card-edge-ring),
     0 1px 2px var(--surface-card-contact),
-    0 16px 42px rgba(56, 42, 32, 0.08),
-    0 3px 10px rgba(56, 42, 32, 0.04);
+    0 8px 20px -6px rgba(56, 42, 32, 0.10),
+    0 26px 56px -14px rgba(56, 42, 32, 0.13);
   --surface-card-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     inset 0 -1px 0 var(--surface-card-edge-bottom),
     inset 0 0 0 1px rgba(255, 255, 255, 0.42),
     0 2px 4px var(--surface-card-contact),
-    0 22px 54px rgba(56, 42, 32, 0.13),
-    0 6px 18px rgba(245, 158, 66, 0.08);
+    0 12px 26px -8px rgba(56, 42, 32, 0.14),
+    0 34px 68px -16px rgba(56, 42, 32, 0.18),
+    0 6px 20px -6px rgba(245, 158, 66, 0.10);
   --surface-card-blur: 18px;
-  --surface-card-radius: 22px;
+  --surface-card-radius: var(--radius-card-lg);
   --scene-shell-surface: var(--glass-bg);
   --scene-shell-surface-strong: var(--glass-bg-strong);
   --scene-shell-border: var(--glass-border);
@@ -232,7 +242,9 @@
   --on-accent: #fff8ef;
   --public-on-image-text: #fff8ef;
   --public-on-image-muted: rgba(255, 248, 239, 0.78);
-  --public-on-image-surface: rgba(18, 14, 12, 0.44);
+  /* 封面图上的胶囊底：0.44 时白字压在亮插画上只有 2–3:1（首页那张卡实测就是
+     白字浮在浅色插画上读不出来）。按 AA 反推，最坏情况下需要 α≈0.58。 */
+  --public-on-image-surface: rgba(18, 14, 12, 0.58);
   --public-on-image-border: rgba(255, 248, 239, 0.16);
   --public-on-image-shadow: rgba(20, 14, 11, 0.58);
   --code-surface: #2c241e;
@@ -965,20 +977,22 @@
   --surface-card-edge-bottom: rgba(0, 0, 0, 0.3);
   --surface-card-edge-ring: rgba(255, 255, 255, 0.045);
   --surface-card-contact: rgba(0, 0, 0, 0.18);
+  /* 与浅色同构：负 spread 把投影收到卡片正下方，暗色下更要靠这一点区分层次 */
   --surface-card-shadow:
     inset 0 1px 0 var(--surface-card-highlight),
     inset 0 -1px 0 var(--surface-card-edge-bottom),
     inset 0 0 0 1px var(--surface-card-edge-ring),
     0 1px 2px var(--surface-card-contact),
-    0 18px 46px rgba(0, 0, 0, 0.32),
-    0 4px 12px rgba(0, 0, 0, 0.2);
+    0 10px 24px -8px rgba(0, 0, 0, 0.42),
+    0 28px 60px -16px rgba(0, 0, 0, 0.5);
   --surface-card-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 -1px 0 var(--surface-card-edge-bottom),
     inset 0 0 0 1px rgba(255, 255, 255, 0.07),
     0 2px 4px var(--surface-card-contact),
-    0 24px 58px rgba(0, 0, 0, 0.42),
-    0 6px 20px rgba(245, 158, 66, 0.1);
+    0 16px 34px -10px rgba(0, 0, 0, 0.5),
+    0 38px 76px -20px rgba(0, 0, 0, 0.58),
+    0 6px 20px -6px rgba(245, 158, 66, 0.14);
   --surface-sheen-color: rgba(255, 255, 255, 0.11);
   --surface-sheen-warm: rgba(255, 179, 105, 0.07);
   --surface-sheen-opacity: 0.36;
@@ -1059,11 +1073,15 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --color-text-tertiary: #565f68;
   --color-text-disabled: #aab1b8;
 
-  /* 背景：晨光奶白 → 冷瓷灰；场景底改为静置冷瓷渐变 */
+  /* 背景：晨光奶白 → 冷瓷灰；场景底改为静置冷瓷渐变。
+     基色与光晕按 docs/light-home-background-options.html 的方案 A 定档：
+     原来那版三层光晕（0.13/0.07/0.05，第一层圆心在 26% 70%）把左下角压到
+     #d5dae0，距纯白 40 级，是"发闷"的真正来源——极光球与轨道色场全关也只亮 5 级。
+     减半后底色到 #e6e9ee（距纯白 25），次级/三级文字余量从 4.7 抬到 5.0/5.3。 */
   --color-bg-primary: #f7f9fb;
   --color-bg-secondary: #eff2f6;
   --color-bg-tertiary: #e7ebf0;
-  --gradient-bg-main: linear-gradient(168deg, #fafbfc 0%, #f1f4f7 52%, #e9edf2 100%);
+  --gradient-bg-main: linear-gradient(168deg, #ffffff 0%, #f8fafc 52%, #eff3f7 100%);
   --scene-background-base: var(--gradient-bg-main);
   --gradient-primary: linear-gradient(135deg, #47586b, #66798c);
   --gradient-secondary: linear-gradient(135deg, #66798c, #7f93a6);
@@ -1078,10 +1096,10 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --color-shadow-medium: rgba(31, 42, 56, 0.14);
   --color-shadow-strong: rgba(31, 42, 56, 0.22);
 
-  /* 场景光晕与极光：强度减半、统一钢青色族 */
-  --scene-glow-gold: rgba(var(--color-primary-rgb), 0.13);
-  --scene-glow-pink: rgba(var(--color-secondary-rgb), 0.07);
-  --scene-glow-violet: rgba(var(--color-accent-rgb), 0.05);
+  /* 场景光晕与极光：强度减半、统一钢青色族（方案 A 后再减半，见上方背景注释） */
+  --scene-glow-gold: rgba(71, 88, 107, 0.07);
+  --scene-glow-pink: rgba(102, 121, 140, 0.04);
+  --scene-glow-violet: rgba(85, 103, 122, 0.03);
   --scene-noise-color: rgba(52, 64, 78, 0.14);
   --aurora-1: rgba(116, 136, 158, 0.17);
   --aurora-2: rgba(148, 163, 180, 0.13);
