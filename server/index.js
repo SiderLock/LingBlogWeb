@@ -713,6 +713,21 @@ app.get('/rss.xml', asyncHandler(async (_req, res) => {
   res.type('application/rss+xml').send(xml);
 }));
 
+// robots.txt：此前没有这条路由，请求会被下面的 Vue History 兜底当成前端路由，
+// 返回 200 + text/html 的 index.html——爬虫拿到一坨 HTML 当 robots 解析。
+app.get('/robots.txt', (_req, res) => {
+  const lines = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin-guanli',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    '',
+  ];
+  res.type('text/plain').send(lines.join('\n'));
+});
+
 app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
   const payload = restorePostImageSource(req.body);
   if (!payload?.title) {
@@ -1237,13 +1252,90 @@ app.use((error, _req, res, next) => {
 });
 
 // ========== 前端静态文件托管 + Vue History 路由兜底 ==========
+// 社交分享卡片：微信 / QQ / Twitter / Discord 等抓取器不执行 JS，
+// 读不到前端 setPageMeta 运行时写的 og:*，只看得到 index.html 里的静态标签。
+// 静态标签是全站兜底值，博客详情必须在这里换成本文的值，
+// 否则每条分享出去的链接都是同一张卡、且没有封面图。
+let indexHtmlCache = { html: null, mtimeMs: 0 };
+
+async function readIndexHtml() {
+  const file = join(DIST_DIR, 'index.html');
+  const stat = await fs.stat(file).catch(() => null);
+  if (!stat) return null;
+  if (indexHtmlCache.html && indexHtmlCache.mtimeMs === stat.mtimeMs) return indexHtmlCache.html;
+  const html = await readFile(file, 'utf8');
+  indexHtmlCache = { html, mtimeMs: stat.mtimeMs };
+  return html;
+}
+
+/** 绝对化分享用图片地址：data/ 里既可能存外链，也可能存 /uploads 相对路径 */
+function toAbsoluteAssetUrl(value) {
+  if (!value) return '';
+  try {
+    return new URL(value, `${SITE_URL}/`).href;
+  } catch {
+    return '';
+  }
+}
+
+/** 把 index.html 里的一处 <meta> 内容替换掉；属性名同样转义，避免内容逃逸出标签 */
+function replaceMetaContent(html, selector, content) {
+  const escaped = escapeXml(content);
+  const pattern = new RegExp(`(<meta\\s+${selector}\\s+content=")[^"]*(")`, 'i');
+  return pattern.test(html) ? html.replace(pattern, `$1${escaped}$2`) : html;
+}
+
+function injectPostMeta(html, post, config) {
+  const siteName = config.siteTitle || defaultConfig.siteTitle;
+  const fallbackDescription = config.heroSubtitle || defaultConfig.heroSubtitle;
+  const title = `${post.title} | ${siteName}`;
+  const description = (post.summary || '').trim() || fallbackDescription;
+  const url = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
+  const image = toAbsoluteAssetUrl(post.cover);
+
+  let output = html;
+  output = output.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeXml(title)}</title>`);
+  output = replaceMetaContent(output, 'name="description"', description);
+  output = replaceMetaContent(output, 'property="og:title"', title);
+  output = replaceMetaContent(output, 'property="og:description"', description);
+  output = replaceMetaContent(output, 'property="og:type"', 'article');
+  output = replaceMetaContent(output, 'name="twitter:title"', title);
+  output = replaceMetaContent(output, 'name="twitter:description"', description);
+  if (image) {
+    output = replaceMetaContent(output, 'property="og:image"', image);
+    output = replaceMetaContent(output, 'name="twitter:image"', image);
+  }
+  output = output.replace(
+    /(<meta\s+name="twitter:card"\s+content=")[^"]*(")/i,
+    `$1${image ? 'summary_large_image' : 'summary'}$2`,
+  );
+  return output.replace(
+    '</head>',
+    `  <meta property="og:url" content="${escapeXml(url)}" />\n    <link rel="canonical" href="${escapeXml(url)}" />\n  </head>`,
+  );
+}
+
 // History 路由兜底：API 与静态媒体缺失时不返回 HTML，避免浏览器把错误页当图片。
-app.get('*', (req, res, next) => {
+app.get('*', asyncHandler(async (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/media-cache')) {
     return next();
   }
+
+  const blogMatch = /^\/blog\/([^/]+)\/?$/.exec(req.path);
+  if (blogMatch) {
+    const slug = decodeURIComponent(blogMatch[1]);
+    const post = (await readPosts().catch(() => [])).find(
+      (item) => item.published && item.slug === slug,
+    );
+    const html = await readIndexHtml();
+    if (post && html) {
+      const config = await readConfig().catch(() => defaultConfig);
+      return res.type('html').send(injectPostMeta(html, post, config));
+    }
+  }
+
   res.sendFile(join(DIST_DIR, 'index.html'));
-});
+}));
 
 // 图片缓存属于性能增强，初始化失败时回退远程地址，不能阻断主站启动。
 const imageCacheInitialization = initializeImageCache().catch((error) => {
