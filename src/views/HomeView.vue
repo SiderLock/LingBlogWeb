@@ -1038,7 +1038,10 @@ watch(heroTitle, () => {
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.34), transparent 34%),
     linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(246, 248, 250, 0.09) 48%, rgba(88, 108, 132, 0.06));
-  --home-liquid-border: rgba(255, 255, 255, 0.42);
+  /* 收敛：首页卡片的描边不再自成一套白线，直接取公共页卡片的发丝边框。
+     白线在浅底上几乎不可见、压在封面图上更是等于没画——这正是首页卡片
+     读起来比公共页卡片「散」的原因。令牌值一改，下面 50 处引用自动跟上。 */
+  --home-liquid-border: var(--surface-card-border);
   --home-liquid-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.64),
     inset 0 -1px 0 rgba(255, 255, 255, 0.1),
@@ -1051,7 +1054,7 @@ watch(heroTitle, () => {
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.12), transparent 34%),
     linear-gradient(138deg, rgba(44, 37, 31, 0.68), rgba(25, 21, 18, 0.54) 52%, rgba(245, 158, 66, 0.06));
-  --home-liquid-border: rgba(255, 231, 207, 0.16);
+  --home-liquid-border: var(--surface-card-border);
   --home-liquid-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 -1px 0 rgba(0, 0, 0, 0.22),
@@ -1070,7 +1073,7 @@ watch(heroTitle, () => {
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.42), transparent 34%),
     linear-gradient(138deg, rgba(255, 255, 255, 0.22), rgba(246, 248, 250, 0.1) 48%, rgba(88, 108, 132, 0.06));
-  --home-liquid-border: rgba(255, 255, 255, 0.5);
+  --home-liquid-border: var(--surface-card-border);
   --home-liquid-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     inset 0 -1px 0 rgba(255, 255, 255, 0.12),
