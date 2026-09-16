@@ -165,10 +165,13 @@ onMounted(() => {
 /* ===== 左侧巨幕 ===== */
 .blog-featured {
   position: relative;
-  border-radius: 20px;
+  border-radius: var(--radius-card-lg);
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   overflow: hidden;
   cursor: pointer;
+  /* 封面卡此前只有一圈内高光、没有投影，压在极光底上像一张贴纸。
+     补上与其它卡片同源的抬升阴影，材质对齐。 */
+  box-shadow: var(--surface-card-shadow);
   background: color-mix(in srgb, var(--public-surface) 88%, transparent);
   background-size: cover;
   background-position: center;
@@ -327,11 +330,11 @@ onMounted(() => {
 
 .blog-stack-item {
   flex: 1;
-  border-radius: 16px;
+  border-radius: var(--radius-card-md);
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   padding: 16px 20px;
   background: color-mix(in srgb, var(--public-surface) 92%, transparent);
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
+  box-shadow: var(--surface-card-shadow);
   cursor: pointer;
   display: flex;
   flex-direction: column;
