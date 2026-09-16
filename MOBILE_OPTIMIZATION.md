@@ -15,14 +15,12 @@
 - ✅ 隐藏多余粒子以减少性能开销，简化背景动画
 - ✅ `prefers-reduced-motion` 检测：直接跳过开屏动画序列
 
-### 3. 首页黑胶唱片滚动优化
-- ✅ 移动端 `scroll-snap-type: y proximity`（桌面端 `y mandatory`），避免内容超出时卡死
-- ✅ `snap-section` 在移动端改为 `min-height: 100dvh` 允许内容超出滚动
+### 3. 首页整屏轨道滚动优化
+- ✅ `snap-section` 在移动端改为 `min-height: 100dvh` 允许内容超出滚动（CSS scroll-snap 已由 Lenis + JS 吸附取代）
 - ✅ 移动端 Hero 居中，Profile 卡片置顶，其余轨道居中
-- ✅ 玻璃卡片容器（`.modern-wrapper`）移动端禁用 `backdrop-filter`，改用 `bg-glass-strong`
+- ✅ 移动端 `.modern-wrapper` 去掉玻璃表面（`padding: 0` / 无边框 / 无背景 / 无 `backdrop-filter`），内容直接落在场景底上
 - ✅ 编年史 Bento Matrix 移动端单列堆叠，关闭毛玻璃避免 GPU 合成卡顿
 - ✅ 移动端极光背景降级：模糊半径减半（80px → 40px），隐藏 3/4 号光晕球
-- ✅ 移动端 `padding: 60px 16px 40px` 为各轨道提供合适内边距
 - ✅ 移动端视口高度使用 `100dvh` + `--vh-unit` CSS 变量兜底 `100vh`，修复 Safari 地址栏跳动
 
 ### 4. 滚动驱动动画（useScrollDrivenStyle）
@@ -96,18 +94,17 @@
 @media (min-width: 769px) { }
 ```
 
-## 黑胶唱片移动端体验
+## 首页轨道的移动端体验
 
-首页采用左右分栏布局，左侧黑胶唱片固定，右侧内容滚动吸附。移动端处理如下：
+首页是**整屏轨道切换**（旧版的黑胶唱片左右分栏已下线）。移动端处理如下：
 
-- **左栏唱片**：桌面端占 35% 宽度，`position: fixed; left: 0`，140vh 通天彻地只露右半圆。移动端使用 `--vh-unit` 适配视口。
-- **右栏滚动**：宽度 86%（移动端 100%），5 个轨道 + 1 个克隆 Hero 轨道用于无限循环回弹。
+- **滚动列**：`.scroll-container` 桌面端 `right: 0; width: 86%`，移动端改为 `width: 100%`；5 个轨道 + 1 个克隆 Hero 轨道用于无限循环回弹。
+- **弦线与中枢**：`KineticString` 桌面端是 `left: 8%` 的 1px 竖线 + 轨道中枢；移动端中枢 `display: none`，整条弦退化为**顶部 2px 横向进度条**（宽度按 `--track-progress` 走）。
 - **离散轨道吸附**：CSS scroll-snap 已移除，由 Lenis + JS 吸附逻辑接管（`useLenis` / `useKineticScroll`）。
-- **触摸驱动旋转**：`useKineticScroll` 监听滚动容器 scrollTop，滚动进度映射到唱片旋转角度（`progress x 288°`）。
-- **颜文字弹出**：`KaomojiPop` 组件在轨道切换时触发弹出动画，中心标签反向旋转保持正向。
-- **果冻回弹**：到达最后一轨后继续滑动触发弹性回顶（`easeOutBack` 缓动 + `requestAnimationFrame`），移动端阈值更灵敏（33% 额外滚动即可触发）。
-- **无限循环**：底部追加克隆 Hero 轨道，触底时 `scrollTo({ top: 0 })` 平滑回弹，唱片反向高速旋转。
-- **URL hash 同步**：轨道切换时更新 `location.hash`（150ms 防抖），刷新页面可从 hash 恢复轨道。
+- **触摸驱动**：`useKineticScroll` 接管竖向手势（轴向锁定 + 轻弹速度判定），横向平移与捏合缩放交还浏览器（`touch-action: pan-x pinch-zoom`）。
+- **果冻回弹**：到达最后一轨后继续滑动触发弹性回顶，移动端阈值更灵敏（33% 额外滚动即可触发）。
+- **无限循环**：底部追加克隆 Hero 轨道，触底时 `lenis.scrollTo(0)` 平滑回弹。
+- **URL hash 同步**：轨道切换时更新 `location.hash`（150ms 防抖）。刷新可恢复，但 hash **只在首次导航时生效**——同一文档内改 hash 不会触发恢复。
 
 ## 移动端安全区域
 
