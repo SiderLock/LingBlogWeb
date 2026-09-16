@@ -287,7 +287,8 @@ onUnmounted(() => {
   --steam-playing: #16753d;
   --steam-online: #006f9e;
   --steam-offline: rgba(35, 57, 67, 0.7);
-  --steam-loading: #9b5b00;
+  /* 脉动下限 0.78 已定，此处再按 AA 反推加深：原 #9b5b00 在脉动最暗帧只有 3.4:1 */
+  --steam-loading: #663c00;
   --steam-detail-overlay-start: rgba(248, 253, 255, 0.95);
   --steam-detail-overlay-end: rgba(229, 241, 246, 0.89);
   position: relative;
