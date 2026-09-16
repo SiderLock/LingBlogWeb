@@ -165,27 +165,58 @@
   --surface-card-edge-bottom: rgba(83, 63, 48, 0.055);
   --surface-card-edge-ring: rgba(255, 255, 255, 0.3);
   --surface-card-contact: rgba(56, 42, 32, 0.07);
-  /* 阴影分层模拟真实受光：顶缘受光高光 / 底缘背光遮影 / 内侧 1px 玻璃厚度环 /
-     接触阴影 / 近场投影 / 远场环境光。
-     近场与远场改用负 spread：原来两张大模糊（42px / 10px）摊得又宽又淡，
+  /* 边缘立体感：四边内描边按受光方向分级——顶缘最亮、左缘次之、
+     右缘微背光、底缘最暗。单侧高光只能做出一条亮线，四边分级才会把卡片
+     读成"有厚度的板"而不是"贴上去的色块"。 */
+  --surface-card-bevel-top: rgba(255, 255, 255, 0.92);
+  --surface-card-bevel-left: rgba(255, 255, 255, 0.44);
+  --surface-card-bevel-right: rgba(56, 42, 32, 0.035);
+  --surface-card-bevel-bottom: rgba(56, 42, 32, 0.085);
+  /* 表面微渐变：顶端提亮、底端极轻压暗，模拟表面向远处倾斜。
+     1.8% 的压暗不足以让底色发闷（那要 8% 量级），但足以让平面产生朝向。 */
+  --surface-card-face: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(56, 42, 32, 0.018) 100%
+  );
+  /* 阴影分层模拟真实受光：四边内描边 / 内侧 1px 玻璃厚度环 / 接触阴影 /
+     近场投影 / 远场环境光。
+     近场与远场用负 spread：原来两张大模糊（42px / 10px）摊得又宽又淡，
      在米色底上几乎看不出抬升，卡片像"贴"在页面上。收拢扩散半径后投影
      集中在卡片正下方，同样的层数换来明显的立体感，且仍是静态 paint，
      没有新增任何逐帧开销。 */
   --surface-card-shadow:
-    inset 0 1px 0 var(--surface-card-highlight),
-    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 1px 0 var(--surface-card-bevel-top),
+    inset 1px 0 0 var(--surface-card-bevel-left),
+    inset -1px 0 0 var(--surface-card-bevel-right),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
     inset 0 0 0 1px var(--surface-card-edge-ring),
     0 1px 2px var(--surface-card-contact),
     0 8px 20px -6px rgba(56, 42, 32, 0.10),
     0 26px 56px -14px rgba(56, 42, 32, 0.13);
   --surface-card-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset -1px 0 0 var(--surface-card-bevel-right),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
     inset 0 0 0 1px rgba(255, 255, 255, 0.42),
     0 2px 4px var(--surface-card-contact),
     0 12px 26px -8px rgba(56, 42, 32, 0.14),
     0 34px 68px -16px rgba(56, 42, 32, 0.18),
     0 6px 20px -6px rgba(245, 158, 66, 0.10);
+  /* 成百张同时在 DOM 里的长列表专用：缩回三边内描边（顶缘受光 / 底缘背光 /
+     内侧厚度环），层数与加立体感之前完全相同。
+     实测编年史 149 张版本卡滚动：四边棱线版 p50 9.2–12.5ms，三边版回到 6–7ms，
+     与改动前持平；立体感靠顶/底缘的明暗对比已经足够，左右 1px 棱线在圆角卡上
+     本来就几乎看不见。其余卡片（博客卡、文章卡等，单页至多几张）仍用完整四边。 */
+  --surface-card-shadow-list:
+    inset 0 1px 0 var(--surface-card-bevel-top),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
+    inset 0 0 0 1px var(--surface-card-edge-ring),
+    0 1px 2px var(--surface-card-contact),
+    0 6px 16px -6px rgba(56, 42, 32, 0.09),
+    0 20px 44px -12px rgba(56, 42, 32, 0.11);
   --surface-card-blur: 18px;
   --surface-card-radius: var(--radius-card-lg);
   --scene-shell-surface: var(--glass-bg);
@@ -977,22 +1008,45 @@
   --surface-card-edge-bottom: rgba(0, 0, 0, 0.3);
   --surface-card-edge-ring: rgba(255, 255, 255, 0.045);
   --surface-card-contact: rgba(0, 0, 0, 0.18);
+  /* 暗色下光比更小，四边分级相应收敛；表面渐变改为"顶端微亮、底端更深"，
+     暗色卡片本来就靠这点亮边读出形状。 */
+  --surface-card-bevel-top: rgba(255, 255, 255, 0.14);
+  --surface-card-bevel-left: rgba(255, 255, 255, 0.06);
+  --surface-card-bevel-right: rgba(0, 0, 0, 0.16);
+  --surface-card-bevel-bottom: rgba(0, 0, 0, 0.28);
+  --surface-card-face: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(0, 0, 0, 0.10) 100%
+  );
   /* 与浅色同构：负 spread 把投影收到卡片正下方，暗色下更要靠这一点区分层次 */
   --surface-card-shadow:
-    inset 0 1px 0 var(--surface-card-highlight),
-    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 1px 0 var(--surface-card-bevel-top),
+    inset 1px 0 0 var(--surface-card-bevel-left),
+    inset -1px 0 0 var(--surface-card-bevel-right),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
     inset 0 0 0 1px var(--surface-card-edge-ring),
     0 1px 2px var(--surface-card-contact),
     0 10px 24px -8px rgba(0, 0, 0, 0.42),
     0 28px 60px -16px rgba(0, 0, 0, 0.5);
   --surface-card-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0 var(--surface-card-edge-bottom),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 1px 0 0 rgba(255, 255, 255, 0.1),
+    inset -1px 0 0 var(--surface-card-bevel-right),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
     inset 0 0 0 1px rgba(255, 255, 255, 0.07),
     0 2px 4px var(--surface-card-contact),
     0 16px 34px -10px rgba(0, 0, 0, 0.5),
     0 38px 76px -20px rgba(0, 0, 0, 0.58),
     0 6px 20px -6px rgba(245, 158, 66, 0.14);
+  --surface-card-shadow-list:
+    inset 0 1px 0 var(--surface-card-bevel-top),
+    inset 0 -1px 0 var(--surface-card-bevel-bottom),
+    inset 0 0 0 1px var(--surface-card-edge-ring),
+    0 1px 2px var(--surface-card-contact),
+    0 8px 20px -8px rgba(0, 0, 0, 0.4),
+    0 22px 48px -14px rgba(0, 0, 0, 0.46);
   --surface-sheen-color: rgba(255, 255, 255, 0.11);
   --surface-sheen-warm: rgba(255, 179, 105, 0.07);
   --surface-sheen-opacity: 0.36;

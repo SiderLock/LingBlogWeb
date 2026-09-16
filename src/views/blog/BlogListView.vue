@@ -512,7 +512,9 @@ watch(filteredPosts, () => {
      一层实时采样的底色上，笔画边缘发虚；同时那层 backdrop-filter 是长列表
      里最贵的一项 GPU 开销（24 张卡片 = 24 个采样区）。改成高不透明度表面，
      文字立刻"立"起来，也不再需要逐帧重采样。 */
-  background: color-mix(in srgb, var(--surface-card-bg-strong) 94%, transparent);
+  background-color: color-mix(in srgb, var(--surface-card-bg-strong) 94%, transparent);
+  /* 受光面：顶端微亮、底端极轻压暗，配合四边内描边把卡片读成有厚度的板 */
+  background-image: var(--surface-card-face);
   border: 1px solid var(--surface-card-border);
   border-radius: var(--surface-card-radius);
   box-shadow: var(--surface-card-shadow);

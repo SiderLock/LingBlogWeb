@@ -626,7 +626,8 @@ watch(slug, () => {
   border-radius: var(--surface-card-radius);
   /* 长文阅读的清晰度优先：表面再不透明一点，正文与底色的对比度更稳；
      同时保持无 backdrop-filter（长卡片滚动时逐帧重采样代价过高）。 */
-  background: color-mix(in srgb, var(--surface-card-bg-strong) 96%, transparent);
+  background-color: color-mix(in srgb, var(--surface-card-bg-strong) 96%, transparent);
+  background-image: var(--surface-card-face);
   box-shadow: var(--surface-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

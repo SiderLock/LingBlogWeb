@@ -195,6 +195,14 @@ onMounted(() => {
 .blog-featured__overlay {
   position: absolute;
   inset: 0;
+  /* 封面卡的"收边"：卡片自己的 border 是白的，压在图片上等于没画，
+     所以封面卡此前只有投影没有边、形状是散的。内描边必须画在图片**之上**，
+     借覆盖层来做（卡片自身的 inset 阴影会被同为子元素的封面盖住）。
+     border-radius: inherit 让描边跟着卡片圆角走，否则方角会在四角被裁出缺口。 */
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(28, 20, 14, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   /* 内容区（标题/摘要/标签/日期）集中在下半部。旧渐变到 30% 才开始加深、
      到 100% 才到 0.58，标题所在高度（约 64%）只有约 0.28 遮罩——
      白字压在明亮插画上远达不到 AA。提前起坡并提前到达深色。 */
@@ -333,7 +341,8 @@ onMounted(() => {
   border-radius: var(--radius-card-md);
   border: 1px solid var(--home-liquid-border, var(--surface-card-border));
   padding: 16px 20px;
-  background: color-mix(in srgb, var(--public-surface) 92%, transparent);
+  background-color: color-mix(in srgb, var(--public-surface) 92%, transparent);
+  background-image: var(--surface-card-face);
   box-shadow: var(--surface-card-shadow);
   cursor: pointer;
   display: flex;
