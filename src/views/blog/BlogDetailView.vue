@@ -703,7 +703,9 @@ watch(slug, () => {
   font-weight: 500;
   background: rgba(var(--color-primary-rgb), 0.1);
   border: 1px solid rgba(var(--color-primary-rgb), 0.2);
-  color: var(--accent);
+  /* 霞光紫原色压在近白的胶囊底上只有 2.0:1（远低于 AA 4.5:1）。
+     按正文主色混深：保留紫色相，浅暗两模式各自收敛到可读区间。 */
+  color: color-mix(in srgb, var(--accent) 55%, var(--text-main));
   padding: 2px 10px;
   transition: all var(--transition-normal);
 }
@@ -907,6 +909,27 @@ watch(slug, () => {
   line-height: var(--reading-line-height, var(--line-height-relaxed));
   color: color-mix(in srgb, var(--color-text) 86%, transparent);
   letter-spacing: 0.004em;
+  /* 中文行长上限：44em ≈ 44 个汉字/行（1em 约等于一个全角字），
+     落在 30–45 字的舒适区间。卡片宽度是按图片铺的，正文若跟着铺满
+     会出现 60+ 字/行的长行，读起来容易串行。 */
+  --reading-measure: 44em;
+}
+
+/* 文本类直接子元素统一收窄并居中；图片/表格/图表在下方单独放开，
+   仍按卡片原宽铺满，行长收敛不牺牲大图的观感。 */
+.blog-detail__body > p,
+.blog-detail__body > ul,
+.blog-detail__body > ol,
+.blog-detail__body > blockquote,
+.blog-detail__body > h2,
+.blog-detail__body > h3,
+.blog-detail__body > h4,
+.blog-detail__body > h5,
+.blog-detail__body > h6,
+.blog-detail__body > hr,
+.blog-detail__body > pre {
+  max-width: var(--reading-measure);
+  margin-inline: auto;
 }
 
 .blog-detail__body p {

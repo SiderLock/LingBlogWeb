@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import PageDecorations from '../components/common/PageDecorations.vue';
 import ModernButton from '../components/ui/ModernButton.vue';
+import { setPageMeta } from '../services/seo';
+
+// 404 也要写标题：否则标签页与分享卡片会沿用上一个路由的标题，
+// 或只剩站点名，看不出"这一页不存在"。
+setPageMeta({
+  title: '页面不存在',
+  description: '你访问的页面不存在或已被迁移。',
+});
 </script>
 
 <template>

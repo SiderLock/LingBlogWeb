@@ -44,7 +44,9 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   },
   friends: {
     title: '友链',
-    intro: '在管理后台添加友链。',
+    // 面向访客的措辞：旧文案"在管理后台添加友链。"是给站长看的操作提示，
+    // 空态时直接暴露在公开页面上，读者会以为看到了后台。
+    intro: '这里还没有友链，欢迎来交换链接。',
   },
   chronicle: {
     coverEyebrow: 'repository / changelog',

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent guidance for Nebula Nexus — a Vue 3 + Express file-based CMS personal site with vinyl record homepage.
+Agent guidance for Nebula Nexus — a Vue 3 + Express file-based CMS personal site with a full-screen track-switching homepage.
 
 ## Commands
 
@@ -78,9 +78,8 @@ Run `npx vue-tsc -b` to verify types before committing.
 - 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
-- Vinyl record rotation is driven inline in HomeView（角度取自 `useKineticScroll` 的滚动进度）
+- **`server/index.js` 约 1350 行**，单文件承载全部路由、鉴权与文件读写
 - **移动端卡片不要写 `backdrop-filter`**：`main.css` 的「移动端 GPU 预算层」已用 `!important` 全站关停，写了只会被静默覆盖。
-- `server/index.js` is ~1258 lines, single file — all routes, auth, file I/O live here
 - `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
 - No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
 - Admin auth uses in-memory `Map` for tokens — tokens lost on server restart
@@ -97,27 +96,33 @@ Run `npx vue-tsc -b` to verify types before committing.
 
 API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 
-### Homepage Structure (Vinyl Record)
+### Homepage Structure（全屏轨道 + 弦上中枢）
 
-首页采用左右分栏布局，左侧唱片固定，右侧内容滚动吸附：
+首页是**整屏轨道切换**，不是左右分栏，也**没有黑胶唱片**（旧文档写的「左栏 35% 黑胶」自 v5 起已下线：`src/views/HomeView.vue` 与 `src/styles/*.css` 中 `vinyl` 零命中）：
 
-- **左栏（35%）**：黑胶唱片 `position: fixed; left: 0`，尺寸 140vh 通天彻地，只露出右半圆
-- **右栏（65%）**：5 个轨道自然排列，Lenis 驱动物理滚动 + JS 吸附（已移除 CSS scroll-snap）
-- **滚动驱动**：`useLenis` 封装 Lenis 滚动物理引擎（lerp 0.08 阻尼），`useKineticScroll` 监听原生 scrollTop（Lenis 使用原生滚动），驱动离散轨道吸附与唱片旋转
-- **无限循环**：底部追加克隆 Hero 轨道，触底时 `lenis.scrollTo(0)` 物理回弹
-- **颜文字**：`KaomojiPop` 组件在轨道切换时弹出动画，中心标签反向旋转保持正向
-- **顶栏 + 标题飞行**：离开轨道 0 时，Hero 标题 FLIP 飞行到顶栏位置，顶栏淡入
+- **`.home-layout`**：`100dvh` + `overflow: hidden`，承载全部层
+- **`.scroll-container`**：`position: absolute; right: 0; width: 86%`，`overflow-y: scroll`，`z-index: 10`。5 个 `.snap-section` 轨道顺序排列，末尾追加 `dummy-loop-section` 提供回弹空间。**这是页面唯一的滚动体**，`document` 本身不滚动（实测 `scrollHeight === innerHeight`），所以 `window.scrollTo` 无效、切轨要靠滚轮事件
+- **`KineticString`**：`position: fixed; left: 8%` 的 1px 弦线 + 弦上「中枢」（`hub__dot` / `hub__text` / `hub__index`）。中枢挂在 8% 处向右伸出，**会压到 86% 内容列的左缘**——这是既有构图而非遮挡 bug，但要保证它压在面板上时仍可读
+- **`.aurora-bg`**：三个色球 + 每轨一层 `track-color-layer`，位置由 `useAuroraScroll` 追赶写入
+- **Flying title**：离开轨道 0 时 Hero 标题 FLIP 飞到顶栏位置
+- **`FloatingNavPod`**：右下角快捷舱，键盘可达——纯键盘用户切换轨道的唯一入口（方向键/PageDown/Space 在首页不切轨）
+- **滚动驱动**：`useLenis`（lerp 0.08）+ `useKineticScroll`（监听原生 scrollTop，驱动离散吸附、触摸手势、hash 同步）
+- **无限循环**：底部克隆 Hero 轨道，触底 `lenis.scrollTo(0)` 物理回弹
+- **hash 深链接**：`#welcome/#profile/#blog/#friends/#chronicle` 均可用，但**只在首次导航时生效**；同一文档内改 hash 不触发恢复
+
+> **零引用但未删除的组件**（改首页时别照它们理解现状）：`KaomojiPop.vue`、`TrackIndicator.vue`、`ProfileSidebar.vue`；`src/data/tracks.ts` 的 `DEGREES_PER_TRACK` 是唱片旋转的残留导出。
 
 关键文件：
+- `src/views/HomeView.vue` — 轨道编排、滚轮劫持、触摸手势、开屏彩排
 - `src/composables/useLenis.ts` — Lenis 滚动物理引擎封装（生命周期 + rAF + 原生滚动）
-- `src/composables/useKineticScroll.ts` — 离散轨道吸附、触摸手势、唱片旋转与 hash 同步
+- `src/composables/useKineticScroll.ts` — 离散轨道吸附、触摸手势、hash 同步
+- `src/components/home/KineticString.vue` — 弦线 + 左侧轨道中枢（文字/序号/指示点）
+- `src/components/home/HeroSection.vue` — 轨道 0：标题、时段问候、CTA、底部签名跑马灯
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯
 - `src/composables/useAnimationObserver.ts` — IntersectionObserver 动画触发（视口外暂停 CSS 动画）
-- `src/data/tracks.ts` — 轨道配置（颜文字、颜色）
-- `src/components/home/TrackIndicator.vue` — 轨道指示器
-- `src/components/home/KaomojiPop.vue` — 颜文字弹出
+- `src/data/tracks.ts` — 轨道配置（slug、颜文字、颜色）
 - `src/components/home/GithubHeatmap.vue` — GitHub 贡献热力图（实时同步）
 - `src/components/home/SteamBento.vue` — Steam 状态舱
 - `src/components/home/SplashScreen.vue` — 开屏动画
@@ -138,7 +143,7 @@ API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
 
 ### Routing
 
-- `/` — 首页（5 轨道唱片）
+- `/` — 首页（5 个整屏轨道）
 - `/blog` — 博客列表页
 - `/blog/:slug` — 博客详情页
 - `/timeline` — Git-Branch 编年史

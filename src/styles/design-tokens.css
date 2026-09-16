@@ -39,7 +39,7 @@
   --color-text-primary: #3d2f28;
   --color-text-primary-rgb: 61, 47, 40;
   --color-text-secondary: #6b5447;
-  --color-text-tertiary: #997964;
+  --color-text-tertiary: #8a6752;
   --color-text-disabled: #c9bfb3;
   
   /* 背景色 - 晨光奶白 */
@@ -190,8 +190,12 @@
 
   /* 文字 */
   --text-main: #1d1d1f;
-  --text-muted: rgba(0, 0, 0, 0.5);
-  --text-dim: rgba(0, 0, 0, 0.3);
+  /* 次级/三级文字的不透明度按 WCAG AA 正文 4.5:1 反推：
+     站点浅色底普遍在 #fbf3ed–#feeedd 一档，半透明黑字在这类浅底上
+     会因为混合后一起变浅而损失对比度——旧的 0.5/0.3 实测只有 3.9:1 / 2.1:1。
+     0.62/0.55 保留清晰的层级差，同时都过 4.5:1。 */
+  --text-muted: rgba(0, 0, 0, 0.62);
+  --text-dim: rgba(0, 0, 0, 0.55);
 
   /* 极光/光晕 */
   --aurora-1: rgba(255, 150, 100, 0.35);
@@ -222,7 +226,9 @@
   --public-border-hover: var(--surface-card-border-hover);
   --public-link: var(--color-primary-dark);
   --public-link-hover: var(--color-primary);
-  --public-focus-ring: rgba(var(--color-primary-rgb), 0.3);
+  /* 焦点环：旧值是主色 30% 透明，压在浅底上实测只有 2.6:1，
+     低于 WCAG 1.4.11 对非文本对比度的 3:1 要求。改为实色深琥珀。 */
+  --public-focus-ring: #b45309;
   --on-accent: #fff8ef;
   --public-on-image-text: #fff8ef;
   --public-on-image-muted: rgba(255, 248, 239, 0.78);
@@ -978,8 +984,10 @@
   --surface-sheen-opacity: 0.36;
 
   --text-main: #ffffff;
-  --text-muted: rgba(255, 255, 255, 0.5);
-  --text-dim: rgba(255, 255, 255, 0.25);
+  /* 暗色底最亮处（首页极光区）实测约 #432e1f，半透明白字在这类底上会掉到 4.4:1，
+     两档各上调一档留出余量。 */
+  --text-muted: rgba(255, 255, 255, 0.62);
+  --text-dim: rgba(255, 255, 255, 0.55);
 
   --aurora-1: rgba(210, 80, 20, 0.4);
   --aurora-2: rgba(40, 15, 60, 0.5);
@@ -996,7 +1004,7 @@
   --public-border-hover: rgba(255, 179, 105, 0.38);
   --public-link: #ffc896;
   --public-link-hover: #ffdaaf;
-  --public-focus-ring: rgba(255, 179, 105, 0.34);
+  --public-focus-ring: #ffb369;
   --on-accent: #24150d;
   --public-on-image-text: #fff8ef;
   --public-on-image-muted: rgba(255, 248, 239, 0.78);
@@ -1048,7 +1056,7 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --color-text-primary: #22262c;
   --color-text-primary-rgb: 34, 38, 44;
   --color-text-secondary: #4d545d;
-  --color-text-tertiary: #70787f;
+  --color-text-tertiary: #565f68;
   --color-text-disabled: #aab1b8;
 
   /* 背景：晨光奶白 → 冷瓷灰；场景底改为静置冷瓷渐变 */
@@ -1102,13 +1110,16 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   /* 这些派生令牌在 :root 声明时就地求值，必须显式覆写才会变冷 */
   --public-link: var(--color-primary-dark);
   --public-link-hover: var(--color-primary);
-  --public-focus-ring: rgba(var(--color-primary-rgb), 0.3);
+  /* 冷场景焦点环用深钢青：深琥珀在冷瓷底上偏暖突兀，
+     两者对各自底色的对比度都过 3:1（1.4.11 非文本对比度）。 */
+  --public-focus-ring: #2f4a63;
   --surface-sheen-warm: rgba(116, 136, 158, 0.07);
 
-  /* 文字语义：冷近黑 */
+  /* 文字语义：冷近黑。不透明度同基础 token——主页浅色底（#d5dae0 一带）
+     比公共页更暗，半透明字混色后掉得更狠，实测 0.54/0.32 只有 3.4:1 / 2.0:1。 */
   --text-main: #191c21;
-  --text-muted: rgba(25, 29, 35, 0.54);
-  --text-dim: rgba(25, 29, 35, 0.32);
+  --text-muted: rgba(25, 29, 35, 0.66);
+  --text-dim: rgba(25, 29, 35, 0.56);
 
   /* 冷瓷底：顶栏溶解层取样冷瓷顶色而非暖白 */
   --public-scrim-rgb: 250, 251, 252;

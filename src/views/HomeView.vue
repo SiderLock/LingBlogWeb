@@ -1363,8 +1363,8 @@ watch(heroTitle, () => {
   letter-spacing: 0.08em;
   margin-right: -0.08em; /* 抵消末字符字距造成的视觉偏移 */
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text-main) 40%, transparent);
-  opacity: 0.16;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text-main) 34%, transparent);
+  opacity: 0.12;
   pointer-events: none;
   white-space: nowrap;
   user-select: none;

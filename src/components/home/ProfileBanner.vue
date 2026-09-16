@@ -17,6 +17,19 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ (e: 'open-about-post', slug: string, coverEl: HTMLElement | null): void }>();
 const contacts = computed(() => resolveContactLinks(props.profile));
 const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
+
+/**
+ * 副行只在它确实带来新信息时才渲染。
+ * 站点默认文案（data/pageCopy.ts 的 about.supportingText）与 profile.bio 是同一句话，
+ * 而上面 v-if 已经渲染过 bio——两处同时出现会让"关于我"轨道把同一段文字显示两遍。
+ * 用包含关系判断而不是相等：管理员把 bio 写长、把 supportingText 留成其中一句时同样收敛。
+ */
+const showSupporting = computed(() => {
+  const supporting = props.copy.supportingText?.trim() ?? '';
+  const bio = props.profile?.bio?.trim() ?? '';
+  if (!supporting || !bio) return false;
+  return !bio.includes(supporting);
+});
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 // 头像作为封面转场源元素：跳转文章详情时 morph 到详情页头图
@@ -84,7 +97,7 @@ function handleTagSpotlight(e: MouseEvent) {
             <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
           </template>
         </p>
-        <p v-if="props.copy.supportingText && props.profile.bio" class="profile-supporting">
+        <p v-if="showSupporting" class="profile-supporting">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
             <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
           </template>

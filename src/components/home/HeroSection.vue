@@ -522,20 +522,21 @@ watch(() => props.introActive, async (active) => {
   font-family: var(--font-family-subtitle);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  /* 三级色（冷场景 #70787f）再叠加 0.8 透明度，压在 #d5dae0 主页底色上
+     实测只有约 2.4:1。透明度去掉，三级色本身已足够低调。 */
   color: var(--color-text-tertiary);
   letter-spacing: var(--letter-spacing-wide);
   margin: 0;
-  opacity: 0.8;
 }
 
 .hero__greeting-kaomoji {
   font-size: var(--font-size-base);
   line-height: 1;
-  opacity: 0.9;
 }
 
 .hero__greeting-text {
-  opacity: 0.85;
+  /* 不叠加不透明度：底色已是次级色，再乘 0.85 会掉到 4.5:1 之下 */
+  opacity: 1;
 }
 
 .hero__badge::before {
@@ -874,7 +875,11 @@ watch(() => props.introActive, async (active) => {
    贴住视口底边作为欢迎页的"地基"装饰带。 */
 .hero-marquee {
   position: absolute;
-  bottom: 1.2vh;
+  /* 旋转补偿：容器带 rotate(-1.6deg)，包围盒左下角会比未旋转时下沉
+     (宽/2)·sin(1.6°) ≈ 0.014·宽。旧的 bottom:1.2vh 只按未旋转的盒子留白，
+     旋转后左半段字形会越过视口底边被切掉（900/768/1080 三档实测溢出 10–14px）。
+     补偿量随宽度同比给，故用 vw 而非固定 px。 */
+  bottom: calc(1.2vh + 1.3vw);
   left: -4%;
   width: 108%;
   overflow: hidden;
@@ -908,7 +913,8 @@ watch(() => props.introActive, async (active) => {
 
 @media (max-width: 768px) {
   .hero-marquee {
-    bottom: 0.5vh;
+    /* 同上：移动端旋转 -1.2deg，底边同样需要按宽度补偿 */
+    bottom: calc(0.5vh + 1.1vw);
     left: -6%;
     width: 112%;
     transform: rotate(-1.2deg);

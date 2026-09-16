@@ -282,7 +282,7 @@ onUnmounted(() => {
   --steam-overlay-end: rgba(229, 242, 248, 0.88);
   --steam-border: rgba(43, 111, 143, 0.2);
   --steam-text: #233943;
-  --steam-muted: rgba(35, 57, 67, 0.66);
+  --steam-muted: rgba(35, 57, 67, 0.72);
   --steam-faint: rgba(35, 57, 67, 0.44);
   --steam-playing: #16753d;
   --steam-online: #006f9e;
@@ -426,7 +426,8 @@ onUnmounted(() => {
 .status-offline { color: var(--steam-offline); }
 .status-loading { color: var(--steam-loading); animation: loading-pulse 1.5s ease-in-out infinite; }
 @keyframes loading-pulse {
-  0%, 100% { opacity: 0.5; }
+  /* 脉动下限不能太低：0.5 时这段文字只有约 2:1，动画一半时间是不可读的 */
+  0%, 100% { opacity: 0.78; }
   50% { opacity: 1; }
 }
 

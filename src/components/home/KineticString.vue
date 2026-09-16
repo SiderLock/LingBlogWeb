@@ -345,7 +345,9 @@ onUnmounted(() => {
   font-family: 'SF Mono', 'JetBrains Mono', monospace;
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-dim);
+  /* 原为 --text-dim：浅色主页底色 #d5dae0 上只有 2.0:1，且中枢会压到内容面板左缘，
+     数字基本看不清。提到次级色，与标签同色、靠字号维持层级。 */
+  color: var(--text-muted);
   white-space: nowrap;
   letter-spacing: 0.05em;
 }

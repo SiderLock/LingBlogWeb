@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
@@ -9,7 +9,14 @@
     <meta property="og:title" content="翎巡の避风港" />
     <meta property="og:description" content="翎巡的个人主页、博客、项目记录与网站编年史。" />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:site_name" content="翎巡の避风港" />
+    <!-- 静态 og:image/theme-color：微信、QQ、Twitter 等抓取器不执行 JS，
+         只认 index.html 里的静态标签。缺了 og:image 时分享出去是无图纯文本卡。 -->
+    <meta property="og:image" content="/og-cover.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/og-cover.png" />
+    <meta name="theme-color" content="#fffcf8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1612" media="(prefers-color-scheme: dark)" />
     <title>翎巡の避风港</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

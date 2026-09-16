@@ -192,7 +192,15 @@ onMounted(() => {
 .blog-featured__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 30%, var(--public-on-image-shadow) 100%);
+  /* 内容区（标题/摘要/标签/日期）集中在下半部。旧渐变到 30% 才开始加深、
+     到 100% 才到 0.58，标题所在高度（约 64%）只有约 0.28 遮罩——
+     白字压在明亮插画上远达不到 AA。提前起坡并提前到达深色。 */
+  background: linear-gradient(
+    180deg,
+    transparent 6%,
+    color-mix(in srgb, var(--public-on-image-shadow) 52%, transparent) 34%,
+    var(--public-on-image-shadow) 62%
+  );
   z-index: 1;
 }
 
