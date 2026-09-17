@@ -1591,11 +1591,21 @@ watch(heroTitle, () => {
   .snap-section {
     height: auto;
     min-height: 100dvh;
-    padding: 60px 16px 40px;
+    /* 顶/底距必须带 env(safe-area-inset-*)：顶栏在刘海屏上下移到 8px + inset，
+       而固定的 60px 不会跟着走——差多少就被盖多少。与内容轨的 86px / 72px 同源，
+       只是 Hero 轨道更贴顶。 */
+    padding:
+      calc(64px + env(safe-area-inset-top, 0px))
+      16px
+      calc(40px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* 为移动顶栏和右下快捷舱预留稳定的安全区。 */
+  /* 为移动顶栏和右下快捷舱预留稳定的安全区。
+     顺带统一置顶：基类是 align-items:center，内容比视口矮时会整块悬在中间
+     （实测博客轨在 390x844 下上方空 217px、下方空 200px），读起来像"滑不动"。
+     轨道 0 由下面的 :first-child 规则显式保持居中。 */
   .snap-section:not(:first-child) {
+    align-items: flex-start;
     padding:
       calc(86px + env(safe-area-inset-top, 0px))
       16px
@@ -1618,11 +1628,11 @@ watch(heroTitle, () => {
     overflow: visible;
   }
 
-  /* 轨道 2 Blog / 轨道 3 Friends：居中 */
-  .snap-section:nth-child(3),
-  .snap-section:nth-child(4) {
-    align-items: center;
-  }
+  /* 轨道 2 Blog / 轨道 3 Friends 原先在这里单独 align-items:center。
+     现已删除：它的优先级 (0,2,0) 与位置都在上面 :not(:first-child) 之后，
+     会把内容重新按垂直居中摆回轨道中部——内容比视口矮时上下各留一大片空白
+     （实测 iPhone 12 下博客轨上方空 217px、下方空 200px，友链轨空 285px），
+     看起来像"滑不动、内容没加载"。统一置顶后与轨道 1/4 一致。 */
 
   /* 轨道 4 Chronicle：从顶栏安全区开始排布，完整露出三张卡。 */
   .history-section {
