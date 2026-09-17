@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import type { MarkdownIt as MarkdownItInstance, RendererRule } from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { getSafeLinkAttributes, normalizeUrl } from '../utils/url';
 import { makeMarkdownLinkInert } from '../utils/markdownLinks';
@@ -61,7 +62,7 @@ const HIGHLIGHT_LANGUAGE_ALIASES: Record<string, string> = Object.fromEntries(
   ]),
 );
 
-const markdown: MarkdownIt = new MarkdownIt({
+const markdown: MarkdownItInstance = new MarkdownIt({
   html: true,
   linkify: true,
   typographer: true,
@@ -115,7 +116,7 @@ const markdown: MarkdownIt = new MarkdownIt({
  */
 const TASK_MARKER = /^\[([ xX])\]\s+/;
 
-markdown.core.ruler.after('inline', 'task-lists', (state) => {
+markdown.core.ruler.after('inline', 'task-lists', (state: Parameters<Parameters<typeof markdown.core.ruler.after>[2]>[0]) => {
   const tokens = state.tokens;
   for (let index = 2; index < tokens.length; index += 1) {
     const inline = tokens[index];
@@ -207,7 +208,7 @@ async function ensureHighlightLanguages(content: string) {
 }
 
 const defaultLinkOpen = markdown.renderer.rules.link_open;
-markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+markdown.renderer.rules.link_open = ((tokens, idx, options, env, self) => {
   const token = tokens[idx];
   const normalized = normalizeUrl(token.attrGet('href'));
   if (!normalized) {
@@ -227,16 +228,16 @@ markdown.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     }
   }
   return defaultLinkOpen ? defaultLinkOpen(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
-};
+}) satisfies RendererRule;
 
 const defaultImageRender = markdown.renderer.rules.image;
-markdown.renderer.rules.image = (tokens, idx, options, env, self) => {
+markdown.renderer.rules.image = ((tokens, idx, options, env, self) => {
   tokens[idx]?.attrSet('loading', 'lazy');
   tokens[idx]?.attrSet('decoding', 'async');
   return defaultImageRender
     ? defaultImageRender(tokens, idx, options, env, self)
     : self.renderToken(tokens, idx, options);
-};
+}) satisfies RendererRule;
 
 /**
  * 渲染前确保本次内容所需的惰性资源（KaTeX / hljs 语言包）全部就绪。

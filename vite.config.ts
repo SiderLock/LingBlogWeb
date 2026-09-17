@@ -3,6 +3,18 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { compression } from 'vite-plugin-compression2';
 
+/**
+ * 是否跑在 WSL 挂载的 Windows 盘上（/mnt/c、/mnt/e …）。
+ *
+ * DrvFs 不把 inotify 事件跨这一层传上来，Vite 的文件监听会**静默失效**：
+ * 改完源码浏览器仍拿旧模块，现象是「改了没生效」，极易误判成改错地方。
+ * 轮询能救回来，但要持续遍历目录付 CPU 代价——所以只在检测到 DrvFs 时打开，
+ * 原生 Linux 与 Windows 保持事件监听。可用 DEV_FORCE_POLLING=1/0 显式覆盖。
+ */
+const onDrvFs = process.platform === 'linux' && /^\/mnt\/[a-z]\//i.test(`${process.cwd()}/`);
+const usePolling =
+  process.env.DEV_FORCE_POLLING === '1' || (process.env.DEV_FORCE_POLLING !== '0' && onDrvFs);
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const isProd = mode === 'production';
@@ -53,6 +65,8 @@ export default defineConfig(({ mode }) => {
 
     server: {
       host: '0.0.0.0',
+      // DrvFs 上退化为轮询；其余平台保持事件监听（见文件顶部的判定）
+      watch: usePolling ? { usePolling: true, interval: 300 } : undefined,
       proxy: {
         '/api': {
           target: 'http://localhost:4000',
@@ -62,6 +76,12 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:4000',
           changeOrigin: true,
         },
+        // Express 独占的三条爬虫路由。不代理的话它们会落进 Vite 的 SPA 兜底，
+        // dev 下返回 index.html 而不是 XML/纯文本——curl 一验就是 200 text/html，
+        // 很容易被当成后端路由坏了（生产由 Express 直接处理，没有这个问题）。
+        '/rss.xml': { target: 'http://localhost:4000', changeOrigin: true },
+        '/sitemap.xml': { target: 'http://localhost:4000', changeOrigin: true },
+        '/robots.txt': { target: 'http://localhost:4000', changeOrigin: true },
       },
     },
   };

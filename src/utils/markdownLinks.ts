@@ -1,9 +1,13 @@
 export interface MarkdownLinkToken {
   type: string;
   tag: string;
-  attrs: Array<[string, string]> | null;
+  /**
+   * markdown-it 15 起属性值放宽为 `string | number`（14 及以前只有 string），
+   * 这里跟着放宽，否则 markdown-it 自己的 Token 无法在结构上赋给本接口。
+   */
+  attrs: Array<[string, string | number]> | null;
   attrIndex: (name: string) => number;
-  attrSet: (name: string, value: string) => void;
+  attrSet: (name: string, value: string | number) => void;
 }
 
 /** Turns an unsafe Markdown link into an inert span without a hash href. */
