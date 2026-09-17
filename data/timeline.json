@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v5.20.0",
-    "lastGitSyncAt": "2026-09-17T02:28:42.772Z"
+    "currentReleaseId": "v6.0.0",
+    "lastGitSyncAt": "2026-09-17T06:50:32.451Z"
   },
   "releases": [
+    {
+      "id": "v6.0.0",
+      "version": "v6.0.0",
+      "kind": "major",
+      "date": "2026-09-17",
+      "title": "依赖与工具链现代化",
+      "summary": "对应提交 9a640ec、f721672、615a5af、750a781、61a1aeb、a150421、15a8ac7、8501cb0。把依赖整体推到当前版本：20 个包范围内升级、7 个 major 按官方迁移说明逐个改造，并修好 WSL 下双双失效的文件监听与开发代理缺口。",
+      "commit": "8501cb0",
+      "featured": false
+    },
     {
       "id": "v5.20.0",
       "version": "v5.20.0",
@@ -1549,6 +1559,226 @@
     }
   ],
   "entries": [
+    {
+      "id": "239",
+      "git": {
+        "sha": "8501cb0",
+        "subject": "为 TypeScript 7 做 tsconfig 准备：去掉已移除的 baseUrl",
+        "date": "2026-09-17",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "为 TypeScript 7 铺路",
+        "summary": "TS 7 移除了 baseUrl，实测 tsgo 直接报配置错误；改完对 TS 6 同样成立，所以先落地。",
+        "detail": "把 TS 7 的原生 CLI（tsgo）指向本项目，它开口就是两条配置错误：TS5102 baseUrl 已被移除、TS5090 路径映射不允许非相对路径。TS 7 去掉了 baseUrl，映射要写成相对的。把 @/* 的取值从 src/* 改成 ./src/*、并删掉 baseUrl 与当年为它而设的 ignoreDeprecations 之后，两条错误消失。关键在于这个改动对 TS 6 也完全成立——vue-tsc 全量检查照样通过，所以现在就做没有任何代价，等于提前扫掉一个障碍。但要说明白：tsconfig 只是 TS 7 众多前提里最容易的一条。真正卡住的是 Vue SFC 那一层——vue-tsc 靠正则改写 tsc 的 JS 源码来注入 Vue 支持，而 TS 7 的 tsc 是指向原生 Go 二进制的壳，没有可改写的源码，也没有可 patch 的 JS 编译器 API。",
+        "highlights": [
+          "baseUrl 在 TS 7 中已移除",
+          "映射改为相对路径 ./src/*",
+          "改动对 TS 6 同样成立",
+          "真正卡点是 Vue SFC 检查层"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "type",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "238",
+      "git": {
+        "sha": "15a8ac7",
+        "subject": "用上 Express 5 的原生异步错误处理，并让预压缩产物真正被送出",
+        "date": "2026-09-17",
+        "type": "perf",
+        "source": "git"
+      },
+      "content": {
+        "title": "接上 Express 5 新特性与预压缩",
+        "summary": "删掉 21 处 asyncHandler 包装改用 v5 原生错误转发；并让一直没被送出的预压缩产物上线，JS 省 68%、CSS 省 78%。",
+        "detail": "上一轮只做了必需的迁移，没接任何新特性，这轮补上两处。一是 Express 5 会自动把处理器返回的 rejected promise 转给错误中间件——这正是 v4 时代每个路由都要套一层包装手动 catch 的原因，现在 21 处包装连同定义全部删掉。验证方式是临时埋一条会异步抛错的路由，确认返回的是我们错误中间件的 JSON 加 500，而不是未处理的 rejection。顺带查出一个真问题：错误中间件此前注册在兜底路由之前，而它只接管注册在它之前的路由——兜底路由里那些异步 I/O 一旦抛错会落到 Express 默认的 HTML 500，已把它移到全局最后并同样验证过。二是构建时一直在生成预压缩文件（131 个 br 加 131 个 gz），但静态中间件不会自动使用它们，这些文件一个都没送出去过，所有权重资源都在按原始体积传输；README 里那句「直接发送预压缩文件」此前是空的。现在加了一层协商转发，实测 JS 从 8326 字节降到 2633（减 68%），CSS 从 4943 降到 1071（减 78%）。实现上踩了个坑：一开始自己读文件流转发，被项目的作用域守卫拦下——它禁止在 server 下出现流式转发写法，而且规则扫的是源码文本，连注释里写出那种写法都会命中；改用 sendFile 后不但合规，还白捡 ETag、Last-Modified 与 Range 处理。",
+        "highlights": [
+          "21 处 asyncHandler 包装全部删除",
+          "错误中间件移到全局最后，覆盖兜底路由",
+          "JS 传输 8326 → 2633 字节，减 68%",
+          "CSS 传输 4943 → 1071 字节，减 78%",
+          "作用域守卫拦下流式转发写法"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "zap",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "237",
+      "git": {
+        "sha": "a150421",
+        "subject": "Revert \"升级 PrimeVue 5：迁移三个被移除的组件\"",
+        "date": "2026-09-17",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "回退 PrimeVue 5",
+        "summary": "PrimeVue 5 起不再是 MIT，未配密钥会在后台显示许可角标；决定暂不升级、后续整体迁自研组件。",
+        "detail": "迁移本身已经做完并验证通过，但核实许可时发现一件必须由人拍板的事：官方公告说明 PrimeVue 5 起改用新的商业许可，不再是 MIT，未配置许可密钥时界面会显示许可角标。实测角标只出现在后台（公开页基本是自研组件，不受影响）。免费社区许可对个人、以及年收入低于一百万美元且开发者少于五人的组织开放，功能与商用版一致，但需要注册并每年确认资格；商用为每位开发者数百美元。这是成本与合规决策而非技术决策，用户权衡后决定暂不升级，改为后续整体迁移到自研组件库。于是把这次迁移完整回退，node_modules 也同步回到 4.5.5（仍是 MIT）。回退是逐字节还原已验证过的文件，风险很低。",
+        "highlights": [
+          "PrimeVue 5 起不再是 MIT",
+          "未配密钥时后台显示许可角标",
+          "社区许可对个人免费但需年度确认",
+          "按决定回退，保留 4.5.5（MIT）"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "rotate-ccw",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "236",
+      "git": {
+        "sha": "61a1aeb",
+        "subject": "升级 PrimeVue 5：迁移三个被移除的组件",
+        "date": "2026-09-17",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "PrimeVue 5 组件迁移",
+        "summary": "v5 移除 tabview / chips / inputswitch 且无兼容别名，装完依赖扫描直接失败、应用起不来；三个组件已按官方替代迁移。",
+        "detail": "v5 移除了 tabview、chips、inputswitch 三个组件，且没有留兼容别名——直接装会让依赖扫描失败，整个应用起不来。按官方替代逐个迁移：tabview 加 tabpanel 换成 tabs 加 tablist 加 tab 加 tabpanels 加 tabpanel，v5 改成按 value 驱动，而 URL 里存的本来就是 tab 名，旧版只认下标才需要名字与下标来回换算，这层换算现在整段删掉、代码反而短了；chips 换成 inputtags，v5 没有分隔符属性了，去掉后按回车添加，与页面上「输入后按回车」的占位文案本来就一致；inputswitch 换成 toggleswitch，接口未变。自定义样式一并迁移，迁完残留为零。进后台实测：三个 tab 正常渲染且切换时 URL 正确更新、输入标签与开关正常、富文本编辑器正常加载，控制台零报错。这次迁移随后因许可问题被回退，但组件替代方式与踩到的坑仍然有效。",
+        "highlights": [
+          "v5 移除三个组件且无别名",
+          "tabs 改为 value 驱动，顺带删掉下标换算",
+          "chips 换成 inputtags",
+          "后台实测零报错"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "235",
+      "git": {
+        "sha": "750a781",
+        "subject": "升级 Express 5：通配符路由改名，补上未解析 body 的兜底",
+        "date": "2026-09-17",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "Express 5 迁移",
+        "summary": "通配符必须命名且不能匹配根路径；未解析的请求体从空对象变成 undefined——两处都已按官方迁移指南处理。",
+        "detail": "按官方迁移指南逐条核对了服务端：被移除的那些签名（send 带状态码、json 带状态码、redirect 参数顺序、sendfile、param 取值、复数化的 accepts 系列）一个都没用到，查询参数也只读扁平字段，不受默认解析器变更影响。真正要改的只有两处。一是兜底路由：v5 换了路径匹配库，通配符必须命名，旧的星号写法会直接抛错、服务根本起不来；改成带花括号的命名通配符而不是普通命名通配符——后者不匹配根路径，首页会失去兜底。二是请求体：v5 里未解析的请求体是 undefined（v4 是空对象），而时间线补丁那条路由紧接着要读请求体上的字段，无 body 请求会抛异常；虽然上游校验器能拦住非对象、实际走不到那行，但依赖「上一环刚好拦住」太脆，显式兜底。实测兜底路由覆盖根路径与任意深路径、爬虫三条路由类型正确、博客详情的社交卡片注入仍命中、四个 API 正常、无 body 的写请求走鉴权返回 401 而不是 500。",
+        "highlights": [
+          "通配符在 v5 必须命名",
+          "用花括号形式才能同时兜住根路径",
+          "请求体未解析时是 undefined",
+          "逐条核对已移除签名，零命中"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "234",
+      "git": {
+        "sha": "615a5af",
+        "subject": "升级 katex / mermaid / motion 三个 major",
+        "date": "2026-09-17",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "图表公式与动画库升版",
+        "summary": "站内既没有公式也没有图表，属验证盲区；先临时插一段探针拍基线，升完逐项比对。",
+        "detail": "三个包升到位：katex 0.17 到 0.18、mermaid 11 到 12、motion 12 到 13。难点不在改代码，而在没有东西可验证——站内那篇正文既没有公式也没有图表，升级出错也不会有人发现。所以先在正文临时追加一段探针（行内与块级公式、一张流程图、一个代码块），拍下升级前的基线，升完逐项对比：公式节点数与结构不变、流程图正常产出、代码高亮正常。mermaid 12 的默认布局更疏朗，同一张图高度从 431 像素变成 518，不是缺陷，是它自己的排布变化。代价要说清楚：探针是临时内容、验证完已还原，所以这次升级在仓库里没有留下自动化回归网——公式与图表渲染至今仍无测试覆盖，改动这条管线仍需人工验证。",
+        "highlights": [
+          "katex 0.17 → 0.18",
+          "mermaid 11 → 12",
+          "motion 12 → 13",
+          "用临时探针拍基线再比对",
+          "渲染管线仍无自动化测试"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "refresh-cw",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "233",
+      "git": {
+        "sha": "f721672",
+        "subject": "文档补 Linux/WSL 一节，并清掉已移除依赖的描述",
+        "date": "2026-09-17",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "文档补 Linux 与 WSL 一节",
+        "summary": "把「文件监听失效会让人以为改了没生效」写成第一条坑，并记下已做的自动适配与排查手法。",
+        "detail": "在 AGENTS 的坑点章节开头新增 Linux 与 WSL 一段：把挂载盘上文件监听失效这件事排在所有布局坑之前——它会让人以为「改了没生效」，这一轮排查被它坑了两次，值得排在最前。同时记下已做的自动适配、强制开关、以及排查手法（构建能过就说明源码没问题，别再怀疑自己改错了地方）。另补两条查证结果：全仓相对导入的大小写与真实文件名一致、路径不含反斜杠、时区全部锚在 UTC；以及开发代理已与生产对齐。README 新增「在 Linux 与 WSL 上运行」小节，并提醒挂载盘上后端首启要 40 到 60 秒、端口一时没起来不是启动失败。顺带删掉技术栈里一个已随本轮清理移除的依赖。",
+        "highlights": [
+          "监听失效写在坑点第一条",
+          "记录自动适配与强制开关",
+          "补记大小写、路径、时区三项查证结论",
+          "README 加运行环境小节"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "file-text",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "232",
+      "git": {
+        "sha": "9a640ec",
+        "subject": "升级依赖并让开发环境在 Linux/WSL 上真正可用",
+        "date": "2026-09-17",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "依赖升级与 Linux 适配",
+        "summary": "20 个包范围内升到最新，三个 major 迁移；并修好 WSL 下双双失效的文件监听与开发代理缺口。",
+        "detail": "先跑范围内升级把 20 个包推到声明范围的最新（113 个包变更），再把三个能验证的 major 推上去：nanoid 5 到 6、pinia 3 到 4、markdown-it 14 到 15。markdown-it 15 有两处真实破坏：渲染规则的签名不再被推断，以及词法单元的属性值从字符串放宽为字符串或数字，项目自己的结构类型得跟着放宽；它同时开始自带类型，原来那份外部类型包必须卸掉，否则两套声明打架。顺带清掉两个确认已死的依赖：一个只剩注释里被提到，另一个全仓无人引用（相关的两个编辑器扩展包看着没被直接引用，实际由上层包在运行时导入，误删会直接白屏，所以保留）。Linux 适配方面，实测项目本身对 Linux 是干净的：全仓相对导入的大小写与真实文件名一致、没有反斜杠路径、时区全部锚在 UTC（音乐调度用协调世界时构造北京六点，不是本地取小时），机器时区设成 UTC 也不会错点。真正的问题只有两个，都出在「Windows 盘挂进 WSL」这种组合上：一是文件监听，挂载点不把内核事件跨层传上来，前端与后端的监听双双静默失效，改完代码浏览器仍拿旧模块、后端也不重启，现象就是「改了没生效」；现在两个进程都检测挂载盘前缀并自动切轮询，原生系统上保持事件监听不付轮询的 CPU。二是开发代理与生产不一致，爬虫那三条路由没转发、会落进单页应用的兜底返回入口页，用命令行一验是 200 但类型不对，很容易当成后端坏了；补齐后三条都返回正确类型。",
+        "highlights": [
+          "20 个包范围内升级，113 个包变更",
+          "nanoid 6、pinia 4、markdown-it 15 三个 major",
+          "markdown-it 15 属性值放宽为字符串或数字",
+          "清理两个确认已死的依赖",
+          "挂载盘自动切轮询监听",
+          "开发代理补齐爬虫三条路由"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.0.0",
+        "icon": "refresh-cw",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
     {
       "id": "231",
       "git": {
