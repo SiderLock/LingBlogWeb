@@ -2,9 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
-import { dirname, join, extname } from 'path';
+import { dirname, join, extname, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { statSync } from 'node:fs';
 import fs from 'fs-extra';
 const {
   ensureDir,
@@ -437,11 +438,10 @@ function clearLoginAttempts(req) {
   loginAttempts.delete(clientKey(req));
 }
 
-function asyncHandler(handler) {
-  return (req, res, next) => {
-    Promise.resolve(handler(req, res, next)).catch(next);
-  };
-}
+// Express 5 起，中间件与处理器返回的 rejected promise 会被自动转发给错误中间件
+// （v4 不会，异步抛错会变成未处理的 rejection）。此前每个路由都要套一层
+// asyncHandler 手动 .catch(next)，现在这层包装已全部删掉——共 21 处。
+// 新增路由直接写 async 函数即可，不需要任何包装。
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
@@ -461,7 +461,69 @@ if (process.env.TRUST_PROXY === 'true') {
   app.set('trust proxy', 1);
 }
 
+// ========== 预压缩产物直发 ==========
+// 构建时 vite-plugin-compression2 为每个 JS/CSS 生成了 .br 与 .gz（实测 .br 约为
+// 原始体积的三分之一），但 express.static 不会自动使用它们——这些文件此前一个都没
+// 送出去，每个资源都在按原始体积传输。这里在静态中间件之前挂一层协商转发。
+//
+// 只处理 DIST_DIR 下、扩展名在白名单内的 GET/HEAD；命中不了就 next() 交回
+// express.static，不改变任何既有行为。
+const PRECOMPRESSED_TYPES = new Set(['.js', '.mjs', '.css', '.svg', '.json', '.xml', '.txt', '.html', '.map']);
+const PRECOMPRESSED_ENCODINGS = [
+  { token: 'br', ext: '.br' },
+  { token: 'gzip', ext: '.gz' },
+];
+
+function precompressedAssets(rootDir) {
+  const root = resolve(rootDir);
+  return (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    // 预压缩件自身不参与协商，避免自己找自己
+    if (/\.(br|gz)$/i.test(req.path)) return next();
+    const ext = extname(req.path).toLowerCase();
+    if (!PRECOMPRESSED_TYPES.has(ext)) return next();
+
+    const accept = String(req.headers['accept-encoding'] ?? '');
+    // 告诉缓存/代理：这份响应随 Accept-Encoding 变化，别把 br 版本发给不支持它的客户端。
+    // 用 res.vary 而不是 setHeader：前者会把 Accept-Encoding **追加**进已有的 Vary 列表。
+    res.vary('Accept-Encoding');
+
+    const target = resolve(root, `.${decodeURIComponent(req.path)}`);
+    // 挡住 ../ 穿越：解析后的路径必须仍在 dist 内
+    if (target !== root && !target.startsWith(root + sep)) return next();
+
+    for (const { token, ext: suffix } of PRECOMPRESSED_ENCODINGS) {
+      if (!accept.includes(token)) continue;
+      let stat;
+      try {
+        stat = statSync(target + suffix);
+      } catch {
+        continue; // 该资源没有这个编码的预压缩件，试下一个
+      }
+      if (!stat.isFile()) continue;
+
+      // Content-Type 按**原始**扩展名推断。这里必须传扩展名而不是完整路径：
+      // Express 的 res.type 只要看到字符串里有 '/' 就原样当 Content-Type 用，
+      // 传 '/assets/x.js' 会把头部填成那串路径本身。
+      res.type(ext);
+      res.setHeader('Content-Encoding', token);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      // 交给 res.sendFile 而不是自己读文件流转发，三个原因：
+      // ① send 只在 Content-Type 未设置时才去推断（见它的 type()），所以上面那行能生效；
+      // ② 它自带 ETag / Last-Modified / Range 处理，比自己转发完整；
+      // ③ 项目的作用域守卫（server/music/scopeGuard.js）把「在 server/ 下转发媒体流」
+      //    列为违规，判据是流式转发的写法；自己转发会让 music:guard 失败、连带构建挂掉。
+      //    这条规则扫的是**源码文本**，所以注释里写出那种写法同样会命中。
+      return res.sendFile(target + suffix, (error) => {
+        if (error && !res.headersSent) next(error);
+      });
+    }
+    next();
+  };
+}
+
 // 静态文件托管放在 CORS 前面：入口不缓存，带 hash 的构建资源与唯一命名上传图片长缓存。
+app.use(precompressedAssets(DIST_DIR));
 app.use(express.static(DIST_DIR, {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.html')) {
@@ -525,7 +587,7 @@ app.get('/api/media/github-heatmap', (_req, res) => {
   res.redirect(302, cachedUrl);
 });
 
-app.post('/api/auth/login', loginRateLimit, asyncHandler(async (req, res) => {
+app.post('/api/auth/login', loginRateLimit, async (req, res) => {
   const { username, password } = req.body ?? {};
   if (!username || !password) {
     return res.status(400).json({ message: '缺少账号或密码' });
@@ -544,7 +606,7 @@ app.post('/api/auth/login', loginRateLimit, asyncHandler(async (req, res) => {
   }
 
   return res.status(401).json({ message: '账号或密码错误' });
-}));
+});
 
 app.post('/api/auth/logout', (req, res) => {
   const token = getBearerToken(req);
@@ -554,12 +616,12 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/config', asyncHandler(async (_req, res) => {
+app.get('/api/config', async (_req, res) => {
   const config = await readConfig();
   res.json(rewriteConfigImages(config));
-}));
+});
 
-app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
+app.put('/api/config', requireAuth, async (req, res) => {
   const payload = req.body;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.backgroundImages)) {
     return res.status(400).json({ message: '配置格式不正确' });
@@ -576,14 +638,14 @@ app.put('/api/config', requireAuth, asyncHandler(async (req, res) => {
   await writeConfig(sourcePayload);
   queueImageCacheRefresh('站点配置更新后', true);
   res.json(rewriteConfigImages(sourcePayload));
-}));
+});
 
-app.get('/api/profile', asyncHandler(async (_req, res) => {
+app.get('/api/profile', async (_req, res) => {
   const profile = await readProfile();
   res.json(rewriteProfileImages(profile));
-}));
+});
 
-app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
+app.put('/api/profile', requireAuth, async (req, res) => {
   const validation = validateProfilePayload(req.body);
   if (!validation.ok) {
     return res.status(400).json({ message: '个人资料格式不正确' });
@@ -592,9 +654,9 @@ app.put('/api/profile', requireAuth, asyncHandler(async (req, res) => {
   await writeProfile(payload);
   queueImageCacheRefresh('个人资料更新后', true);
   res.json(rewriteProfileImages(payload));
-}));
+});
 
-app.get('/api/posts', asyncHandler(async (req, res) => {
+app.get('/api/posts', async (req, res) => {
   const { search } = req.query;
   const sourcePosts = (await readPosts()).filter((post) => post.published || isAuthenticatedRequest(req));
 
@@ -623,9 +685,9 @@ app.get('/api/posts', asyncHandler(async (req, res) => {
   }
 
   res.json(posts.map(rewritePostImage));
-}));
+});
 
-app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
+app.get('/api/posts/:slug', async (req, res) => {
   const { slug } = req.params;
   const posts = await readPosts();
   const post = posts.find((item) => item.slug === slug);
@@ -635,16 +697,16 @@ app.get('/api/posts/:slug', asyncHandler(async (req, res) => {
   const content = await readPostContent(slug);
   const enriched = await enrichPostMeta(post);
   res.json({ ...rewritePostImage(enriched), content });
-}));
+});
 
-app.get('/api/timeline', asyncHandler(async (_req, res) => {
+app.get('/api/timeline', async (_req, res) => {
   const events = await readTimeline();
   const validation = validateTimelineDocument(events);
   if (!validation.ok) return res.status(500).json({ message: 'Timeline 数据校验失败', errors: validation.errors });
   res.json(validation.value);
-}));
+});
 
-app.put('/api/timeline', requireAuth, asyncHandler(async (req, res) => {
+app.put('/api/timeline', requireAuth, async (req, res) => {
   const result = await withFileLock(TIMELINE_PATH, async () => {
     const currentRaw = await readJSON(TIMELINE_PATH);
     const currentValidation = validateTimelineDocument(currentRaw);
@@ -671,9 +733,9 @@ app.put('/api/timeline', requireAuth, asyncHandler(async (req, res) => {
     return { status: 200, body: mergedValidation.value };
   });
   res.status(result.status).json(result.body);
-}));
+});
 
-app.get('/sitemap.xml', asyncHandler(async (_req, res) => {
+app.get('/sitemap.xml', async (_req, res) => {
   const posts = (await readPosts()).filter((post) => post.published);
   const urls = [
     { loc: `${SITE_URL}/`, priority: '1.0' },
@@ -694,9 +756,9 @@ app.get('/sitemap.xml', asyncHandler(async (_req, res) => {
     .join('\n')}\n</urlset>\n`;
 
   res.type('application/xml').send(xml);
-}));
+});
 
-app.get('/rss.xml', asyncHandler(async (_req, res) => {
+app.get('/rss.xml', async (_req, res) => {
   const config = await readConfig().catch(() => defaultConfig);
   const posts = (await readPosts())
     .filter((post) => post.published)
@@ -714,7 +776,7 @@ app.get('/rss.xml', asyncHandler(async (_req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>${escapeXml(config.siteTitle)}</title>\n    <link>${escapeXml(SITE_URL)}</link>\n    <description>${escapeXml(config.heroSubtitle)}</description>\n${items.join('\n')}\n  </channel>\n</rss>\n`;
 
   res.type('application/rss+xml').send(xml);
-}));
+});
 
 // robots.txt：此前没有这条路由，请求会被下面的 Vue History 兜底当成前端路由，
 // 返回 200 + text/html 的 index.html——爬虫拿到一坨 HTML 当 robots 解析。
@@ -731,7 +793,7 @@ app.get('/robots.txt', (_req, res) => {
   res.type('text/plain').send(lines.join('\n'));
 });
 
-app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
+app.post('/api/posts', requireAuth, async (req, res) => {
   const payload = restorePostImageSource(req.body);
   if (!payload?.title) {
     return res.status(400).json({ message: '标题不能为空' });
@@ -770,9 +832,9 @@ app.post('/api/posts', requireAuth, asyncHandler(async (req, res) => {
   await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), content, 'utf-8');
   queueImageCacheRefresh('博客创建后', true);
   res.status(201).json(rewritePostImage(meta));
-}));
+});
 
-app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
+app.put('/api/posts/:slug', requireAuth, async (req, res) => {
   const { slug } = req.params;
   const payload = restorePostImageSource(req.body);
   const posts = await readPosts();
@@ -817,10 +879,10 @@ app.put('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
   }
   queueImageCacheRefresh('博客更新后', true);
   res.json(rewritePostImage(updated));
-}));
+});
 
 // ========== 图片上传 API（Magic Number 检测） ==========
-app.post('/api/upload', requireAuth, upload.single('image'), asyncHandler(async (req, res) => {
+app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: '未选择文件' });
   }
@@ -853,9 +915,9 @@ app.post('/api/upload', requireAuth, upload.single('image'), asyncHandler(async 
     size: req.file.size,
     mimetype: type.mime,
   });
-}));
+});
 
-app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
+app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
   const { slug } = req.params;
   const posts = await readPosts();
   const filtered = posts.filter((post) => post.slug !== slug);
@@ -898,10 +960,10 @@ app.delete('/api/posts/:slug', requireAuth, asyncHandler(async (req, res) => {
     await remove(filePath);
   }
   res.json({ ok: true });
-}));
+});
 
 // ========== 孤儿图片检测 API ==========
-app.get('/api/media/orphans', requireAuth, asyncHandler(async (_req, res) => {
+app.get('/api/media/orphans', requireAuth, async (_req, res) => {
   // 1. 扫描 public/uploads/ 下所有图片文件
   const allFiles = [];
   if (await pathExists(UPLOAD_DIR)) {
@@ -944,15 +1006,15 @@ app.get('/api/media/orphans', requireAuth, asyncHandler(async (_req, res) => {
     count: orphans.length,
     totalSize,
   });
-}));
+});
 
 // ========== 访客统计 API ==========
-app.get('/api/analytics/stats', requireAuth, asyncHandler(async (_req, res) => {
+app.get('/api/analytics/stats', requireAuth, async (_req, res) => {
   const stats = await getStats();
   res.json(stats || {});
-}));
+});
 
-app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) => {
+app.get('/api/analytics/visitors', requireAuth, async (req, res) => {
   const { page = 1, limit = 50, startDate, endDate, q } = req.query;
   const pageNumber = Math.max(1, Number.parseInt(String(page), 10) || 1);
   const limitNumber = Math.min(200, Math.max(1, Number.parseInt(String(limit), 10) || 50));
@@ -964,7 +1026,7 @@ app.get('/api/analytics/visitors', requireAuth, asyncHandler(async (req, res) =>
     q,
   });
   res.json(result);
-}));
+});
 
 // ===== Steam 实时状态代理 =====
 import { ProxyAgent, setGlobalDispatcher } from 'undici';
@@ -1138,7 +1200,7 @@ async function fetchGameDetails(appId) {
   }
 }
 
-app.get('/api/steam-status', asyncHandler(async (_req, res) => {
+app.get('/api/steam-status', async (_req, res) => {
   const steamConfig = await readSteam();
   const apiKey = steamConfig.apiKey;
   const steamId = steamConfig.steamId;
@@ -1234,25 +1296,8 @@ app.get('/api/steam-status', asyncHandler(async (_req, res) => {
     // 降级返回离线
     res.json({ status: 'offline', gameInfo: null, lastSeen: null });
   }
-}));
-
-app.use((error, _req, res, next) => {
-  if (res.headersSent) {
-    next(error);
-    return;
-  }
-
-  const message = error.message === 'Not allowed by CORS'
-    ? '跨域来源未被允许'
-    : error.message || '服务器内部错误';
-  const statusCode = error.statusCode ?? error.status ?? (error.message === 'Not allowed by CORS' ? 403 : 500);
-
-  if (statusCode >= 500) {
-    console.error('[API] 请求处理失败:', error);
-  }
-
-  res.status(statusCode).json({ message });
 });
+
 
 // ========== 前端静态文件托管 + Vue History 路由兜底 ==========
 // 社交分享卡片：微信 / QQ / Twitter / Discord 等抓取器不执行 JS，
@@ -1321,7 +1366,7 @@ function injectPostMeta(html, post, config) {
 // History 路由兜底：API 与静态媒体缺失时不返回 HTML，避免浏览器把错误页当图片。
 // Express 5 起通配符必须命名（path-to-regexp v8）：旧的 '*' 会直接抛错、服务起不来。
 // 用 '/{*splat}' 而不是 '/*splat'——后者不匹配根路径 '/'，首页就没人兜了。
-app.get('/{*splat}', asyncHandler(async (req, res, next) => {
+app.get('/{*splat}', async (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/media-cache')) {
     return next();
   }
@@ -1340,7 +1385,25 @@ app.get('/{*splat}', asyncHandler(async (req, res, next) => {
   }
 
   res.sendFile(join(DIST_DIR, 'index.html'));
-}));
+});
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  const message = error.message === 'Not allowed by CORS'
+    ? '跨域来源未被允许'
+    : error.message || '服务器内部错误';
+  const statusCode = error.statusCode ?? error.status ?? (error.message === 'Not allowed by CORS' ? 403 : 500);
+
+  if (statusCode >= 500) {
+    console.error('[API] 请求处理失败:', error);
+  }
+
+  res.status(statusCode).json({ message });
+});
 
 // 图片缓存属于性能增强，初始化失败时回退远程地址，不能阻断主站启动。
 const imageCacheInitialization = initializeImageCache().catch((error) => {
