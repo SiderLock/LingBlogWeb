@@ -8,7 +8,7 @@ import {
   useMusicDaily,
 } from '../../utils/musicMetadata';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   compact?: boolean;
 }>(), {
   compact: false,
@@ -34,8 +34,14 @@ const presentation = computed(() => resolveMusicPillPresentation(state.value, da
 const selfToken = Symbol('music-mini-bar');
 const ownsMiniBar = isMiniBarOwner(selfToken);
 
-// 顶栏内嵌声源甲板：会话进行时由持有者实例原地替换胶囊
-const dockVisible = computed(() => liveRotating.value && ownsMiniBar.value && !!liveActiveTrack.value);
+// 顶栏内嵌声源甲板：会话进行时由持有者实例原地替换胶囊。
+// compact（移动端顶栏）不参与原地展开——甲板含封面、歌名、频谱与 5 个按钮，
+// 实测在 44px 高的移动胶囊里会把品牌文字挤没（真机截图里只剩"欢迎来..."）、
+// 触控目标压到 26px。移动端改由胶囊本体表达播放态（仍 44px），
+// 完整控件留在点开的抽屉里——抽屉在小屏上本来就是底部上浮面板，控件齐全。
+const dockVisible = computed(
+  () => !props.compact && liveRotating.value && ownsMiniBar.value && !!liveActiveTrack.value,
+);
 
 const firstEligibleTrack = computed(() =>
   dailyDocument.value?.tracks.find((track) => track.playable || getExternalSource(track.trackId)) ?? null,
@@ -62,8 +68,13 @@ const slotProgressPercent = computed(() => `${Math.round(Math.min(1, Math.max(0,
 
 const pillTitle = computed(() => presentation.value.title);
 
-// 胶囊默认展示歌单里第一首可出声歌曲的封面（无则回退音符图标）。
-const pillThumb = computed(() => presentation.value.primaryTrack?.coverUrl ?? null);
+// 胶囊封面：试听进行中优先显示正在播的那首（移动端不展开甲板后，
+// 这枚 44px 封面就是"当前在放什么"的唯一可见线索，不能还停在歌单首曲）。
+const pillThumb = computed(() => (
+  (liveRotating.value ? liveActiveTrack.value?.coverUrl : null)
+  ?? presentation.value.primaryTrack?.coverUrl
+  ?? null
+));
 
 // 空闲态信息密度补充：首曲时长，填桥位空旷的同时预告内容。
 const primaryDuration = computed(() => {
@@ -326,10 +337,12 @@ onUnmounted(() => {
         ref="triggerRef"
         type="button"
         class="music-daily-pill__trigger"
-        :class="[`is-${state}`]"
+        :class="[`is-${state}`, { 'is-playing': liveRotating }]"
         :aria-expanded="isOpen"
         aria-haspopup="dialog"
-        aria-label="查看网易云每日推荐"
+        :aria-label="liveRotating
+          ? `正在试听 ${liveActiveTrack?.name ?? ''}，打开今日歌单`
+          : '查看网易云每日推荐'"
         @click="togglePanel"
       >
         <span class="music-daily-pill__icon" aria-hidden="true">
@@ -493,6 +506,11 @@ onUnmounted(() => {
 .music-daily-pill__trigger { display: inline-flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 10px 4px 7px; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--text-main); cursor: pointer; font: inherit; text-align: left; }
 .music-daily-pill__trigger:hover, .music-daily-pill__trigger:focus-visible, .music-daily-pill__trigger[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .music-daily-pill__trigger:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
+/* —— 移动端播放态：胶囊不展开甲板，改在本体上表达 ——
+   44px 内只回答一个问题：在放什么（换成当前曲目封面 + 强调色呼吸）。
+   放到哪了归常驻甲板，胶囊不越界（见 tests/musicMetadataUi.test.ts）。 */
+.music-daily-pill__trigger { position: relative; }
+.music-daily-pill__trigger.is-playing .music-daily-pill__icon { border-color: color-mix(in srgb, var(--accent) 56%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 26%, transparent); animation: music-pulse 2.4s ease-in-out infinite; }
 .music-daily-pill__icon { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent); border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); transition: box-shadow .3s var(--ease-standard), border-color .3s var(--ease-standard); }
 .music-daily-pill__icon-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .music-daily-pill__icon { position: relative; overflow: hidden; }
