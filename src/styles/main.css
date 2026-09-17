@@ -338,10 +338,9 @@ html:has(.home-layout) {
   /* 4) 后台触控目标下限：PrimeVue 的分页箭头、下拉触发器、
         以及自研的月份折叠/区间切换按钮在桌面尺寸下只有 16–28px，
         触屏上点不准；这些控件周围都有留白，抬高不会挤坏版式。 */
-  .scene-shell[data-scene-mode='admin'] .p-tabview-nav-next,
-  .scene-shell[data-scene-mode='admin'] .p-tabview-nav-prev,
-  .scene-shell[data-scene-mode='admin'] .p-tabview-next-button,
-  .scene-shell[data-scene-mode='admin'] .p-tabview-prev-button,
+  .scene-shell[data-scene-mode='admin'] .p-tablist-nav-button,
+  .scene-shell[data-scene-mode='admin'] .p-tablist-next-button,
+  .scene-shell[data-scene-mode='admin'] .p-tablist-prev-button,
   .scene-shell[data-scene-mode='admin'] .p-autocomplete-dropdown {
     min-width: 34px;
     min-height: 34px;
