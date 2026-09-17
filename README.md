@@ -31,7 +31,7 @@
 ## 🧱 技术栈
 
 - **前端框架**：Vue 3.5、TypeScript、PrimeVue 4.4 (Aura)、Pinia 3、Vue Router 5。
-- **动画与交互**：CSS Animations + `motion` 12 (WAAPI) + `@vueuse/core` 14 + Lenis（首页物理滚动）（无 GSAP 依赖）。
+- **动画与交互**：CSS Animations + `motion` (WAAPI) + Lenis（首页物理滚动）（无 GSAP 依赖）。
 - **富文本编辑**：Tiptap 3，管理后台所见即所得编辑器 + Slash 命令 + Callout 节点。
 - **图表与公式**：Mermaid 11 流程图 + KaTeX 数学公式（按需动态加载）+ highlight.js 代码高亮。
 - **Markdown 渲染**：markdown-it + DOMPurify（XSS 过滤）+ @traptitech/markdown-it-katex。
@@ -55,6 +55,16 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 ```
 
 管理后台账号不会提交到仓库。首次本地运行前，请创建 `data/admin.json`，或设置 `ADMIN_USERNAME` 与 `ADMIN_PASSWORD` 环境变量后启动服务。
+
+### 在 Linux / WSL 上运行
+
+项目可以在 Linux 上直接跑，不需要额外配置。有两点值得先知道：
+
+**1. 放在 WSL 挂载的 Windows 盘（`/mnt/c`、`/mnt/e` …）上时会自动切轮询监听。** 这类 DrvFs 挂载点不把 inotify 事件跨层传上来，Vite 与 nodemon 的文件监听会**静默失效**——改完代码浏览器仍拿旧模块、后端也不重启，看起来像"改了没生效"。两个开发进程都已内置检测并改为轮询（启动时会打印 `[dev-server] 检测到 WSL 挂载盘（DrvFs）…`）。原生 Linux 与 Windows 上保持事件监听，不付轮询的 CPU；需要强制时可设 `DEV_FORCE_POLLING=1` 或 `=0`。
+
+> 代价提示：Express 首启在 DrvFs 上约需 40–60 秒（Windows 盘的文件 I/O 慢），端口一时没起来属正常，不是启动失败。
+
+**2. 服务器时区随意。** 每日推荐快照的"北京时间 06:00"是拿 `Date.UTC` 构造的，不依赖本地 `getHours`，所以机器时区设成 UTC 也不会错点。
 
 常用后台环境变量：
 

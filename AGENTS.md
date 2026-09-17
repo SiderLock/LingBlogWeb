@@ -7,7 +7,7 @@ Agent guidance for Nebula Nexus — a Vue 3 + Express file-based CMS personal si
 ```bash
 npm run dev:full     # Frontend (Vite :5173) + backend (Express :4000) concurrently
 npm run dev          # Vite dev server only
-npm run server       # Express API only (nodemon watch)
+npm run server       # Express API only（经 scripts/dev-server.mjs 启动，见下方 Linux/WSL 一节）
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
 npm test             # 全部单测：node --test "tests/*.test.ts"（30 文件 / 245 用例）
@@ -69,6 +69,20 @@ Run `npx vue-tsc -b` to verify types before committing.
 
 ## Key gotchas
 
+**Linux / WSL —— 先看这一条，它会让你以为"改了没生效"**：
+
+项目常被放在 `/mnt/c`、`/mnt/e` 这类 WSL 挂载的 Windows 盘（DrvFs）上。**DrvFs 不把 inotify 事件跨层传上来**，于是 Vite 与 nodemon 的文件监听**双双静默失效**——改完源码、浏览器仍拿旧模块，nodemon 也永远不重启（新前端打旧后端，很容易误判成路由写错）。
+
+已做自动适配，正常情况不用管：`vite.config.ts` 与 `scripts/dev-server.mjs` 都会检测 `/mnt/<盘>/` 前缀，命中就切轮询监听。看到 `[dev-server] 检测到 WSL 挂载盘（DrvFs）…` 就是在轮询。原生 Linux / Windows 上保持事件监听、不付轮询的 CPU；可用 `DEV_FORCE_POLLING=1/0` 显式覆盖。
+
+排查手法（怀疑监听失效时）：确认 `npm run build` 能过 → 说明源码没问题，那就是监听没生效，手动重启进程即可。别急着怀疑自己改错了地方。
+
+其余 Linux 相关：仓库无 shell 脚本（`.gitattributes` 统一 LF，不存在 CRLF 破坏 shebang 的风险）；全仓相对 import 大小写与真实文件名一致，大小写敏感文件系统上可解析；时区处理全部锚在 UTC（音乐调度用 `Date.UTC` 构造北京 06:00，不是本地 `getHours`），服务器时区设为 UTC 也不会错点。
+
+开发代理与生产对齐：`/api`、`/media-cache`、`/rss.xml`、`/sitemap.xml`、`/robots.txt` 都转发到 4000。后三条不代理的话会落进 Vite 的 SPA 兜底、返回 `index.html`，`curl` 一验就是 `200 text/html`——**很容易被当成后端路由坏了**。
+
+---
+
 布局与动画类的坑排在最前——它们**不会让构建失败**，只会在浏览器里悄悄出错。
 
 - **首页轨道内的滚动区只能横向**：`HomeView` 的 `handleDiscreteWheel → scrollWithinTrack` 会拦截竖向滚轮，并在轨道内滚到边界后直接切轨——轨道内部的竖向滚动容器永远拿不到滚轮。需要"容器内滚动"时用横向（触屏原生 pan-x，桌面配左右按钮）。
@@ -94,7 +108,7 @@ Run `npx vue-tsc -b` to verify types before committing.
 **Frontend** (`src/`): Vue 3 SPA, no SSR. Path alias `@` → `src/`.
 **Backend** (`server/index.js`): Single-file Express API. All data as JSON (`data/`) + Markdown (`content/`). No database.
 
-API proxy: Vite dev server forwards `/api` → `http://localhost:4000`.
+API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sitemap.xml`、`/robots.txt` → `http://localhost:4000`（与生产一致，详见 `## Key gotchas` 的 Linux/WSL 一节）。
 
 ### Homepage Structure（全屏轨道 + 弦上中枢）
 
