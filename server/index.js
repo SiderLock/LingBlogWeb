@@ -652,11 +652,14 @@ app.put('/api/timeline', requireAuth, asyncHandler(async (req, res) => {
       return { status: 500, body: { message: 'Timeline 数据校验失败', errors: currentValidation.errors } };
     }
     const current = currentValidation.value;
-    const patchValidation = validateTimelinePatch(req.body, current);
+    // Express 5 起未解析的请求体是 undefined（v4 里是 {}）。校验器能处理非对象，
+    // 但下面要直接读 baseLastGitSyncAt，所以这里显式兜底，避免无 body 请求抛异常。
+    const patchBody = req.body ?? {};
+    const patchValidation = validateTimelinePatch(patchBody, current);
     if (!patchValidation.ok) {
       return { status: patchValidation.status ?? 400, body: { message: 'Timeline patch 格式不正确', errors: patchValidation.errors } };
     }
-    if (req.body.baseLastGitSyncAt !== current.meta.lastGitSyncAt) {
+    if (patchBody.baseLastGitSyncAt !== current.meta.lastGitSyncAt) {
       return { status: 409, body: { message: 'Timeline Git 事实已更新，请重新载入后再保存', code: 'TIMELINE_FACT_CONFLICT' } };
     }
     const merged = mergeTimelinePatch(current, patchValidation.value);
@@ -1316,7 +1319,9 @@ function injectPostMeta(html, post, config) {
 }
 
 // History 路由兜底：API 与静态媒体缺失时不返回 HTML，避免浏览器把错误页当图片。
-app.get('*', asyncHandler(async (req, res, next) => {
+// Express 5 起通配符必须命名（path-to-regexp v8）：旧的 '*' 会直接抛错、服务起不来。
+// 用 '/{*splat}' 而不是 '/*splat'——后者不匹配根路径 '/'，首页就没人兜了。
+app.get('/{*splat}', asyncHandler(async (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/media-cache')) {
     return next();
   }
