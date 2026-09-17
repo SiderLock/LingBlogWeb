@@ -201,8 +201,33 @@ function stopFlyingScroll() {
   flyingBgCleanup = undefined;
 }
 
+/**
+ * 把飞行标题的静止位对齐到 HeroSection 预留的标题槽（[data-flip-target]）。
+ *
+ * 之前两边各写各的：HeroSection 里留一个槽，飞行标题另按 CSS 百分比定位
+ * （桌面 calc(50% + clamp(...))、移动端写死 34%）。那些值是按某个内容高度猜的，
+ * 而 hero 内容由 flex 垂直居中、高度又随问候语文案 / 副标题 / 安全区 / 视口变化，
+ * 于是必然漂移。实测四个视口三个错位：
+ *   桌面 1440 偏低 48px、桌面 1280 偏低 40px、移动 390 偏高 36px（压住问候语那行）。
+ * 只有 360 恰好对上。
+ *
+ * 改为直接量槽的中心：wrapper 是 position: fixed，所以 top 就是视口坐标；
+ * 再加上当前 scrollTop 换算回轨道 0 的坐标系，中途测量也不会偏。
+ * 量不到就保留 CSS 里的原值兜底，不会把布局写坏。
+ */
+function syncFlyingRestTop() {
+  const title = flyingTitleEl.value;
+  const slot = scrollContainer.value?.querySelector('[data-flip-target]') as HTMLElement | null;
+  if (!title || !slot) return;
+  const rect = slot.getBoundingClientRect();
+  if (rect.height <= 0) return; // 槽还没参与布局，别写入 0
+  const center = rect.top + rect.height / 2 + (scrollContainer.value?.scrollTop ?? 0);
+  title.style.setProperty('--flying-rest-top', `${Math.round(center)}px`);
+}
+
 function setupFlyingScroll() {
   stopFlyingScroll();
+  syncFlyingRestTop();
 
   if (!scrollContainer.value || !flyingTitleEl.value || !flyingTextEl.value || !flyingBgEl.value) return;
   if (motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
@@ -688,6 +713,8 @@ onMounted(() => {
   requestAnimationFrame(() => restoreFromHash());
   // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
   nextTick(() => setupFlyingScroll());
+  // 槽的位置随视口/字号/问候语长度变化，尺寸一变就重新对齐飞行标题的静止位。
+  window.addEventListener('resize', syncFlyingRestTop);
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
   // 开屏彩排：splash 揭幕（~2.8s，含逐字入场与稳定阅读）前完成，用户第一次滚动零冷启动。
@@ -879,6 +906,7 @@ function releaseHomeAnimationResources() {
 
 onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncFlyingRestTop);
   releaseHomeAnimationResources();
   motionLifecycle.stop();
 });
@@ -1235,8 +1263,8 @@ watch(heroTitle, () => {
 
 .flying-hero-title {
   position: absolute;
-  /* 与 HeroSection 的主叙事列对齐，不再把标题放在整条右侧画布的几何中心。 */
-  top: calc(50% + clamp(1.75rem, 4vh, 2.75rem));
+  /* 静止位优先取 syncFlyingRestTop() 实测的标题槽中心；下面这串只是量不到时的兜底。 */
+  top: var(--flying-rest-top, calc(50% + clamp(1.75rem, 4vh, 2.75rem)));
   left: calc(41.8vw + 9.5px);
   width: min(680px, calc(86vw - 160px));
   transform: translate(-50%, -50%);
@@ -1576,7 +1604,7 @@ watch(heroTitle, () => {
   .scroll-container { width: 100%; }
 
   .flying-hero-title {
-    top: calc(50% - 1.65rem);
+    top: var(--flying-rest-top, calc(50% - 1.65rem));
     left: 50%;
     width: calc(100vw - 48px);
   }
@@ -1806,8 +1834,10 @@ watch(heroTitle, () => {
   .chronicle-entry-wrap { width: 100%; height: auto; }
   .hero-track { justify-content: center; padding-inline: 16px; }
   .flying-hero-title {
-    /* 移动端标题对应 HeroSection 中预留的标题槽，不再压住下方引导卡。 */
-    top: 34%;
+    /* 旧值 34% 是按内容高度猜的，实测在 390 宽下偏高 36px、压住问候语那行。
+       现在由 syncFlyingRestTop() 量 [data-flip-target] 的真实中心写入，
+       34% 仅作量不到时的兜底。 */
+    top: var(--flying-rest-top, 34%);
     width: min(360px, calc(100vw - 32px));
   }
   .hero-text {
