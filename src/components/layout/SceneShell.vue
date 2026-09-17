@@ -114,10 +114,13 @@ const scrimTier = computed(() => (route.name === 'BlogDetail' ? 'deep' : 'defaul
   );
 }
 
-/* deep：博客详情页。顶栏下沿紧贴全幅头图，值得多给 18px 纵深与一档模糊 */
+/* deep：博客详情页。顶栏下沿紧贴全幅头图，此前额外多给 18px 纵深（118px）与一档
+   14px 模糊。实测正文行高 29.6px，而"顶栏下沿 76px + 一行半 44px ≈ 120px"——原值
+   118px 在高度上本就等于一行半，真正让溶解显得重的是那档更重的模糊与多出的纵深。
+   故纵深收到 8px（108px，顶栏外过渡带 32px ≈ 1 行），模糊收回 12px。 */
 .scene-shell__scrim[data-scrim-tier='deep'] {
-  height: calc(var(--public-scrim-height, 100px) + 18px);
-  --public-scrim-blur: 14px;
+  height: calc(var(--public-scrim-height, 100px) + 8px);
+  --public-scrim-blur: 12px;
 }
 
 /* 小屏顶栏 8px + 44px = 52px，溶解层收到 76px 即可（仍是顶栏下沿 +24px） */
@@ -126,8 +129,9 @@ const scrimTier = computed(() => (route.name === 'BlogDetail' ? 'deep' : 'defaul
     height: calc(var(--public-scrim-height, 100px) * 0.76);
   }
 
+  /* deep 档同步收窄：移动端顶栏外过渡带 82 - 52 ≈ 30px，与桌面同量级 */
   .scene-shell__scrim[data-scrim-tier='deep'] {
-    height: calc((var(--public-scrim-height, 100px) + 18px) * 0.76);
+    height: calc((var(--public-scrim-height, 100px) + 8px) * 0.76);
   }
 }
 </style>

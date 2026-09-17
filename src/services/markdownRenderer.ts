@@ -66,44 +66,22 @@ const markdown: MarkdownItInstance = new MarkdownIt({
   html: true,
   linkify: true,
   typographer: true,
+  // 注意：highlight 只能返回 <pre><code> 的**内部内容**——markdown-it 的默认 fence
+  // 规则会把它原样塞进 <pre><code> 里。代码块外壳（标题栏 / 复制按钮 / 内层 pre）
+  // 由下面的 renderer.rules.fence 整体替换掉默认结构，不能在这里返回块级元素。
   highlight: function (str: string, lang: string): string {
-    // Mermaid: output container for post-render processing (not hljs)
+    // Mermaid 的容器由 fence 规则产出，这里只给转义后的源码
     if (lang === 'mermaid') {
-      return `<div class="mermaid">${markdown.utils.escapeHtml(str)}</div>`;
+      return markdown.utils.escapeHtml(str);
     }
-
-    // 源码走 JS 侧寄存，DOM 里只留短 id：原实现把 encodeURIComponent(str)
-    // 写进 data-code，同一段代码在 DOM 中出现两次且膨胀 1.5–3 倍
-    const snippetId = registerCodeSnippet(str);
-    const safeLang = lang ? markdown.utils.escapeHtml(lang) : '';
-    const languageLabel = safeLang
-      ? `<span class="code-lang">${safeLang}</span>`
-      : '<span class="code-lang">text</span>';
-    const languageClass = safeLang ? ` class="hljs language-${safeLang}"` : '';
-
-    // 语法高亮包按需加载。未命中语言（或加载失败）时不再退回"裸 pre"——
-    // 那条路径连复制按钮都没有，长代码块读起来反而更难受。降级为无高亮但结构完整。
-    let body: string | null = null;
     if (lang && highlighter?.getLanguage(lang)) {
       try {
-        const highlighted = highlighter.highlight(str, { language: lang }).value;
-        body = `<code class="hljs language-${safeLang}">${highlighted}</code>`;
+        return highlighter.highlight(str, { language: lang }).value;
       } catch {
-        body = null;
+        // 高亮失败退化为转义源码，结构仍完整
       }
     }
-    if (body === null) {
-      body = `<code${languageClass}>${markdown.utils.escapeHtml(str)}</code>`;
-    }
-
-    return `<div class="code-block-wrapper">
-  <div class="code-block-header">
-    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
-    ${languageLabel}
-    <button type="button" class="copy-code-btn" data-code-id="${snippetId}" aria-label="复制这段${safeLang ? ` ${safeLang} ` : ''}代码">复制</button>
-  </div>
-  <pre class="hljs">${body}</pre>
-</div>`;
+    return markdown.utils.escapeHtml(str);
   },
 });
 
@@ -237,6 +215,44 @@ markdown.renderer.rules.image = ((tokens, idx, options, env, self) => {
   return defaultImageRender
     ? defaultImageRender(tokens, idx, options, env, self)
     : self.renderToken(tokens, idx, options);
+}) satisfies RendererRule;
+
+/**
+ * 代码块外壳：**替换** markdown-it 默认的 `<pre><code>`，而不是往里塞。
+ *
+ * 此前外壳是在 highlight() 里返回的，而 highlight 的返回值会被默认 fence 规则
+ * 原样放进 `<pre><code>`——于是 DOM 变成
+ *   <pre><code><div class="code-block-wrapper">…<pre class="hljs">…</pre></div></code></pre>
+ * 即块级元素嵌在 pre 里、还套了一层 pre，属非法 HTML。渲染结果就是标题栏与代码
+ * 之间多出一段空白、首行空行（线上文章实测如此）。改由 fence 规则整体接管后，
+ * 这些块级结构直接替换掉默认外壳，不再嵌套。
+ */
+markdown.renderer.rules.fence = ((tokens, idx, options, _env, _self) => {
+  const token = tokens[idx];
+  const lang = token.info ? token.info.trim().split(/\s+/)[0] ?? '' : '';
+
+  // Mermaid：只产出容器，图形由后处理渲染
+  if (lang === 'mermaid') {
+    return `<div class="mermaid">${markdown.utils.escapeHtml(token.content)}</div>`;
+  }
+
+  // 源码走 JS 侧寄存，DOM 里只留短 id：把整段代码写进 data 属性会让同一段代码在
+  // DOM 里出现两次、体积膨胀 1.5–3 倍
+  const snippetId = registerCodeSnippet(token.content);
+  const safeLang = lang ? markdown.utils.escapeHtml(lang) : '';
+  const languageClass = safeLang ? ` class="hljs language-${safeLang}"` : '';
+  const body = options.highlight
+    ? options.highlight(token.content, lang, '')
+    : markdown.utils.escapeHtml(token.content);
+
+  return `<div class="code-block-wrapper">
+  <div class="code-block-header">
+    <div class="code-dots"><span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span></div>
+    <span class="code-lang">${safeLang || 'text'}</span>
+    <button type="button" class="copy-code-btn" data-code-id="${snippetId}" aria-label="复制这段${safeLang ? ` ${safeLang} ` : ''}代码">复制</button>
+  </div>
+  <pre class="hljs"><code${languageClass}>${body}</code></pre>
+</div>`;
 }) satisfies RendererRule;
 
 /**
