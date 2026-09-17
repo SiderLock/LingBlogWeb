@@ -16,6 +16,7 @@ import { useLenis } from '../composables/useLenis';
 import { useAuroraScroll } from '../composables/useAuroraScroll';
 import { resolveContactLinks } from '../utils/contactLinks';
 import { TRACKS } from '../data/tracks';
+import { GITHUB_HEATMAP_URL } from '../data/homeMedia';
 import type Lenis from 'lenis';
 
 const loadBlogPreviewPanel = () => import('../components/home/BlogPreviewPanel.vue');
@@ -171,6 +172,24 @@ function prewarmGlobalUi() {
   void loadMotion();
   // 欢迎动画稳定后在空闲阶段挂载博客轨，图片解码与组件初始化先于用户抵达。
   prepareTrack(2);
+  prewarmTimelineHeatmap();
+}
+
+/**
+ * 预热编年史页的贡献热力图。
+ *
+ * 那张图走 /api/media/github-heatmap（同源、服务端已缓存），但它挂在编年史页的
+ * 组件里，只有路由过去才开始加载——实测切到 /timeline 时过渡已经放完、页面上还挂着
+ * "Loading GitHub Data..." 占位，等图到了才填进去，观感就是"先看到半个空页面"。
+ * 在首页空闲阶段先把它拉进 HTTP 缓存，抵达时就是现成的。
+ */
+let heatmapPrewarmed = false;
+function prewarmTimelineHeatmap() {
+  if (heatmapPrewarmed || typeof Image === 'undefined') return;
+  heatmapPrewarmed = true;
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = GITHUB_HEATMAP_URL;
 }
 
 prepareTrack(currentTrackIndex.value);
