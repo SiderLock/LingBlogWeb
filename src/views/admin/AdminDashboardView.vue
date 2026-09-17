@@ -2,21 +2,14 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-// PrimeVue 5 移除了三个旧组件，这里是官方替代：
-//   tabview/tabpanel  → tabs + tablist + tab + tabpanels + tabpanel（改为 value 驱动的复合结构）
-//   chips             → inputtags
-//   inputswitch       → toggleswitch
-import Tabs from 'primevue/tabs';
-import TabList from 'primevue/tablist';
-import Tab from 'primevue/tab';
-import TabPanels from 'primevue/tabpanels';
+import TabView from 'primevue/tabview';
 import TabPanel from 'primevue/tabpanel';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Dialog from 'primevue/dialog';
-import InputTags from 'primevue/inputtags';
-import ToggleSwitch from 'primevue/toggleswitch';
+import Chips from 'primevue/chips';
+import InputSwitch from 'primevue/inputswitch';
 import DataTable from 'primevue/datatable';
 import type { DataTableRowEditSaveEvent } from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -340,15 +333,15 @@ function contactError(index: number, field: keyof ContactFieldErrors = 'url'): s
 }
 
 const tabNames = ['home', 'profile', 'blog'] as const;
-// PrimeVue 5 的 Tabs 按 value 驱动，而 URL 里存的本来就是 tab 名——
-// 旧版 TabView 只认 active-index，才需要下面这层名字↔下标的来回换算。现在这层没了。
-const activeTab = computed(() => {
+const activeTabIndex = computed(() => {
   const tab = String(route.query.tab ?? 'home');
-  return (tabNames as readonly string[]).includes(tab) ? tab : 'home';
+  const index = tabNames.indexOf(tab as (typeof tabNames)[number]);
+  return index >= 0 ? index : 0;
 });
 
-function onTabChange(tab: string | number) {
-  void navigateWithTransition({ name: 'AdminDashboard', query: { tab: String(tab) } });
+function onTabChange(index: number) {
+  const tab = tabNames[index] ?? 'home';
+  void navigateWithTransition({ name: 'AdminDashboard', query: { tab } });
 }
 
 function removeFriendLink(event: MouseEvent, idx: number) {
@@ -446,14 +439,8 @@ const aboutPostOptionMissing = computed(() => {
       </div>
     </header>
 
-    <Tabs :value="activeTab" scrollable @update:value="onTabChange">
-      <TabList>
-        <Tab value="home">主页内容</Tab>
-        <Tab value="profile">个人信息与友链</Tab>
-        <Tab value="blog">博客管理</Tab>
-      </TabList>
-      <TabPanels>
-        <TabPanel value="home">
+    <TabView :active-index="activeTabIndex" scrollable @update:active-index="onTabChange">
+  <TabPanel header="主页内容" value="home">
         <section class="panel-grid">
           <div class="panel card">
             <h2 class="panel-title">
@@ -479,7 +466,7 @@ const aboutPostOptionMissing = computed(() => {
               </label>
               <div class="form-field full-width chips-field">
                 <span class="field-label">个性签名轮播（多条签名，自动切换）</span>
-                <InputTags v-model="configDraft.homeSignatures" placeholder="输入签名后按回车，支持多条" />
+                <Chips v-model="configDraft.homeSignatures" separator="," placeholder="输入签名后按回车，支持多条" />
                 <small class="field-hint">支持多条签名，首页会自动轮播切换</small>
               </div>
               <label class="form-field">
@@ -488,11 +475,11 @@ const aboutPostOptionMissing = computed(() => {
               </label>
               <label class="form-field switch-field">
                 <span class="field-label">启用开屏动画</span>
-                <ToggleSwitch v-model="configDraft.splashEnabled" />
+                <InputSwitch v-model="configDraft.splashEnabled" />
               </label>
               <div class="form-field full-width chips-field">
                 <span class="field-label">背景图片（可填远程地址）</span>
-                <InputTags v-model="configDraft.backgroundImages" placeholder="按回车添加图片地址" />
+                <Chips v-model="configDraft.backgroundImages" separator="," placeholder="按回车添加图片地址" />
                 <small class="field-hint">支持多张图片,按回车键添加</small>
               </div>
             </div>
@@ -506,7 +493,7 @@ const aboutPostOptionMissing = computed(() => {
           </div>
         </section>
       </TabPanel>
-        <TabPanel value="profile">
+  <TabPanel header="个人信息与友链" value="profile">
         <section class="panel-grid">
           <div class="panel card">
             <h2 class="panel-title">
@@ -576,7 +563,7 @@ const aboutPostOptionMissing = computed(() => {
                 <AppIcon name="code" :size="20" />
                 技术栈
               </h3>
-              <InputTags v-model="profileDraft.techStack" placeholder="输入技术名称后按回车" />
+              <Chips v-model="profileDraft.techStack" separator="," placeholder="输入技术名称后按回车" />
             </div>
 
             <div class="contact-list">
@@ -680,7 +667,7 @@ const aboutPostOptionMissing = computed(() => {
           </div>
         </section>
       </TabPanel>
-        <TabPanel value="blog">
+  <TabPanel header="博客管理" value="blog">
         <section class="panel-grid">
           <div class="panel card">
             <div class="panel__header">
@@ -771,8 +758,7 @@ const aboutPostOptionMissing = computed(() => {
           </div>
         </section>
       </TabPanel>
-      </TabPanels>
-    </Tabs>
+    </TabView>
 
     <!-- 添加社交链接对话框 -->
     <Dialog v-model:visible="contactDialogVisible" modal header="添加社交链接" :style="{ width: '500px' }">
@@ -1308,17 +1294,17 @@ label {
   color: var(--color-text);
 }
 
-:deep(.p-tabs) {
+:deep(.p-tabview) {
   border-radius: var(--radius-lg);
 }
 
-:deep(.p-tabs .p-tablist) {
+:deep(.p-tabview .p-tabview-nav) {
   background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.03), rgba(var(--color-secondary-rgb), 0.03));
   border: none;
   border-bottom: 2px solid rgba(var(--color-primary-rgb), 0.15);
 }
 
-:deep(.p-tabs .p-tablist .p-tab) {
+:deep(.p-tabview .p-tabview-nav li .p-tabview-nav-link) {
   background: transparent;
   border: none;
   color: var(--color-text-secondary);
@@ -1327,12 +1313,12 @@ label {
   font-weight: 500;
 }
 
-:deep(.p-tabs .p-tablist .p-tab:hover) {
+:deep(.p-tabview .p-tabview-nav li .p-tabview-nav-link:hover) {
   color: var(--color-primary);
   background: rgba(var(--color-primary-rgb), 0.05);
 }
 
-:deep(.p-tabs .p-tablist .p-tab.p-tab-active) {
+:deep(.p-tabview .p-tabview-nav li.p-tabview-selected .p-tabview-nav-link) {
   background: transparent;
   color: var(--color-primary);
   border-bottom: 3px solid var(--color-primary);
@@ -1437,17 +1423,17 @@ label {
     justify-content: center;
   }
   
-  :deep(.p-tabs .p-tablist) {
+  :deep(.p-tabview .p-tabview-nav) {
     flex-wrap: wrap;
     gap: var(--spacing-xs);
   }
   
-  :deep(.p-tablist .p-tab) {
+  :deep(.p-tabview .p-tabview-nav li) {
     flex: 1 1 auto;
     min-width: 100px;
   }
   
-  :deep(.p-tabs .p-tablist .p-tab) {
+  :deep(.p-tabview .p-tabview-nav li .p-tabview-nav-link) {
     padding: var(--spacing-sm) var(--spacing-md);
     font-size: 0.85rem;
     text-align: center;
