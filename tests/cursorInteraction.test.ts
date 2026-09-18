@@ -2,19 +2,30 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   classifyCursorTarget,
+  CURSOR_CHARGE_FULL_MS,
+  CURSOR_CHARGE_ROLLBACK_MS,
   CURSOR_CHARGE_START_MS,
   CURSOR_DISABLED_SELECTOR,
+  CURSOR_EGG_HOLD_MS,
+  CURSOR_EGG_KINDS,
+  CURSOR_EGG_KAOMOJI_POOL,
   CURSOR_IDLE_BREATH_MS,
   CURSOR_INTERACTIVE_SELECTOR,
+  CURSOR_KAOMOJI_GAP_MS,
+  CURSOR_KAOMOJI_MIN_PROGRESS,
+  CURSOR_KAOMOJI_POOL,
   CURSOR_SELECT_DRAG_THRESHOLD,
   CURSOR_SHAPE_MAX_STRETCH,
   CURSOR_SPOTLIGHT_SELECTOR,
   CURSOR_TEXT_SELECTOR,
   isCursorIdle,
   isSelectionDrag,
+  pickEggKind,
   resolveChargeProgress,
   resolveClickKind,
   resolveCursorShape,
+  resolveEggProgress,
+  resolveKaomojiCount,
 } from '../src/utils/cursorInteraction.ts';
 
 type Bucket = 'interactive' | 'text' | 'spotlight' | 'disabled';
@@ -85,4 +96,55 @@ test('idle breathing and selection drag use their own thresholds', () => {
   assert.equal(isSelectionDrag('text', true, CURSOR_SELECT_DRAG_THRESHOLD - 1), false);
   assert.equal(isSelectionDrag('text', false, 100), false);
   assert.equal(isSelectionDrag('hover', true, 100), false);
+});
+
+test('egg charge starts only after the ring is full', () => {
+  assert.equal(resolveEggProgress(CURSOR_CHARGE_FULL_MS), 0);
+  assert.equal(resolveEggProgress(CURSOR_CHARGE_FULL_MS - 1), 0);
+  assert.ok(resolveEggProgress(CURSOR_CHARGE_FULL_MS + CURSOR_EGG_HOLD_MS / 2) > 0.4);
+  assert.equal(resolveEggProgress(CURSOR_CHARGE_FULL_MS + CURSOR_EGG_HOLD_MS), 1);
+  assert.equal(resolveEggProgress(99999), 1, '按住不放不应越过 1');
+});
+
+test('kaomoji count scales with rollback window and release progress', () => {
+  // 满格松手 = 回退时长 ÷ 间隔
+  assert.equal(
+    resolveKaomojiCount(1),
+    Math.round(Math.floor(CURSOR_CHARGE_ROLLBACK_MS / CURSOR_KAOMOJI_GAP_MS)),
+  );
+  // 半格松手约一半
+  const half = resolveKaomojiCount(0.5);
+  const full = resolveKaomojiCount(1);
+  assert.ok(half > 0 && half < full, `半格应介于 0 与满格之间，实得 ${half}`);
+  // 短按不冒：低于阈值一律 0，避免快点的按下态甩出一串
+  assert.equal(resolveKaomojiCount(CURSOR_KAOMOJI_MIN_PROGRESS - 0.01), 0);
+  assert.equal(resolveKaomojiCount(0), 0);
+  // 只要越过阈值就至少冒一个
+  assert.ok(resolveKaomojiCount(CURSOR_KAOMOJI_MIN_PROGRESS) >= 1);
+  // 回退时长为 0（旧行为）时不该冒出任何东西
+  assert.equal(resolveKaomojiCount(1, 0, CURSOR_KAOMOJI_GAP_MS), 0);
+});
+
+test('egg kind is random but never repeats the previous one', () => {
+  // 随机源固定时也应覆盖到池内所有形态
+  const seen = new Set<string>();
+  let previous = null as null | (typeof CURSOR_EGG_KINDS)[number];
+  for (let i = 0; i < 40; i += 1) {
+    const kind = pickEggKind(previous);
+    assert.ok(CURSOR_EGG_KINDS.includes(kind), `未知形态 ${kind}`);
+    assert.notEqual(kind, previous, '不该连着出同一种——连撞会让随机显得没生效');
+    seen.add(kind);
+    previous = kind;
+  }
+  assert.equal(seen.size, CURSOR_EGG_KINDS.length, '三种都应出现过');
+});
+
+test('kaomoji pools stay non-empty and free of duplicates', () => {
+  assert.ok(CURSOR_KAOMOJI_POOL.length >= 20, `日常颜文字库偏少：${CURSOR_KAOMOJI_POOL.length}`);
+  assert.ok(CURSOR_EGG_KAOMOJI_POOL.length >= 4);
+  assert.equal(new Set(CURSOR_KAOMOJI_POOL).size, CURSOR_KAOMOJI_POOL.length, '日常库不应有重复项');
+  for (const k of [...CURSOR_KAOMOJI_POOL, ...CURSOR_EGG_KAOMOJI_POOL]) {
+    assert.equal(typeof k, 'string');
+    assert.ok(k.trim().length > 0, '空颜文字会让节点看不见');
+  }
 });

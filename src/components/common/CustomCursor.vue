@@ -2,12 +2,21 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   classifyCursorTarget,
+  CURSOR_CHARGE_ROLLBACK_MS,
+  CURSOR_EGG_KAOMOJI_POOL,
   CURSOR_IDLE_BREATH_MS,
+  CURSOR_KAOMOJI_GAP_MS,
+  CURSOR_KAOMOJI_LIFE_MS,
+  CURSOR_KAOMOJI_POOL,
   isSelectionDrag,
+  pickEggKind,
   resolveChargeProgress,
   resolveClickKind,
   resolveCursorShape,
+  resolveEggProgress,
+  resolveKaomojiCount,
   type CursorClickKind,
+  type CursorEggKind,
   type CursorState,
 } from '@/utils/cursorInteraction';
 
@@ -47,6 +56,16 @@ let pressOriginX = 0;
 let pressOriginY = 0;
 let chargeRafPending = false;
 let scrollTimer: number | undefined;
+// 长按彩蛋：转满后继续按住蓄势，蓄满触发；同一次按住只触发一次
+let eggFired = false;
+// 上一次出的彩蛋形态，随机时排除——连撞两次给人的观感就是"根本没随机"
+let lastEggKind: CursorEggKind | null = null;
+// 回退动画 rAF：松开后蓄力弧转回 0，这段过程同时用来冒颜文字
+let rollbackRaf: number | null = null;
+// 颜文字节点池：与点击涟漪同样单池复用，走 WAAPI，动画路径零 DOM 增删
+const KAOMOJI_SLOTS = 26;
+let kaomojiIndex = 0;
+const kaomojiEls: (HTMLElement | null)[] = new Array(KAOMOJI_SLOTS).fill(null);
 
 const rootClass = computed(() => [
   `cursor--${state.value}`,
@@ -227,11 +246,27 @@ function paintCharge(progress: number) {
 
 function startChargeLoop() {
   const tick = () => {
-    const progress = resolveChargeProgress(performance.now() - pressedAt);
-    paintCharge(progress);
-    // 只有真的越过长按阈值才切换到充能外观：普通快点的按下态不该闪一下进度环
-    if (progress > 0 && !charging.value) charging.value = true;
-    if (progress >= 1 || !pressed.value) {
+    const held = performance.now() - pressedAt;
+    const progress = resolveChargeProgress(held);
+    const egg = resolveEggProgress(held);
+
+    if (egg > 0) {
+      // 转满后继续按住：弧保持满格并轻微脉动，同时积蓄彩蛋。
+      // 旧实现在 progress >= 1 时就停掉循环，所以转满之后没有任何反馈，
+      // 用户也无从知道"再按一会还有东西"。
+      paintCharge(Math.min(1, 1 + Math.sin(held / 90) * 0.035));
+      if (egg >= 1 && !eggFired) {
+        eggFired = true;
+        lastEggKind = pickEggKind(lastEggKind);
+        fireEgg(lastEggKind, pressOriginX, pressOriginY);
+      }
+    } else {
+      paintCharge(progress);
+      // 只有真的越过长按阈值才切换到充能外观：普通快点的按下态不该闪一下进度环
+      if (progress > 0 && !charging.value) charging.value = true;
+    }
+
+    if (!pressed.value) {
       chargeRafPending = false;
       return;
     }
@@ -244,11 +279,214 @@ function startChargeLoop() {
 }
 
 function endCharge(): number {
-  const progress = resolveChargeProgress(performance.now() - pressedAt);
+  const progress = eggFired ? 1 : resolveChargeProgress(performance.now() - pressedAt);
   charging.value = false;
   chargeRafPending = false;
-  paintCharge(0);
+  startChargeRollback(progress, eggFired);
+  eggFired = false;
   return progress;
+}
+
+/**
+ * 松开后的回退：蓄力弧从当前进度转回 0，颜文字在这段过程里从指针位置飘散。
+ *
+ * 此前是 endCharge() 里一句 paintCharge(0) 直接清零——没有回退过程，所以"回退"
+ * 这个概念在站内根本不存在，是从这次改动才有的。时长即 CURSOR_CHARGE_ROLLBACK_MS，
+ * 也是颜文字能冒多久的窗口。
+ */
+function startChargeRollback(from: number, fromEgg: boolean) {
+  if (rollbackRaf !== null) {
+    cancelAnimationFrame(rollbackRaf);
+    rollbackRaf = null;
+  }
+  if (reducedMotion) {
+    paintCharge(0);
+    return;
+  }
+
+  spawnChargeKaomoji(pressOriginX, pressOriginY, from, fromEgg);
+
+  const duration = CURSOR_CHARGE_ROLLBACK_MS;
+  const started = performance.now();
+  const step = () => {
+    const k = duration <= 0 ? 1 : Math.min(1, (performance.now() - started) / duration);
+    // easeOutQuart：转回得快、收尾慢，与蓄力时的匀速拉开区别
+    const eased = 1 - (1 - k) ** 4;
+    paintCharge(from * (1 - eased));
+    if (k < 1) {
+      rollbackRaf = requestAnimationFrame(step);
+      return;
+    }
+    rollbackRaf = null;
+    paintCharge(0);
+  };
+  rollbackRaf = requestAnimationFrame(step);
+}
+
+/** 从池里取一个空闲的颜文字节点；池满则放弃本次（宁可少冒，不新建节点）。 */
+function takeKaomojiEl(): HTMLElement | null {
+  const host = rippleHost.value;
+  if (!host) return null;
+  for (let i = 0; i < KAOMOJI_SLOTS; i += 1) {
+    const slot = (kaomojiIndex + i) % KAOMOJI_SLOTS;
+    const existing = kaomojiEls[slot];
+    if (!existing) {
+      const el = document.createElement('span');
+      el.className = 'cursor-kaomoji';
+      host.appendChild(el);
+      kaomojiEls[slot] = el;
+      kaomojiIndex = (slot + 1) % KAOMOJI_SLOTS;
+      return el;
+    }
+    if (existing.dataset.busy !== '1') {
+      kaomojiIndex = (slot + 1) % KAOMOJI_SLOTS;
+      return existing;
+    }
+  }
+  return null;
+}
+
+function paintKaomoji(el: HTMLElement, text: string, size: number, color: string) {
+  el.textContent = text;
+  el.style.fontSize = `${size}px`;
+  el.style.color = color;
+  el.dataset.busy = '1';
+}
+
+function releaseKaomoji(el: HTMLElement) {
+  el.dataset.busy = '0';
+  el.style.opacity = '0';
+}
+
+const pickFrom = (pool: readonly string[]) => pool[Math.floor(Math.random() * pool.length)] as string;
+
+const KAOMOJI_COLORS = ['var(--color-primary)', 'var(--color-primary)', 'var(--color-primary-light)', 'var(--color-secondary)'];
+
+/** 回退期飘散：个数按"回退时长 ÷ 间隔 × 松手时进度"给，短按不冒。 */
+function spawnChargeKaomoji(x: number, y: number, progress: number, fromEgg: boolean) {
+  const count = resolveKaomojiCount(progress);
+  for (let i = 0; i < count; i += 1) {
+    const el = takeKaomojiEl();
+    if (!el) return;
+    const pool = fromEgg && Math.random() < 0.5 ? CURSOR_EGG_KAOMOJI_POOL : CURSOR_KAOMOJI_POOL;
+    paintKaomoji(el, pickFrom(pool), 12 + Math.random() * 4, KAOMOJI_COLORS[i % KAOMOJI_COLORS.length] as string);
+    const dx = (Math.random() - 0.5) * 46;
+    const up = 46 + Math.random() * 34;
+    const rot = (Math.random() - 0.5) * 18;
+    el.animate(
+      [
+        { transform: `translate3d(${x}px, ${y}px, 0) scale(.5) rotate(0deg)`, opacity: 0 },
+        { transform: `translate3d(${x + dx * 0.35}px, ${y - up * 0.42}px, 0) scale(1.08) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.32 },
+        { transform: `translate3d(${x + dx}px, ${y - up}px, 0) scale(.94) rotate(${rot}deg)`, opacity: 0 },
+      ],
+      { duration: CURSOR_KAOMOJI_LIFE_MS, delay: i * CURSOR_KAOMOJI_GAP_MS * 0.9, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+    ).finished.then(() => releaseKaomoji(el), () => releaseKaomoji(el));
+  }
+}
+
+/** 扩散环：与点击涟漪同款视觉，彩蛋用它做爆点。 */
+function spawnEggRipple(x: number, y: number, duration: number, delay: number, toScale: number) {
+  const host = rippleHost.value;
+  if (!host) return;
+  const el = document.createElement('span');
+  el.className = 'cursor-egg-ripple';
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  host.appendChild(el);
+  el.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(.35) rotate(0deg)', opacity: 0.55 },
+      { transform: `translate(-50%, -50%) scale(${toScale}) rotate(60deg)`, opacity: 0 },
+    ],
+    { duration, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+  ).finished.then(() => el.remove(), () => el.remove());
+}
+
+/** 彩蛋总入口：三种形态随机出，形态由调用方选好传进来。 */
+function fireEgg(kind: CursorEggKind, x: number, y: number) {
+  if (reducedMotion) return;
+
+  if (kind === 'fountain') {
+    for (let i = 0; i < 14; i += 1) {
+      const el = takeKaomojiEl();
+      if (!el) return;
+      paintKaomoji(el, pickFrom(CURSOR_EGG_KAOMOJI_POOL), 12 + Math.random() * 4, KAOMOJI_COLORS[i % KAOMOJI_COLORS.length] as string);
+      const vx = (Math.random() - 0.5) * 120;
+      const vy = -(150 + Math.random() * 130);
+      const rot = (Math.random() - 0.5) * 50;
+      el.animate(
+        [
+          { transform: `translate3d(${x}px, ${y}px, 0) scale(.4) rotate(0deg)`, opacity: 0 },
+          { transform: `translate3d(${x + vx * 0.55}px, ${y + vy * 0.62}px, 0) scale(1.1) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.42 },
+          { transform: `translate3d(${x + vx}px, ${y + vy * 0.3}px, 0) scale(.85) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        { duration: CURSOR_KAOMOJI_LIFE_MS * 1.6, delay: i * 38, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+      ).finished.then(() => releaseKaomoji(el), () => releaseKaomoji(el));
+    }
+    spawnEggRipple(x, y, 620, 0, 2);
+    return;
+  }
+
+  if (kind === 'ripple') {
+    for (let i = 0; i < 3; i += 1) spawnEggRipple(x, y, 760 + i * 120, i * 150, 2.6 + i * 0.9);
+    for (let i = 0; i < 10; i += 1) {
+      const el = takeKaomojiEl();
+      if (!el) return;
+      paintKaomoji(el, pickFrom(CURSOR_EGG_KAOMOJI_POOL), 11.5 + Math.random() * 2.5, i % 2 ? 'var(--color-accent)' : 'var(--color-primary)');
+      const from = (i / 10) * Math.PI * 2;
+      const radius = 96;
+      el.animate(
+        [
+          { transform: `translate3d(${x + Math.cos(from) * 18}px, ${y + Math.sin(from) * 18}px, 0) scale(.4)`, opacity: 0 },
+          { transform: `translate3d(${x + Math.cos(from + 0.5) * radius}px, ${y + Math.sin(from + 0.5) * radius}px, 0) scale(1.12)`, opacity: 1, offset: 0.5 },
+          { transform: `translate3d(${x + Math.cos(from + 1.1) * radius}px, ${y + Math.sin(from + 1.1) * radius}px, 0) scale(.92)`, opacity: 0 },
+        ],
+        { duration: CURSOR_KAOMOJI_LIFE_MS * 1.74, delay: i * 30, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+      ).finished.then(() => releaseKaomoji(el), () => releaseKaomoji(el));
+    }
+    return;
+  }
+
+  // ring：环炸开成一圈颜文字向外飞散，中心留一个"大奖"
+  spawnEggRipple(x, y, 560, 0, 2.4);
+  spawnEggRipple(x, y, 700, 70, 3.4);
+  for (let i = 0; i < 12; i += 1) {
+    const el = takeKaomojiEl();
+    if (!el) return;
+    paintKaomoji(el, pickFrom(CURSOR_EGG_KAOMOJI_POOL), 11 + Math.random() * 3, i % 3 === 0 ? 'var(--color-secondary)' : (i % 3 === 1 ? 'var(--color-accent)' : 'var(--color-primary)'));
+    const angle = (i / 12) * Math.PI * 2;
+    const radius = 78 + Math.random() * 26;
+    el.animate(
+      [
+        { transform: `translate3d(${x}px, ${y}px, 0) scale(.3)`, opacity: 0 },
+        { transform: `translate3d(${x + Math.cos(angle) * radius}px, ${y + Math.sin(angle) * radius}px, 0) scale(1.15)`, opacity: 1, offset: 0.55 },
+        { transform: `translate3d(${x + Math.cos(angle) * radius * 1.22}px, ${y + Math.sin(angle) * radius * 1.22}px, 0) scale(.9)`, opacity: 0 },
+      ],
+      { duration: CURSOR_KAOMOJI_LIFE_MS * 1.25, delay: i * 22, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+    ).finished.then(() => releaseKaomoji(el), () => releaseKaomoji(el));
+  }
+  const big = takeKaomojiEl();
+  if (big) {
+    paintKaomoji(big, pickFrom(['( ✧Д✧ )', '★', '( ★ω★ )']), 30, 'var(--color-primary)');
+    big.animate(
+      [
+        { transform: `translate3d(${x}px, ${y}px, 0) scale(.2)`, opacity: 0 },
+        { transform: `translate3d(${x}px, ${y - 58}px, 0) scale(1.25)`, opacity: 1, offset: 0.45 },
+        { transform: `translate3d(${x}px, ${y - 92}px, 0) scale(1.5)`, opacity: 0 },
+      ],
+      { duration: CURSOR_KAOMOJI_LIFE_MS * 1.6, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' },
+    ).finished.then(() => releaseKaomoji(big), () => releaseKaomoji(big));
+  }
+}
+
+/** 清掉所有在飞的颜文字（指针离开窗口/降级时调用）。 */
+function clearKaomoji() {
+  kaomojiEls.forEach(el => {
+    if (!el) return;
+    el.getAnimations().forEach(anim => anim.cancel());
+    el.dataset.busy = '0';
+    el.style.opacity = '0';
+  });
 }
 
 // === 指针事件 ===
@@ -316,6 +554,12 @@ function hideCursor() {
   label.value = '';
   hasLabel = false;
   chargeRafPending = false;
+  eggFired = false;
+  if (rollbackRaf !== null) {
+    cancelAnimationFrame(rollbackRaf);
+    rollbackRaf = null;
+  }
+  clearKaomoji();
   paintCharge(0);
 }
 
@@ -703,4 +947,32 @@ onUnmounted(() => {
     cursor: none !important;
   }
 }
+/* 光标的动态子节点（颜文字 / 彩蛋爆点）必须放在**非 scoped** 样式块里：
+   它们是运行时 createElement 出来的，拿不到 Vue 的作用域属性（data-v-xxx），
+   scoped 规则里的 .cursor-kaomoji 根本匹配不上——实测 position 会退回 static，
+   颜文字全被排进正常流、堆在视口左上角。 */
+.cursor-kaomoji {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+  will-change: transform, opacity;
+}
+
+.cursor-egg-ripple {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
 </style>

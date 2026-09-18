@@ -139,3 +139,97 @@ export const CURSOR_SELECT_DRAG_THRESHOLD = 6;
 export function isSelectionDrag(state: CursorState, pressed: boolean, travel: number): boolean {
   return pressed && state === 'text' && travel >= CURSOR_SELECT_DRAG_THRESHOLD;
 }
+
+/* === 长按彩蛋：转满后继续按住触发 === */
+
+/**
+ * 彩蛋：转满（CURSOR_CHARGE_FULL_MS）后继续按住多久触发。
+ * 取 600ms——比"再按一小会"稍长一点，避免手抖松手就误触。
+ */
+export const CURSOR_EGG_HOLD_MS = 600;
+
+/**
+ * 松开后蓄力弧转回 0 的时长。
+ *
+ * 此前是瞬时清零（endCharge 里直接 paintCharge(0)），根本没有回退过程，
+ * 所以这段时长同时也是"颜文字能冒多久"的窗口。
+ */
+export const CURSOR_CHARGE_ROLLBACK_MS = 480;
+
+/** 回退期间颜文字的发射间隔；满格松手时的个数 = 回退时长 ÷ 间隔。 */
+export const CURSOR_KAOMOJI_GAP_MS = 80;
+
+/** 松手进度低于此值不冒颜文字——短按不该甩出一串。 */
+export const CURSOR_KAOMOJI_MIN_PROGRESS = 0.2;
+
+/** 颜文字存活基线时长（飘散/彩蛋各处按比例取用）。 */
+export const CURSOR_KAOMOJI_LIFE_MS = 1080;
+
+/** 三种彩蛋形态，接进站内时随机取一种。 */
+export type CursorEggKind = 'ring' | 'fountain' | 'ripple';
+
+export const CURSOR_EGG_KINDS: readonly CursorEggKind[] = ['ring', 'fountain', 'ripple'];
+
+/**
+ * 回退期颜文字库。
+ * 全部取自站内既有词汇：tracks 的轨道颜文字、FloatingNavPod 的导航舱状态颜文字、
+ * HeroSection 的问候语颜文字——不另造一套，免得站内出现两种"说话方式"。
+ */
+export const CURSOR_KAOMOJI_POOL: readonly string[] = [
+  // src/data/tracks.ts —— 五个轨道
+  '(｡･ω･｡)', '(´・ω・`)', '(￣▽￣)', '(＾▽＾)', '(｡•̀ᴗ-)✧',
+  // src/components/home/FloatingNavPod.vue —— 导航舱状态
+  '( - ω -)', '(｡-ω) zzZ', '(＝ω＝;)', '( ˘ω˘ )💤', '( -ω-) zzZ', '( -ω-)↝',
+  '( ⊙_⊙ )', '( ✧ω✧ )', '( ◕‿◕ )', '( °▽° )', '( ◕ᴗ◕ )', '( ✧‿✿ )',
+  '( ◕‿◕✿ )', '( °◡° )', '( ◕‿◕ )♡', '( ✧◡✧ )', '( ◕‿◕☆ )', '( °∀° )',
+  '( ;;ω;; )', '( >ω< )', '( ≧ω≦ )', '( >ω< )ﾉ', '( ＾ω＾ )ノ', '( ★ω★ )',
+  '( ★ω★ )ﾉ', '( ◉ω◉ )', '( ✧Д✧ )', '( ⊙□⊙ )', '( °□° )', '( ♪ω♪ )',
+  '( ◕‿◕ )♪', '♫( ＾ω＾ )', '(￣▽￣)～♪', '( ´∀｀)ρ♪', '♪(´ω｀●)',
+  '(๑˃ᴗ˂)ﻭ♪', '(・∀・)ﾉ♪', '☆(ゝω・)○♪',
+  // src/components/home/HeroSection.vue —— 问候语
+  '(￣～￣)', '(・_・;)', '(¦3[______]', '(｡•́︿•̀｡)', '(=｀ω´=)', '(；一_一)',
+];
+
+/** 彩蛋专用：比日常一档更夸张，让"中了"有区别。 */
+export const CURSOR_EGG_KAOMOJI_POOL: readonly string[] = [
+  '( ✧Д✧ )', '( ⊙□⊙ )', '( ★ω★ )ﾉ', '☆(ゝω・)○♪', '(๑˃ᴗ˂)ﻭ♪', '( ≧ω≦ )', '( ✧ω✧ )', '( °∀° )',
+];
+
+/** 转满之后的彩蛋蓄势进度（0–1）。 */
+export function resolveEggProgress(heldMs: number): number {
+  if (heldMs <= CURSOR_CHARGE_FULL_MS) return 0;
+  return Math.min(1, (heldMs - CURSOR_CHARGE_FULL_MS) / CURSOR_EGG_HOLD_MS);
+}
+
+/**
+ * 回退时冒出的颜文字个数。
+ *
+ * 先按"回退时长 ÷ 间隔"算出满格时的数量，再按松手时的进度缩放：半格松手就只冒
+ * 一半，短按（低于阈值）直接为 0。这样个数天然跟着时长走，改了回退时长不用另调。
+ */
+export function resolveKaomojiCount(
+  releaseProgress: number,
+  rollbackMs: number = CURSOR_CHARGE_ROLLBACK_MS,
+  gapMs: number = CURSOR_KAOMOJI_GAP_MS,
+): number {
+  if (releaseProgress < CURSOR_KAOMOJI_MIN_PROGRESS) return 0;
+  const fullCount = Math.floor(rollbackMs / gapMs);
+  // 回退窗口短于一个间隔：没有可冒的余地。不在这里挡住的话，下面的 max(1, …)
+  // 会在回退时长为 0（旧行为）时仍冒出一个——单测就是这么把它抓出来的。
+  if (fullCount <= 0) return 0;
+  return Math.max(1, Math.round(fullCount * releaseProgress));
+}
+
+/**
+ * 随机挑一种彩蛋形态。
+ *
+ * 排除上一次那种：真随机会连撞，而连撞两次给人的观感就是"根本没随机"。
+ */
+export function pickEggKind(
+  previous: CursorEggKind | null,
+  random: () => number = Math.random,
+): CursorEggKind {
+  const pool = CURSOR_EGG_KINDS.filter(kind => kind !== previous);
+  const source = pool.length > 0 ? pool : CURSOR_EGG_KINDS;
+  return source[Math.min(source.length - 1, Math.floor(random() * source.length))] as CursorEggKind;
+}
