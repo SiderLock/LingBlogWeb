@@ -95,14 +95,20 @@ html[data-scene-transition='home-public'][data-scene-phase='entering'][data-rout
 
 html[data-scene-transition='public-public'][data-scene-phase='entering'] .scene-shell__content {
   transition: none;
-  animation: scene-enter-forward 280ms var(--ease-out-expo) both;
+  animation: scene-enter-public-forward 280ms var(--ease-out-expo) both;
 }
 
 html[data-scene-transition='public-public'][data-scene-phase='entering'][data-route-direction='back'] .scene-shell__content {
-  animation-name: scene-enter-back;
+  animation-name: scene-enter-public-back;
 }
 
-/* 同级互切（博客 ⇄ 编年史）：轻量上浮基线，行程比层级切换浅一档 */
+/* 同级互切（博客 ⇄ 编年史、编年史列表 ⇄ 版本详情）：轻量上浮基线，
+   行程比层级切换浅一档。
+   起点刻意不是全透明：旧内容在交换那一刻就已经卸载，若新内容也从 opacity: 0
+   起步，两者之间会露出约 30–50ms 的空白——实测编年史列表切版本详情时能抓到
+   一整帧只剩顶栏。层级切换（forward/back）有位移方向与顶栏形变撑着，这点空档
+   看不出来；同级互切两边长得又很像，空帧就格外显眼。抬到 0.35 仍是淡入，
+   但不再经过"什么都看不见"。 */
 html[data-scene-transition='public-public'][data-scene-phase='entering'][data-route-direction='neutral'] .scene-shell__content {
   animation-name: scene-enter-neutral;
 }
@@ -116,7 +122,19 @@ html[data-scene-transition='public-public'][data-scene-phase='entering'][data-ro
 }
 
 @keyframes scene-enter-neutral {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); scale: 0.99; }
+  from { opacity: 0.35; transform: translate3d(0, 12px, 0); scale: 0.99; }
+}
+
+/* 公共页互切的 forward / back：与 neutral 同理抬到 0.35。
+   共用 home-public 那三个关键帧时，起点是全透明——首页↔公开页有顶栏形变与
+   装饰弦盖住这段空档，公共页之间没有，实测最小不透明度只剩 0.09。
+   位移行程仍按方向给，方向感不受影响。 */
+@keyframes scene-enter-public-forward {
+  from { opacity: 0.35; transform: translate3d(0, 18px, 0); scale: 0.988; }
+}
+
+@keyframes scene-enter-public-back {
+  from { opacity: 0.35; transform: translate3d(0, -18px, 0); scale: 1.005; }
 }
 
 /* 公共页互切没有顶栏形变与装饰弦加持：位移与缩放比共享相位值更深，
