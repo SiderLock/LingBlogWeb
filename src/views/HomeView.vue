@@ -432,6 +432,7 @@ function scrollWithinTrack(deltaY: number): boolean {
 
 // 劫持鼠标滚轮
 function handleDiscreteWheel(e: WheelEvent) {
+  abortRehearsal(); // 用户真实滚轮优先：中止彩排，避免输入锁吞掉第一滚
   if (!lenisRef.value || isBouncing.value || isRestoring.value) return;
   if (isTransitioning.value) return; // 动画期间锁死输入
 
@@ -498,6 +499,7 @@ function handleTouchStart(e: TouchEvent) {
     touchGesture = null;
     return;
   }
+  abortRehearsal(); // 用户真实触摸优先：中止彩排，避免输入锁吞掉第一滑
   // 新触摸立即冻结进行中的惯性滑行，避免旧动画吃掉新手势的首段位移
   if (lenisRef.value && scrollContainer.value && !isRestoring.value && !isTransitioning.value && !isBouncing.value) {
     lenisRef.value.scrollTo(scrollContainer.value.scrollTop, { immediate: true, force: true });
@@ -616,6 +618,44 @@ function scrollToTrack(index: number) {
 // 首次光栅化与 JIT 编译全部预热。无 splash 时退化为 2px 隐形微动。
 let rehearseTimer: number | undefined;
 let rehearseFailSafe: number | undefined;
+let rehearseActive = false;
+
+/**
+ * 彩排是一次"幻影滚动"：它会把视图真实地拉到轨道 1 再拉回来。
+ * 用户在此期间发起的真实输入（触摸/滚轮/跳过开屏）必须立即接管——
+ * 否则 isTransitioning 的输入锁会吃掉跳过开屏后的前几下滑动，
+ * 而且彩排中途穿越轨道 1 会把 URL hash 写成 #profile，看起来就像
+ * "滑到博客轨时标签显示成了 #profile、页面却下不去"。
+ */
+function finishRehearsal() {
+  rehearseActive = false;
+  if (rehearseFailSafe !== undefined) {
+    window.clearTimeout(rehearseFailSafe);
+    rehearseFailSafe = undefined;
+  }
+  isTransitioning.value = false;
+  isRestoring.value = false;
+}
+
+function abortRehearsal() {
+  if (!rehearseActive && rehearseTimer === undefined) return;
+  if (rehearseTimer !== undefined) {
+    window.clearTimeout(rehearseTimer);
+    rehearseTimer = undefined;
+  }
+  rehearseActive = false;
+  if (rehearseFailSafe !== undefined) {
+    window.clearTimeout(rehearseFailSafe);
+    rehearseFailSafe = undefined;
+  }
+  // 立即回到欢迎轨顶：彩排可能正把视图拽在半路，真实手势要从确定位置起步
+  if (lenisRef.value && scrollContainer.value) {
+    lenisRef.value.scrollTo(0, { immediate: true, force: true });
+  }
+  onScrollUpdate(0);
+  isTransitioning.value = false;
+  isRestoring.value = false;
+}
 
 function rehearseScrollPipeline() {
   rehearseTimer = undefined;
@@ -625,11 +665,14 @@ function rehearseScrollPipeline() {
 
   const covered = showSplash.value;
   const target = covered ? getTrackTop(1) : 2;
+  rehearseActive = true;
   isTransitioning.value = true;
+  // 彩排期间穿越轨道会触发 hash 同步（#profile 一闪而过）；
+  // isRestoring 抑制这批写入，落定后轨道回到 0 不会留下多余变更。
+  isRestoring.value = true;
   // 兜底：任何路径下都不留下输入锁
   rehearseFailSafe = window.setTimeout(() => {
-    rehearseFailSafe = undefined;
-    isTransitioning.value = false;
+    finishRehearsal();
   }, 2600);
   lenisRef.value.scrollTo(target, {
     force: true,
@@ -641,11 +684,7 @@ function rehearseScrollPipeline() {
         duration: covered ? 0.5 : 0.2,
         easing: easeOutExpo,
         onComplete: () => {
-          if (rehearseFailSafe !== undefined) {
-            window.clearTimeout(rehearseFailSafe);
-            rehearseFailSafe = undefined;
-          }
-          isTransitioning.value = false;
+          finishRehearsal();
         },
       });
       startLenisRaf();
@@ -654,11 +693,11 @@ function rehearseScrollPipeline() {
   startLenisRaf();
 }
 
-// 揭幕提前（用户跳过 splash）时，未完成的彩排立即归零，避免被看见
+// 揭幕提前（用户跳过 splash）时，未完成的彩排立即归零，避免被看见；
+// 同时释放输入锁——旧实现只回滚位置，锁还挂着，接下来的滑动会被静默吃掉。
 watch(splashRevealing, (revealing) => {
-  if (!revealing || rehearseFailSafe === undefined) return;
-  lenisRef.value?.scrollTo(0, { immediate: true, force: true });
-  onScrollUpdate(0);
+  if (!revealing) return;
+  abortRehearsal();
 });
 
 // 滚动方向追踪

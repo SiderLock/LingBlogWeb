@@ -105,10 +105,37 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     });
   }
 
-  /** 逐帧管线专用：读缓存几何，零布局读取。 */
-  function getTrackBoundsCached(): TrackBounds[] {
+  /** 逐帧管线专用：读缓存几何，零布局读取。
+   *  缓存有效性必须与容器真实 scrollHeight 对账：任何内容级高度漂移
+   *  （图片解码落定、字体替换、异步挂载）即便 ResizeObserver 漏报，
+   *  这里也能在下一次读取时发现并重建，避免用过期几何判定轨道——
+   *  那会让"视图明明在博客轨、判定却停在上一轨"（hash 显示旧轨、
+   *  轨道内容迟迟不挂载）。容器尚未完成首次布局（全零几何）时返回
+   *  null，调用方跳过本帧的轨道判定，而不是落到"最后一轨"兜底。 */
+  function getTrackBoundsCached(): TrackBounds[] | null {
+    const container = scrollContainer.value;
     boundsCache ??= getTrackBounds();
+    if (container && !isBoundsAlignedWithContainer(boundsCache, container)) {
+      boundsCache = getTrackBounds();
+      if (!isBoundsAlignedWithContainer(boundsCache, container)) {
+        boundsCache = null;
+        return null;
+      }
+    }
     return boundsCache;
+  }
+
+  function isBoundsAlignedWithContainer(bounds: TrackBounds[], container: HTMLElement): boolean {
+    if (!bounds.length) return false;
+    const last = bounds[bounds.length - 1];
+    // 容器 scrollHeight 末尾挂着回弹占位轨（dummy-loop-section），它不在
+    // 轨道几何里，对账时必须把它的高度让出来，否则永远对不齐。
+    const lastChild = container.lastElementChild;
+    const trailing =
+      lastChild instanceof HTMLElement && lastChild.classList.contains('dummy-loop-section')
+        ? lastChild.offsetHeight
+        : 0;
+    return last.bottom > 0 && Math.abs(last.bottom + trailing - container.scrollHeight) <= 2;
   }
 
   /** 轨道内容挂载/卸载改变 section 高度后，由调用方失效缓存。 */
@@ -122,9 +149,9 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     return bounds[clampTrackIndex(index)]?.top ?? 0;
   }
 
-  function resolveTrackIndexFromScrollY(scrollY: number): number {
+  function resolveTrackIndexFromScrollY(scrollY: number): number | null {
     const bounds = getTrackBoundsCached();
-    if (!bounds.length) return clampTrackIndex(scrollY / windowHeight.value);
+    if (!bounds || !bounds.length) return null; // 几何未就绪：沿用上一次判定
     const viewport = windowHeight.value || window.innerHeight;
     const tolerance = 2;
     for (let i = 0; i < bounds.length; i += 1) {
@@ -152,6 +179,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   function onScrollUpdate(scrollY: number) {
     scrollTop.value = scrollY;
     const targetTrack = resolveTrackIndexFromScrollY(scrollY);
+    if (targetTrack === null) return; // 几何未就绪：不判定，也不写 hash
     if (currentTrackIndex.value !== targetTrack) {
       currentTrackIndex.value = targetTrack;
     }

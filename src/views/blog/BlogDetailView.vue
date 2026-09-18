@@ -657,6 +657,14 @@ watch(slug, () => {
 }
 
 /* ============ Header / Meta Bar ============ */
+/* grid/flex 子项默认 min-width:auto（AGENTS 坑点清单）：正文里的表格、
+   代码块、超长无空格 URL 的 min-content 会把整个正文列顶出卡片宽度——
+   移动端被卡片的 overflow:hidden 裁掉右侧，肉眼看就是"内容被切掉一截"。
+   显式归零让子项收缩到列宽，横向溢出交给内部各自的 overflow-x 滚动容器。 */
+.blog-detail__article > * {
+  min-width: 0;
+}
+
 .blog-detail__header {
   display: grid;
   gap: var(--spacing-lg);
@@ -910,6 +918,10 @@ watch(slug, () => {
   line-height: var(--reading-line-height, var(--line-height-relaxed));
   color: color-mix(in srgb, var(--color-text) 86%, transparent);
   letter-spacing: 0.004em;
+  /* 长词兜底：无空格的长 URL / 长变量名在窄屏上会顶破正文列与卡片，
+     必须允许在任意点断行（anywhere 同时参与 min-content 计算，
+     从源头避免把容器撑宽，而不仅是视觉截断）。 */
+  overflow-wrap: anywhere;
   /* 中文行长上限：44em ≈ 44 个汉字/行（1em 约等于一个全角字），
      落在 30–45 字的舒适区间。卡片宽度是按图片铺的，正文若跟着铺满
      会出现 60+ 字/行的长行，读起来容易串行。 */
@@ -1035,6 +1047,19 @@ watch(slug, () => {
 /* === 图片：figure + 图注 + 可放大提示 === */
 .blog-detail__body .article-figure {
   margin: var(--spacing-xl) 0;
+}
+
+/* 媒体统一不出列：所有点位的图/视频/嵌入在桌面端也不允许超过正文列宽
+   （移动端此前已有同款规则，桌面端同样需要——外链大图与内嵌播放器
+   不受 markdown 渲染器的懒加载处理覆盖） */
+.blog-detail__body img,
+.blog-detail__body video,
+.blog-detail__body iframe {
+  max-width: 100%;
+}
+
+.blog-detail__body img {
+  height: auto;
 }
 
 .blog-detail__body .article-figure img {
