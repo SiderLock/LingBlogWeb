@@ -216,8 +216,12 @@
     <div class="sec">
       <h2>彩蛋（转满后再按住触发）</h2>
       <div class="eggs">
-        <label class="egg is-on" data-egg="ring">
-          <input type="radio" name="egg" value="ring" checked />
+        <label class="egg is-on" data-egg="random">
+          <input type="radio" name="egg" value="random" checked />
+          <div><b>随机（接进站内用这个）</b><span>三种里随机出一种，且不会连续两次撞同一种</span></div>
+        </label>
+        <label class="egg" data-egg="ring">
+          <input type="radio" name="egg" value="ring" />
           <div><b>A · 星环爆发</b><span>环炸开成一圈颜文字向外飞散，中心留一个"大奖"颜文字</span></div>
         </label>
         <label class="egg" data-egg="fountain">
@@ -246,6 +250,10 @@
         没有任何回退过程——所以现在"回退时长"能填 0 复现旧行为对比。<br><br>
         <b>颜文字个数</b> = <code>round(回退时长 ÷ 间隔 × 松手时进度)</code>，
         按你给的算法：进度不足 20% 不冒，避免短按乱飞。<br><br>
+        <b>存活时长</b>已按反馈 ×1.5：回退颜文字 720→1080ms，三种彩蛋分别
+        900/1150/1250→1350/1725/1875ms。<br><br>
+        <b>彩蛋默认随机</b>：三种里随机出一种，且不会连续两次撞同一种
+        （连撞两次会让人觉得"根本没随机"）。下面三个可单独选中试看。<br><br>
         <b>移动端不涉及</b>：自定义指针只在 <code>(hover:hover) and (pointer:fine)</code> 下启用。
       </div>
     </div>
@@ -329,7 +337,7 @@ function spawnDriftKmo(x, y, delay, tone){
     { transform:`translate3d(${x}px,${y}px,0) scale(.5) rotate(0deg)`, opacity:0 },
     { transform:`translate3d(${x + dx * .35}px,${y - up * .42}px,0) scale(1.08) rotate(${rot * .5}deg)`, opacity:1, offset:.32 },
     { transform:`translate3d(${x + dx}px,${y - up}px,0) scale(.94) rotate(${rot}deg)`, opacity:0 },
-  ], { duration: 720, delay, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+  ], { duration: 1080, delay, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });   // 720 × 1.5
   a.finished.then(() => freeKmo(el), () => freeKmo(el));
 }
 
@@ -364,7 +372,7 @@ function eggRing(x, y){
       { transform:`translate3d(${x}px,${y}px,0) scale(.3)`, opacity:0 },
       { transform:`translate3d(${tx}px,${ty}px,0) scale(1.15)`, opacity:1, offset:.55 },
       { transform:`translate3d(${x + Math.cos(ang) * R * 1.22}px,${y + Math.sin(ang) * R * 1.22}px,0) scale(.9)`, opacity:0 },
-    ], { duration: 900, delay: i * 22, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+    ], { duration: 1350, delay: i * 22, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });   // 900 × 1.5
     a.finished.then(() => freeKmo(el), () => freeKmo(el));
   }
   // 中心大奖
@@ -376,7 +384,7 @@ function eggRing(x, y){
       { transform:`translate3d(${x}px,${y}px,0) scale(.2)`, opacity:0 },
       { transform:`translate3d(${x}px,${y - 58}px,0) scale(1.25)`, opacity:1, offset:.45 },
       { transform:`translate3d(${x}px,${y - 92}px,0) scale(1.5)`, opacity:0 },
-    ], { duration: 1150, easing:'cubic-bezier(0.34,1.56,0.64,1)', fill:'forwards' });
+    ], { duration: 1725, easing:'cubic-bezier(0.34,1.56,0.64,1)', fill:'forwards' });   // 1150 × 1.5
     a.finished.then(() => freeKmo(big), () => freeKmo(big));
   }
 }
@@ -395,7 +403,7 @@ function eggFountain(x, y){
       { transform:`translate3d(${x}px,${y}px,0) scale(.4) rotate(0deg)`, opacity:0 },
       { transform:`translate3d(${x + vx * .55}px,${y + vy * .62}px,0) scale(1.1) rotate(${rot * .5}deg)`, opacity:1, offset:.42 },
       { transform:`translate3d(${x + vx}px,${y + vy * .3}px,0) scale(.85) rotate(${rot}deg)`, opacity:0 },
-    ], { duration: 1150, delay: i * 38, easing:'cubic-bezier(0.22,1,0.36,1)', fill:'forwards' });
+    ], { duration: 1725, delay: i * 38, easing:'cubic-bezier(0.22,1,0.36,1)', fill:'forwards' });   // 1150 × 1.5
     a.finished.then(() => freeKmo(el), () => freeKmo(el));
   }
   spawnRipple(x, y, 46, 620, 0, 2.0);
@@ -415,12 +423,14 @@ function eggRipple(x, y){
       { transform:`translate3d(${x + Math.cos(ang0) * 18}px,${y + Math.sin(ang0) * 18}px,0) scale(.4)`, opacity:0 },
       { transform:`translate3d(${x + Math.cos(ang0 + .5) * R}px,${y + Math.sin(ang0 + .5) * R}px,0) scale(1.12)`, opacity:1, offset:.5 },
       { transform:`translate3d(${x + Math.cos(ang0 + 1.1) * R}px,${y + Math.sin(ang0 + 1.1) * R}px,0) scale(.92)`, opacity:0 },
-    ], { duration: 1250, delay: i * 30, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+    ], { duration: 1875, delay: i * 30, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });   // 1250 × 1.5
     a.finished.then(() => freeKmo(el), () => freeKmo(el));
   }
 }
 
-let eggMode = 'ring';
+let eggMode = 'random';
+let lastEgg = '';
+const EGG_KINDS = ['ring', 'fountain', 'ripple'];
 document.querySelectorAll('input[name=egg]').forEach(r => {
   r.addEventListener('change', () => {
     eggMode = r.value;
@@ -428,8 +438,15 @@ document.querySelectorAll('input[name=egg]').forEach(r => {
   });
 });
 function fireEgg(x, y){
-  if (eggMode === 'ring') eggRing(x, y);
-  else if (eggMode === 'fountain') eggFountain(x, y);
+  let kind = eggMode;
+  if (kind === 'random'){
+    // 随机但不连着重复同一种：连撞两次会让人觉得"根本没随机"
+    const pool = EGG_KINDS.filter(k => k !== lastEgg);
+    kind = pick(pool.length ? pool : EGG_KINDS);
+    lastEgg = kind;
+  }
+  if (kind === 'ring') eggRing(x, y);
+  else if (kind === 'fountain') eggFountain(x, y);
   else eggRipple(x, y);
 }
 
