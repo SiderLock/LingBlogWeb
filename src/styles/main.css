@@ -235,6 +235,22 @@ html[data-scene-phase='idle'] .scene-shell__content {
   transform: none;
 }
 
+/* 公共页互切：出场不要把内容淡到全透明。
+   逐帧采样看得很清楚——出场 100ms 淡到 0，而交换之后旧组件已卸载、新组件还要
+   挂载（实测约 96ms），entering 得等挂载完才开始；这段容器 opacity 仍是 0，
+   页面就整个空着（实测 120ms→216ms 全透明）。
+   .scene-shell__content 这个容器跨交换是持续的，换的只是它的子节点——所以只要
+   出场留一点余量，新内容一挂上就是可见的。
+   起点取 0.35 与 entering 关键帧的起始值一致，交接处不产生二次跳变；
+   位移与缩放同时归零：留了可见度之后，出场方向与入场起点不一致会在交换瞬间
+   露出一次 24px 的横跳。同级互切本来就是"淡出淡入"，去掉位移反而更干净。 */
+html[data-scene-transition='public-public'][data-scene-phase='exiting'] .scene-shell__content,
+html[data-scene-transition='public-public'][data-scene-phase='swapping'] .scene-shell__content {
+  opacity: 0.35;
+  scale: 1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-scene-transition] .scene-shell__content {
     transition: none;
