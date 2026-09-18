@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>光标蓄力环 · 回退颜文字 · 彩蛋方案演示</title>
+<style>
+  :root{
+    /* 取自 src/styles/design-tokens.css，保证演示与站内配色一致 */
+    --color-primary:#f59e42;
+    --color-primary-light:#ffb369;
+    --color-secondary:#ff8a80;
+    --color-accent:#ce93d8;
+    --color-mint:#81d4fa;
+    --ease-out-expo:cubic-bezier(0.16,1,0.3,1);
+    --ease-spring:cubic-bezier(0.34,1.56,0.64,1);
+
+    --bg:#fffcf8;
+    --surface:#fff;
+    --line:rgba(180,150,120,.22);
+    --text:#3d2f28;
+    --text-dim:#8a7a6e;
+    --text-mute:#b0a094;
+
+    /* 站内真实参数 */
+    --charge-start:260ms;
+    --charge-full:1100ms;
+    --charge-span:840ms;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:'Inter','HarmonyOS Sans SC','PingFang SC','Microsoft YaHei UI',system-ui,sans-serif;
+    font-size:14px;line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 336px;height:100vh}
+
+  /* ============ 舞台 ============ */
+  .stage{
+    position:relative;overflow:hidden;cursor:none;
+    background:
+      radial-gradient(60% 50% at 30% 25%, rgba(245,158,66,.07), transparent 70%),
+      radial-gradient(50% 45% at 75% 70%, rgba(129,212,250,.06), transparent 70%),
+      linear-gradient(168deg,#ffffff,#f8fafc 52%,#eff3f7);
+  }
+  .stage__hint{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    text-align:center;pointer-events:none;user-select:none;color:var(--text-mute);
+  }
+  .stage__hint b{display:block;font-size:15px;color:var(--text-dim);font-weight:600;margin-bottom:6px}
+  .stage__hint span{font-size:12.5px}
+  .stage__hint kbd{
+    display:inline-block;margin:0 2px;padding:1px 6px;border:1px solid var(--line);
+    border-radius:5px;background:rgba(255,255,255,.7);font-family:inherit;font-size:11.5px;color:var(--text-dim);
+  }
+
+  /* 光标本体：与 CustomCursor.vue 同构 */
+  .cursor{position:absolute;left:0;top:0;pointer-events:none;z-index:20}
+  .cursor__dot,.cursor__ring,.cursor__halo{position:absolute;left:0;top:0;border-radius:50%}
+  .cursor__dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--color-primary);opacity:.9}
+  .cursor__halo{
+    width:46px;height:46px;margin:-23px 0 0 -23px;
+    background:radial-gradient(circle, color-mix(in srgb,var(--color-primary) 26%,transparent), transparent 68%);
+    opacity:0;transform:scale(.8);
+    transition:opacity .18s linear, transform .18s linear;
+  }
+  .cursor__ring{
+    width:46px;height:46px;margin:-23px 0 0 -23px;
+    border:1.5px solid color-mix(in srgb,var(--color-primary) 62%,transparent);
+    background:transparent;
+    transform:scale(.62);
+    transition:transform .18s var(--ease-spring), border-color .18s linear;
+  }
+  /* 充能态：conic-gradient 画弧，进度由 --charge 驱动（与站内同名变量） */
+  .cursor.is-charging .cursor__ring{
+    transform:scale(1.08);
+    border-color:color-mix(in srgb,var(--color-primary) 30%,transparent);
+    background:conic-gradient(from -90deg,
+      color-mix(in srgb,var(--color-primary) 78%,transparent) calc(var(--charge,0) * 360deg),
+      transparent 0);
+  }
+  .cursor.is-charging .cursor__halo{
+    opacity:calc(.35 + var(--charge,0) * .65);
+    transform:scale(calc(.8 + var(--charge,0) * .5));
+  }
+  /* 彩蛋触发时环收成实心 */
+  .cursor.is-egg .cursor__ring{
+    border-color:transparent;
+    background:radial-gradient(circle, color-mix(in srgb,var(--color-primary) 92%,transparent), color-mix(in srgb,var(--color-primary-light) 55%,transparent) 60%, transparent 72%);
+    transform:scale(1.3);
+  }
+
+  /* 颜文字节点（池化，零增删） */
+  .kmo{
+    position:absolute;left:0;top:0;pointer-events:none;z-index:30;
+    white-space:nowrap;font-weight:600;
+    color:var(--color-primary);
+    text-shadow:0 1px 2px rgba(255,255,255,.85);
+    will-change:transform,opacity;
+  }
+  .ripple{
+    position:absolute;left:0;top:0;pointer-events:none;z-index:15;border-radius:50%;
+    border:1.5px solid color-mix(in srgb,var(--color-primary) 55%,transparent);
+  }
+
+  /* ============ 侧栏 ============ */
+  .panel{border-left:1px solid var(--line);background:var(--surface);overflow-y:auto;padding:18px 18px 32px}
+  .panel h1{margin:0 0 4px;font-size:16px;font-weight:700}
+  .panel .sub{margin:0 0 18px;color:var(--text-mute);font-size:12px}
+  .sec{margin-bottom:20px}
+  .sec>h2{
+    margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--text-mute);
+  }
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+  .row label{font-size:12.5px;color:var(--text-dim);flex:0 0 auto}
+  .row output{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--color-primary);min-width:62px;text-align:right}
+  input[type=range]{width:100%;accent-color:var(--color-primary)}
+
+  .tape{margin-top:6px;height:38px;border:1px solid var(--line);border-radius:9px;position:relative;overflow:hidden;background:linear-gradient(180deg,#fdfbf9,#fff)}
+  .tape__fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg, color-mix(in srgb,var(--color-primary) 24%,transparent), color-mix(in srgb,var(--color-primary-light) 34%,transparent));transition:width .05s linear}
+  .tape__mark{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+  .tape__mark.is-key{background:color-mix(in srgb,var(--color-primary) 62%,transparent)}
+  .tape__mark span{position:absolute;top:3px;left:4px;font-size:9.5px;color:var(--text-mute);font-family:'JetBrains Mono',monospace;white-space:nowrap}
+  .tape__head{position:absolute;top:0;bottom:0;width:2px;background:var(--color-primary);opacity:0;transition:opacity .1s}
+  .tape.is-live .tape__head{opacity:1}
+
+  .state{
+    display:grid;grid-template-columns:auto 1fr;gap:4px 10px;
+    font-size:12.5px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fdfbf9;
+  }
+  .state dt{color:var(--text-mute)}
+  .state dd{margin:0;font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--text)}
+
+  button{
+    width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--text);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+    transition:background .15s, border-color .15s, transform .12s;
+  }
+  button:hover{background:#fdf8f3;border-color:color-mix(in srgb,var(--color-primary) 40%,transparent)}
+  button:active{transform:scale(.985)}
+  button.primary{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
+  button.primary:hover{background:#ef9433}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+  .eggs{display:grid;gap:8px}
+  .egg{
+    display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);
+    border-radius:9px;cursor:pointer;transition:border-color .15s, background .15s;
+  }
+  .egg:hover{background:#fdf8f3}
+  .egg.is-on{border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 7%,#fff)}
+  .egg input{margin-top:3px;accent-color:var(--color-primary);flex:0 0 auto}
+  .egg b{display:block;font-size:12.5px;margin-bottom:2px}
+  .egg span{font-size:11.5px;color:var(--text-mute);line-height:1.5}
+
+  .note{
+    font-size:11.5px;color:var(--text-mute);line-height:1.65;
+    padding:10px 12px;border-radius:9px;background:#fdfbf9;border:1px solid var(--line);
+  }
+  .note b{color:var(--text-dim)}
+  .note code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--color-primary)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div class="stage__hint">
+      <b>在左侧区域按住鼠标左键</b>
+      <span>按住 <kbd>260ms</kbd> 起充能 · <kbd>1100ms</kbd> 转满 · 转满后再按住一小会触发彩蛋 · 松开看回退</span>
+    </div>
+
+    <div class="cursor" id="cursor">
+      <div class="cursor__halo"></div>
+      <div class="cursor__ring"></div>
+      <div class="cursor__dot"></div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h1>光标蓄力环 · 方案演示</h1>
+    <p class="sub">参数与配色取自站内真实实现，可直接在这里试手感</p>
+
+    <div class="sec">
+      <h2>时序</h2>
+      <div class="tape" id="tape">
+        <div class="tape__fill" id="tapeFill"></div>
+        <div class="tape__mark" style="left:19.5%"><span>充能</span></div>
+        <div class="tape__mark is-key" style="left:64.5%"><span>转满</span></div>
+        <div class="tape__mark is-key" id="eggMark"><span>彩蛋</span></div>
+        <div class="tape__head" id="tapeHead"></div>
+      </div>
+      <div class="state" style="margin-top:10px">
+        <dt>按住</dt><dd id="sHeld">0 ms</dd>
+        <dt>进度</dt><dd id="sProg">0%</dd>
+        <dt>阶段</dt><dd id="sPhase">待机</dd>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>参数</h2>
+      <div class="row"><label>起充能</label><output id="oStart">260ms</output></div>
+      <input type="range" id="rStart" min="100" max="600" step="20" value="260" />
+      <div class="row"><label>转满</label><output id="oFull">1100ms</output></div>
+      <input type="range" id="rFull" min="600" max="2400" step="50" value="1100" />
+      <div class="row"><label>彩蛋阈值（转满后再按）</label><output id="oEgg">600ms</output></div>
+      <input type="range" id="rEgg" min="150" max="1500" step="50" value="600" />
+      <div class="row"><label>回退时长</label><output id="oBack">480ms</output></div>
+      <input type="range" id="rBack" min="0" max="1200" step="20" value="480" />
+      <div class="row"><label>颜文字间隔</label><output id="oGap">80ms</output></div>
+      <input type="range" id="rGap" min="30" max="200" step="10" value="80" />
+    </div>
+
+    <div class="sec">
+      <h2>彩蛋（转满后再按住触发）</h2>
+      <div class="eggs">
+        <label class="egg is-on" data-egg="ring">
+          <input type="radio" name="egg" value="ring" checked />
+          <div><b>A · 星环爆发</b><span>环炸开成一圈颜文字向外飞散，中心留一个"大奖"颜文字</span></div>
+        </label>
+        <label class="egg" data-egg="fountain">
+          <input type="radio" name="egg" value="fountain" />
+          <div><b>B · 颜文字喷泉</b><span>从指针位置向上喷出一串颜文字，带旋转与重力回落</span></div>
+        </label>
+        <label class="egg" data-egg="ripple">
+          <input type="radio" name="egg" value="ripple" />
+          <div><b>C · 光环涟漪</b><span>三道扩散环依次炸开，颜文字沿环分布并缓慢旋转</span></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>操作</h2>
+      <div class="btn-row">
+        <button class="primary" id="btnAuto">自动演示</button>
+        <button id="btnClear">清空</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>说明</h2>
+      <div class="note">
+        <b>回退是这次新加的。</b>站内现状是松开瞬间 <code>paintCharge(0)</code> 直接清零，
+        没有任何回退过程——所以现在"回退时长"能填 0 复现旧行为对比。<br><br>
+        <b>颜文字个数</b> = <code>round(回退时长 ÷ 间隔 × 松手时进度)</code>，
+        按你给的算法：进度不足 20% 不冒，避免短按乱飞。<br><br>
+        <b>移动端不涉及</b>：自定义指针只在 <code>(hover:hover) and (pointer:fine)</code> 下启用。
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ================= 颜文字库：全部取自站内既有词汇 ================= */
+const KAOMOJI = [
+  // src/data/tracks.ts —— 五个轨道的颜文字
+  '(｡･ω･｡)','(´・ω・`)','(￣▽￣)','(＾▽＾)','(｡•̀ᴗ-)✧',
+  // src/components/home/FloatingNavPod.vue —— 导航舱状态颜文字
+  '( - ω -)','(｡-ω) zzZ','(＝ω＝;)','( ˘ω˘ )💤','( -ω-) zzZ','( -ω-)↝',
+  '( ⊙_⊙ )','( ✧ω✧ )','( ◕‿◕ )','( °▽° )','( ◕ᴗ◕ )','( ✧‿✧ )',
+  '( ◕‿◕✿ )','( °◡° )','( ◕‿◕ )♡','( ✧◡✧ )','( ◕‿◕☆ )','( °∀° )',
+  '( ;;ω;; )','( >ω< )','( ≧ω≦ )','( >ω< )ﾉ','( ＾ω＾ )ノ','( ★ω★ )',
+  '( ★ω★ )ﾉ','( ◉ω◉ )','( ✧Д✧ )','( ⊙□⊙ )','( °□° )','( ♪ω♪ )',
+  '( ◕‿◕ )♪','♫( ＾ω＾ )','(￣▽￣)～♪','( ´∀｀)ρ♪','♪(´ω｀●)',
+  '(๑˃ᴗ˂)ﻭ♪','(・∀・)ﾉ♪','☆(ゝω・)○♪',
+  // src/components/home/HeroSection.vue —— 问候语颜文字
+  '(￣～￣)','(・_・;)','(¦3[______]','(｡•́︿•̀｡)','(=｀ω´=)','(；一_一)',
+];
+// 彩蛋专用的"更夸张"一档
+const EGG_KAOMOJI = ['( ✧Д✧ )','( ⊙□⊙ )','( ★ω★ )ﾉ','☆(ゝω・)○♪','(๑˃ᴗ˂)ﻭ♪','( ≧ω≦ )','( ✧ω✧ )','( °∀°)'];
+
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+/* ================= 参数 ================= */
+const P = { start:260, full:1100, egg:600, back:480, gap:80 };
+const $ = id => document.getElementById(id);
+
+/* ================= 舞台与光标 ================= */
+const stage = $('stage'), cursorEl = $('cursor');
+let px = 0, py = 0, cx = 0, cy = 0;   // 指针 / 环（环带拖尾）
+
+stage.addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect();
+  px = e.clientX - r.left; py = e.clientY - r.top;
+  cursorEl.style.opacity = '1';
+});
+stage.addEventListener('pointerleave', () => { cursorEl.style.opacity = '0'; });
+
+(function loop(){
+  cx += (px - cx) * 0.18; cy += (py - cy) * 0.18;
+  cursorEl.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+  requestAnimationFrame(loop);
+})();
+
+function setCharge(v){ cursorEl.style.setProperty('--charge', v.toFixed(3)); }
+
+/* ================= 节点池：零 DOM 增删 ================= */
+const POOL = 28, kmoEls = [], kmoBusy = [];
+for (let i = 0; i < POOL; i++){
+  const el = document.createElement('span');
+  el.className = 'kmo'; el.style.opacity = '0';
+  stage.appendChild(el); kmoEls.push(el); kmoBusy.push(false);
+}
+let poolIdx = 0;
+function takeKmo(){
+  for (let i = 0; i < POOL; i++){
+    const idx = (poolIdx + i) % POOL;
+    if (!kmoBusy[idx]){ poolIdx = (idx + 1) % POOL; kmoBusy[idx] = true; return kmoEls[idx]; }
+  }
+  return null;
+}
+function releaseKmo(el){ kmoBusy[kmoEls.indexOf(el)] = false; }
+function freeKmo(el){ el.style.opacity = '0'; el.style.transform = 'translate3d(-999px,-999px,0)'; releaseKmo(el); }
+
+/* ================= 回退颜文字：从指针位置向上飘散 ================= */
+function spawnDriftKmo(x, y, delay, tone){
+  const el = takeKmo(); if (!el) return;
+  el.textContent = pick(tone === 'egg' ? EGG_KAOMOJI : KAOMOJI);
+  const size = 12 + Math.random() * 4 + (tone === 'egg' ? 3 : 0);
+  el.style.fontSize = size + 'px';
+  el.style.color = Math.random() < 0.4 ? 'var(--color-secondary)' : 'var(--color-primary)';
+  el.style.opacity = '0';
+  const dx = (Math.random() - 0.5) * 46;
+  const up = 46 + Math.random() * 34;
+  const rot = (Math.random() - 0.5) * 18;
+  const a = el.animate([
+    { transform:`translate3d(${x}px,${y}px,0) scale(.5) rotate(0deg)`, opacity:0 },
+    { transform:`translate3d(${x + dx * .35}px,${y - up * .42}px,0) scale(1.08) rotate(${rot * .5}deg)`, opacity:1, offset:.32 },
+    { transform:`translate3d(${x + dx}px,${y - up}px,0) scale(.94) rotate(${rot}deg)`, opacity:0 },
+  ], { duration: 720, delay, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+  a.finished.then(() => freeKmo(el), () => freeKmo(el));
+}
+
+/* ================= 扩散环 ================= */
+function spawnRipple(x, y, size, dur, delay = 0, toScale = 1.8){
+  const el = document.createElement('span');
+  el.className = 'ripple';
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.width = size + 'px'; el.style.height = size + 'px';
+  stage.appendChild(el);
+  const a = el.animate([
+    { transform:'translate(-50%,-50%) scale(.35) rotate(0deg)', opacity:.55 },
+    { transform:`translate(-50%,-50%) scale(${toScale}) rotate(60deg)`, opacity:0 },
+  ], { duration: dur, delay, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+  a.finished.then(() => el.remove(), () => el.remove());
+}
+
+/* ================= 三种彩蛋 ================= */
+function eggRing(x, y){
+  spawnRipple(x, y, 46, 560, 0, 2.4);
+  spawnRipple(x, y, 46, 700, 70, 3.4);
+  const n = 12;
+  for (let i = 0; i < n; i++){
+    const el = takeKmo(); if (!el) break;
+    el.textContent = pick(EGG_KAOMOJI);
+    el.style.fontSize = (11 + Math.random() * 3) + 'px';
+    el.style.color = i % 3 === 0 ? 'var(--color-secondary)' : (i % 3 === 1 ? 'var(--color-accent)' : 'var(--color-primary)');
+    const ang = (i / n) * Math.PI * 2;
+    const R = 78 + Math.random() * 26;
+    const tx = x + Math.cos(ang) * R, ty = y + Math.sin(ang) * R;
+    const a = el.animate([
+      { transform:`translate3d(${x}px,${y}px,0) scale(.3)`, opacity:0 },
+      { transform:`translate3d(${tx}px,${ty}px,0) scale(1.15)`, opacity:1, offset:.55 },
+      { transform:`translate3d(${x + Math.cos(ang) * R * 1.22}px,${y + Math.sin(ang) * R * 1.22}px,0) scale(.9)`, opacity:0 },
+    ], { duration: 900, delay: i * 22, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+    a.finished.then(() => freeKmo(el), () => freeKmo(el));
+  }
+  // 中心大奖
+  const big = takeKmo();
+  if (big){
+    big.textContent = pick(['( ✧Д✧ )','★','( ★ω★ )']);
+    big.style.fontSize = '30px'; big.style.color = 'var(--color-primary)';
+    const a = big.animate([
+      { transform:`translate3d(${x}px,${y}px,0) scale(.2)`, opacity:0 },
+      { transform:`translate3d(${x}px,${y - 58}px,0) scale(1.25)`, opacity:1, offset:.45 },
+      { transform:`translate3d(${x}px,${y - 92}px,0) scale(1.5)`, opacity:0 },
+    ], { duration: 1150, easing:'cubic-bezier(0.34,1.56,0.64,1)', fill:'forwards' });
+    a.finished.then(() => freeKmo(big), () => freeKmo(big));
+  }
+}
+
+function eggFountain(x, y){
+  const n = 14;
+  for (let i = 0; i < n; i++){
+    const el = takeKmo(); if (!el) break;
+    el.textContent = pick(EGG_KAOMOJI);
+    el.style.fontSize = (12 + Math.random() * 4) + 'px';
+    el.style.color = Math.random() < .35 ? 'var(--color-mint)' : 'var(--color-primary)';
+    const vx = (Math.random() - .5) * 120;
+    const vy = -(150 + Math.random() * 130);
+    const rot = (Math.random() - .5) * 50;
+    const a = el.animate([
+      { transform:`translate3d(${x}px,${y}px,0) scale(.4) rotate(0deg)`, opacity:0 },
+      { transform:`translate3d(${x + vx * .55}px,${y + vy * .62}px,0) scale(1.1) rotate(${rot * .5}deg)`, opacity:1, offset:.42 },
+      { transform:`translate3d(${x + vx}px,${y + vy * .3}px,0) scale(.85) rotate(${rot}deg)`, opacity:0 },
+    ], { duration: 1150, delay: i * 38, easing:'cubic-bezier(0.22,1,0.36,1)', fill:'forwards' });
+    a.finished.then(() => freeKmo(el), () => freeKmo(el));
+  }
+  spawnRipple(x, y, 46, 620, 0, 2.0);
+}
+
+function eggRipple(x, y){
+  for (let i = 0; i < 3; i++) spawnRipple(x, y, 46, 760 + i * 120, i * 150, 2.6 + i * .9);
+  const n = 10;
+  for (let i = 0; i < n; i++){
+    const el = takeKmo(); if (!el) break;
+    el.textContent = pick(EGG_KAOMOJI);
+    el.style.fontSize = (11.5 + Math.random() * 2.5) + 'px';
+    el.style.color = i % 2 ? 'var(--color-accent)' : 'var(--color-primary)';
+    const ang0 = (i / n) * Math.PI * 2;
+    const R = 96;
+    const a = el.animate([
+      { transform:`translate3d(${x + Math.cos(ang0) * 18}px,${y + Math.sin(ang0) * 18}px,0) scale(.4)`, opacity:0 },
+      { transform:`translate3d(${x + Math.cos(ang0 + .5) * R}px,${y + Math.sin(ang0 + .5) * R}px,0) scale(1.12)`, opacity:1, offset:.5 },
+      { transform:`translate3d(${x + Math.cos(ang0 + 1.1) * R}px,${y + Math.sin(ang0 + 1.1) * R}px,0) scale(.92)`, opacity:0 },
+    ], { duration: 1250, delay: i * 30, easing:'cubic-bezier(0.16,1,0.3,1)', fill:'forwards' });
+    a.finished.then(() => freeKmo(el), () => freeKmo(el));
+  }
+}
+
+let eggMode = 'ring';
+document.querySelectorAll('input[name=egg]').forEach(r => {
+  r.addEventListener('change', () => {
+    eggMode = r.value;
+    document.querySelectorAll('.egg').forEach(l => l.classList.toggle('is-on', l.dataset.egg === eggMode));
+  });
+});
+function fireEgg(x, y){
+  if (eggMode === 'ring') eggRing(x, y);
+  else if (eggMode === 'fountain') eggFountain(x, y);
+  else eggRipple(x, y);
+}
+
+/* ================= 蓄力状态机 ================= */
+let pressedAt = 0, pressing = false, rafId = null, backRaf = null, eggFired = false, eggArmedAt = 0;
+
+const phase = v => { $('sPhase').textContent = v; };
+
+function chargeProgress(held){
+  if (held <= P.start) return 0;
+  return Math.min(1, (held - P.start) / Math.max(1, P.full - P.start));
+}
+function eggProgress(held){
+  if (held <= P.full) return 0;
+  return Math.min(1, (held - P.full) / Math.max(1, P.egg));
+}
+
+function tick(){
+  const held = performance.now() - pressedAt;
+  const p = chargeProgress(held);
+  if (backRaf) { cancelAnimationFrame(backRaf); backRaf = null; }
+  setCharge(p);
+  cursorEl.classList.toggle('is-charging', p > 0 && !eggFired);
+
+  const ep = eggProgress(held);
+  // 转满后继续按住：环保持满格并轻微脉动，同时开始积蓄彩蛋
+  if (eggFired){
+    // 彩蛋已触发：保持在"彩蛋触发"，不要再被下面的分支覆写成"已转满"
+    phase('彩蛋触发');
+  } else if (ep > 0){
+    cursorEl.style.setProperty('--charge', (1 + Math.sin(held / 90) * 0.035).toFixed(3));
+    phase(ep >= 1 ? '彩蛋触发' : '彩蛋蓄势 ' + Math.round(ep * 100) + '%');
+    if (ep >= 1){ eggFired = true; fireEgg(cx, cy); }
+  } else if (p >= 1){
+    phase('已转满');
+  } else if (p > 0){
+    phase('充能中');
+  } else {
+    phase('已按下');
+  }
+
+  $('sHeld').textContent = Math.round(held) + ' ms';
+  $('sProg').textContent = Math.round(Math.max(p, eggFired ? 1 : p) * 100) + '%';
+
+  const total = P.full + P.egg + 300;
+  $('tapeFill').style.width = Math.min(100, (held / total) * 100) + '%';
+  $('tapeHead').style.left = Math.min(100, (held / total) * 100) + '%';
+
+  rafId = requestAnimationFrame(tick);
+}
+
+function press(){
+  pressing = true; eggFired = false; pressedAt = performance.now();
+  $('tape').classList.add('is-live');
+  cursorEl.classList.add('is-charging'); cursorEl.classList.remove('is-egg');
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(tick);
+}
+
+function release(){
+  if (!pressing) return;
+  pressing = false;
+  const held = performance.now() - pressedAt;
+  const p = chargeProgress(held);
+  const wasEgg = eggFired;
+  if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+  $('tape').classList.remove('is-live');
+  cursorEl.classList.remove('is-charging');
+  if (wasEgg) cursorEl.classList.add('is-egg');
+  setTimeout(() => cursorEl.classList.remove('is-egg'), 420);
+
+  // ==== 新增：回退动画（站内现状是瞬间 paintCharge(0)）====
+  const from = wasEgg ? 1 : p;
+  const dur = P.back;
+  const x = cx, y = cy;
+
+  // 颜文字个数 = 回退时长 ÷ 间隔 × 起始进度（进度 <20% 不冒）
+  const count = from < 0.2 ? 0 : Math.max(1, Math.round((dur / P.gap) * from));
+  for (let i = 0; i < count; i++){
+    spawnDriftKmo(x, y, i * P.gap * 0.9, wasEgg ? 'egg' : 'normal');
+  }
+
+  const t0 = performance.now();
+  (function back(){
+    const k = dur <= 0 ? 1 : Math.min(1, (performance.now() - t0) / dur);
+    const eased = 1 - Math.pow(1 - k, 4);            // 近似 ease-out-expo
+    setCharge(from * (1 - eased));
+    if (k < 1){ backRaf = requestAnimationFrame(back); }
+    else { setCharge(0); backRaf = null; phase('待机'); $('sProg').textContent = '0%'; }
+  })();
+}
+
+stage.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+window.addEventListener('pointerup', () => release());
+stage.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ================= 自动演示 ================= */
+let autoTimers = [];
+function clearAuto(){ autoTimers.forEach(clearTimeout); autoTimers = []; }
+$('btnAuto').addEventListener('click', () => {
+  clearAuto();
+  const r = stage.getBoundingClientRect();
+  px = r.width * 0.46; py = r.height * 0.54; cx = px; cy = py;
+  cursorEl.style.opacity = '1';
+  const hold = P.full + P.egg + 220;
+  const at = (ms, fn) => autoTimers.push(setTimeout(fn, ms));
+  at(0, () => { px = r.width * 0.46; py = r.height * 0.54; press(); });
+  at(hold, () => release());
+  at(hold + 260, () => { px = r.width * 0.62; py = r.height * 0.40; });
+  at(hold + 520, () => press());
+  at(hold + 520 + P.full * 0.62, () => release());
+});
+$('btnClear').addEventListener('click', () => {
+  clearAuto(); if (rafId) cancelAnimationFrame(rafId); if (backRaf) cancelAnimationFrame(backRaf);
+  rafId = backRaf = null; pressing = false; eggFired = false;
+  cursorEl.classList.remove('is-charging','is-egg');
+  setCharge(0); phase('待机'); $('sHeld').textContent = '0 ms'; $('sProg').textContent = '0%';
+  $('tape').classList.remove('is-live'); $('tapeFill').style.width = '0'; $('tapeHead').style.left = '0';
+  kmoEls.forEach(freeKmo);
+  stage.querySelectorAll('.ripple').forEach(el => el.remove());
+});
+
+/* ================= 参数联动 ================= */
+function bind(rid, oid, key, fmt = v => v + 'ms'){
+  const r = $(rid), o = $(oid);
+  const apply = () => { P[key] = +r.value; o.textContent = fmt(+r.value); syncMarks(); };
+  r.addEventListener('input', apply); apply();
+}
+bind('rStart','oStart','start');
+bind('rFull','oFull','full');
+bind('rEgg','oEgg','egg');
+bind('rBack','oBack','back');
+bind('rGap','oGap','gap');
+
+function syncMarks(){
+  const total = P.full + P.egg + 300;
+  const marks = document.querySelectorAll('.tape__mark');
+  marks[0].style.left = (P.start / total * 100) + '%';
+  marks[1].style.left = (P.full / total * 100) + '%';
+  $('eggMark').style.left = ((P.full + P.egg) / total * 100) + '%';
+  document.querySelectorAll('.tape__mark span').forEach(s => { if (parseFloat(s.parentElement.style.left) > 72) s.style.left = '-42px'; });
+}
+syncMarks();
+phase('待机');
+</script>
+</body>
+</html>
