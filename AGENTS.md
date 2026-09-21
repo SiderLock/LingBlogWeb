@@ -87,6 +87,8 @@ Run `npx vue-tsc -b` to verify types before committing.
 
 - **首页轨道内的滚动区只能横向**：`HomeView` 的 `handleDiscreteWheel → scrollWithinTrack` 会拦截竖向滚轮，并在轨道内滚到边界后直接切轨——轨道内部的竖向滚动容器永远拿不到滚轮。需要"容器内滚动"时用横向（触屏原生 pan-x，桌面配左右按钮）。
 - **ScrollArea 的高度链必须是「确定尺寸」**：`primevue/scrollarea` 是 headless 复合组件（`ScrollArea` + `Viewport` + `Content` + `Scrollbar` + `Handle`），靠视口的原生滚动工作——视口带主题的 `height:100%` 与组件内联的 `overflow:scroll`，滚动条自绘、原生滚动条自动隐藏。**坑**：把滚动区放进 flex 子项且 `flex-basis:auto` 时，浏览器不把收缩后的高度当确定值，视口会按内容撑高、从卡片里溢出且**永不出现滚动条**（不报错、构建也过，只是不动）；改用 `flex-basis:0` 又会在内容少时把卡片压扁。正解是 `display:grid; grid-template-rows:auto minmax(0,1fr)` + 滚动区 `min-height:0`（范例：`src/components/blog/BlogTocSidebar.vue`、`src/components/layout/MusicDailyPill.vue` 的歌单浮层——后者外层本来就是三行 grid，只需给滚动区 `min-height:0`）。改完务必在浏览器里确认「视口 scrollHeight > clientHeight」而不是只看截图。
+- **`* { transition-duration: … }` 会污染第三方库的尺寸测量**：`transition-property` 的初始值是 `all`，只写时长等于让每个元素过渡「全部属性」——包括 `width`/`height`。`design-tokens.css` 移动端块里就有这样一条，后果是 mermaid 量标签尺寸时读到过渡中间态：同一条流程图在 ≤768px 下被排成 4~6 倍宽（390px 视口 4125px、700px 视口 9464px，而 769px 起只有 1679px）。**改移动端过渡时长时必须同时写死 `transition-property`**，或在测量敏感的子树上（`.blog-detail__body .mermaid *`）把时长归零。
+- **正文图表按自然尺寸渲染 + 容器横滑**：mermaid 默认给 SVG 写 `width="100%"` + `max-width:自然宽`，窄屏会被压到 3%（节点文字实测只剩 0.5px），而且不产生溢出、连横滑都滑不动。`useMermaidRenderer` 渲染后按 `viewBox` 把宽高写死成自然尺寸（`applyNaturalSvgSize`），横向滚动与两端渐隐交给内层 `.mermaid__scroll`（mask 打在卡片上会把卡片边框一起溶掉）。容器必须块级 + `margin-inline:auto`，**不能用 flex 居中**：flex 居中配 `overflow` 时，超宽内容溢出的左半截会被裁掉且滚不回去。
 - **grid/flex 子项默认 `min-width: auto`**：内含横向滚动轨道时会被内容宽度顶穿容器。容器要显式写 `grid-template-columns: minmax(0, 1fr)` 或给子项 `min-width: 0`。
 - **横向轨道的列宽不能用 `1fr`**：`1fr` 会随列数把每列摊薄，列数再多也永远填得满，"装不下"根本不会发生。用固定宽度（如 `grid-auto-columns: 320px`）才会真正溢出。
 - **叠加动画的 `animation-fill-mode` 别用 `both`**：同一元素上两条都动 `transform` 的动画，后一条用 `both` 时会在延迟到达前就把它的 0% 关键帧填上去，把前一条的动画吃掉。后一条只给 `forwards`。
@@ -191,6 +193,8 @@ Two selectors work together — don't use only one:
 
 PrimeVue components respond to `.dark-theme`. Custom components should use `[data-theme="dark"]`.
 
+**防首屏白闪**：`index.html` 里有一段内联的预绘制脚本，在样式表之前按「显式选择优先、否则跟随系统」先落一遍 `data-theme` / `.dark-theme` / `color-scheme` / `data-period`。它复刻了 `stores/theme.ts` 的 `applyTheme` 判定——**改那边的规则时同步这段脚本**，否则深色模式开页会先闪一帧浅色。
+
 ## Data files
 
 | File | Purpose | Gitignored? |
@@ -224,7 +228,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 ## Style conventions
 
 - Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette；浅色模式主页场景自 v5.8.2 起覆写为冷瓷·钢青单色族，暗色保持日照金山)
-- Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
+- Theme modes: light / dark / auto（**auto = 跟随系统外观 `prefers-color-scheme`，系统一改实时跟着改**；北京时间的时段只留给氛围 `data-period` / `data-deep-night`，不参与明暗判定）
 - UI: PrimeVue 5 Aura theme (`@primeuix/themes` 3) + custom Modern UI components (`src/components/ui/`)
 - **PrimeVue 5 是商业许可（2026-09 从 4.5.5 升上来）**：Community 档的 key 放 `.env.local` 的 `VITE_PRIMEUI_LICENSE`（模板 `.env.example`），由 `src/main.ts` 传给 `app.use(PrimeVue, { license })`。key 缺失/过期时 PrimeVue 会 `console.warn("[PrimeUI] …")` 并在页面右下角注入「Invalid PrimeUI License」红色横幅（closed shadow root、`id="p-license-host"`、`pointer-events:none`——**页面 CSS 够不到它，别试图用样式藏**）。Community 档有 30 天宽限期，需按年确认续期。
 - **v5 组件改名（改后台时最容易踩）**：`InputSwitch`→`ToggleSwitch`；`TabView`→`Tabs`+`TabList`+`Tab`+`TabPanels`+`TabPanel`（页签标题从 `TabPanel header` 挪进 `TabList` 里的 `Tab`，`:active-index`→`:value`、`@update:active-index`→`@update:value`）；`Chips`/`InputChips`→`InputTags`（`separator`→`delimiter`，注意 `allowDuplicate` 默认由 true 变 false）；`Password` 已 `@deprecated since v5`（仍可用，替代品 `InputPassword`）。对应类名：`p-tabview*`→`p-tabs`/`p-tablist`/`p-tablist-active-bar`/`p-tab`/`p-tabpanel*`，`p-inputswitch*`→`p-toggleswitch*`。
