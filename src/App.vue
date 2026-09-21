@@ -69,7 +69,9 @@ onUnmounted(releaseFocusTarget);
 
     <template #global-overlays>
       <CustomCursor v-if="!isAdminRoute" />
-      <Toast v-if="needsGlobalOverlays" position="top-right" />
+      <!-- PrimeVue 5 的 Toast 默认 mode="stacked"（叠放成一张卡），这里显式回到竖排列表，
+           与升级前一致；想试叠放样式把这行去掉即可。limit 默认 3，已在库侧封顶。 -->
+      <Toast v-if="needsGlobalOverlays" position="top-right" mode="expanded" />
       <ConfirmDialog v-if="needsConfirmDialog" />
 
       <!-- 液态光学引擎：SVG 折射滤镜（全局隐形，供 backdrop-filter / filter 引用） -->

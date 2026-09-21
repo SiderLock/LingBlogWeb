@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ExternalLink, ListMusic, Music2, Pause, Play, RefreshCw, SkipBack, SkipForward, X } from '@lucide/vue';
+import ScrollArea from 'primevue/scrollarea';
+import ScrollAreaContent from 'primevue/scrollareacontent';
+import ScrollAreaHandle from 'primevue/scrollareahandle';
+import ScrollAreaScrollbar from 'primevue/scrollareascrollbar';
+import ScrollAreaViewport from 'primevue/scrollareaviewport';
 import type { DailyMusicTrack } from '../../types/models';
 import {
   formatMusicDuration,
@@ -433,7 +438,13 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <ol v-else class="music-flyout__list">
+          <!-- 歌单滚动交给 PrimeVue 5 的 ScrollArea：自绘细滚动条 + 上下边缘渐进渐隐，
+               与全站的「内容溶解」边缘处理同一种画法。外层 grid 的 minmax(0, 1fr) 行
+               已经给了滚动区确定高度，这里只需保证它能收缩（min-height: 0）。 -->
+          <ScrollArea v-else mask class="music-flyout__area">
+            <ScrollAreaViewport>
+              <ScrollAreaContent>
+                <ol class="music-flyout__list">
             <li
               v-for="(track, index) in dailyDocument?.tracks"
               :key="track.trackId"
@@ -490,7 +501,13 @@ onUnmounted(() => {
                 <ExternalLink :size="15" />
               </a>
             </li>
-          </ol>
+                </ol>
+              </ScrollAreaContent>
+            </ScrollAreaViewport>
+            <ScrollAreaScrollbar orientation="vertical">
+              <ScrollAreaHandle />
+            </ScrollAreaScrollbar>
+          </ScrollArea>
 
           <footer class="music-flyout__footer">
             <span>歌单来自本机已登录的网易云账号 · B站整首为官方外嵌页面</span>
@@ -610,7 +627,12 @@ onUnmounted(() => {
 .music-flyout__status strong { color: var(--text-main); }
 .music-flyout__sync-icon { color: var(--accent); animation: music-spin 1.25s linear infinite; }
 .music-flyout__retry { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-top: 8px; padding: 6px 14px; border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); border-radius: var(--radius-full); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text-main); cursor: pointer; font: inherit; }
-.music-flyout__list { min-height: 0; margin: 0; padding: 7px 9px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }
+.music-flyout__area { min-height: 0; /* 滚动交给 ScrollArea：自绘 4px 句柄、上下边缘 24px 渐隐，沿用原有的低调滚动条语言 */
+  --p-scrollarea-viewport-padding: 0; --p-scrollarea-scrollbar-size: 4px; --p-scrollarea-handle-background: color-mix(in srgb, var(--text-muted) 42%, transparent); --p-scrollarea-mask-fade-size: 24px; }
+.music-flyout__area :deep(.p-scrollarea-viewport) { overscroll-behavior: contain; }
+.music-flyout__area :deep(.p-scrollarea-handle) { transition: background var(--transition-fast); }
+.music-flyout__area :deep(.p-scrollarea-handle:hover) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.music-flyout__list { margin: 0; padding: 7px 9px; list-style: none; }
 .music-flyout__footer { padding: 9px 16px calc(9px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-glass); color: var(--text-muted); font-size: .63rem; }
 
 /* 抽屉出入：从右下角生长收拢 */
