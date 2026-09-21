@@ -3,10 +3,40 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v6.2.0",
-    "lastGitSyncAt": "2026-09-21T08:32:43.328Z"
+    "currentReleaseId": "v6.3.2",
+    "lastGitSyncAt": "2026-09-21T11:20:47.146Z"
   },
   "releases": [
+    {
+      "id": "v6.3.2",
+      "version": "v6.3.2",
+      "kind": "minor",
+      "date": "2026-09-21",
+      "title": "歌单滚动区与 Toast 形态定案",
+      "summary": "对应提交 e762d41、2e66e3b。每日推荐浮层的歌单列表换上同一套 ScrollArea——滚动条自绘、上下边缘渐隐；Toast 先按「与升级前一致」写成竖排，看过实际观感后决定改用 v5 默认的叠放。",
+      "commit": "2e66e3b",
+      "featured": false
+    },
+    {
+      "id": "v6.3.1",
+      "version": "v6.3.1",
+      "kind": "minor",
+      "date": "2026-09-21",
+      "title": "博客目录的滚动与边缘渐隐",
+      "summary": "对应提交 a24e8a1。长文章目录原来整张卡片滚、标题跟着滚走；换用 v5 的 ScrollArea 后标题留在了滚动区外，列表上下边缘按内容是否被挡住渐进渐隐。",
+      "commit": "a24e8a1",
+      "featured": false
+    },
+    {
+      "id": "v6.3.0",
+      "version": "v6.3.0",
+      "kind": "minor",
+      "date": "2026-09-21",
+      "title": "PrimeVue 5 与许可接入",
+      "summary": "对应提交 7072d21。上一轮因许可问题回退的 PrimeVue 5 重新升上来：Community 档 key 走环境变量注入，三个改了名的组件与整族更换的页签类名一并迁完，顺带订正了一批从 v4 起就失效的后台样式。",
+      "commit": "7072d21",
+      "featured": false
+    },
     {
       "id": "v6.2.0",
       "version": "v6.2.0",
@@ -1639,6 +1669,124 @@
     }
   ],
   "entries": [
+    {
+      "id": "256",
+      "git": {
+        "sha": "2e66e3b",
+        "subject": "Toast 改为采用 PrimeVue 5 默认的叠放形态",
+        "date": "2026-09-21",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "Toast 还是用新的：叠放",
+        "summary": "v5 给 Toast 加了 mode，默认 stacked——最新一条完整推到前面，历史消息从后面依次露一条边。先按「与升级前一致」写成竖排，看过实际观感后决定用 v5 的默认形态。",
+        "detail": "v5 给 Toast 新增了 mode，默认值是 stacked。也就是说升级那一下站上的提示形态已经变了，而当时没注意到——为了「与升级前一致」，上一个提交反而显式写上 mode=\"expanded\" 把它按回竖排。\n\n实际看过两种形态后决定用新的：同一组消息（保存成功、草稿同步、删除失败），同一位置，只切 mode。叠放时三条的 top 分别是 20、33、46，宽度 300、285、270——最新一条完整推到前面，旧的依次缩进露边；竖排时三条 top 是 20、77、134，间距 57px，三条等宽 300。连续提示不再把右上角一路铺满。\n\n顺带确认了一件事：不传 mode 与显式写 mode=\"stacked\" 的实测数值完全一致（top 20/33/46、宽 300/285/270），所以「把属性删掉」确实等于切到叠放，不是照类型定义猜的。另外 limit 的默认值就是 3，超出会自动丢弃最旧的，不需要额外配置。\n\n验证：真实 Toast 组件、Aura 主题与项目样式一起渲染三条消息，两种形态各测一次；256 用例、类型检查与构建通过。最终形态只验证到组件层——后台业务流程里连续弹提示的实际观感未验证。AGENTS.md 里记了一条：叠放是有意采用的设计，别顺手改回竖排。",
+        "highlights": [
+          "v5 的 Toast 默认 mode=stacked，不传属性就是叠放",
+          "叠放：三条 top 20/33/46、宽 300/285/270",
+          "竖排对照：三条 top 20/77/134、等宽 300（间距 57px）",
+          "不传 mode 与显式 mode=\"stacked\" 实测数值完全一致",
+          "limit 默认 3，超出自动丢弃最旧的",
+          "AGENTS.md 记下：叠放是有意采用，别顺手改回竖排"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.3.2",
+        "icon": "message-circle",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "255",
+      "git": {
+        "sha": "e762d41",
+        "subject": "歌单浮层滚动区改用 ScrollArea，并把 Toast 显式改回竖排",
+        "date": "2026-09-21",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "每日推荐浮层换上同一套滚动区",
+        "summary": "歌单浮层里的歌单列表原来是原生细滚动条，改用同一套 ScrollArea：滚动条自绘、上下边缘渐隐。外层本来就是三行网格，这次只需要给滚动区一个能收缩的高度。",
+        "detail": "同一套配方第二次落地，这次落在音乐每日推荐的浮层上：浮层里的歌单列表原来是一条原生溢出滚动，配一个「细滚动条」的声明。\n\n顺利的原因在结构：浮层本身早就是三行网格（头部 auto、列表 minmax(0, 1fr)、页脚 auto），滚动区天然拿得到确定高度，所以这次只需把中间那一行交给 ScrollArea，再给它 min-height: 0 就够了，不像博客目录那样要重排高度链。\n\n视觉沿用原来的语言：句柄 4px、低对比、悬停点亮成强调色，渐隐 24px；滚动到顶或到底时，渐隐会自动只出现在还有内容被挡住的那一侧。\n\n同一提交里还做了一件后来被推翻的事：把全局 Toast 显式写成 mode=\"expanded\"（竖排），理由是「与升级前一致」。十分钟后看过实际观感，改成了 v5 默认的叠放，见 v6.3.2。\n\n验证：打开首页点开浮层实测（歌单用桩数据填充，当时没有可用的网易云凭据）——浮层 640px、滚动区 471px、内容 798px、句柄 278px，滚到中段上下边缘同时渐隐，列表 14 行渲染正常。真实歌单数据下的观感未验证。",
+        "highlights": [
+          "歌单列表换 ScrollArea：滚动条自绘、上下边缘渐隐 24px",
+          "外层本来就是三行网格，这次只需给滚动区 min-height: 0",
+          "实测：浮层 640 / 滚动区 471 / 内容 798 / 句柄 278px",
+          "同一提交把 Toast 改成竖排——十分钟后又被改回叠放",
+          "歌单用桩数据验证，真实数据下的观感未验证"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.3.2",
+        "icon": "disc",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "254",
+      "git": {
+        "sha": "a24e8a1",
+        "subject": "博客目录改用 PrimeVue 5 ScrollArea：滚动条自绘 + 上下边缘渐隐",
+        "date": "2026-09-21",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "目录标题不再跟着滚走",
+        "summary": "长文章目录原来是整张卡片滚动，标题会跟着滚出去；改用 v5 的 ScrollArea 后标题留在滚动区外，列表上下边缘按内容是否被挡住渐进渐隐。",
+        "detail": "博客详情页左侧的目录原来是一个可滚动的卡片：标题与目录项一起滚，读长文时想对照章节，得先把目录滚回顶部。换成 PrimeVue 5 的 ScrollArea 之后，标题留在滚动区外固定，只有目录列表滚动。\n\nScrollArea 本身是 headless 复合组件——根、视口、内容、滚动条、句柄五件套，滚动的仍然是视口的原生滚动（组件会给视口内联 overflow: scroll 并藏掉原生滚动条），滚动条是自绘的；边缘渐隐由组件按「哪一侧还有被挡住的内容」给视口打上 data 属性，再用 mask-image 画出来。因为渐隐是 mask 而不是盖一层遮罩，它只走合成器、不动布局，和全站横向滚动条带用的是同一个思路。\n\n真正要小心的是目录的弹簧指示器：它由 useArticleToc 用 activeLink.offsetTop 定位，而 offsetTop 取的是最近定位祖先的坐标。所以指示器与目录项必须共处同一个 position: relative 的容器——把这层设好，坐标系与改动前完全一致，指示器一行都不用改。\n\n这轮踩到一个不报错、只失效的坑：ScrollArea 的视口带 100% 高度，父层必须是「确定尺寸」，否则视口会按内容撑到全高、从卡片里溢出去，而且永远不出现滚动条——构建能过、控制台也干净，只是滚不动。放在 flex 子项里、flex-basis 为 auto 时，浏览器不把收缩后的高度当确定值，这正是踩中的那一种；把 flex-basis 改成 0，又会在目录很短时把卡片压扁。最后用 grid 两行（auto 加 minmax(0, 1fr)）、滚动区 min-height: 0 解决：短目录按内容收缩，长目录才出现滚动。\n\n验证：本地那篇已发布文章没有二级标题，目录不会渲染，所以用浏览器拦下文章接口、注入一篇带 36 个标题层级的长文，跑的是真实的详情页与目录组件（没有改动 content/ 与 data/）。实测视口 679px、内容 1526px、句柄 302px；停在顶部时只有下边缘渐隐，滚到中段上下同时渐隐；正文滚到第 17 节时指示器从 0 移到 1360px、高亮同步，点目录跳转正常；换成只有三个标题的短文，卡片收缩到 143px 且不出现滚动条。",
+        "highlights": [
+          "目录标题固定，只有列表滚动",
+          "上下边缘渐隐（mask，纯合成器，不动布局）",
+          "指示器靠 offsetTop 定位：与目录项共用一个 position: relative 容器即可，逻辑没改",
+          "坑：滚动区高度不是「确定尺寸」时，视口撑到内容全高且永不出现滚动条——不报错、构建也过",
+          "正解：grid 两行 auto + minmax(0,1fr)，滚动区 min-height: 0",
+          "实测：视口 679 / 内容 1526、句柄 302px、指示器 0 → 1360px",
+          "短目录收缩到 143px，不出现滚动条"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.3.1",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "253",
+      "git": {
+        "sha": "7072d21",
+        "subject": "升级 PrimeVue 5 并接入 Community 许可证，修掉后台页签与开关的失效样式",
+        "date": "2026-09-21",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "PrimeVue 5 带着许可重新升上来",
+        "summary": "四天前同一个升级因为 5.x 转商业许可被回退；这次先把许可读明白，拿到 Community 档 key 后重新升上来，并把三个改了名的组件与整族更换的页签类名一起迁完。",
+        "detail": "四天前把 PrimeVue 升到 5 时，发现 5.x 已从 MIT 改为商业许可：没配密钥会在后台右下角亮出一条许可横幅，当时判断不划算，整批回退，留了个「后续整体迁自研组件」的尾巴。这次先把许可本身弄清楚——从 npm 包里取出 LICENSE.md 逐条读：5.x 归入 PrimeUI 商业套件，需要 license key（离线验签、不联网），个人与非商业项目走免费的 Community 档，条件是年营收、开发者人数与融资规模都低于门槛，且需要每年确认续期。\n\n接法不是猜的：把 @primevue/core 的编译产物摊开，插件的初始化里读的就是 options.license，有值才登记，随后异步验签；失败会先 console.warn，再往页面右下角注入一条红色「Invalid PrimeUI License」横幅。那条横幅挂在一个 closed shadow root 里、id 是 p-license-host、pointer-events 为 none——页面自身的 CSS 够不到它，也点不掉，所以「用样式藏起来」不是选项，只能把 key 配好。key 经 .env.local 的 VITE_PRIMEUI_LICENSE 注入，不进版本库（模板留在 .env.example）。要注意它是纯客户端配置，构建时会被内联进产物 JS：保护的是不泄漏到 Git，而不是不让访客看到。\n\n组件层面，v5 把用到的三个组件改了名且没有兼容别名：inputswitch 换 toggleswitch、chips 换 inputtags、tabview 换成 tabs 加 tablist 加 tab 加 tabpanels 加 tabpanel。页签的标题从 tabpanel 的 header 挪进 tablist 里的 tab，驱动方式由下标（active-index）改成值（value）——而地址栏里存的本来就是 tab 名，旧版只认下标才需要来回换算，这层换算这次整段删掉，代码反而短了。顺带订正上一轮的记载：当时写「v5 没有分隔符属性了」，实际是改名成了 delimiter，并且 allowDuplicate 的默认值由 true 变成 false，标签不再能重复添加。\n\n样式层面翻出一个陈年问题：后台页签上那批 p-tabview-nav、p-tabview-nav-link、p-tabview-selected 其实从 v4 起就匹配不到任何元素——v4 的 Aura 输出的是 p-tabview-tablist、p-tabview-tab-header 这一族，v5 换成了 p-tabs、p-tablist、p-tab、p-tablist-active-bar，前一批是更早那一代的名字，早就是空转的规则。这次按 v5 实际输出的类名重写，选中下划线改用独立的滑动条绘制。窄屏页签从「换行成多行」改成 v5 原生的「横向滚动加左右箭头」，箭头在触屏上的最小点击区沿用既有的 34px 规则。\n\n验证：256 用例全绿，类型检查与构建通过；浏览器里实测页签按值联动（点第二个页签只有对应面板可见）、控制台不再出现许可警告、右下角横幅消失。同一轮还查明一件事并写进 AGENTS.md：TypeScript 7 已经取代 6.x 成为 latest，但类型检查工具读的是 typescript/lib/tsc，而 TS 7 的 exports 只暴露 . 与 ./unstable/*，直接升会让构建报 ERR_PACKAGE_PATH_NOT_EXPORTED；要它的 tsgo 引擎，只能用 typescript-native-bridge 覆盖类型包。",
+        "highlights": [
+          "上一轮回退的原因（5.x 转商业许可）这次由 Community 档 key 解决",
+          "key 走 .env.local 的 VITE_PRIMEUI_LICENSE，不进版本库",
+          "缺 key 会在右下角注入许可横幅：closed shadow root，页面 CSS 够不到也点不掉",
+          "inputswitch → toggleswitch、chips → inputtags、tabview → tabs 族",
+          "订正上一轮：v5 不是没有分隔符，是改名成 delimiter；allowDuplicate 默认改为 false",
+          "p-tabview-nav / -nav-link / -selected 从 v4 起就匹配不到任何元素，这次按 v5 实际类名重写",
+          "窄屏页签由换行改为横向滚动 + 左右箭头",
+          "TypeScript 7 一升类型检查就报错退出，暂不升；改法记进 AGENTS.md"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.3.0",
+        "icon": "palette",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "252",
       "git": {
