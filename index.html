@@ -18,6 +18,31 @@
     <meta name="theme-color" content="#fffcf8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1a1612" media="(prefers-color-scheme: dark)" />
     <title>翎巡の避风港</title>
+    <!--
+      首屏防闪：主题原本在 main.ts 里应用，而那时样式表已经画过一帧——手机是深色模式时
+      会先闪一下白底。这里在样式表之前先把同一套判定跑一遍（显式选过的主题优先，否则跟随
+      系统外观 prefers-color-scheme）。规则必须与 src/stores/theme.ts 的 applyTheme 一致，
+      改那边时记得同步这里；try/catch 是因为无痕模式下 localStorage 可能直接抛错。
+    -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var dark = saved === 'dark'
+            || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark-theme', dark);
+          root.setAttribute('data-theme', dark ? 'dark' : 'light');
+          root.style.colorScheme = dark ? 'dark' : 'light';
+          var hour = new Date().getHours();
+          root.setAttribute('data-period',
+            hour >= 6 && hour < 10 ? 'morning'
+              : hour >= 10 && hour < 17 ? 'day'
+                : hour >= 17 && hour < 19 ? 'evening' : 'night');
+          if (dark && (hour >= 19 || hour < 6)) root.setAttribute('data-deep-night', '');
+        } catch (error) { /* 主题随后由 store 兜底应用 */ }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">

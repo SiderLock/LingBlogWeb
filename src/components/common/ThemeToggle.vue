@@ -7,7 +7,12 @@ const switchRef = ref<HTMLElement | null>(null);
 
 const isDark = computed(() => themeStore.isDark);
 const isTransitioning = computed(() => themeStore.isThemeTransitioning);
-const controlLabel = computed(() => isDark.value ? '切换为浅色模式' : '切换为深色模式');
+/** auto（默认，从未手动切过）时页面跟随手机/桌面的深浅色设置 */
+const followingSystem = computed(() => themeStore.currentTheme === 'auto');
+const controlLabel = computed(() => {
+  const action = isDark.value ? '切换为浅色模式' : '切换为深色模式';
+  return followingSystem.value ? `${action}（当前跟随系统外观）` : action;
+});
 
 const handleToggle = () => {
   const rect = switchRef.value?.getBoundingClientRect();

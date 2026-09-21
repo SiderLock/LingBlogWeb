@@ -1,6 +1,14 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 
+/**
+ * 主题的两层来源，别混在一起：
+ * - 明暗（`isDark` / `data-theme` / `.dark-theme`）：用户显式选过就听用户的，否则（auto）跟随
+ *   系统外观 `prefers-color-scheme`，系统一改就跟着改。
+ * - 氛围（`dayPeriod` / `isDeepNight` / `data-period`）：北京时间的时段，只影响装饰与文案，
+ *   不参与明暗判定——半夜开着灯看手机，页面不该自己变黑。
+ */
+
 export type Theme = 'light' | 'dark' | 'auto';
 export type DayPeriod = 'morning' | 'day' | 'evening' | 'night';
 export type ThemeTransitionOrigin = { x: number; y: number };
@@ -17,7 +25,7 @@ export const useThemeStore = defineStore('theme', () => {
   const isThemeTransitioning = ref(false);
   const beijingTimeIso = ref<string>(''); // 存储北京时间ISO字符串
 
-  // 设置北京时间（从外部传入）
+  // 设置北京时间（从外部传入）：只影响时段氛围，不参与明暗判定
   function setBeijingTime(isoString: string) {
     beijingTimeIso.value = isoString;
     if (currentTheme.value === 'auto') {
@@ -25,17 +33,12 @@ export const useThemeStore = defineStore('theme', () => {
     }
   }
 
-  // 根据北京时间判断是否为夜间（18:00-6:00为深色）
-  function isNightTimeInBeijing(): boolean {
-    if (!beijingTimeIso.value) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    
-    const bjTime = new Date(beijingTimeIso.value);
-    const hour = bjTime.getHours();
-    
-    // 18:00(含)到次日6:00(不含)为夜间
-    return hour >= 18 || hour < 6;
+  /**
+   * 系统外观（手机/桌面的深色开关）。
+   * auto 模式的明暗就取它——手机上系统一改，这里跟着改，见 watchSystemTheme。
+   */
+  function systemPrefersDark(): boolean {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
   // 判断是否为深夜时段（19:00-06:00，用于星光效果）
@@ -90,8 +93,9 @@ export const useThemeStore = defineStore('theme', () => {
     } else if (currentTheme.value === 'light') {
       shouldBeDark = false;
     } else {
-      // auto: 根据北京时间判断
-      shouldBeDark = isNightTimeInBeijing();
+      // auto：跟随系统外观。用户在手机上开/关深色，系统偏好一变就跟着变，
+      // 不再按北京时间硬切（时段只留给氛围，见 dayPeriod / isDeepNight）。
+      shouldBeDark = systemPrefersDark();
     }
 
     isDark.value = shouldBeDark;
@@ -178,11 +182,12 @@ export const useThemeStore = defineStore('theme', () => {
     void transition.finished.then(cleanup, cleanup);
   }
 
-  // 监听系统主题变化（作为fallback）
+  // 跟随系统外观：手机/桌面切换深浅色时立刻应用（只在 auto 下接管；
+  // 显式选过浅/深的用户不受影响，那是他们自己的选择）
   function watchSystemTheme() {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     mediaQuery.addEventListener('change', () => {
-      if (currentTheme.value === 'auto' && !beijingTimeIso.value) {
+      if (currentTheme.value === 'auto') {
         applyTheme();
       }
     });

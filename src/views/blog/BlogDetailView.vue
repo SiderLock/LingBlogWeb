@@ -1367,9 +1367,10 @@ watch(slug, () => {
 
 /* ============ Mermaid / Math ============ */
 .blog-detail__body .mermaid {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  /* 块级而不是 flex：超宽图在 flex 容器里配 justify-content:center 时，溢出的左半截会
+     被裁掉且滚不回去（经典 flex 溢出问题）。块级 + 子元素 margin-inline:auto 能做到
+     「放得下居中、放不下左对齐且两端都能滚到」。 */
+  display: block;
   margin: var(--spacing-xl) 0;
   padding: var(--spacing-xl);
   position: relative;
@@ -1379,7 +1380,6 @@ watch(slug, () => {
     var(--color-surface-2);
   border: 1px solid var(--color-border-medium);
   border-radius: var(--radius-lg);
-  overflow-x: auto;
   min-height: 80px;
   box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
   transition:
@@ -1388,8 +1388,19 @@ watch(slug, () => {
     box-shadow 0.35s var(--ease-standard);
 }
 
+/* 图表卡片的横向滚动层（由 useMermaidRenderer 在渲染后包上）：
+   卡片负责背景与边框，这里只负责滚动，两端渐隐留给窄屏那一段 */
+.blog-detail__body .mermaid__scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 .blog-detail__body .mermaid svg {
-  max-width: 100%;
+  display: block;
+  /* 宽高由 useMermaidRenderer 按 viewBox 写死成自然尺寸（内联样式），这里只兜底：
+     任何站点样式都不该再把图压回容器宽度——那正是手机上「图在、字没了」的原因 */
+  max-width: none;
+  margin-inline: auto;
   height: auto;
   overflow: visible;
   /* mermaid 是异步渲染后突然插入的，淡入消除"蹦出来"的生硬感；
@@ -1460,6 +1471,29 @@ watch(slug, () => {
   .blog-detail__body .article-table-scroll {
     -webkit-mask-image: var(--edge-fade-x);
     mask-image: var(--edge-fade-x);
+  }
+
+  /* 图表按自然尺寸渲染后窄屏必然溢出：收紧卡片留白把宽度让给图，
+     并沿用与代码块/表格相同的两端渐隐——比硬切更容易看出「这里可以横滑」。
+     渐隐只作用于外层 24px 带，居中且放得下的窄图不会被误伤。 */
+  .blog-detail__body .mermaid {
+    margin: var(--spacing-lg) 0;
+    padding: var(--spacing-md);
+  }
+
+  .blog-detail__body .mermaid__scroll {
+    -webkit-mask-image: var(--edge-fade-x);
+    mask-image: var(--edge-fade-x);
+  }
+
+  /* 窄屏图表布局被过渡时长污染：design-tokens.css 的移动端块里有一条
+     `* { transition-duration: 0.3s !important }`，而 transition-property 的初始值是
+     all——于是每个元素都在过渡包括 width/height 在内的全部属性。mermaid 量标签尺寸时
+     读到的正是过渡中间态，同一条流程图在 ≤768px 下会被排成 4~6 倍宽（实测 390px 视口
+     4125px、700px 视口 9464px，而 769px 起只有 1679px）。图表节点不需要过渡，
+     这里在卡片内部把时长归零即可；卡片本身的主题色过渡不受影响。 */
+  .blog-detail__body .mermaid * {
+    transition-duration: 0s !important;
   }
 
   .blog-detail__body img {
@@ -1549,7 +1583,7 @@ watch(slug, () => {
  * scrollbar-width/scrollbar-color。
  */
 .blog-detail__body pre,
-.blog-detail__body .mermaid,
+.blog-detail__body .mermaid__scroll,
 .blog-detail__body .katex-display,
 .blog-detail__body .math-block {
   scrollbar-width: thin;
@@ -1557,7 +1591,7 @@ watch(slug, () => {
 }
 
 .blog-detail__body pre::-webkit-scrollbar,
-.blog-detail__body .mermaid::-webkit-scrollbar,
+.blog-detail__body .mermaid__scroll::-webkit-scrollbar,
 .blog-detail__body .katex-display::-webkit-scrollbar,
 .blog-detail__body .math-block::-webkit-scrollbar {
   width: 6px;
@@ -1565,14 +1599,14 @@ watch(slug, () => {
 }
 
 .blog-detail__body pre::-webkit-scrollbar-track,
-.blog-detail__body .mermaid::-webkit-scrollbar-track,
+.blog-detail__body .mermaid__scroll::-webkit-scrollbar-track,
 .blog-detail__body .katex-display::-webkit-scrollbar-track,
 .blog-detail__body .math-block::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .blog-detail__body pre::-webkit-scrollbar-thumb,
-.blog-detail__body .mermaid::-webkit-scrollbar-thumb,
+.blog-detail__body .mermaid__scroll::-webkit-scrollbar-thumb,
 .blog-detail__body .katex-display::-webkit-scrollbar-thumb,
 .blog-detail__body .math-block::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text-dim) 42%, transparent);
@@ -1580,7 +1614,7 @@ watch(slug, () => {
 }
 
 .blog-detail__body pre::-webkit-scrollbar-thumb:hover,
-.blog-detail__body .mermaid::-webkit-scrollbar-thumb:hover,
+.blog-detail__body .mermaid__scroll::-webkit-scrollbar-thumb:hover,
 .blog-detail__body .katex-display::-webkit-scrollbar-thumb:hover,
 .blog-detail__body .math-block::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--accent) 55%, transparent);

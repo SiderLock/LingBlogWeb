@@ -32,6 +32,38 @@ let mermaidModulePromise: Promise<typeof import('mermaid')> | undefined;
 // 主题切换重绘的防抖窗口：等转场动画基本结束
 const MERMAID_THEME_RERENDER_DEBOUNCE_MS = 120;
 
+/** 图表卡片的横向滚动层：卡片留背景与边框，滚动与两端渐隐在这里 */
+const MERMAID_SCROLL_CLASS = 'mermaid__scroll';
+
+/**
+ * 把 mermaid 默认的「缩放塞进容器」改写成自然尺寸。
+ *
+ * mermaid 渲染完会给 SVG 写 `width="100%"` + 内联 `max-width: <自然宽>px`，于是图形永远
+ * 摊满容器宽度：一张自然宽 9000px 的流程图在 326px 的窄屏上被压到 3%，节点文字实测只剩
+ * 0.5px——图还在，字没人看得见，而且因为不产生溢出，容器连横滑都滑不动。
+ *
+ * 这里直接把宽高写回 viewBox 的尺寸（viewBox 就是自然像素尺寸）：图上文字始终按 100%
+ * 渲染，放得下就居中、放不下就交给容器的横向滚动，滚动手感与代码块、表格一致。
+ * 用内联样式而不是只改属性：站点样式表里的任何 width/max-width 规则都不该再把图压回去。
+ */
+function applyNaturalSvgSize(element: HTMLElement) {
+  const svg = element.querySelector('svg');
+  const viewBox = svg?.viewBox?.baseVal;
+  if (!svg || !viewBox || !viewBox.width || !viewBox.height) return;
+  const width = Math.round(viewBox.width);
+  svg.style.maxWidth = 'none';
+  svg.style.width = `${width}px`;
+  svg.style.height = 'auto';
+
+  // 横向滚动与两端渐隐放在内层滚动层上，卡片自己保留背景与边框：
+  // 把 mask 直接打在卡片上会连卡片的边框一起溶掉。
+  const first = element.firstElementChild;
+  const scroller = first instanceof HTMLElement && first.classList.contains(MERMAID_SCROLL_CLASS)
+    ? first
+    : element.appendChild(Object.assign(document.createElement('div'), { className: MERMAID_SCROLL_CLASS }));
+  if (svg.parentElement !== scroller) scroller.appendChild(svg);
+}
+
 export function useMermaidRenderer(options: MermaidRendererOptions) {
   const { articleRef, isDark, isThemeTransitioning, documentVisible, hasContent, onRendered } = options;
 
@@ -134,6 +166,7 @@ export function useMermaidRenderer(options: MermaidRendererOptions) {
       try {
         await mermaid.run({ nodes: [element], suppressErrors: true });
         if (isStale(generation)) return;
+        applyNaturalSvgSize(element);
         element.setAttribute('data-processed', 'true');
       } catch (err) {
         if (isStale(generation)) return;
@@ -178,6 +211,7 @@ export function useMermaidRenderer(options: MermaidRendererOptions) {
     try {
       await mermaid.run({ nodes: [element], suppressErrors: true });
       if (isStale(generation)) return;
+      applyNaturalSvgSize(element);
       element.setAttribute('data-processed', 'true');
       onRendered?.();
     } catch (err) {
