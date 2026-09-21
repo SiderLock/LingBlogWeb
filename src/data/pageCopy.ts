@@ -31,7 +31,7 @@ export interface ResolvedPageCopy {
  */
 export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   about: {
-    eyebrow: '关于我',
+    eyebrow: '档案',
     supportingText: '在代码与创意之间寻找平衡，用交互讲述故事。',
     statusText: '',
     highlightText: '交互',

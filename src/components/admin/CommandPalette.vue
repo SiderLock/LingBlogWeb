@@ -79,7 +79,7 @@ const staticCommands: CommandItem[] = [
   {
     id: 'page-copy',
     label: '页面文案',
-    description: '编辑关于我、博客、友链和编年史文案',
+    description: '编辑档案、博客、友链和编年史文案',
     icon: 'type',
     action: () => void navigateWithTransition({ name: 'AdminPageCopy' }),
     keywords: ['copy', '文案', '页面', 'about', 'chronicle'],

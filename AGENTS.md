@@ -10,7 +10,7 @@ npm run dev          # Vite dev server only
 npm run server       # Express API only（经 scripts/dev-server.mjs 启动，见下方 Linux/WSL 一节）
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
-npm test             # 全部单测：node --test "tests/*.test.ts"（30 文件 / 245 用例）
+npm test             # 全部单测：node --test "tests/*.test.ts"（31 文件 / 256 用例）
 npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
 npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
 npm run music:capability       # 网易云能力门禁校验（校验 data/music-capability.json 快照）
@@ -18,7 +18,7 @@ npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 30 个文件（245 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 31 个文件（256 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
 
 > **代理变量的坑**：`musicCapability` / `musicScopeGuard` 里有 4 个用例断言子进程 `stderr` 必须为空。若 shell 里设了 `HTTP_PROXY` / `HTTPS_PROXY`（或 `NODE_USE_ENV_PROXY=1`），Node 会打印 `UNDICI-EHPA` 实验性警告，这 4 个用例会**误红**。那是环境噪音而非代码缺陷——清掉代理变量即全绿。
 
@@ -27,7 +27,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 
 以下操作在本仓库**已知安全**：全本地执行、无生产访问、无外部副作用。直接跑，失败时修掉由本次改动引起的问题并重跑，**不要每步请求批准**。
 
-- `npm test` —— 245 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
+- `npm test` —— 256 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
 - `npx vue-tsc -b` —— 类型检查。
 - `npm run build` —— 只写本地产物 `dist/`。约 1 分钟，按需跑。
 - `npm run music:guard` / `npm run music:capability` —— 离线校验快照。
@@ -40,7 +40,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 任务要同时满足下列条件才算完成。**不要做出第一版实现就停下来等评审**——把下面几步做完再交付。
 
 1. 实现完整，不留未完成的占位或注释掉的半成品。
-2. `npm test` 全绿（245 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
+2. `npm test` 全绿（256 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
 3. `npx vue-tsc -b` 通过。
 4. 触及构建链、依赖或资源处理时，`npm run build` 通过。
 5. 按 `## Git 提交约定` 提交。
@@ -94,6 +94,7 @@ Run `npx vue-tsc -b` to verify types before committing.
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
 - **`server/index.js` 约 1350 行**，单文件承载全部路由、鉴权与文件读写
 - **移动端卡片不要写 `backdrop-filter`**：`main.css` 的「移动端 GPU 预算层」已用 `!important` 全站关停，写了只会被静默覆盖。
+- **轨道判定必须是无缝分区，别退回「每轨各自判断 `[top, 分界)`」**：归属区间由 `utils/trackGeometry.ts` 的 `resolveTrackIndexFromScroll` 统一给出（「上一条分界 → 本条分界」）。各自独立判断会在短轨中点与下一轨顶之间留下一段无人认领的缝隙，缝隙里的滚动位置一路落到最后的兜底分支——于是出现「视图已在博客轨、hash 与中枢却写着编年史」。移动端地址栏收起会改 `dvh`，切轨落点在飞行途中失效，这条缝隙必现；落点漂移另由 `HomeView.realignToTrack` 在落地后按现测几何补齐。
 - `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
 - No `enum` allowed (TypeScript `erasableSyntaxOnly`) — use `as const` objects or union types instead
 - Admin auth uses in-memory `Map` for tokens — tokens lost on server restart

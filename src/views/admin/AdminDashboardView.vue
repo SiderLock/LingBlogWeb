@@ -400,7 +400,7 @@ async function logout() {
 const totalPosts = computed(() => posts.value.length);
 const publishedCount = computed(() => posts.value.filter((post) => post.published).length);
 
-// 关于我"阅读完整介绍"按钮的目标文章。只列已发布：
+// 档案"阅读完整介绍"按钮的目标文章。只列已发布：
 // 草稿对游客不可见（/api/posts/:slug 按发布状态过滤），选了会导致首页按钮 404
 const publishedPostOptions = computed(() => posts.value.filter((post) => post.published));
 // 当前选中值对应的文章已下架/删除时，保留一个占位选项避免下拉框显示成空白
@@ -527,7 +527,7 @@ const aboutPostOptionMissing = computed(() => {
               </label>
               <label class="form-field full-width">
                 <span class="field-label">详细介绍文章</span>
-                <select v-model="profileDraft.aboutPostSlug" class="contact-icon-select" aria-label="选择关于我轨道跳转的文章">
+                <select v-model="profileDraft.aboutPostSlug" class="contact-icon-select" aria-label="选择档案轨道跳转的文章">
                   <option value="">不设置（隐藏跳转按钮）</option>
                   <option v-for="post in publishedPostOptions" :key="post.slug" :value="post.slug">{{ post.title }}</option>
                   <option v-if="aboutPostOptionMissing" :value="profileDraft.aboutPostSlug">当前文章（已下架或已删除）</option>

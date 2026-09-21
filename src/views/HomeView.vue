@@ -15,6 +15,7 @@ import { useAnimationObserver } from '../composables/useAnimationObserver';
 import { useLenis } from '../composables/useLenis';
 import { useAuroraScroll } from '../composables/useAuroraScroll';
 import { resolveContactLinks } from '../utils/contactLinks';
+import { trackRealignTarget } from '../utils/trackGeometry';
 import { TRACKS } from '../data/tracks';
 import { GITHUB_HEATMAP_URL } from '../data/homeMedia';
 import type Lenis from 'lenis';
@@ -356,6 +357,28 @@ function easeOutBack(t: number): number {
   return 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
+/**
+ * 切轨落点复核：飞行途中的几何漂移在这里补齐。
+ *
+ * 落点目标是起飞前现测的，但飞行途中几何会变——移动端地址栏收起/展开会改
+ * `dvh`，每条轨道（`min-height: 100dvh`）随之下移，落点于是停在目标轨顶上方
+ * 一截：视口中心已经进轨、轨道判定与标签也对得上，但屏幕顶还露着上一轨的
+ * 内容（水印、卡片边缘）。落地后按现测几何复核一次，偏差超过阈值就补一小段
+ * 收尾动画。reduced-motion 下不做——那时本来就不该再有位移动画。
+ *
+ * @returns 是否补了动画（调用方据此延长输入锁，别让纠正动画被手势打断）
+ */
+function realignToTrack(index: number): boolean {
+  const container = scrollContainer.value;
+  if (!container || !lenisRef.value) return false;
+  if (isBouncing.value || isRestoring.value || motionLifecycle.reducedMotion.value) return false;
+  const target = trackRealignTarget(getTrackTop(index), container.scrollTop);
+  if (target === null) return false;
+  lenisRef.value.scrollTo(target, { force: true, duration: 0.26, easing: easeOutQuart });
+  startLenisRaf();
+  return true;
+}
+
 // 执行精准轨道跳跃（交给 Lenis 做动画）
 function executeTrackSwitch(direction: number) {
   if (!windowHeight.value || !lenisRef.value) return;
@@ -379,7 +402,8 @@ function executeTrackSwitch(direction: number) {
       duration: isMovingUp ? 0.76 : 0.94,
       easing: isMovingUp ? easeOutExpo : easeOutQuart,
       onComplete: () => {
-        settleTrackTransition(isMovingUp ? 120 : 240);
+        const corrected = realignToTrack(nextTrack);
+        settleTrackTransition(isMovingUp ? (corrected ? 380 : 120) : (corrected ? 460 : 240));
       },
     });
     startLenisRaf();
@@ -607,7 +631,10 @@ function scrollToTrack(index: number) {
     force: true,
     duration: Math.min(1.08, (isMovingUp ? 0.68 : 0.86) + Math.max(0, distance - 1) * 0.1),
     easing: isMovingUp ? easeOutExpo : easeOutQuart,
-    onComplete: () => { settleTrackTransition(isMovingUp ? 120 : 220); },
+    onComplete: () => {
+      const corrected = realignToTrack(index);
+      settleTrackTransition(isMovingUp ? (corrected ? 380 : 120) : (corrected ? 440 : 220));
+    },
   });
   startLenisRaf();
 }
@@ -740,7 +767,7 @@ const kineticScrollHeight = computed(() => {
 const scrollSource = { scrollTop };
 
 // 详细介绍文章：按 profile.aboutPostSlug 从已发布列表解析。
-// 解析不到（文章被删/下架）时传 null，关于我轨道不渲染跳转按钮，
+// 解析不到（文章被删/下架）时传 null，档案轨道不渲染跳转按钮，
 // 避免"配置仍在、游客点了 404"的悬空引用
 const aboutPost = computed(() => {
   const slug = store.profile?.aboutPostSlug;
@@ -862,7 +889,7 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
       }
     };
 
-    // === 轨道 0/1（欢迎/关于我）：data-stagger 子元素交错动效 ===
+    // === 轨道 0/1（欢迎/档案）：data-stagger 子元素交错动效 ===
     // 这两轨没有大卡片容器，用子元素级联入场作为切换标志物。
     // 退场只做 y/scale（不碰 opacity）：任何中断都不可能留下"内容不可见"残留。
     const staggerScope = (trackIndex: number) =>
@@ -1042,7 +1069,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · ABOUT" aria-hidden="true">ABOUT</div>
+        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · PROFILE" aria-hidden="true">PROFILE</div>
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
       </section>

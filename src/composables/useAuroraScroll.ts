@@ -18,7 +18,7 @@ export interface AuroraStop {
  * 空载时没有任何 CSS 动画，GPU 零开销。
  *
  * 光斑顺序：1 暖阳 (--aurora-1) · 2 青岚 (--aurora-2) · 3 金沙 (--aurora-3)
- * 5 个停点对应轨道 0~4（欢迎/关于我/博客/友链/编年史）。
+ * 5 个停点对应轨道 0~4（欢迎/档案/博客/友链/编年史）。
  */
 const ORB_ZONES: AuroraStop[][] = [
   // 光斑 1 · 暖阳

@@ -21,7 +21,7 @@ const supportingSegments = computed(() => highlightText(props.copy.supportingTex
 /**
  * 副行只在它确实带来新信息时才渲染。
  * 站点默认文案（data/pageCopy.ts 的 about.supportingText）与 profile.bio 是同一句话，
- * 而上面 v-if 已经渲染过 bio——两处同时出现会让"关于我"轨道把同一段文字显示两遍。
+ * 而上面 v-if 已经渲染过 bio——两处同时出现会让"档案"轨道把同一段文字显示两遍。
  * 用包含关系判断而不是相等：管理员把 bio 写长、把 supportingText 留成其中一句时同样收敛。
  */
 const showSupporting = computed(() => {
@@ -90,7 +90,7 @@ function handleTagSpotlight(e: MouseEvent) {
 
     <div class="profile-story" data-stagger>
       <div class="profile-story__copy">
-        <span class="profile-story__label">ABOUT / 个人叙事</span>
+        <span class="profile-story__label">PROFILE / 个人叙事</span>
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
         <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
@@ -495,7 +495,7 @@ function handleTagSpotlight(e: MouseEvent) {
 .profile-panel__tech .tech-tags::-webkit-scrollbar { display: none; }
 @media (max-width: 768px) {
   .profile-panel { padding: 0 2px; }
-  /* 纵向预算收紧：关于我卡在 360x740 一档实测 703px 高（可视预算 ~582px），
+  /* 纵向预算收紧：档案卡在 360x740 一档实测 703px 高（可视预算 ~582px），
      TOOLBOX 行被压出首屏。这里把非信息性留白与固定尺寸收回一档。 */
   .profile-identity { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 11px; padding-bottom: 12px; }
   .profile-identity .profile-panel__avatar { grid-row: span 2; align-self: start; width: 76px; height: 76px; }
@@ -660,7 +660,7 @@ function handleTagSpotlight(e: MouseEvent) {
   }
 }
 
-/* 宽屏时让关于我成为完整的单层工作面，并把叙事区置于可用高度中心。 */
+/* 宽屏时让档案成为完整的单层工作面，并把叙事区置于可用高度中心。 */
 @media (min-width: 769px) {
   .profile-panel {
     max-width: 1400px;
@@ -708,7 +708,7 @@ function handleTagSpotlight(e: MouseEvent) {
 
 @media (max-width: 768px) {
   .profile-about-more {
-    /* 关于我卡在移动端纵向预算本就吃紧（见上文 703px 实测注释），按钮让出每一像素 */
+    /* 档案卡在移动端纵向预算本就吃紧（见上文 703px 实测注释），按钮让出每一像素 */
     margin-top: 10px;
     font-size: 0.76rem;
   }

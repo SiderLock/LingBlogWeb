@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import Lenis from 'lenis';
 import { TRACKS } from '../data/tracks.ts';
+import { resolveTrackIndexFromScroll } from '../utils/trackGeometry.ts';
 
 export function resolveTrackIndex(hash: string): number {
   const normalized = hash.replace(/^#/, '');
@@ -149,20 +150,14 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
     return bounds[clampTrackIndex(index)]?.top ?? 0;
   }
 
+  /** 逐帧管线专用：判定当前轨道。
+   *  归属分区的规则与坑点集中在 utils/trackGeometry.ts，这里只负责取几何。 */
   function resolveTrackIndexFromScrollY(scrollY: number): number | null {
-    const bounds = getTrackBoundsCached();
-    if (!bounds || !bounds.length) return null; // 几何未就绪：沿用上一次判定
-    const viewport = windowHeight.value || window.innerHeight;
-    const tolerance = 2;
-    for (let i = 0; i < bounds.length; i += 1) {
-      const start = bounds[i].top;
-      const isTall = bounds[i].height > viewport + 1;
-      const end = i < bounds.length - 1
-        ? (isTall ? bounds[i + 1].top : (start + bounds[i + 1].top) / 2)
-        : bounds[i].bottom;
-      if (scrollY >= start - tolerance && scrollY < end) return i;
-    }
-    return bounds.length - 1;
+    return resolveTrackIndexFromScroll(
+      getTrackBoundsCached(),
+      windowHeight.value || window.innerHeight,
+      scrollY,
+    );
   }
 
   function handleNativeScroll() {
