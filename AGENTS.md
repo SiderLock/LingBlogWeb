@@ -224,7 +224,10 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 
 - Design tokens: `src/styles/design-tokens.css` (CSS custom properties, "日照金山" palette；浅色模式主页场景自 v5.8.2 起覆写为冷瓷·钢青单色族，暗色保持日照金山)
 - Theme modes: light / dark / auto (auto = Beijing time 18:00–06:00 dark)
-- UI: PrimeVue 4 Aura theme + custom Modern UI components (`src/components/ui/`)
+- UI: PrimeVue 5 Aura theme (`@primeuix/themes` 3) + custom Modern UI components (`src/components/ui/`)
+- **PrimeVue 5 是商业许可（2026-09 从 4.5.5 升上来）**：Community 档的 key 放 `.env.local` 的 `VITE_PRIMEUI_LICENSE`（模板 `.env.example`），由 `src/main.ts` 传给 `app.use(PrimeVue, { license })`。key 缺失/过期时 PrimeVue 会 `console.warn("[PrimeUI] …")` 并在页面右下角注入「Invalid PrimeUI License」红色横幅（closed shadow root、`id="p-license-host"`、`pointer-events:none`——**页面 CSS 够不到它，别试图用样式藏**）。Community 档有 30 天宽限期，需按年确认续期。
+- **v5 组件改名（改后台时最容易踩）**：`InputSwitch`→`ToggleSwitch`；`TabView`→`Tabs`+`TabList`+`Tab`+`TabPanels`+`TabPanel`（页签标题从 `TabPanel header` 挪进 `TabList` 里的 `Tab`，`:active-index`→`:value`、`@update:active-index`→`@update:value`）；`Chips`/`InputChips`→`InputTags`（`separator`→`delimiter`，注意 `allowDuplicate` 默认由 true 变 false）；`Password` 已 `@deprecated since v5`（仍可用，替代品 `InputPassword`）。对应类名：`p-tabview*`→`p-tabs`/`p-tablist`/`p-tablist-active-bar`/`p-tab`/`p-tabpanel*`，`p-inputswitch*`→`p-toggleswitch*`。
+- **不要用 `typescript@7`**：`vue-tsc` 读的是 `typescript/lib/tsc`，而 TS 7 的 `exports` 只暴露 `.` 和 `./unstable/*`，一升就是 `ERR_PACKAGE_PATH_NOT_EXPORTED`（`npm run build` 直接挂）。要 TS7 的 tsgo 引擎只能把 `typescript` 覆盖成 `typescript-native-bridge`（官方推荐路径，实测 `vue-tsc` 可用）。
 - Icons: Lucide (`@lucide/vue`) — sole icon system, primeicons 已移除
 - Animations: CSS Animations + `motion` (WAAPI, no GSAP)
 - Mobile breakpoint: 768px

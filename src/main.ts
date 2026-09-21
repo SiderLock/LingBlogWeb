@@ -16,7 +16,18 @@ const pinia = createPinia();
 
 app.use(pinia);
 app.use(router);
+
+// PrimeVue 5 起走商业许可：Community 档的 key 由 .env.local 提供，不入版本库。
+// 校验失败时 PrimeVue 会在右下角注入「Invalid PrimeUI License」横幅（closed shadow root，页面 CSS 够不到），
+// 所以这里刻意不做静默兜底——缺 key 就让它在开发期显眼，而不是上线后才发现。
+const primeuiLicense = import.meta.env.VITE_PRIMEUI_LICENSE;
+
+if (import.meta.env.DEV && !primeuiLicense) {
+	console.warn('[primevue] 未配置 VITE_PRIMEUI_LICENSE，PrimeVue 5 会显示许可证失效横幅。');
+}
+
 app.use(PrimeVue, {
+	license: primeuiLicense,
 	ripple: true,
 	theme: {
 		preset: Aura,

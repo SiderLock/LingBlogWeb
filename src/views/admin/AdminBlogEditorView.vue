@@ -6,7 +6,7 @@ import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import AutoComplete from 'primevue/autocomplete';
-import InputSwitch from 'primevue/inputswitch';
+import ToggleSwitch from 'primevue/toggleswitch';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import { useAppStore } from '../../stores/app';
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
               <AppIcon name="eye" :size="16" />
               发布状态
             </span>
-            <InputSwitch v-model="editorDraft.published" />
+            <ToggleSwitch v-model="editorDraft.published" />
           </label>
         </div>
         <label class="editor-form__content">
