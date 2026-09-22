@@ -77,6 +77,8 @@ Run `npx vue-tsc -b` to verify types before committing.
 
 排查手法（怀疑监听失效时）：确认 `npm run build` 能过 → 说明源码没问题，那就是监听没生效，手动重启进程即可。别急着怀疑自己改错了地方。
 
+**node_modules 的原生绑定按平台区分，部署目标是 Linux，一律以本侧为准**：依赖若曾在 Windows 侧安装，WSL 里只有 `win32` 绑定，凡 `import { createServer } from 'vite'` 的测试（`tests/pageCopy.test.ts`）与 `npm run build` 都会报 `Cannot find native binding`（rolldown 缺 `@rolldown/binding-linux-x64-gnu`）。正解是删掉 `node_modules` 后在 Linux 侧 `npm ci` 按 lockfile 干净重装（lockfile 本就含全平台 optional 记录），**不要**手工解包单个 binding 凑数；Windows 侧如需再跑，自行 `npm install` 恢复对应绑定即可。另注意：本机会话沙箱写不了 `~/.npm`，`npm ci` / `npm pack` 报 `EACCES …/_cacache` 时**不是** root 属主问题（npm 的 chown 提示是误导，沙箱也禁 sudo），加 `--cache /tmp/npm-cache` 即可。
+
 其余 Linux 相关：仓库无 shell 脚本（`.gitattributes` 统一 LF，不存在 CRLF 破坏 shebang 的风险）；全仓相对 import 大小写与真实文件名一致，大小写敏感文件系统上可解析；时区处理全部锚在 UTC（音乐调度用 `Date.UTC` 构造北京 06:00，不是本地 `getHours`），服务器时区设为 UTC 也不会错点。
 
 开发代理与生产对齐：`/api`、`/media-cache`、`/rss.xml`、`/sitemap.xml`、`/robots.txt` 都转发到 4000。后三条不代理的话会落进 Vite 的 SPA 兜底、返回 `index.html`，`curl` 一验就是 `200 text/html`——**很容易被当成后端路由坏了**。

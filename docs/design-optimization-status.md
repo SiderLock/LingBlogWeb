@@ -119,7 +119,9 @@
 - `npx vue-tsc -b` — 通过
 - `npm run build` — 通过（1m04s；chunk 体积警告为既有噪音）
 - 服务实测 — 本地起 Express，curl 验证 sitemap / RSS / 文章页 meta 注入（结果见第 5 条表格）
-- **环境修复（与代码无关）**：本机 `node_modules` 是 Windows 侧安装的，WSL 缺 `@rolldown/binding-linux-x64-gnu`，`tests/pageCopy.test.ts`（`import { createServer } from 'vite'`）会红。已按 lockfile 版本解包补进 `node_modules`（1.2.9，未动 `package.json` / lockfile）。Windows 侧如重装依赖不受影响；换新机器需在本平台重新 `npm i`。
+- **环境修复（与代码无关，按「部署目标 Linux」收口）**：`node_modules` 原是 Windows 侧安装的，WSL 缺 `@rolldown/binding-linux-x64-gnu`，`tests/pageCopy.test.ts`（`import { createServer } from 'vite'`）与 `npm run build` 会报 `Cannot find native binding`。已按确认的部署目标以 Linux 为准收口：清空 `node_modules` 后 `npm ci` 按 lockfile 干净重装（500 包 / 5 分钟），Linux 绑定由 npm 正规安装，替掉早前手工解包的临时补丁；`package.json` / lockfile 零改动，win32 残留与空目录一并清掉。
+  **附带发现**：本会话沙箱写不了 `~/.npm`，`npm ci` / `npm pack` 会报 `EACCES …/_cacache`——npm 的「root 属主文件、请 chown」提示在本机是误导（路径属主全部正常，sudo 也被沙箱禁用），加 `--cache /tmp/npm-cache` 即可。已同步记入 `AGENTS.md` 的 Linux/WSL 一节。
+  Windows 侧如需再跑，自行 `npm install` 恢复对应绑定即可。
 
 ---
 
