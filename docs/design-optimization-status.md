@@ -2,7 +2,7 @@
 
 > 来源：会话中确认的 8 条优先级提优。  
 > 状态口径：**已完成** = 已入代码/数据且可核验；**进行中** = 有落盘或部分提交；**待做** = 方案明确、尚未落地。  
-> 核对时间：2026-09-22（工作区干净；本地领先 origin 6 个提交）。
+> 核对时间：2026-09-22（本轮续跑后更新：8 条全部落盘，验证记录见文末；工作区此前已有 4–8 号任务的部分落盘改动，本轮补齐并分块提交）。
 
 ---
 
@@ -13,11 +13,11 @@
 | 1 | 首屏「怎么用」可发现性 | **已完成** | 首次会话中文切轨引导已提交 |
 | 2 | 冷瓷 ↔ 公共页暖调过渡 | **已完成** | 双层场景底交叉淡化已提交 |
 | 3 | 品牌展示字体「有脸」 | **已完成** | Hero / 弦上中枢共用 display-serif |
-| 4 | 装饰层减法清单 | **待做** | 已定位共存冲突与规则落点 |
-| 5 | SPA 与 SEO / 首屏内容 | **部分完成** | 站点级 meta/RSS/sitemap 已有；文章级爬虫可见性仍弱 |
-| 6 | 数据与文案「活内容」完整度 | **待做** | 废止字段、pi 图标、空签名等问题已核对 |
-| 7 | 零引用组件清理 | **待做** | 死组件/残留导出已定位，尚未删除 |
-| 8 | 轨道预览「缩略图化」 | **待做** | 快捷舱仅有标题行，无 hover 预览 |
+| 4 | 装饰层减法清单 | **已完成** | 卡片双挂清理 + 互斥规则入册 + 图谱剖面；光标形变降档待你定幅度 |
+| 5 | SPA 与 SEO / 首屏内容 | **已完成（有已知限制）** | sitemap/RSS/文章级 meta 实测达标；正文首段仍需 JS，prerender 待决策 |
+| 6 | 数据与文案「活内容」完整度 | **已完成（友链待名单）** | 废止字段 / 图标 / 签名清理已提交；友链需你提供真实名单 |
+| 7 | 零引用组件清理 | **已完成** | 3 个死组件 + `DEGREES_PER_TRACK` 已删，文档同步 |
+| 8 | 轨道预览「缩略图化」 | **已完成** | 快捷舱菜单色点 + 摘要 + hover 预取 + 测试；真机 hover 目测待做 |
 
 ---
 
@@ -46,125 +46,58 @@
 - **文档**：`DESIGN_SYSTEM.md`、`docs/style-atlas.html` 已同步
 - **注意**：正文仍是 Inter + HarmonyOS 路线；本轮只强化 **标题-only** 展示衬线，未改正文栈
 
----
+### 4. 装饰层做减法清单（视觉噪声）— 本轮完成
 
-## 待做
+- **提交**：`061e589` 卡片只保留一种悬停光效 + 规则入册
+- **实现**：
+  - `BlogListView.vue` 去掉 `sheen-sweep`，只留已有 `@mousemove` 的 spotlight（全仓唯一双挂点已清除，`rg 'spotlight-card sheen-sweep' src` 归零）
+  - `DESIGN_SYSTEM.md` 卡片一节新增结论式规则「悬停光效互斥」：同一元素 hover 只保留 spotlight 或 sheen 之一；列表类优先 spotlight，纯扫光反馈用 sheen
+  - `docs/style-atlas.html` 第 05 节补「装饰互斥」符号剖面
+- **未做（待你确认）**：光标形变「降一档」的具体系数——需真机 hover 对比蓄力环/彩蛋节奏，未动 `cursorInteraction.ts`
 
-### 4. 装饰层做减法清单（视觉噪声）
+### 5. SPA 与 SEO / 首屏内容（增长）— 本轮收尾完成
 
-**现状**
+**核对实测（2026-09-22，起本地服务 curl 验证）**
 
-- 卡片悬停存在 **spotlight 与 sheen 同类叠加**：
-  - `BlogListView` 卡片同时挂 `spotlight-card sheen-sweep`（唯一双挂点）
-  - 其余：友链/档案/热力图等用 spotlight；上下篇/相关文章/编年史终端条用 sheen —— 单独出现属正常
-- `DESIGN_SYSTEM.md` / `AGENTS.md` **尚无**「同屏最多 N 种装饰」或「spotlight / sheen 二选一」的显式规则
-- 首页轨道内光标形变「降一档」未评估具体参数
+| 检查项 | 结果 |
+|--------|------|
+| `sitemap.xml` 每篇 loc + lastmod | ✅ 全部已发布文章均输出，含 priority |
+| RSS `<description>` 用 summary | ✅ 优先 `post.summary`，缺省才截正文 200 字 |
+| 禁 JS 读文章标题与摘要 | ✅ `/blog/:slug` 由 `server/index.js` 的 `injectPostMeta` 注入 title / description / og:* / twitter:* / canonical / og:url，curl 直接可读 |
+| 正文首段静态可见 | ❌ 未做——`div#app` 需执行 JS 才有正文（已知限制） |
 
-**建议做法**
+- **文档**：`AGENTS.md` Features 已新增「SEO 与分享卡片」条目，写明现状与「prerender 是未决项」
+- **明确不做**：为 SEO 拆掉全屏轨道交互——保持现有 SceneShell 架构
+- **待你决策**：要不要给 `/blog/:slug` 做 prerender（构建期或后台导出文章静态壳），把正文首段也变成禁 JS 可见
 
-1. 规则写入 `DESIGN_SYSTEM.md`（结论式）：**同一卡片 hover 只保留 spotlight 或 sheen 之一**；列表类带鼠标跟踪的卡片优先 spotlight，纯扫光反馈用 sheen
-2. `BlogListView` 去掉 `sheen-sweep`（保留已有 `@mousemove` 的 spotlight）
-3. （可选）`style-atlas.html` 补一条「装饰互斥」符号剖面
-4. 光标形变降档：单独量一次 `cursorInteraction` 速度映射，再改系数——避免和已完成的蓄力环/彩蛋打架
+### 6. 数据与文案「活内容」完整度（内容设计）— 本轮完成（友链除外）
 
-**验收**：博客列表 hover 只剩一种光效；全仓无 `spotlight-card sheen-sweep` 双挂
+- **提交**：`c24a9bf` 清理已废止配置与旧单签名字段，联系人图标收敛为 Lucide 名
+- **已清理**：
+  - `data/config.json` 删 `weatherCity: "已废止"` 与空串 `homeSignature`；`src/types/models.ts` 同步删字段
+  - `data/profile.json` contacts 图标改 Lucide 名（`github` / `video` / `message-circle` / `mail` / `gamepad-2`）；`socials` 里与 contacts 重复的旧 GitHub 条目删除、置 `[]`
+  - `server/index.js` 默认配置、后台 `AdminDashboardView`、`HeroSection` 旧 `signature` 兼容一并收进新契约
+- **保留**：`contactLinks.ts` 的 `PRIME_ICON_MAP` 兼容映射（旧数据兜底，测试仍覆盖）
+- **验收**：`rg 'pi pi-|weatherCity|已废止' data src` 零残留（编年史 `data/timeline.json` 是已入册历史记录，不改）
+- **待你提供**：友链名单——只有 1 条展示单薄，但不能编造，等你给真实链接
 
----
+### 7. 零引用组件与残留导出（维护）— 本轮完成
 
-### 5. SPA 与 SEO / 首屏内容（增长）— 部分完成
+- **提交**：`ef5d9c0` 移除零引用的首页旧组件与唱片旋转残留导出
+- **已删**：`KaomojiPop.vue`、`TrackIndicator.vue`、`ProfileSidebar.vue`、`tracks.ts` 的 `DEGREES_PER_TRACK`
+- **文档同步**：`AGENTS.md` 注记改为「已删除」，`README.md` 目录树、`docs/stringtrace-architecture.md` 同步
+- **范围守卫**：编年史旧范式（`ArchiveCover` 等）仍被测试引用，未动
+- **残留说明**：`data/timeline.json` 与 `docs/` 历史发布记录里的名字是历史事实，按「已入册数据禁改」保留
 
-**已有（勿重复做）**
+### 8. 轨道预览「缩略图化」（导航）— 本轮完成
 
-| 能力 | 位置 |
-|------|------|
-| 静态 `description` / `og:*` / `twitter:*` / `og:image` | `index.html` |
-| RSS / sitemap / robots | `server/index.js` → `/rss.xml` `/sitemap.xml` `/robots.txt` |
-| 路由级 meta 客户端更新 | `src/services/seo.ts` `setPageMeta`（Home/BlogList/BlogDetail/Timeline/NotFound 均已接） |
-| 博客详情用文章 title/summary 更新 meta | `BlogDetailView.vue` 约 L144 |
-
-**仍弱的部分**
-
-- 不执行 JS 的爬虫/慢设备：**只看到 index.html 的站点级通用 meta**，看不到具体文章标题、摘要、首段
-- 未做预渲染 / 打包时注入文章首屏文案
-- sitemap 是否每篇都带较完整的 `description` 未逐条核对
-
-**建议做法（按收益/成本）**
-
-1. **低成本**：核对 `sitemap.xml` 是否为每篇输出合理 loc + 最后修改；RSS 描述是否用 `summary` 而非截断正文
-2. **中成本**：构建或后台导出时生成「文章详情页静态壳」（title + meta description + 首段摘要），或对 `/blog/:slug` 做轻量 prerender
-3. **明确不做**：为 SEO 拆掉全屏轨道交互——保持现有 SceneShell 架构
-
-**验收**：对单篇文章，用禁 JS 或 curl HTML 能读到标题与摘要（若做 prerender）；或文档明确写清「当前依赖 JS 更新 meta」的已知限制
-
----
-
-### 6. 数据与文案「活内容」完整度（内容设计）— 待做
-
-**已核实问题**
-
-| 问题 | 位置 | 风险 |
-|------|------|------|
-| `weatherCity: "已废止"` | `data/config.json` | 界面/数据里像半成品废字段 |
-| 类型仍声明 `weatherCity?` | `src/types/models.ts` | 与废止状态不一致 |
-| `homeSignature: ""` | `data/config.json` | 旧字段空串；`homeSignatures` 才是现用 |
-| `contacts[].icon` 仍为 `pi pi-*` | `data/profile.json` | 运行时有 `PRIME_ICON_MAP` 兜底，**未静默失效**，但与 Lucide 收敛不同源 |
-| `socials` 仍含一条 `pi pi-github` 与 contacts 重复 | `data/profile.json` | 旧数据兼容层，靠去重合并 |
-| `friendLinks` 仅 1 条 | `data/profile.json` | 展示单薄（**不能编造友链**，需你提供） |
-
-**后台侧已正确**：`CONTACT_ICON_OPTIONS` / `normalizeAdminContactIcon` 已是 Lucide 名（`github` / `video` / `mail` / …）
-
-**建议做法**
-
-1. 删除 `config.json` 的 `weatherCity`，并去掉 `SiteConfig.weatherCity` 类型字段（或仅删数据、类型标 deprecated——二选一，推荐一并删）
-2. `profile.json` contacts 图标改为：`github` / `video` / `message-circle` / `message-circle` / `mail` / `gamepad-2`；`socials` 置 `[]` 或删掉重复 GitHub 条目
-3. `homeSignature`：若产品确认只走 `homeSignatures`，删除空串字段并收紧类型/后台默认值（需确认旧兼容是否还要读）
-4. 友链：只补真实链接，等你给名单；不在代码里编数据
-
-**验收**：`rg 'pi pi-|weatherCity|已废止' data src` 无残留（或仅剩 `contactLinks.ts` 的兼容映射表）
-
----
-
-### 7. 零引用组件与残留导出（维护）— 待做
-
-**已核实零外部引用**
-
-| 文件 / 导出 | 说明 |
-|-------------|------|
-| `src/components/home/KaomojiPop.vue` | 无 import |
-| `src/components/home/TrackIndicator.vue` | 无 import |
-| `src/components/home/ProfileSidebar.vue` | 无 import |
-| `src/data/tracks.ts` → `DEGREES_PER_TRACK` | 唱片旋转残留，仅自文件导出 |
-
-`AGENTS.md` 已注明「零引用但未删除」——心智模型仍可能被旧黑胶范式带偏。
-
-**建议做法**
-
-1. 删除上述 3 个组件 + `DEGREES_PER_TRACK`
-2. 同步改 `AGENTS.md` 注记（改为「已删除」或删掉该段）
-3. 全仓 `rg KaomojiPop|TrackIndicator|ProfileSidebar|DEGREES_PER_TRACK` 应为 0
-
-**注意**：与「编年史旧范式」并列的 `ArchiveCover` 等仍被测试引用，**不要**顺手当死代码删——范围仅限上表。
-
----
-
-### 8. 轨道预览「缩略图化」（导航）— 待做
-
-**现状**
-
-- `FloatingNavPod` 展开菜单每项只有：序号 + 标题
-- 无 hover 预览（标题 + 一行摘要 + 主色点）
-- `HomeView.prefetchTrack` 已有预取逻辑，但 UI 不展示「下一屏是什么」
-- `TRACKS` 无 `summary` 字段
-
-**建议做法**
-
-1. `TrackConfig` 增加 `summary: string`（一行中文，与 pageCopy 语气一致）
-2. 菜单项 hover/focus 显示：主色点 + 标题 + summary（桌面 hover；移动端可仅 active 或长按——移动端无 hover，保持现状也可）
-3. 预览层保持轻量（纯文本 + 色点，**不**预挂整轨 DOM）
-4. 与 `prefetchTrack` 并行：hover 时可顺带触发该轨预取（若 Home 已暴露接口）
-5. 补 `homeLayout` 或 navPod 相关测试：五轨均有非空 summary
-
-**验收**：展开快捷舱 hover 任一轨，能看到一行可读摘要与主色区分
+- **提交**：`91d61ef` 快捷舱菜单增加轨道预览
+- **实现**：
+  - `TrackConfig` 新增 `summary: string`，五轨各一行中文摘要（语气与 pageCopy 一致）
+  - `FloatingNavPod` 菜单项渲染「序号 + 主色点 + 标题 + 摘要」；桌面 `:hover` / `:focus-visible` 展开，当前轨常显（移动端无 hover，仅当前轨展开）；摘要用 grid `0fr→1fr` 高度过渡，纯文本不预挂整轨 DOM
+  - `aria-label` 带上摘要，屏幕阅读器不依赖视觉展开
+  - 悬停 / 聚焦经 `prefetch` 事件触发 `HomeView.prefetchTrack`，顺带预取该轨异步 chunk
+- **测试**：`tests/homeLayout.test.ts` 新用例断言五轨 summary 非空 + 预览渲染 + prefetch 接线
 
 ---
 
@@ -174,28 +107,25 @@
 |------|------|
 | `MOBILE_OPTIMIZATION.md` 正文 14 项 | 主体已勾完；文末「后续 4 项」（懒加载收尾 / PWA / 虚拟滚动 / 骨架屏）**不属于**本轮 8 条，另册 |
 | `docs/compose/plans/2026-06-16-tab-navigation-redesign.md` | 39 步全未勾；现行架构是 SceneShell + 全屏轨道，**视为已取代，勿按此实现** |
-| `docs/rationale-and-history.md` howler「待办」 | `package.json` 已无 howler——**文档过期**，可顺手改一句 |
+| `docs/rationale-and-history.md` howler「待办」 | 已订正（`ceea990`）：howler 依赖已随功能移除，文档与 `package.json` 一致 |
 | BlogDetailView 拆分计划 | 已完成（`b8d4557`），勿重做 |
 | 光标蓄力环演示 → 站内接入 | 已完成（`f679958` 等） |
 
 ---
 
-## 建议实施顺序（恢复开发后）
+## 本轮验证记录（2026-09-22）
 
-1. **6 数据清理**（低风险、立刻消「半成品感」）→ 跑 `npm test`
-2. **7 删死组件**（零行为变化）→ 跑 `npm test` + `npx vue-tsc -b`
-3. **4 装饰互斥**（一处 class + 文档规则）→ 目测博客列表 hover
-4. **8 快捷舱预览**（tracks 契约 + nav UI + 测试）
-5. **5 SEO 收尾**（先核 sitemap/RSS，再决定要不要 prerender）
-6. 友链名单、howler 文档订正、光标形变调参 —— 按需穿插
-
-**恢复开发时的完成判据**（对齐 AGENTS）：实现完整、`npm test` 全绿、`npx vue-tsc -b` 通过；触及构建/资源时再跑 `npm run build`；按约定中文提交。
+- `npm test` — 258 用例全绿（含新增的轨道摘要用例）
+- `npx vue-tsc -b` — 通过
+- `npm run build` — 通过（1m04s；chunk 体积警告为既有噪音）
+- 服务实测 — 本地起 Express，curl 验证 sitemap / RSS / 文章页 meta 注入（结果见第 5 条表格）
+- **环境修复（与代码无关）**：本机 `node_modules` 是 Windows 侧安装的，WSL 缺 `@rolldown/binding-linux-x64-gnu`，`tests/pageCopy.test.ts`（`import { createServer } from 'vite'`）会红。已按 lockfile 版本解包补进 `node_modules`（1.2.9，未动 `package.json` / lockfile）。Windows 侧如重装依赖不受影响；换新机器需在本平台重新 `npm i`。
 
 ---
 
 ## 未验证 / 需你确认
 
-- 友链是否要补、补哪些（不能编造）
-- `homeSignature` 空串是否还可被后台/旧数据依赖
-- SEO 要不要做到「禁 JS 可见文章首屏」（涉及构建或后台导出方案）
-- 光标形变降档的具体幅度（需在真机 hover 对比）
+1. **友链**：是否要补、补哪些真实链接（不能编造，等名单）
+2. **SEO prerender**：要不要做到「禁 JS 可见正文首段」（涉及构建或后台导出方案；当前标题与摘要已禁 JS 可见）
+3. **光标形变降档**：具体幅度需真机 hover 对比（避免与蓄力环/彩蛋打架），系数未动
+4. **真机目测**：快捷舱 hover 预览与装饰互斥的视觉效果——结构、测试、类型、构建均已过，但浏览器里的观感（摘要展开节奏、菜单宽度）需你过目
