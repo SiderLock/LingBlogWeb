@@ -323,14 +323,14 @@ onUnmounted(() => {
   transform: scale(1.3);
 }
 
-/* 蜕变文字 */
+/* 蜕变文字：与 Hero 主标题同用展示衬线，中文轨名才有品牌脸 */
 .hub__text {
-  font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  font-family: var(--font-family-display-serif);
   font-size: 19px;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  text-transform: none;
+  letter-spacing: 0.08em;
   white-space: nowrap;
   transition: color 0.3s ease, transform 0.3s var(--ease-jelly), text-shadow 0.3s ease;
 }

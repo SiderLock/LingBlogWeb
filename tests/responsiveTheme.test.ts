@@ -18,6 +18,8 @@ const profileBanner = read('src/components/home/ProfileBanner.vue');
 const scoreTimeline = read('src/components/chronicle/ScoreTimeline.vue');
 const timelineDetail = read('src/components/chronicle/TimelineEventDetail.vue');
 const notFound = read('src/views/NotFoundView.vue');
+const hero = read('src/components/home/HeroSection.vue');
+const hub = read('src/components/home/KineticString.vue');
 
 test('display typography is scoped to editorial content while body stays sans-serif', () => {
   assert.match(tokens, /--font-family-display-serif:\s*Georgia,[^;]+serif;/);
@@ -31,6 +33,10 @@ test('display typography is scoped to editorial content while body stays sans-se
   assert.match(highlights, /\.friend-section__heading h2[\s\S]*var\(--font-family-display-serif\)/);
   assert.match(main, /body\s*\{[\s\S]*font-family:\s*var\(--font-family-body\)/);
   assert.match(notFound, /\.not-found__title[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);
+  // 品牌展示层：Palatino 档 + Hero/弦上中枢共用同一令牌
+  assert.match(tokens, /--font-family-display-serif:[^;]*Palatino/);
+  assert.match(hero, /\.hero__welcome \{[^}]*font-family:\s*var\(--font-family-display-serif\)/);
+  assert.match(hub, /\.hub__text \{[^}]*font-family:\s*var\(--font-family-display-serif\)/);
 });
 
 test('public surfaces have paired warm light and dark tokens', () => {

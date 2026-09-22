@@ -261,7 +261,10 @@
   --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', 'Cascadia Code', monospace;
   --font-family: var(--font-family-base);
   --font-family-display: var(--font-family-title);
-  --font-family-display-serif: Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, SimSun, serif;
+  /* 展示衬线：Georgia 打底（测试与 Windows/macOS 稳定），其后插入
+     Palatino/Book Antiqua 一档更有书卷骨的西文，再落到思源/宋体系中文。
+     仅用于 Hero 主标题、编年史/博客编辑性标题等明确展示层；正文仍是 sans。 */
+  --font-family-display-serif: Georgia, 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, SimSun, serif;
 
   /* 公共页面表面：页面只消费这些语义令牌，亮暗主题成对覆盖。 */
   --public-page-bg: var(--scene-background-base, var(--gradient-bg-main));

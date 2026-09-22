@@ -126,8 +126,10 @@ shadow-glow: 0 0 20px rgba(245, 158, 66, 0.3)
 
 ### 字体族
 ```css
-主字体: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif
-等宽字体: 'Fira Code', 'Consolas', 'Monaco', monospace
+主字体: Inter / HarmonyOS Sans SC / PingFang SC（正文与 UI）
+展示衬线: Georgia → Palatino/Book Antiqua → 思源宋体/宋体系
+         （--font-family-display-serif；Hero 主标题、弦上中枢、编年史与博客编辑性标题）
+等宽字体: JetBrains Mono / Fira Code / Consolas / Monaco
 ```
 
 ### 字号标准
@@ -378,6 +380,6 @@ hash: #f59e42（日照金山主色）
 
 ---
 
-**版本**: 2.1.0
-**最后更新**: 2026-06-24
-**配色方案**: 日照金山（莫奈印象派风格）
+**版本**: 2.2.0
+**最后更新**: 2026-09-20
+**配色方案**: 日照金山（浅色主页冷瓷·钢青）；主题名：弦迹 / StringTrace
