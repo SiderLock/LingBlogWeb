@@ -47,12 +47,10 @@ let weights: number[] = [];
 let targets: number[] = [];
 let letterRects: (DOMRect | null)[] = [];
 let rootRect: DOMRect | null = null;
-let layoutGeneration = 0;
 let pulseTimers: number[] = [];
 
-// 矩形按代数缓存：scroll/resize 只递增代数，下一帧再读
+// 矩形缓存失效：scroll/resize 后置空，下一帧再 getBoundingClientRect
 function invalidateLayout() {
-  layoutGeneration += 1;
   rootRect = null;
   letterRects = [];
 }
@@ -81,7 +79,8 @@ function rebuildTargets() {
     const cy = rect.top + rect.height / 2;
     return Math.hypot(pointerClientX - cx, pointerClientY - cy);
   });
-  const radius = resolveLetterRadius(letterRects[0]?.height ?? 0);
+  const sample = letterRects.find(rect => rect !== null && rect.height > 0);
+  const radius = resolveLetterRadius(sample?.height ?? 0);
   targets = resolveLetterTargets(distances, radius, true);
 }
 
@@ -90,10 +89,8 @@ function writeFrame() {
   const root = rootEl.value;
   if (!root) return;
 
-  const cachedGen = layoutGeneration;
-  // 读：几何只在代数变化后刷新一次
+  // 读：几何失效后本帧刷新一次矩形
   ensureLayout();
-  void cachedGen;
 
   if (engaged.value && rootRect && rootRect.width > 0 && rootRect.height > 0) {
     const nx = (pointerClientX - rootRect.left) / rootRect.width;
