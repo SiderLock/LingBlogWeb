@@ -2,7 +2,7 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 将 Pyisland 网页的 5 项动效/设计技巧（三曲线缓动、Hero 阶梯入场、滚动触发错时 transition、卡片光泽扫过、clamp 流体字号）适配到 Nebula Nexus 项目。
+**Goal:** 将 Pyisland 网页的 5 项动效/设计技巧（三曲线缓动、Hero 阶梯入场、滚动触发错时 transition、卡片光泽扫过、clamp 流体字号）适配到弦迹 / StringTrace 项目。
 
 **Architecture:** 分 4 阶段递进实施。阶段 1 定义 3 条标准缓动曲线（CSS 变量 + TS 常量双轨）作为地基；阶段 2 用 CSS keyframes + GSAP 触发的混合模式实现 Hero 5 级阶梯入场；阶段 3 新建 IntersectionObserver composable 实现滚动触发 + 错时 transition；阶段 4 为卡片加光泽扫过 + 改造字号变量为 clamp()。每阶段独立提交，可单独 revert。
 

@@ -1,12 +1,12 @@
-# Nebula Nexus：从零搭建一个文件式 CMS 个人站
+# 弦迹 / StringTrace：从零搭建一个文件式 CMS 个人站
 
-> 本文记录了 Nebula Nexus 个人站点的整体架构设计——一个不用数据库、不用 Headless CMS、纯文件存储的 Vue 3 + Express 全栈项目。
+> 本文记录了弦迹 / StringTrace 个人站点的整体架构设计——一个不用数据库、不用 Headless CMS、纯文件存储的 Vue 3 + Express 全栈项目。
 
 ## 为什么选择文件存储？
 
 大多数个人站点会选 WordPress、Ghost 或 Headless CMS（Strapi、Sanity）。但当你的需求只是「写博客 + 管理几个配置 + 展示个人信息」时，部署一个数据库显得过重。
 
-Nebula Nexus 的数据层是这样的：
+弦迹 / StringTrace 的数据层是这样的：
 
 | 文件 | 用途 | 格式 |
 |------|------|------|

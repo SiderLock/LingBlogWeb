@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent guidance for Nebula Nexus — a Vue 3 + Express file-based CMS personal site with a full-screen track-switching homepage.
+Agent guidance for 弦迹 / StringTrace — a Vue 3 + Express file-based CMS personal site with a full-screen track-switching homepage.
 
 ## Commands
 

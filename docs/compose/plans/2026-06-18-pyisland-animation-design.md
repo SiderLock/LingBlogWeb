@@ -9,7 +9,7 @@
 
 ## 一、背景
 
-分析 Pyisland.com（Windows 灵动岛项目官网）的动效与界面设计后，提取出 5 项高借鉴度技巧。本 spec 将这 5 项整合为一个分层递进的设计体系，适配本项目（Nebula Nexus）的 Vue 3 + GSAP + PrimeVue 技术栈。
+分析 Pyisland.com（Windows 灵动岛项目官网）的动效与界面设计后，提取出 5 项高借鉴度技巧。本 spec 将这 5 项整合为一个分层递进的设计体系，适配本项目（弦迹 / StringTrace）的 Vue 3 + GSAP + PrimeVue 技术栈。
 
 ### 借鉴来源与本项目的技术差异
 

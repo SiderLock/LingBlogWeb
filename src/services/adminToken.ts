@@ -1,4 +1,4 @@
-const ADMIN_TOKEN_KEY = 'nebula-admin-token';
+const ADMIN_TOKEN_KEY = 'stringtrace-admin-token';
 
 function safeRead(storage: Storage | undefined): string | null {
   try {

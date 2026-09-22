@@ -262,7 +262,7 @@ async function fetchRemoteImage(sourceUrl, existingEntry) {
       await assertSafeRemoteUrl(currentUrl);
       const headers = {
         Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/svg+xml;q=0.8,*/*;q=0.2',
-        'User-Agent': 'NebulaNexusImageCache/1.0',
+        'User-Agent': 'StringTraceImageCache/1.0',
       };
       if (redirectCount === 0 && existingEntry?.etag) headers['If-None-Match'] = existingEntry.etag;
       if (redirectCount === 0 && existingEntry?.lastModified) headers['If-Modified-Since'] = existingEntry.lastModified;
