@@ -1126,6 +1126,7 @@ watch(heroTitle, () => {
       :scroll-direction="scrollDirection"
       :is-transitioning="isTransitioning"
       @navigate="scrollToTrack"
+      @prefetch="prefetchTrack"
     />
 
     <SplashScreen

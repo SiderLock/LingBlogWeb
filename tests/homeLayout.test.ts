@@ -4,6 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { HOME_TRACK_LAYOUT } from '../src/utils/homeLayout.ts';
 import { clampTrackIndex, resolveTrackIndex } from '../src/composables/useKineticScroll.ts';
+import { TRACKS } from '../src/data/tracks.ts';
 
 const homeViewSource = readFileSync(fileURLToPath(new URL('../src/views/HomeView.vue', import.meta.url)), 'utf8');
 const profileBannerSource = readFileSync(fileURLToPath(new URL('../src/components/home/ProfileBanner.vue', import.meta.url)), 'utf8');
@@ -11,6 +12,7 @@ const homeHighlightsSource = readFileSync(fileURLToPath(new URL('../src/componen
 const splashSource = readFileSync(fileURLToPath(new URL('../src/components/home/SplashScreen.vue', import.meta.url)), 'utf8');
 const friendCapsuleSource = readFileSync(fileURLToPath(new URL('../src/components/home/FriendCapsule.vue', import.meta.url)), 'utf8');
 const heroSectionSource = readFileSync(fileURLToPath(new URL('../src/components/home/HeroSection.vue', import.meta.url)), 'utf8');
+const navPodSource = readFileSync(fileURLToPath(new URL('../src/components/home/FloatingNavPod.vue', import.meta.url)), 'utf8');
 
 test('home track layout keeps the confirmed five-track composition', () => {
   assert.deepEqual(HOME_TRACK_LAYOUT, {
@@ -92,4 +94,18 @@ test('friend capsules normalize links before rendering anchors', () => {
   assert.match(friendCapsuleSource, /normalizeContactLink/);
   assert.match(friendCapsuleSource, /v-if="safeHref"/);
   assert.match(friendCapsuleSource, /getExternalLinkAttrs\(safeHref\)/);
+});
+
+test('every track ships a preview summary rendered by the nav pod', () => {
+  assert.equal(TRACKS.length, 5);
+  for (const track of TRACKS) {
+    assert.ok(track.summary.trim().length > 0, `${track.slug} 缺少非空 summary`);
+  }
+  // 预览 = 主色点 + 标题 + 一行摘要，纯文本不预挂整轨 DOM
+  assert.match(navPodSource, /nav-pod__item-dot/);
+  assert.match(navPodSource, /nav-pod__item-summary/);
+  assert.match(navPodSource, /\{\{ track\.summary \}\}/);
+  // 悬停/聚焦预览时顺带触发该轨代码预取
+  assert.match(navPodSource, /@mouseenter="emit\('prefetch', index\)"/);
+  assert.match(homeViewSource, /@prefetch="prefetchTrack"/);
 });

@@ -12,7 +12,10 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   isTransitioning: false,
 });
-const emit = defineEmits<{ (e: 'navigate', trackIndex: number): void }>();
+const emit = defineEmits<{
+  (e: 'navigate', trackIndex: number): void;
+  (e: 'prefetch', trackIndex: number): void;
+}>();
 
 // 音乐试听联动（颜文字律动）：音乐实现按架构守卫收敛在白名单文件里，
 // 快捷舱不 import 音乐仓库，而是监听共享会话写入的 html[data-music-live]
@@ -303,11 +306,21 @@ onBeforeUnmount(() => {
             class="nav-pod__item"
             :class="{ 'nav-pod__item--active': currentTrack === index }"
             :aria-current="currentTrack === index ? 'page' : undefined"
-            :aria-label="`跳转到第${index + 1}轨：${track.title}`"
+            :aria-label="`跳转到第${index + 1}轨：${track.title}，${track.summary}`"
             @click="navigateToTrack(index)"
+            @mouseenter="emit('prefetch', index)"
+            @focus="emit('prefetch', index)"
           >
             <span class="nav-pod__item-num">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="nav-pod__item-title">{{ track.title }}</span>
+            <span class="nav-pod__item-body">
+              <span class="nav-pod__item-headline">
+                <span class="nav-pod__item-dot" :style="{ background: track.accentColor }"></span>
+                <span class="nav-pod__item-title">{{ track.title }}</span>
+              </span>
+              <span class="nav-pod__item-summary">
+                <span>{{ track.summary }}</span>
+              </span>
+            </span>
           </button>
         </nav>
       </div>
@@ -654,6 +667,55 @@ onBeforeUnmount(() => {
   color: var(--pod-accent);
 }
 
+.nav-pod__item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+.nav-pod__item-headline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nav-pod__item-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px var(--pod-highlight);
+}
+
+/* 轨道预览摘要：默认收起，hover / 键盘聚焦 / 当前轨时展开。
+   高度用 grid 0fr→1fr 过渡（与菜单壳同一手法），纯文本 + 色点，
+   不预挂整轨 DOM；显隐只动高度，菜单宽度由摘要行的固有宽撑开，无悬停抖动。 */
+.nav-pod__item-summary {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--pod-text-muted);
+  transition: grid-template-rows 0.24s var(--ease-out-expo), opacity 0.18s ease;
+}
+
+.nav-pod__item-summary > span {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nav-pod__item:hover .nav-pod__item-summary,
+.nav-pod__item:focus-visible .nav-pod__item-summary,
+.nav-pod__item--active .nav-pod__item-summary {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
 /* ===== 到达气泡 ===== */
 .nav-pod__bubble {
   position: absolute;
@@ -810,6 +872,10 @@ onBeforeUnmount(() => {
 
   .menu-expand-enter-active .nav-pod__item {
     animation: none;
+  }
+
+  .nav-pod__item-summary {
+    transition-duration: 0.01ms;
   }
 }
 </style>
