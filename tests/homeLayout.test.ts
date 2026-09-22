@@ -54,6 +54,15 @@ test('hero interactive listeners can be safely rebound after motion pauses', () 
   assert.match(heroSectionSource, /onUnmounted\(\(\) =>[\s\S]*clearInteractiveListeners\(\)/);
 });
 
+test('first-session track hint is Chinese, dismisses after leaving track 0, then reverts', () => {
+  assert.match(heroSectionSource, /track_switch_hint_seen/);
+  assert.match(heroSectionSource, /滚动 \/ 滑动 · 切换轨道/);
+  assert.match(heroSectionSource, /showFirstTrackHint/);
+  assert.match(heroSectionSource, /markTrackHintSeen/);
+  assert.match(heroSectionSource, /SCROLL TO PLUCK/);
+  assert.match(heroSectionSource, /hero-side__hint--first/);
+});
+
 test('splash copy keeps the kinetic string metaphor instead of vinyl language', () => {
   assert.match(splashSource, /琴弦/);
   assert.doesNotMatch(splashSource, /唱片/);

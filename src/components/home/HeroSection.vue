@@ -39,6 +39,37 @@ function goTo(path: string) {
 const heroRef = ref<HTMLElement | null>(null);
 const currentSignatureIndex = ref(0);
 
+/** 首次会话切轨引导：看过一次切轨后写入 localStorage，之后不再弹中文微文案。 */
+const TRACK_HINT_KEY = 'track_switch_hint_seen';
+const showFirstTrackHint = ref(false);
+
+function markTrackHintSeen() {
+  if (!showFirstTrackHint.value) return;
+  showFirstTrackHint.value = false;
+  try {
+    localStorage.setItem(TRACK_HINT_KEY, '1');
+  } catch { /* 无痕模式等：下次仍可提示 */ }
+}
+
+onMounted(() => {
+  try {
+    showFirstTrackHint.value = !localStorage.getItem(TRACK_HINT_KEY);
+  } catch {
+    showFirstTrackHint.value = true;
+  }
+  // 深链/hash 直达非首轨时不提示
+  if (showFirstTrackHint.value && props.isOnFirstTrack === false) {
+    markTrackHintSeen();
+  }
+});
+
+watch(
+  () => props.isOnFirstTrack,
+  (onFirst) => {
+    if (onFirst === false) markTrackHintSeen();
+  },
+);
+
 const signatureList = computed(() => {
   if (props.signatures && props.signatures.length > 0) return props.signatures;
   return props.signature ? [props.signature] : [];
@@ -393,7 +424,14 @@ watch(() => props.introActive, async (active) => {
               <AppIcon :name="contact.icon" :size="15" aria-hidden="true" />
             </a>
           </nav>
-          <span class="hero-side__hint"><i aria-hidden="true"></i>SCROLL TO PLUCK</span>
+          <span
+            class="hero-side__hint"
+            :class="{ 'hero-side__hint--first': showFirstTrackHint }"
+            data-stagger
+          >
+            <i aria-hidden="true"></i>
+            {{ showFirstTrackHint ? '滚动 / 滑动 · 切换轨道' : 'SCROLL TO PLUCK' }}
+          </span>
         </aside>
       </div>
     </section>
@@ -1425,11 +1463,33 @@ watch(() => props.introActive, async (active) => {
   color: var(--text-dim);
 }
 
+/* 首次会话：更明确的中文切轨引导（切过一次轨后自动收敛回英文细提示） */
+.hero-side__hint--first {
+  color: var(--color-primary);
+  font-family: var(--font-family-ui);
+  letter-spacing: 0.06em;
+}
+
 .hero-side__hint i {
   display: block;
   width: 38px;
   height: 1px;
   background: linear-gradient(90deg, var(--color-primary), transparent);
+}
+
+.hero-side__hint--first i {
+  animation: track-hint-pulse 1.8s var(--ease-standard) infinite;
+}
+
+@keyframes track-hint-pulse {
+  0%, 100% { opacity: 0.45; transform: scaleX(0.72); transform-origin: left center; }
+  50% { opacity: 1; transform: scaleX(1); transform-origin: left center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-side__hint--first i {
+    animation: none;
+  }
 }
 
 @media (max-width: 768px) {
