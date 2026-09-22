@@ -3,10 +3,30 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v6.5.2",
-    "lastGitSyncAt": "2026-09-21T11:20:47.146Z"
+    "currentReleaseId": "v6.6.1",
+    "lastGitSyncAt": "2026-09-22T09:19:13.579Z"
   },
   "releases": [
+    {
+      "id": "v6.6.1",
+      "version": "v6.6.1",
+      "kind": "patch",
+      "date": "2026-09-22",
+      "title": "博客详情加宽与溶解收窄",
+      "summary": "对应提交 dafdc95。正文行长 44em 放宽到 52em；顶栏 deep 溶解与底部 fade 改为只盖正文列（实测 --blog-column-inset-*），TOC 侧栏不再被磨砂糊住。",
+      "commit": "dafdc95",
+      "featured": false
+    },
+    {
+      "id": "v6.6.0",
+      "version": "v6.6.0",
+      "kind": "minor",
+      "date": "2026-09-22",
+      "title": "轨道水印升为活字",
+      "summary": "对应提交 7fd0b96、4362f8a。五轨巨型描边水印抽成 TrackWatermark：静态厚度落版、指针局部抬升与高光、点击沿字面扩波，光标标签「活字」。",
+      "commit": "4362f8a",
+      "featured": false
+    },
     {
       "id": "v6.5.2",
       "version": "v6.5.2",
@@ -1719,6 +1739,90 @@
     }
   ],
   "entries": [
+    {
+      "id": "273",
+      "git": {
+        "sha": "dafdc95",
+        "subject": "博客详情放宽正文行长，顶底溶解只盖正文列避开侧栏",
+        "date": "2026-09-22",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "正文加宽，溶解只盖一列",
+        "summary": "长文正文行从约 44 字放宽到 52 字；顶栏与底部溶解改为只覆盖正文列，TOC 侧栏保持清晰，不再整屏铺一层色罩。",
+        "detail": "正文 --reading-measure 从 44em 调到 52em：卡片本按大图铺满，文字却收得太窄，两侧空得难受；52 仍在可读字数内，没有回到改版前 60+ 字串行的问题。\n\n溶解层原先 left/right 全是 0，桌面 TOC 跟着一起被磨砂压过。改成 BlogDetailView 实测 .blog-detail__main 的水平范围，写入 --blog-column-inset-left/right，顶部 deep 档 scrim 与 blog-detail__bottom-fade 共用这对变量。离开路由会 removeProperty，列表页 default 档仍是全宽。\n\n用 rect 实测而不是 100vw 公式：视口宽度含滚动条时会和 flex 列错位。变量未就绪时 CSS 回退 0px = 全宽，与改版前一致。",
+        "highlights": [
+          "正文行长 --reading-measure：44em → 52em",
+          "顶栏 deep 溶解与底部 fade 只盖正文列",
+          "实测写入 --blog-column-inset-*，离页清除",
+          "TOC 侧栏不进磨砂；列表页仍全宽",
+          "对应提交 dafdc95"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.6.1",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "272",
+      "git": {
+        "sha": "4362f8a",
+        "subject": "活字水印修正字高取样并去掉未用的几何代数变量",
+        "date": "2026-09-22",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "活字权重取样修正",
+        "summary": "接近半径改取首个有效字高，去掉未使用的布局代数变量，指针权重与类型检查保持稳定。",
+        "detail": "第一版用 letterRects[0] 取字高算接近半径，首节点缺失时半径为 0、整词抬升失效。改为 find 首个 height > 0 的矩形。同时删掉只写不读的 layoutGeneration，几何失效仍靠置空 rootRect/letterRects。",
+        "highlights": [
+          "半径取样改为首个有效字高",
+          "移除未使用的 layoutGeneration",
+          "单测与 vue-tsc 通过",
+          "对应提交 4362f8a"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.6.0",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "271",
+      "git": {
+        "sha": "7fd0b96",
+        "subject": "首页轨道水印升级为活字：静态厚度、指针局部抬升与点击落波",
+        "date": "2026-09-22",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "轨道水印升为活字",
+        "summary": "五轨巨型描边字抽成 TrackWatermark 组件：厚度落版、指针局部抬升与高光微倾、点击沿字面扩波，光标悬停标签「活字」。",
+        "detail": "原先 .track-watermark 是纯 CSS 描边字、pointer-events: none，划过毫无反馈。现拆为逐字双层（厚度 text-shadow 阶梯 + 描边字面），动效 A 近处加粗、B 切轨厚度落版、C 点击从落点向两侧扩波。\n\n指针管线与 useSpotlight 同款：mousemove 只记坐标，rAF 合并写 --wm-w / 倾角 / 高光位置；仅 (hover: hover) and (pointer: fine) 挂交互，减动效与触屏退回静态厚度。纯函数收在 watermarkProximity，光标走既有 data-cursor-label，未改 CursorState 内核。\n\n对应提交 7fd0b96、4362f8a。",
+        "highlights": [
+          "TrackWatermark：逐字厚度 + 描边面",
+          "A 字重压痕 / B 落版厚度 / C 点击落波",
+          "指针 rAF 局部抬升 + 高光 + 整词微倾",
+          "光标标签 data-cursor-label=\"活字\"",
+          "触屏与 prefers-reduced-motion 门禁",
+          "对应提交 7fd0b96、4362f8a"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.6.0",
+        "icon": "sparkles",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
     {
       "id": "270",
       "git": {
