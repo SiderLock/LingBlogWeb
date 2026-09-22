@@ -62,11 +62,9 @@ longtask 计数为 0——全部是合成成本，不阻塞主线程。这是全
 
 （引用关系已核实：上述文件在 `src` 中零外部引用；`TimelineEventCard.vue` 仅被同样已死的 `ScoreTimeline.vue` 引用。）
 
-### 2.6 音效功能已移除，但依赖残留
+### 2.6 音效功能已移除
 
-提交 `09dff46`（移除 `useSound` / Howler 全链路）已下线该功能，`src` / `server` / `scripts` 中除 `server/music/scopeGuard.js` 的守卫正则外无任何 `howler` 引用。
-
-**但 `howler ^2.2.4` 仍在 `dependencies`，`@types/howler` 仍在 `devDependencies`** —— 属未清理残留，待办。
+提交 `09dff46`（移除 `useSound` / Howler 全链路）已下线该功能，`src` / `server` / `scripts` 中除 `server/music/scopeGuard.js` 的守卫正则外无任何 `howler` 引用。`howler` 与 `@types/howler` 也已从 `package.json` 移除，无依赖残留。
 
 ---
 
