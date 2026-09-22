@@ -184,7 +184,7 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 - **博客正文交互**：`ArticleLightbox` 图片放大层（点击/Esc/空点击关闭）、语义化标题锚点（`#` 深链，slug 保留中文）、任务列表 checkbox、表格窄屏滚动容器、首字下沉；正文交互统一走 `<article>` 上的一次事件委托
 - **草稿自动保存**：`useDraft` 在编辑器输入时自动保存草稿到 localStorage（15s 防抖）
 - **聚焦模式**：`useFocusMode` 在博客阅读区悬停 3s 后进入聚焦模式
-- **SEO 与分享卡片**：站点级静态 meta 在 `index.html`；`/blog/:slug` 由 Express 兜底按文章注入 title / description / og:* / twitter:* / canonical（`server/index.js` 的 `injectPostMeta`），curl、微信、Twitter 等不执行 JS 的抓取器能直接读到**本文标题与摘要**；`/rss.xml`（优先 summary，缺省截正文 200 字）、`/sitemap.xml`（loc + lastmod + priority）、`/robots.txt` 同在服务端。**已知限制**：正文首段不静态渲染，禁 JS 打开只见标题与摘要，正文内容需执行 JS 才有——给 `/blog/:slug` 做 prerender 是未决项，别当成已完成。
+- **SEO 与分享卡片**：站点级静态 meta 在 `index.html`；`/blog/:slug` 由 Express 兜底按文章注入 title / description / og:* / twitter:* / canonical（`server/index.js` 的 `injectPostMeta`），curl、微信、Twitter 等不执行 JS 的抓取器能直接读到**本文标题与摘要**；`/rss.xml`（优先 summary，缺省截正文 200 字）、`/sitemap.xml`（loc + lastmod + priority）、`/robots.txt` 同在服务端。**已知限制（2026-09-22 已决策：不补）**：正文首段不静态渲染，禁 JS 打开只见标题与摘要，正文内容需执行 JS 才有——prerender 经评估维持不做，别再当未决项提起，也别试图补半套。
 
 ## Dark mode
 
