@@ -8,6 +8,7 @@ import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeChroniclePreview from '../components/home/HomeChroniclePreview.vue';
 import KineticString from '../components/home/KineticString.vue';
 import FloatingNavPod from '../components/home/FloatingNavPod.vue';
+import TrackWatermark from '../components/home/TrackWatermark.vue';
 import { setPageMeta } from '../services/seo';
 import { useKineticScroll } from '../composables/useKineticScroll';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
@@ -1053,7 +1054,12 @@ watch(heroTitle, () => {
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
-        <div class="track-watermark track-watermark--high" data-caption="TRACK 01 · WELCOME" aria-hidden="true">WELCOME</div>
+        <TrackWatermark
+          text="WELCOME"
+          caption="TRACK 01 · WELCOME"
+          placement="high"
+          :active="targetTrackIndex === 0"
+        />
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -1067,14 +1073,24 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div class="track-watermark track-watermark--low" data-caption="TRACK 02 · PROFILE" aria-hidden="true">PROFILE</div>
+        <TrackWatermark
+          text="PROFILE"
+          caption="TRACK 02 · PROFILE"
+          placement="low"
+          :active="targetTrackIndex === 1"
+        />
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
-        <div class="track-watermark track-watermark--high" data-caption="TRACK 03 · BLOG" aria-hidden="true">BLOG</div>
+        <TrackWatermark
+          text="BLOG"
+          caption="TRACK 03 · BLOG"
+          placement="high"
+          :active="targetTrackIndex === 2"
+        />
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -1093,7 +1109,12 @@ watch(heroTitle, () => {
 
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
-        <div class="track-watermark track-watermark--low" data-caption="TRACK 04 · FRIENDS" aria-hidden="true">FRIENDS</div>
+        <TrackWatermark
+          text="FRIENDS"
+          caption="TRACK 04 · FRIENDS"
+          placement="low"
+          :active="targetTrackIndex === 3"
+        />
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -1107,7 +1128,12 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <div class="track-watermark" data-caption="TRACK 05 · CHRONICLE" aria-hidden="true">CHRONICLE</div>
+        <TrackWatermark
+          text="CHRONICLE"
+          caption="TRACK 05 · CHRONICLE"
+          placement="center"
+          :active="targetTrackIndex === 4"
+        />
         <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
@@ -1465,47 +1491,7 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
-/* 巨型轨道水印：描边字 + TRACK 题注——每轨的视觉锚点。
-   描边而非填充：更"印刷感"，浅暗主题下都不糊；题注用 attr() 注入。
-   字距放宽到 0.08em：巨型 mono 文本需要空气感，挤在一起会显笨重。 */
-.track-watermark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 13vw;
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  margin-right: -0.08em; /* 抵消末字符字距造成的视觉偏移 */
-  color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text-main) 34%, transparent);
-  opacity: 0.12;
-  pointer-events: none;
-  white-space: nowrap;
-  user-select: none;
-  z-index: 0;
-}
-
-.track-watermark::after {
-  content: attr(data-caption);
-  position: absolute;
-  left: 50%;
-  bottom: -0.06em;
-  transform: translateX(-50%);
-  font-size: clamp(0.58rem, 0.7vw, 0.78rem);
-  font-weight: 600;
-  letter-spacing: 0.42em;
-  color: var(--text-main);
-  -webkit-text-stroke: 0;
-  opacity: 0.32;
-}
-
-/* 每轨高低错开，避免五条轨道同一构图 */
-.track-watermark--high { top: 40%; }
-.track-watermark--low { top: 63%; }
-
-/* 便当盒排版 */
+/* 便当盒排版：巨型水印已抽到 TrackWatermark.vue（活字 3D + 指针交互） */
 .bento-matrix {
   position: relative;
   z-index: 10;
@@ -1819,15 +1805,6 @@ watch(heroTitle, () => {
 
   .portal-arrow {
     font-size: 1.75rem;
-  }
-
-  .track-watermark {
-    font-size: 16vw;
-    -webkit-text-stroke-width: 1px;
-  }
-
-  .track-watermark::after {
-    letter-spacing: 0.3em;
   }
 
 }

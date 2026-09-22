@@ -51,6 +51,22 @@ test('long-page work remains generation guarded and cancels pending frames', () 
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });
 
+test('track watermark cancels rAF and clears pulse timers on teardown', () => {
+  const watermark = source('src/components/home/TrackWatermark.vue');
+  // 指针 rAF 必须可取消，静止后自停，卸载不留循环
+  assert.match(watermark, /rafId = requestAnimationFrame\(writeFrame\)/);
+  assert.match(watermark, /cancelAnimationFrame\(rafId\)/);
+  assert.match(watermark, /unbindInteractive\(\)/);
+  // 点击落波用定时器，卸载/离开时要清
+  assert.match(watermark, /clearPulses\(\)/);
+  assert.match(watermark, /pulseTimers/);
+  // 触屏不挂指针命中；减动效短路
+  assert.match(watermark, /hover: hover\) and \(pointer: fine\)/);
+  assert.match(watermark, /prefers-reduced-motion/);
+  // 光标标签：活字
+  assert.match(watermark, /data-cursor-label="活字"/);
+});
+
 test('scene background avoids an always-running JavaScript animation and trims mobile-only cost', () => {
   const background = source('src/components/layout/SceneBackground.vue');
   assert.doesNotMatch(background, /requestAnimationFrame|setInterval|setTimeout/);
