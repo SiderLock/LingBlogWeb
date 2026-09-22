@@ -88,7 +88,6 @@ watch(
 
 const heroTitle = computed(() => store.config?.heroTitle ?? '');
 const heroSubtitle = computed(() => store.config?.heroSubtitle ?? '');
-const heroSignature = computed(() => store.config?.homeSignature ?? '');
 const heroSignatures = computed(() => store.config?.homeSignatures ?? []);
 const pageCopy = computed(() => store.resolvedPageCopy);
 const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value);
@@ -1058,7 +1057,6 @@ watch(heroTitle, () => {
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
-          :signature="heroSignature"
           :signatures="heroSignatures"
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"

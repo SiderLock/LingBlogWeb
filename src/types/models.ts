@@ -4,13 +4,11 @@ export interface BackgroundConfig {
   heroSubtitle: string;
   splashTagline: string;
   splashEnabled: boolean;
-  homeSignature?: string; // 兼容旧版
-  homeSignatures?: string[]; // 新版：多条签名
+  homeSignatures?: string[];
 }
 
 export interface SiteConfig extends BackgroundConfig {
   siteTitle: string;
-  weatherCity?: string;
   pageCopy?: PageCopyConfig;
 }
 

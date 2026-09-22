@@ -6,32 +6,32 @@
   "contacts": [
     {
       "label": "GitHub",
-      "icon": "pi pi-github",
+      "icon": "github",
       "url": "https://github.com/SiderLock"
     },
     {
       "label": "Bilibili",
-      "icon": "pi pi-video",
+      "icon": "video",
       "url": "https://space.bilibili.com/444750977?spm_id_from=333.1007.0.0"
     },
     {
       "label": "微博",
-      "icon": "pi pi-comments",
+      "icon": "message-circle",
       "url": "https://weibo.com/u/7671100528"
     },
     {
       "label": "QQ",
-      "icon": "pi pi-comment",
+      "icon": "message-circle",
       "url": "https://qm.qq.com/cgi-bin/qm/qr?k=cFo55kBX-lsgWKAFctGcYYF6UVoBeB8O"
     },
     {
       "label": "Email",
-      "icon": "pi pi-envelope",
+      "icon": "mail",
       "url": "mailto:WillingXun@outlook.com"
     },
     {
       "label": "Steam",
-      "icon": "pi pi-steam",
+      "icon": "gamepad-2",
       "url": "https://steamcommunity.com/profiles/76561198812704245/"
     }
   ],
@@ -74,11 +74,5 @@
     "Graph-RAG",
     "FastAPI"
   ],
-  "socials": [
-    {
-      "label": "GitHub",
-      "icon": "pi pi-github",
-      "url": "https://github.com/SiderLock"
-    }
-  ]
+  "socials": []
 }

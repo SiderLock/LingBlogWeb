@@ -51,7 +51,6 @@ const configDraft = reactive<SiteConfig>({
   heroSubtitle: '沉浸式交互设计与前端探索记录站',
   splashTagline: 'Interactive Web Odyssey',
   splashEnabled: true,
-  homeSignature: '保持热爱，奔赴山海。',
   homeSignatures: ['保持热爱，奔赴山海。', '代码改变世界', '创造属于未来的作品'],
   backgroundImages: [],
 });
@@ -470,10 +469,6 @@ const aboutPostOptionMissing = computed(() => {
               <label class="form-field full-width">
                 <span class="field-label">Hero 副标题</span>
                 <Textarea v-model="configDraft.heroSubtitle" auto-resize rows="2" placeholder="输入 Hero 副标题" />
-              </label>
-              <label class="form-field full-width">
-                <span class="field-label">底部签名（单条，兼容旧版）</span>
-                <Textarea v-model="configDraft.homeSignature" auto-resize rows="2" placeholder="输入底部签名" />
               </label>
               <div class="form-field full-width chips-field">
                 <span class="field-label">个性签名轮播（多条签名，自动切换）</span>

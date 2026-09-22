@@ -74,7 +74,7 @@ const defaultConfig = {
   heroSubtitle: '记录灵感、产品思考与技术探索',
   splashTagline: 'Interactive Web Odyssey',
   splashEnabled: true,
-  homeSignature: '保持热爱，奔赴山海。',
+  homeSignatures: ['保持热爱，奔赴山海。', '代码改变世界', '创造属于未来的作品'],
   backgroundImages: [
     'https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=1600&q=80',
     'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1600&q=80',
@@ -88,8 +88,8 @@ const defaultProfile = {
   bio: '将灵感化为交互式体验的数字创作者。',
   avatar: 'https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&w=260&q=80',
   contacts: [
-    { label: 'GitHub', icon: 'pi pi-github', url: 'https://github.com/' },
-    { label: 'LinkedIn', icon: 'pi pi-linkedin', url: 'https://www.linkedin.com/' },
+    { label: 'GitHub', icon: 'github', url: 'https://github.com/' },
+    { label: 'LinkedIn', icon: 'linkedin', url: 'https://www.linkedin.com/' },
   ],
   friendLinks: [
     {

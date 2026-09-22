@@ -18,7 +18,6 @@ const { navigateWithTransition } = useViewTransition(router);
 interface Props {
   title: string;
   subtitle: string;
-  signature?: string;
   signatures?: string[];
   isTransitioning?: boolean;
   isOnFirstTrack?: boolean;
@@ -70,10 +69,7 @@ watch(
   },
 );
 
-const signatureList = computed(() => {
-  if (props.signatures && props.signatures.length > 0) return props.signatures;
-  return props.signature ? [props.signature] : [];
-});
+const signatureList = computed(() => props.signatures ?? []);
 
 const currentSignature = computed(() => {
   return signatureList.value[currentSignatureIndex.value % signatureList.value.length];
