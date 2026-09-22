@@ -62,6 +62,14 @@ test('public layouts close empty space at each supported viewport tier', () => {
   /* 侧栏桌面断点：1023px 中间档已废弃，侧栏在 BlogTocSidebar 内 ≥900px 显示 */
   assert.match(tocSidebar, /@media \(min-width: 900px\)/);
   assert.match(blogDetail, /@media \(max-width: 768px\)/);
+  /* 正文行长：52em，比早期 44em 放宽，仍限制在可读字数内 */
+  assert.match(blogDetail, /--reading-measure:\s*52em/);
+  /* 顶/底溶解只盖正文列：deep 档与 bottom-fade 共用实测 inset */
+  const sceneShell = read('src/components/layout/SceneShell.vue');
+  assert.match(sceneShell, /data-scrim-tier='deep'[\s\S]*--blog-column-inset-left/);
+  assert.match(blogDetail, /blog-detail__bottom-fade[\s\S]*--blog-column-inset-left/);
+  assert.match(blogDetail, /syncColumnScrimInsets\(\)/);
+  assert.match(blogDetail, /clearColumnScrimInsets\(\)/);
 });
 
 test('friends overflow into a horizontally browsable rail on mobile', () => {

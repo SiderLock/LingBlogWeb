@@ -117,10 +117,15 @@ const scrimTier = computed(() => (route.name === 'BlogDetail' ? 'deep' : 'defaul
 /* deep：博客详情页。顶栏下沿紧贴全幅头图，此前额外多给 18px 纵深（118px）与一档
    14px 模糊。实测正文行高 29.6px，而"顶栏下沿 76px + 一行半 44px ≈ 120px"——原值
    118px 在高度上本就等于一行半，真正让溶解显得重的是那档更重的模糊与多出的纵深。
-   故纵深收到 8px（108px，顶栏外过渡带 32px ≈ 1 行），模糊收回 12px。 */
+   故纵深收到 8px（108px，顶栏外过渡带 32px ≈ 1 行），模糊收回 12px。
+
+   横向：只盖正文列（BlogDetailView 实测写入 --blog-column-inset-*），
+   不铺满视口——TOC 侧栏保持清晰。变量缺失时退回 0 = 全宽，与改版前一致。 */
 .scene-shell__scrim[data-scrim-tier='deep'] {
   height: calc(var(--public-scrim-height, 100px) + 8px);
   --public-scrim-blur: 12px;
+  left: var(--blog-column-inset-left, 0px);
+  right: var(--blog-column-inset-right, 0px);
 }
 
 /* 小屏顶栏 8px + 44px = 52px，溶解层收到 76px 即可（仍是顶栏下沿 +24px） */

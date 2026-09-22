@@ -78,6 +78,30 @@ let scrollEffectsRafId: number | null = null;
 let pageResizeObserver: ResizeObserver | undefined;
 let scrollRange = 0;
 let postLoadGeneration = 0;
+const mainColumnEl = ref<HTMLElement | null>(null);
+
+/**
+ * 把正文列的水平范围写进 :root，供顶栏 deep 溶解层与底部 fade 共用。
+ * 只在博客详情挂载期间存在；离开路由即清除，列表/编年史不受影响。
+ * 用实测 rect 而非 100vw 公式：视口宽度含滚动条时会和 flex 列错位。
+ */
+function syncColumnScrimInsets() {
+  const column = mainColumnEl.value;
+  if (!column) return;
+  const rect = column.getBoundingClientRect();
+  const docWidth = document.documentElement.clientWidth;
+  const left = Math.max(0, Math.round(rect.left));
+  const right = Math.max(0, Math.round(docWidth - rect.right));
+  const root = document.documentElement;
+  root.style.setProperty('--blog-column-inset-left', `${left}px`);
+  root.style.setProperty('--blog-column-inset-right', `${right}px`);
+}
+
+function clearColumnScrimInsets() {
+  const root = document.documentElement;
+  root.style.removeProperty('--blog-column-inset-left');
+  root.style.removeProperty('--blog-column-inset-right');
+}
 
 // mermaid 渲染机：动态加载、可见性分批、主题切换重绘全部内聚在 composable 内
 const mermaidRenderer = useMermaidRenderer({
@@ -153,6 +177,7 @@ async function loadPost() {
     refreshScrollMetrics();
     prepareArticleContent();
     updateScrollEffects();
+    syncColumnScrimInsets();
   } catch (err) {
     if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
@@ -306,6 +331,7 @@ function handleResize() {
   refreshScrollMetrics();
   requestScrollEffectsUpdate();
   updateTocIndicator();
+  syncColumnScrimInsets();
 }
 
 function refreshScrollMetrics() {
@@ -339,6 +365,7 @@ onMounted(() => {
   pageResizeObserver.observe(document.body);
   refreshScrollMetrics();
   updateScrollEffects();
+  syncColumnScrimInsets();
 });
 
 onUnmounted(() => {
@@ -353,6 +380,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
   pageResizeObserver?.disconnect();
   pageResizeObserver = undefined;
+  clearColumnScrimInsets();
   if (scrollEffectsRafId !== null) cancelAnimationFrame(scrollEffectsRafId);
   scrollEffectsRafId = null;
   motionLifecycle.stop();
@@ -385,7 +413,8 @@ watch(slug, () => {
     <ScrollProgress :progress="scrollProgress" />
 
     <!-- 底部溶解层：与顶栏溶解层同源，长文滚到底时内容在视口下沿柔和收住，
-         悬浮的阅读舱也不再压在一行正文字上。纯渐变，不用模糊。 -->
+         悬浮的阅读舱也不再压在一行正文字上。纯渐变，不用模糊。
+         水平范围 = 正文列（不含 TOC 侧栏），由 --blog-column-inset-* 实测写入。 -->
     <div class="blog-detail__bottom-fade" aria-hidden="true"></div>
 
     <main class="blog-detail__layout">
@@ -393,7 +422,7 @@ watch(slug, () => {
       <BlogTocSidebar :items="tocItems" :active-id="activeSectionId" @navigate="scrollToHeading" />
 
       <!-- Article column -->
-      <div class="blog-detail__main">
+      <div ref="mainColumnEl" class="blog-detail__main">
         <!-- Loading -->
         <div v-if="loading" class="blog-detail__skeleton" aria-hidden="true"></div>
 
@@ -500,13 +529,14 @@ watch(slug, () => {
   position: relative;
 }
 
-/* 阅读页底部溶解：视口固定、不拦截交互，颜色与顶栏溶解层同源 */
+/* 阅读页底部溶解：视口固定、不拦截交互，颜色与顶栏溶解层同源。
+   横向只盖正文列——TOC 侧栏不该被一层色罩糊住（与顶栏 deep 档同一套 inset）。 */
 .blog-detail__bottom-fade {
   position: fixed;
   z-index: var(--z-sticky);
-  right: 0;
+  right: var(--blog-column-inset-right, 0px);
   bottom: 0;
-  left: 0;
+  left: var(--blog-column-inset-left, 0px);
   height: 96px;
   background: linear-gradient(
     0deg,
@@ -922,10 +952,10 @@ watch(slug, () => {
      必须允许在任意点断行（anywhere 同时参与 min-content 计算，
      从源头避免把容器撑宽，而不仅是视觉截断）。 */
   overflow-wrap: anywhere;
-  /* 中文行长上限：44em ≈ 44 个汉字/行（1em 约等于一个全角字），
-     落在 30–45 字的舒适区间。卡片宽度是按图片铺的，正文若跟着铺满
-     会出现 60+ 字/行的长行，读起来容易串行。 */
-  --reading-measure: 44em;
+  /* 中文行长上限：52em ≈ 52 个汉字/行（1em 约等于一个全角字）。
+     曾收到 44em（约 44 字）偏挤——卡片按图铺满后两侧空太多；
+     52 仍在可读区间，不至于回到改版前 60+ 字串行。 */
+  --reading-measure: 52em;
 }
 
 /* 文本类直接子元素统一收窄并居中；图片/表格/图表在下方单独放开，

@@ -43,6 +43,8 @@ longtask 计数为 0——全部是合成成本，不阻塞主线程。这是全
 
 早期版本是一道固定 **136px** 高的平铺色罩。用户反馈"太宽太大 + 不够沉浸"后改为渐进模糊——`backdrop-filter` 与淡色底共用一道 mask，强度沿高度衰减；高度收窄到顶栏下沿 +24px（桌面 100px / 移动 76px），并按页面分档（`data-scrim-tier`：博客详情 `deep` 108px / blur 12px，列表与编年史 `default` 100px / blur 10px）。（deep 档原为 118px / 14px，2026-09 按用户反馈收窄——实测正文行高 29.6px，「顶栏下沿 76px + 一行半 44px ≈ 120px」说明原高度本就等于一行半，显重的是那档更重的模糊与多出的纵深，故一并收回。）
 
+博客详情 deep 档的横向范围随后再收一档：只覆盖正文列、不铺满视口（`BlogDetailView` 实测 `.blog-detail__main` 写入 `--blog-column-inset-left/right`，顶部 scrim 与底部 `blog-detail__bottom-fade` 共用），TOC 侧栏不进磨砂；正文行长同步由 44em 放宽到 52em。
+
 ### 2.2 `MobileWarningDialog` 已下线
 
 组件已删除。移动端完成适配后，那条"个别页面布局可能还不够理想"的提示与现状矛盾。若在旧分支或旧文档中看到它，属过期内容。

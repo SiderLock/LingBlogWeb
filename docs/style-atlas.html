@@ -535,7 +535,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
 <!-- ══════════════ 1 · 顶部溶解层 ══════════════ -->
 <section>
   <div class="sec-head"><span class="sec-idx">01</span><h2>顶部溶解层 · <code>--public-scrim-top</code></h2></div>
-  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会在<strong>磨砂里化开</strong>，而不是被一条水平线硬切或盖上一片色罩。点上方「溶解层」开关可以直接对比关掉后的样子。</p>
+  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会在<strong>磨砂里化开</strong>，而不是被一条水平线硬切或盖上一片色罩。点上方「溶解层」开关可以直接对比关掉后的样子。线上博客详情的 deep 档还会按正文列收窄左右边界（<code>--blog-column-inset-*</code>），侧栏不进磨砂。</p>
 
   <div class="two">
     <div class="card">
@@ -571,7 +571,7 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
           <tr><td class="k">--public-scrim-height</td><td>100px（default） / <b>118px</b>（deep）</td></tr>
           <tr><td class="k">--public-scrim-blur</td><td>10px（default） / <b>14px</b>（deep）</td></tr>
           <tr><td class="k">移动端（≤768px）</td><td>× 0.76 = <b>76px / 90px</b>，且 blur → none</td></tr>
-          <tr><td class="k">分档依据</td><td><code>data-scrim-tier</code>：博客详情 <b>deep</b>（108px / blur 12px）／其余 <b>default</b>（100px / blur 10px）</td></tr>
+          <tr><td class="k">分档依据</td><td><code>data-scrim-tier</code>：博客详情 <b>deep</b>（108px / blur 12px，横向只盖正文列）／其余 <b>default</b>（100px / blur 10px，全宽）</td></tr>
           <tr><td class="k">--public-scrim-rgb（暖浅）</td><td>255, 252, 248</td></tr>
           <tr><td class="k">（冷瓷主页）</td><td>250, 251, 252</td></tr>
           <tr><td class="k">（深色）</td><td>13, 9, 7</td></tr>
