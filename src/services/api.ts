@@ -13,7 +13,7 @@ import type {
   MusicSourcesResponse,
 } from '../types/models';
 import { clearAdminToken, getAdminToken, setAdminToken } from './adminToken.ts';
-import { mergeContactLinksForPersistence } from '../utils/contactLinks.ts';
+import { canonicalizeFriendLinksForPersistence, mergeContactLinksForPersistence } from '../utils/contactLinks.ts';
 
 // 可选链：node --test 直接导入本模块时没有 Vite 注入的 import.meta.env。
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? '/api';
@@ -96,6 +96,9 @@ export const api = {
     const canonicalPayload: ProfileInfo = {
       ...payload,
       contacts: mergeContactLinksForPersistence(payload),
+      // 友链与联系人同级把关：裸域名补全 https://，识别不了的地址在这里
+      // 直接抛错点名，而不是落盘后被主页的 v-if 静默丢弃
+      friendLinks: canonicalizeFriendLinksForPersistence(payload),
     };
     delete canonicalPayload.socials;
     return this.updateProfile(canonicalPayload, { mergeLegacySocials: true });

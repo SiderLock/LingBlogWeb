@@ -83,3 +83,39 @@ test('profile validation rejects unsafe social URLs without mutating the input',
   assert.equal(result.ok, false);
   assert.equal(payload.contacts[0].url, 'javascript:alert(1)');
 });
+
+test('profile validation repairs bare friend-link urls and canonicalizes names', () => {
+  const result = validateProfilePayload({
+    contacts: [],
+    friendLinks: [
+      { id: 'f1', name: ' 示例站 ', url: 'www.example.com', avatar: 'https://cdn.example/avatar.png', description: 'd' },
+      { id: 'f2', name: '邮箱友', url: 'mailto:hi@example.com' },
+    ],
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.value.friendLinks, [
+    { id: 'f1', name: '示例站', url: 'https://www.example.com/', avatar: 'https://cdn.example/avatar.png', description: 'd' },
+    { id: 'f2', name: '邮箱友', url: 'mailto:hi@example.com' },
+  ]);
+});
+
+test('profile validation rejects friend-link urls the homepage would silently drop', () => {
+  const spaced = validateProfilePayload({
+    friendLinks: [{ id: 'f3', name: '带空格', url: 'https://a.com/bad url' }],
+  });
+  assert.equal(spaced.ok, false);
+  assert.ok(spaced.errors['friendLinks.0.url']);
+
+  const unsafe = validateProfilePayload({
+    friendLinks: [{ id: 'f4', name: '危险', url: 'javascript:alert(1)' }],
+  });
+  assert.equal(unsafe.ok, false);
+  assert.ok(unsafe.errors['friendLinks.0.url']);
+
+  const nameless = validateProfilePayload({
+    friendLinks: [{ id: 'f5', name: '   ', url: 'https://a.com/' }],
+  });
+  assert.equal(nameless.ok, false);
+  assert.ok(nameless.errors['friendLinks.0.name']);
+});

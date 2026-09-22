@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canonicalizeFriendLinksForPersistence,
+  canonicalizeFriendUrl,
   getExternalLinkAttrs,
   mergeContactLinksForPersistence,
   normalizeContactLink,
@@ -175,4 +177,46 @@ test('persistence merge does not silently drop malformed contact rows', () => {
     { label: '主链接', icon: 'github', url: 'https://example.com/' },
     { label: '旧链接', icon: 'video', url: 'https://legacy.example.com/' },
   ]);
+});
+
+test('canonicalizeFriendUrl repairs bare domains and fails closed on unrecognizable input', () => {
+  // 可修复：裸域名 / 协议相对 / 大小写混写 / punycode 域名
+  assert.equal(canonicalizeFriendUrl('www.example.com'), 'https://www.example.com/');
+  assert.equal(canonicalizeFriendUrl('example.com/posts'), 'https://example.com/posts');
+  assert.equal(canonicalizeFriendUrl('//cdn.example.com/a'), 'https://cdn.example.com/a');
+  assert.equal(canonicalizeFriendUrl('  HTTPS://Example.COM/A  '), 'https://example.com/A');
+  assert.equal(canonicalizeFriendUrl('mailto:hello@example.com'), 'mailto:hello@example.com');
+  assert.equal(canonicalizeFriendUrl('正常.example'), 'https://xn--rutz60a.example/');
+
+  // 不可修复：这些正是主页 v-if 会静默丢弃的形态，必须在入口被拦下
+  assert.equal(canonicalizeFriendUrl('https：//a.com'), null); // 全角冒号
+  assert.equal(canonicalizeFriendUrl('https://a.com/x y'), null); // 内部空格
+  assert.equal(canonicalizeFriendUrl('ftp://a.com'), null); // 白名单外协议
+  assert.equal(canonicalizeFriendUrl('javascript:alert(1)'), null);
+  assert.equal(canonicalizeFriendUrl('/friends'), null); // 相对地址补协议会吞路径
+  assert.equal(canonicalizeFriendUrl(''), null);
+  assert.equal(canonicalizeFriendUrl(42), null);
+});
+
+test('canonicalizeFriendLinksForPersistence repairs drafts and names the broken link', () => {
+  const repaired = canonicalizeFriendLinksForPersistence({
+    friendLinks: [
+      { id: 'f1', name: ' 示例站 ', url: 'www.example.com', avatar: 'https://cdn.example/a.png', description: 'd' },
+    ],
+  });
+  assert.equal(repaired[0].url, 'https://www.example.com/');
+  assert.equal(repaired[0].name, '示例站');
+  assert.equal(repaired[0].id, 'f1');
+  assert.equal(repaired[0].description, 'd');
+
+  assert.throws(
+    () => canonicalizeFriendLinksForPersistence({
+      friendLinks: [{ id: 'f2', name: '坏链接站', url: 'https://a.com/bad url' }],
+    }),
+    /友链「坏链接站」/,
+  );
+  assert.throws(
+    () => canonicalizeFriendLinksForPersistence({ friendLinks: 'nope' }),
+    /友链列表必须是数组/,
+  );
 });

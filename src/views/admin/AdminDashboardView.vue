@@ -26,7 +26,7 @@ import { api } from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
 import CommandPalette from '../../components/admin/CommandPalette.vue';
 import type { BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../../types/models';
-import { resolveContactLinks } from '../../utils/contactLinks';
+import { canonicalizeFriendUrl, resolveContactLinks } from '../../utils/contactLinks';
 import { CONTACT_ICON_OPTIONS, normalizeAdminContactIcon, validateAdminContactUrl } from '../../utils/adminWorkspace';
 import { useViewTransition } from '../../composables/useViewTransition';
 
@@ -165,7 +165,14 @@ async function saveProfile() {
 }
 
 async function onFriendRowEditSave(event: DataTableRowEditSaveEvent) {
-  profileDraft.friendLinks[event.index] = event.newData as FriendLink;
+  const candidate = event.newData as FriendLink;
+  const url = canonicalizeFriendUrl(candidate.url);
+  if (!url) {
+    // 不落盘也不退出编辑态：地址过不了安全归一化的话，主页胶囊会静默消失
+    toast.add({ severity: 'warn', summary: '链接地址无法识别', detail: '请填写完整网址（如 https://example.com），中间不要有空格或全角字符', life: 3600 });
+    return;
+  }
+  profileDraft.friendLinks[event.index] = { ...candidate, url };
   try {
     const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
     Object.assign(profileDraft, deepClone(savedProfile));
@@ -220,12 +227,18 @@ async function confirmAddFriendLink() {
     toast.add({ severity: 'warn', summary: '请填写友链地址', life: 2000 });
     return;
   }
-  
+  const url = canonicalizeFriendUrl(newFriendLink.url);
+  if (!url) {
+    // 对话框保持打开，让用户当场改：存下去主页也渲染不出来（NODES 计数会 +1、胶囊不出现）
+    toast.add({ severity: 'warn', summary: '链接地址无法识别', detail: '请填写完整网址（如 https://example.com），中间不要有空格或全角字符', life: 3600 });
+    return;
+  }
+
   const name = newFriendLink.name.trim();
   profileDraft.friendLinks.push({
     id: generateUUID(),
     name,
-    url: newFriendLink.url.trim(),
+    url,
     avatar: newFriendLink.avatar.trim() || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=120&q=80',
     description: newFriendLink.description.trim(),
   });

@@ -242,6 +242,61 @@ function mergeContacts(contacts, socials) {
 }
 
 /**
+ * Canonicalize a friend-link URL so profile.json never stores something the
+ * homepage would silently refuse to render (the capsule is behind a fail-closed
+ * v-if while the NODES counter counts the raw array). Bare domains get an
+ * https:// prefix; anything still unparseable returns null and the caller
+ * records a per-row error. Mirrors src/utils/contactLinks.ts canonicalizeFriendUrl.
+ */
+function canonicalizeFriendUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const direct = normalizeSocialUrl(trimmed);
+  if (direct && /^(?:https?:\/\/|mailto:)/i.test(direct)) return direct;
+  if (trimmed.startsWith('/')) {
+    // 单斜杠相对地址补协议会把路径吞成主机名（/friends → https://friends/），拒绝；
+    // //host 属协议相对地址，补 https: 即可
+    if (!trimmed.startsWith('//')) return null;
+    const withScheme = normalizeSocialUrl(`https:${trimmed}`);
+    return withScheme || null;
+  }
+  if (/\s/.test(trimmed)) return null;
+  // 形似 scheme:xxx 的输入（ftp: / javascript:，也含裸站名带端口）不补协议：
+  // 补了反而可能解析出 https://ftp//a.com 这种垃圾，要求写完整网址
+  if (/^[a-z][a-z0-9+\-.]*:/i.test(trimmed)) return null;
+  const repaired = normalizeSocialUrl(`https://${trimmed}`);
+  return repaired || null;
+}
+
+function normalizeFriendLinks(value, path, errors) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    errors[path] = '友链列表必须是数组';
+    return undefined;
+  }
+  const normalized = [];
+  value.forEach((item, index) => {
+    const itemPath = `${path}.${index}`;
+    if (!isRecord(item)) {
+      errors[itemPath] = '友链必须是对象';
+      return;
+    }
+    const nameOk = typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 120;
+    if (!nameOk) {
+      errors[`${itemPath}.name`] = '友链名称不能为空且最多 120 个字符';
+    }
+    const url = typeof item.url === 'string' ? canonicalizeFriendUrl(item.url) : null;
+    if (url === null || (typeof item.url === 'string' && item.url.length > 2048)) {
+      errors[`${itemPath}.url`] = '链接无法识别或长度超限（需要完整网址，不能有空格或全角字符）';
+    }
+    if (!nameOk || url === null) return;
+    normalized.push({ ...item, name: item.name.trim(), url });
+  });
+  return normalized;
+}
+
+/**
  * Validate a profile payload. The mergeLegacySocials marker is transport-only
  * and is removed from the returned value, never persisted to profile.json.
  */
@@ -266,6 +321,7 @@ export function validateProfilePayload(input) {
     canonicalize: shouldMerge,
   });
   const socials = normalizeContacts(input.socials, 'socials', errors, { canonicalize: shouldMerge });
+  const friendLinks = normalizeFriendLinks(input.friendLinks, 'friendLinks', errors);
 
   if (Object.keys(errors).length > 0) {
     return invalid(errors);
@@ -275,6 +331,7 @@ export function validateProfilePayload(input) {
   delete value.mergeLegacySocials;
   if (shouldMerge && contacts !== undefined) value.contacts = contacts;
   if (shouldMerge && socials !== undefined) value.socials = socials;
+  if (friendLinks !== undefined) value.friendLinks = friendLinks;
   if (shouldMerge) {
     value.contacts = mergeContacts(contacts, socials);
     delete value.socials;
