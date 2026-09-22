@@ -9,16 +9,16 @@
 export const WM_LETTER_RADIUS_RATIO = 0.9;
 
 /** 逐字最大抬升（px，translateZ）。 */
-export const WM_MAX_LIFT_Z = 18;
+export const WM_MAX_LIFT_Z = 10;
 
 /** 逐字最大上浮（px）。 */
-export const WM_MAX_LIFT_Y = 4;
+export const WM_MAX_LIFT_Y = 3;
 
 /** 整词绕 X 轴最大倾角（deg），指针偏下时抬头。 */
-export const WM_MAX_TILT_X = 4;
+export const WM_MAX_TILT_X = 3;
 
 /** 敐词绕 Y 轴最大倾角（deg），指针偏右时向右转。 */
-export const WM_MAX_TILT_Y = 6;
+export const WM_MAX_TILT_Y = 4;
 
 /** 点击落版波：每像素水平距离的延迟（ms）。 */
 export const WM_WAVE_MS_PER_PX = 0.35;

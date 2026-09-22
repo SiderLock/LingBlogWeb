@@ -198,7 +198,7 @@ function onClick(event: MouseEvent) {
         [
           { transform: 'translate3d(0, 0, 0)', opacity: 1 },
           {
-            transform: `translate3d(0, ${(-WM_MAX_LIFT_Y * 1.15).toFixed(2)}px, ${WM_MAX_LIFT_Z}px)`,
+            transform: `translate3d(0, ${(-WM_MAX_LIFT_Y * 1.2).toFixed(2)}px, ${WM_MAX_LIFT_Z}px)`,
             opacity: 1,
             offset: 0.4,
           },
@@ -378,18 +378,18 @@ onUnmounted(() => {
 }
 
 .track-watermark.is-engaged .track-watermark__gloss {
-  opacity: 0.55;
+  opacity: 0.32;
 }
 
 .track-watermark__body {
   position: relative;
-  /* 与旧版整词 opacity 0.12 对齐；engaged 时整体提亮一档 */
+  /* 与旧版整词 opacity 0.12 对齐；engaged 只微提，避免整词发灰 */
   opacity: 0.12;
   transition: opacity 0.32s var(--ease-standard);
 }
 
 .track-watermark.is-engaged .track-watermark__body {
-  opacity: 0.2;
+  opacity: 0.16;
 }
 
 .track-watermark__type {
@@ -402,11 +402,11 @@ onUnmounted(() => {
   display: inline-block;
   transform-style: preserve-3d;
   /* 逐字抬升由 --wm-w 驱动（rAF 写入）。
-     18px / 4px 与 watermarkProximity 的 WM_MAX_LIFT_* 保持同值。 */
+     10px / 3px 与 watermarkProximity 的 WM_MAX_LIFT_* 保持同值。 */
   transform: translate3d(
     0,
-    calc(var(--wm-w, 0) * -4px),
-    calc(var(--wm-w, 0) * 18px)
+    calc(var(--wm-w, 0) * -3px),
+    calc(var(--wm-w, 0) * 10px)
   );
 }
 
@@ -420,41 +420,43 @@ onUnmounted(() => {
   display: block;
 }
 
-/* 厚度层：阶梯 text-shadow 活字侧壁；未落版时收拢（动效 B） */
+/* 厚度层：细侧壁浮雕，不是整字实心块。
+   此前用 0.02→0.14em 的 text-shadow——13vw 下 0.14em ≈ 35px，
+   叠出一大团灰泥，把描边印刷感糊掉。改用固定 px 短阶，最多约 6px。 */
 .track-watermark__depth {
   position: absolute;
   left: 0;
   top: 0;
-  color: color-mix(in srgb, var(--text-main) 48%, transparent);
+  color: color-mix(in srgb, var(--text-main) 22%, transparent);
   -webkit-text-stroke: 0;
   text-shadow:
-    0.02em 0.02em 0 color-mix(in srgb, var(--text-main) 44%, transparent),
-    0.04em 0.04em 0 color-mix(in srgb, var(--text-main) 40%, transparent),
-    0.06em 0.06em 0 color-mix(in srgb, var(--text-main) 36%, transparent),
-    0.08em 0.08em 0 color-mix(in srgb, var(--text-main) 32%, transparent),
-    0.1em 0.1em 0 color-mix(in srgb, var(--text-main) 28%, transparent),
-    0.12em 0.12em 0 color-mix(in srgb, var(--text-main) 24%, transparent),
-    0.14em 0.14em 0 color-mix(in srgb, var(--text-main) 20%, transparent);
+    1px 1px 0 color-mix(in srgb, var(--text-main) 16%, transparent),
+    2px 2px 0 color-mix(in srgb, var(--text-main) 12%, transparent),
+    3px 3px 0 color-mix(in srgb, var(--text-main) 9%, transparent),
+    4px 4px 0 color-mix(in srgb, var(--text-main) 7%, transparent),
+    5px 5px 0 color-mix(in srgb, var(--text-main) 5%, transparent),
+    6px 6px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
   opacity: 0;
-  transform: translate3d(0.1em, 0.1em, -1px);
+  transform: translate3d(3px, 3px, -1px);
   transition:
     opacity 0.48s var(--ease-out-expo),
     transform 0.48s var(--ease-out-expo);
   pointer-events: none;
 }
 
+/* 落版后静止只留很淡的侧影；指针压近的字才把厚度提起来（动效 B 仍保留） */
 .track-watermark.is-landed .track-watermark__depth {
-  opacity: calc(0.85 + var(--wm-w, 0) * 0.15);
-  transform: translate3d(0, 0, 0) scale(calc(1 + var(--wm-w, 0) * 0.02));
+  opacity: calc(0.35 + var(--wm-w, 0) * 0.55);
+  transform: translate3d(1px, 1px, -1px) scale(calc(1 + var(--wm-w, 0) * 0.015));
 }
 
-/* 字面：描边；动效 A = 近处 stroke 加粗（亮度由 gloss + body/engaged 承担） */
+/* 字面：描边仍是主角；动效 A = 近处略加粗 */
 .track-watermark__face {
   position: relative;
   color: transparent;
   -webkit-text-stroke:
-    calc(1.5px + var(--wm-w, 0) * 0.65px)
-    color-mix(in srgb, var(--text-main) 34%, transparent);
+    calc(1.5px + var(--wm-w, 0) * 0.55px)
+    color-mix(in srgb, var(--text-main) 38%, transparent);
 }
 
 /* 题注：视觉权重对齐旧版（父 0.12 × 自 0.32 ≈ 0.04） */

@@ -76,8 +76,8 @@ test('targets collapse to zero when the pointer leaves', () => {
 });
 
 test('lift budget constants stay within the designed visual range', () => {
-  assert.equal(WM_MAX_LIFT_Z, 18);
-  assert.equal(WM_MAX_LIFT_Y, 4);
-  assert.equal(WM_MAX_TILT_X, 4);
-  assert.equal(WM_MAX_TILT_Y, 6);
+  assert.equal(WM_MAX_LIFT_Z, 10);
+  assert.equal(WM_MAX_LIFT_Y, 3);
+  assert.equal(WM_MAX_TILT_X, 3);
+  assert.equal(WM_MAX_TILT_Y, 4);
 });
