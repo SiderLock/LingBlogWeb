@@ -8,6 +8,11 @@ defineProps<{
 
 <template>
   <div class="scene-background" :data-scene-mode="mode" aria-hidden="true">
+    <!-- 双层场景底：按 html[data-scene-mode]（转场控制器 effectiveMode）交叉淡化。
+         浅色下主页冷瓷 / 公共页暖金是两套渐变；若共用一层，令牌在 swap 瞬间
+         整体替换会硬切。两层各自冻结色温，只动 opacity，才能平滑互溶。 -->
+    <div class="scene-background__base scene-background__base--home"></div>
+    <div class="scene-background__base scene-background__base--public"></div>
     <div class="scene-background__glow scene-background__glow--gold"></div>
     <div class="scene-background__glow scene-background__glow--pink"></div>
     <div class="scene-background__glow scene-background__glow--violet"></div>
@@ -24,8 +29,73 @@ defineProps<{
   pointer-events: none;
   contain: strict;
   isolation: isolate;
-  background: var(--scene-background-base, var(--gradient-bg-main));
-  transition: background-color var(--scene-transition-duration) var(--ease-standard);
+  background: transparent;
+}
+
+.scene-background__base {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--scene-transition-duration) var(--ease-standard);
+}
+
+/* 浅色：主页冷瓷 vs 公共页日照金山——层色写死在主题选择器上，
+   不依赖 .scene-shell[data-scene-mode]，否则 swap 后退场层会跟着一起变色。 */
+html[data-theme='light'] .scene-background__base--home {
+  background: var(--scene-bg-home-light);
+}
+
+html[data-theme='light'] .scene-background__base--public {
+  background: var(--scene-bg-warm-light);
+}
+
+html[data-theme='dark'] .scene-background__base--home,
+html[data-theme='dark'] .scene-background__base--public {
+  background: var(--scene-bg-deep-dark);
+}
+
+/* 默认兜底（无 html[data-scene-mode] 时）：非首页壳走暖层，首页壳走冷层 */
+.scene-background__base--public {
+  background: var(--scene-bg-warm-light);
+  opacity: 1;
+}
+
+.scene-background__base--home {
+  background: var(--scene-bg-home-light);
+}
+
+html[data-theme='dark'] .scene-background__base--public {
+  background: var(--scene-bg-deep-dark);
+}
+
+/* 控制器驱动的激活层：home ↔ public 切换时两层 opacity 对倒 = 色温交叉淡化 */
+html[data-scene-mode='home'] .scene-background__base--home {
+  opacity: 1;
+}
+
+html[data-scene-mode='home'] .scene-background__base--public {
+  opacity: 0;
+}
+
+html[data-scene-mode='public'] .scene-background__base--home,
+html[data-scene-mode='admin'] .scene-background__base--home,
+html[data-scene-mode='auth'] .scene-background__base--home {
+  opacity: 0;
+}
+
+html[data-scene-mode='public'] .scene-background__base--public,
+html[data-scene-mode='admin'] .scene-background__base--public,
+html[data-scene-mode='auth'] .scene-background__base--public {
+  opacity: 1;
+}
+
+/* 控制器尚未挂上 data-scene-mode 时，按路由壳层兜底（首屏 / 关闭动效） */
+html:not([data-scene-mode]) .scene-shell[data-scene-mode='home'] .scene-background__base--home {
+  opacity: 1;
+}
+
+html:not([data-scene-mode]) .scene-shell[data-scene-mode='home'] .scene-background__base--public {
+  opacity: 0;
 }
 
 .scene-background__glow {
@@ -112,6 +182,7 @@ defineProps<{
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .scene-background__base,
   .scene-background,
   .scene-background__glow,
   .scene-background__noise {

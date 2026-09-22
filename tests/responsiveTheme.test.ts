@@ -39,6 +39,10 @@ test('public surfaces have paired warm light and dark tokens', () => {
     assert.match(tokens, new RegExp(`\\[data-theme="dark"\\], \\.dark-theme[\\s\\S]*${name}:`));
   }
   assert.match(tokens, /--public-page-bg:\s*var\(--scene-background-base/);
+  // 场景底双层交叉淡化依赖的固定渐变令牌
+  assert.match(tokens, /--scene-bg-warm-light:/);
+  assert.match(tokens, /--scene-bg-home-light:/);
+  assert.match(tokens, /--scene-bg-deep-dark:/);
   assert.match(tokens, /--public-page-bg:\s*linear-gradient\([^;]+#0b0807/);
   assert.doesNotMatch(blogList, /color:\s*#fff\b/);
   assert.doesNotMatch(blogDetail, /color:\s*#fff\b/);

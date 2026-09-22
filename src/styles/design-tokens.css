@@ -50,7 +50,11 @@
   --color-bg-overlay-dark: rgba(245, 237, 225, 0.92);
   
   /* 渐变背景 - 日照金山渐变 */
-  --gradient-bg-main: linear-gradient(135deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
+  /* 场景底双层交叉淡化用的固定渐变（与主题壳层解耦，切换时按层冻结色温） */
+  --scene-bg-warm-light: linear-gradient(135deg, #fffcf8 0%, #fff4e6 50%, #ffe4cc 100%);
+  --scene-bg-home-light: linear-gradient(168deg, #ffffff 0%, #f8fafc 52%, #eff3f7 100%);
+  --scene-bg-deep-dark: linear-gradient(145deg, #0b0807 0%, #17100d 54%, #241915 100%);
+  --gradient-bg-main: var(--scene-bg-warm-light);
   --gradient-bg-light: linear-gradient(135deg, #fffcf8 0%, #fff8f0 100%);
   --gradient-primary: linear-gradient(135deg, #f59e42, #ff8a80);
   --gradient-secondary: linear-gradient(135deg, #ff8a80, #ce93d8);
@@ -922,7 +926,7 @@
   --gradient-sunrise: linear-gradient(180deg, #241f1a 0%, #2e2822 50%, #3d342b 100%);
 
   /* 持久场景背景：深暖棕黑为底，金粉紫只保留低亮环境光。 */
-  --scene-background-base: linear-gradient(145deg, #0b0807 0%, #17100d 54%, #241915 100%);
+  --scene-background-base: var(--scene-bg-deep-dark);
   --scene-glow-gold: rgba(var(--color-primary-rgb), 0.16);
   --scene-glow-pink: rgba(var(--color-secondary-rgb), 0.075);
   --scene-glow-violet: rgba(var(--color-accent-rgb), 0.055);
@@ -1135,7 +1139,7 @@ html[data-theme='light'] .scene-shell[data-scene-mode='home'] {
   --color-bg-primary: #f7f9fb;
   --color-bg-secondary: #eff2f6;
   --color-bg-tertiary: #e7ebf0;
-  --gradient-bg-main: linear-gradient(168deg, #ffffff 0%, #f8fafc 52%, #eff3f7 100%);
+  --gradient-bg-main: var(--scene-bg-home-light);
   --scene-background-base: var(--gradient-bg-main);
   --gradient-primary: linear-gradient(135deg, #47586b, #66798c);
   --gradient-secondary: linear-gradient(135deg, #66798c, #7f93a6);

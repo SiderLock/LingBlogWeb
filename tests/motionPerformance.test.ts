@@ -57,4 +57,11 @@ test('scene background avoids an always-running JavaScript animation and trims m
   assert.match(background, /contain: strict/);
   assert.match(background, /@media \(max-width: 768px\)/);
   assert.match(background, /scene-background__noise[\s\S]*display: none/);
+  // 浅色主页冷瓷 / 公共页暖金：双层底按控制器 mode 对倒 opacity，避免 swap 硬切
+  assert.match(background, /scene-background__base--home/);
+  assert.match(background, /scene-background__base--public/);
+  assert.match(background, /html\[data-scene-mode='home'\][\s\S]*base--home/);
+  assert.match(background, /html\[data-scene-mode='public'\][\s\S]*base--public/);
+  assert.match(background, /scene-bg-home-light/);
+  assert.match(background, /scene-bg-warm-light/);
 });
