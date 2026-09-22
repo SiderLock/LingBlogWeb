@@ -25,7 +25,7 @@
 ```
 src/
 ├── components/
-│   ├── home/          # 首页组件（HeroSection, SteamBento, KaomojiPop...）
+│   ├── home/          # 首页组件（HeroSection, SteamBento, FloatingNavPod...）
 │   ├── blog/          # 博客组件（ReadingPod, BlogTocSidebar, BlogPostNav...）
 │   ├── chronicle/     # 编年史组件（ClassicTimelineBoard, ReleaseDetail...）
 │   ├── admin/         # 管理后台（RichEditor...）

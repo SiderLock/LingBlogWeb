@@ -128,7 +128,7 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 - **无限循环**：底部克隆 Hero 轨道，触底 `lenis.scrollTo(0)` 物理回弹
 - **hash 深链接**：`#welcome/#profile/#blog/#friends/#chronicle` 均可用，但**只在首次导航时生效**；同一文档内改 hash 不触发恢复
 
-> **零引用但未删除的组件**（改首页时别照它们理解现状）：`KaomojiPop.vue`、`TrackIndicator.vue`、`ProfileSidebar.vue`；`src/data/tracks.ts` 的 `DEGREES_PER_TRACK` 是唱片旋转的残留导出。
+> **零引用组件已删除**：`KaomojiPop.vue`、`TrackIndicator.vue`、`ProfileSidebar.vue` 与 `DEGREES_PER_TRACK` 已移除；改首页时不要再按旧黑胶范式理解现状。
 
 关键文件：
 - `src/views/HomeView.vue` — 轨道编排、滚轮劫持、触摸手势、开屏彩排

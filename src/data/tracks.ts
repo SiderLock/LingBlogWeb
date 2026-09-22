@@ -15,4 +15,3 @@ export const TRACKS: TrackConfig[] = [
 ];
 
 export const TOTAL_TRACKS = TRACKS.length;
-export const DEGREES_PER_TRACK = 360 / TOTAL_TRACKS; // 72
