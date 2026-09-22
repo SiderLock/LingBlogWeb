@@ -3,10 +3,20 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v6.6.1",
-    "lastGitSyncAt": "2026-09-22T09:19:13.579Z"
+    "currentReleaseId": "v6.6.2",
+    "lastGitSyncAt": "2026-09-22T09:47:44.689Z"
   },
   "releases": [
+    {
+      "id": "v6.6.2",
+      "version": "v6.6.2",
+      "kind": "patch",
+      "date": "2026-09-22",
+      "title": "活字水印收成细侧壁",
+      "summary": "对应提交 7bc24bc。厚度从 em 阶梯（13vw 下可达约 35px）改为固定 1–6px 细侧壁，落版静止更淡；抬升与倾角同步压低，避免巨型描边字糊成灰块。",
+      "commit": "7bc24bc",
+      "featured": false
+    },
     {
       "id": "v6.6.1",
       "version": "v6.6.1",
@@ -1739,6 +1749,34 @@
     }
   ],
   "entries": [
+    {
+      "id": "274",
+      "git": {
+        "sha": "7bc24bc",
+        "subject": "活字水印厚度改为细侧壁浮雕，压低抬升与倾角避免糊成灰块",
+        "date": "2026-09-22",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "活字不再糊成灰块",
+        "summary": "厚度阶梯原先用 0.02→0.14em，在 13vw 巨字上约合 35px，叠成实心灰泥；改为固定 1–6px 侧壁，描边重回主角。",
+        "detail": "截图里 WELCOME 整词发灰发糊，根因是 text-shadow 按 em 走——字号越大偏移越夸张，0.14em × 13vw ≈ 35px，再叠实心 fill，印刷感的描边被吃掉。\n\n厚度改为 1–6px 固定短阶，落版静止 opacity 只留 0.35，指针压近的字才抬厚度；面层描边略提到 38% 保持主角。逐字抬升 Z 18→10px、倾角 ±4/±6° → ±3/±4°，engaged 整体提亮与高光也各收一档。交互语义（局部抬升、高光、点击波、「活字」标签）不变。",
+        "highlights": [
+          "厚度 em 阶梯 → 固定 1–6px 细侧壁",
+          "落版静止 opacity 0.35，靠近才加厚",
+          "抬升 Z 18→10px，倾角收到 ±3°/±4°",
+          "描边 34%→38%，仍是视觉主角",
+          "对应提交 7bc24bc"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.6.2",
+        "icon": "palette",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "273",
       "git": {
