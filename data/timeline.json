@@ -3,10 +3,60 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v6.3.2",
+    "currentReleaseId": "v6.5.2",
     "lastGitSyncAt": "2026-09-21T11:20:47.146Z"
   },
   "releases": [
+    {
+      "id": "v6.5.2",
+      "version": "v6.5.2",
+      "kind": "patch",
+      "date": "2026-09-22",
+      "title": "依赖环境按 Linux 部署收口",
+      "summary": "对应提交 9237cfb。部署目标是 Linux，依赖环境先看齐：node_modules 从 Windows 侧安装改为 npm ci 按 lockfile 干净重装，rolldown 原生绑定交回 npm 管理；顺带查明 npm 报 EACCES 时的 chown 提示是误导，把两条安装坑记进 AGENTS。",
+      "commit": "9237cfb",
+      "featured": false
+    },
+    {
+      "id": "v6.5.1",
+      "version": "v6.5.1",
+      "kind": "patch",
+      "date": "2026-09-22",
+      "title": "SEO 收尾与提优清单收口",
+      "summary": "对应提交 10d1cd4、7b046e3、5f6e916、70e727f。sitemap、RSS 与文章级 meta 实测全部达标，禁 JS 也能读到标题与摘要；八条提优的进度清单入仓并收口，prerender 不做、友链暂不补、光标不降档三项决策拍板入册。",
+      "commit": "70e727f",
+      "featured": false
+    },
+    {
+      "id": "v6.5.0",
+      "version": "v6.5.0",
+      "kind": "minor",
+      "date": "2026-09-22",
+      "title": "数据与组件整备，快捷舱学会预览",
+      "summary": "对应提交 c24a9bf、ef5d9c0、ceea990、91d61ef。清掉数据里的废止字段与旧图标、删除三个零引用的黑胶时代组件、订正 howler 过期文档；快捷舱菜单加上主色点与一行摘要，悬停即预览并顺带预取该轨代码。",
+      "commit": "91d61ef",
+      "featured": false
+    },
+    {
+      "id": "v6.4.1",
+      "version": "v6.4.1",
+      "kind": "patch",
+      "date": "2026-09-22",
+      "title": "装饰互斥：hover 只留一种光",
+      "summary": "对应提交 061e589、d0158c4。博客列表卡片 spotlight 与 sheen 双挂，hover 叠出两层同类光效；去掉其一只留鼠标跟随聚光，「同一元素二选一」写进 DESIGN_SYSTEM 卡片一节，样式图谱补上符号剖面。",
+      "commit": "061e589",
+      "featured": false
+    },
+    {
+      "id": "v6.4.0",
+      "version": "v6.4.0",
+      "kind": "minor",
+      "date": "2026-09-22",
+      "title": "首屏引导、场景色温与展示字族",
+      "summary": "对应提交 b0d6f1b、d2944b2、24be2b7。首次进站给一句中文切轨引导，切过一次即收敛；主页冷瓷与公共页暖调改双层交叉淡化消除硬切；Hero 与弦上中枢共用新增的展示衬线字族，品牌标题有了自己的脸。",
+      "commit": "24be2b7",
+      "featured": false
+    },
     {
       "id": "v6.3.2",
       "version": "v6.3.2",
@@ -1669,6 +1719,394 @@
     }
   ],
   "entries": [
+    {
+      "id": "270",
+      "git": {
+        "sha": "9237cfb",
+        "subject": "依赖环境按 Linux 部署目标收口：npm ci 干净重装并记下两条安装坑",
+        "date": "2026-09-22",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "依赖环境向 Linux 部署看齐",
+        "summary": "node_modules 原是 Windows 侧安装，WSL 缺 rolldown 原生绑定，测试与构建报 Cannot find native binding。按部署目标清空后 npm ci 干净重装，Linux 绑定交回 npm 管理，两条安装坑记进 AGENTS。",
+        "detail": "起因是 tests/pageCopy.test.ts 里一句 import { createServer } from 'vite'：node_modules 最初在 Windows 侧安装，只有 win32 的原生绑定，WSL 里跑要么这个用例报 Cannot find native binding，要么 npm run build 直接失败。最初用临时办法把缺的 binding 解包补了进去，测试确实全绿——但你明确了一句「环境要能支持 linux，因为我们最终上线部署是在 linux 上面的」：部署是 Linux，开发环境就该正经按 Linux 装，不能靠手工补丁凑数。\n\n于是清空 node_modules，用 npm ci 按 lockfile 干净重装：500 个包、5 分钟，Linux 绑定（binding-linux-x64-gnu / -musl）由 npm 正规安装，手工解包的文件、Windows 侧残留的 win32 绑定、一个空的 @oxc-parser 目录全部替换清除。package.json 与 package-lock.json 零改动——lockfile 本来就记录了全平台的 optional 依赖，Linux 服务器部署时同样跑 npm ci 即可复现。\n\n过程中还揭穿了一个误导：第一次 npm ci 报 EACCES …/_cacache，npm 让你 sudo chown 缓存目录——逐层查下来整条路径属主全部正常，真因是本会话沙箱不让写 ~/.npm，而 sudo 也被沙箱禁用。加 --cache /tmp/npm-cache 一次通过。\n\n复验：258 用例全绿、vue-tsc 通过、npm run build 通过，rolldown 原生加载正常。两条坑都写进了 AGENTS 的 Linux/WSL 一节。Windows 侧如需再跑，自行 npm install 即可恢复对应绑定。",
+        "highlights": [
+          "症状：import vite 的测试与构建报 Cannot find native binding（缺 linux 绑定）",
+          "清空 node_modules 后 npm ci：500 包 / 5 分钟，lockfile 零改动",
+          "binding-linux-x64-gnu / -musl 由 npm 安装，win32 残留与空目录一并清除",
+          "EACCES 的「root 属主、请 chown」提示是误导——真因是会话沙箱不写 ~/.npm",
+          "绕法 --cache /tmp/npm-cache；两条坑已记入 AGENTS 的 Linux/WSL 一节",
+          "复验 258 用例、类型检查、构建全绿；Windows 侧要跑时自行 npm install"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.2",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "269",
+      "git": {
+        "sha": "70e727f",
+        "subject": "记录三项收尾决策：prerender 不做、友链暂不补、光标形变维持现状",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "三个「先不动」拍板入册",
+        "summary": "你确认三项维持现状：SEO prerender 不做、友链暂不补、光标形变不降档。写进进度清单与 AGENTS 并标注已决策，后续会话不会再把它们当未决项反复提起。",
+        "detail": "八条提优收口时有三件事拿不准，问了你，结论都是「维持现状」。\n\n其一，SEO 要不要做到禁 JS 可见正文首段（prerender）。评估是先不做：标题与摘要现在 curl 就能读到，微信、Twitter 这类不执行 JS 的抓取器也拿得到完整分享卡片；Google 会执行 JS，正文首段的边际收益很小，而构建期或后台导出都要引入新的复杂度。\n\n其二，友链只有 1 条、展示单薄。但计划里明确写了不能编造，所以暂不补：页面空态文案已有「这里还没有友链，欢迎来交换链接」兜底，等你日后在后台自己加或提供真实名单。\n\n其三，光标形变要不要降一档。幅度需要真机 hover 对比，怕和已完成的蓄力环、彩蛋节奏打架，先不动，等你在真机上有具体不满意的感受再调系数。\n\n三项都写进了进度清单的决策记录与 AGENTS（SEO 条目标注「已决策：不补」），后续会话不会再把它们当未决项反复提起。",
+        "highlights": [
+          "prerender 不做：标题摘要已禁 JS 可见，分享卡片正常",
+          "友链暂不补：不编造链接，空态文案已有兜底",
+          "光标形变不降档：等真机具体反馈再调 cursorInteraction 系数",
+          "三项决策同步写入 AGENTS 与进度清单，标注「已决策」"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.1",
+        "icon": "flag",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "268",
+      "git": {
+        "sha": "5f6e916",
+        "subject": "设计提优进度清单收口：8 条全部落盘并附本轮验证记录",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "对账单清零：八条全部落盘",
+        "summary": "4–8 号任务提交后把清单收口：总览八条全绿，每条补上提交号与实现要点，附本轮验证记录与环境修复说明，还剩什么一目了然。",
+        "detail": "进度清单是这轮工作的对账单，收尾时同步改成终态：总览表八条全部标为已完成，4–8 号五条从「待做」区搬进「已完成」区，每条补上提交号（c24a9bf 数据清理、ef5d9c0 死组件、061e589 装饰互斥、91d61ef 轨道预览、10d1cd4 SEO 收尾）、实现要点与验收结果。\n\n新增「本轮验证记录」一节，把可核验的证据都留在文档里：258 用例全绿、vue-tsc 通过、npm run build 通过、本地起 Express 后 curl 实测 sitemap / RSS / 文章页 meta 注入；连环境修复的来龙去脉（Windows 侧安装缺 Linux 绑定、手工补丁、后来按部署目标改用 npm ci）也记了一段，免得下个会话重踩。\n\n「与其它落盘计划的关系」表把 MOBILE_OPTIMIZATION 文末 4 项、tab 重设计旧计划等边界重申了一遍，避免重复劳动；howler 那条过期「待办」顺手标了已订正。",
+        "highlights": [
+          "总览表 8 条全部标记为已完成",
+          "4–8 号任务搬入已完成区，附提交号与验收结果",
+          "新增本轮验证记录：258 用例 / 类型 / 构建 / curl 实测",
+          "环境修复过程入档，防止后续会话重踩",
+          "重申与 MOBILE_OPTIMIZATION、tab 重设计等计划的边界"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.1",
+        "icon": "file-text",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "267",
+      "git": {
+        "sha": "7b046e3",
+        "subject": "present: design-optimization-status.md (+8 source) — 8 条设计提优的已完成 / 待做进度清单",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "八条提优有了对账单",
+        "summary": "把会话确认的 8 条设计提优整理成进度清单入仓：总览表与状态口径、已完成三条的提交与实现、待做五条的现状与验收、以及与其它落盘计划的边界。",
+        "detail": "这轮一共确认了 8 条设计提优，散在会话里容易丢，于是整理成 docs/design-optimization-status.md 入仓：开头一张总览表定状态口径（已完成 = 已入代码/数据且可核验；进行中 = 有落盘或部分提交；待做 = 方案明确、尚未落地），核对时间与工作区状态也标了。\n\n已完成三条（首屏可发现性、冷瓷与公共页色温过渡、展示衬线字）各记提交号、实现落点与测试覆盖；待做五条（装饰互斥、SEO、数据活内容、零引用组件、轨道预览）把已核实的问题、建议做法与验收标准逐条写清——例如数据那条直接给了验收命令，要求 rg 搜 pi pi-、weatherCity、已废止 在 data 与 src 下零命中。\n\n文末还放了两张表：与 MOBILE_OPTIMIZATION、tab 重设计等既有计划的关系（避免重复劳动），以及「未验证 / 需你确认」清单（友链名单、prerender 取舍、光标降档幅度）。这张单子后来成了整轮工作的执行顺序与验收依据。",
+        "highlights": [
+          "docs/design-optimization-status.md：8 条总览 + 状态口径",
+          "已完成三条记提交与测试，待做五条记现状与验收",
+          "验收具体到命令：rg pi pi- / weatherCity / 已废止 应零命中",
+          "与既有计划划清边界，列出需你确认的三件事"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.1",
+        "icon": "edit",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "266",
+      "git": {
+        "sha": "10d1cd4",
+        "subject": "代理文档记录 SEO 现状：文章级标题与摘要已可禁 JS 读取，prerender 标为未决",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "禁 JS 也能读到文章标题和摘要",
+        "summary": "核对收尾：sitemap 每篇带 loc+lastmod、RSS 描述优先用 summary、/blog/:slug 服务端注入文章级 meta——curl 实测可读；正文首段仍需 JS，这项限制写进 AGENTS。",
+        "detail": "SEO 这条做的是核对加记录，没有新功能——核完发现现状比计划里估计的还好：计划担心「不执行 JS 的爬虫只看得到站点级通用 meta」，实际 /blog/:slug 在 Express 的 History 兜底里已经过 injectPostMeta，按文章替换 title、description、og:*、twitter:*，补 canonical 与 og:url。本地起服务 curl 一遍，title、description、og:title、og:description、og:type=article、twitter:card、canonical 全部直接可读——微信、Twitter 这类不执行 JS 的抓取器拿到的就是本文的标题与摘要。\n\nsitemap 也逐项对过：每篇文章输出 loc（slug 做了 URL 编码）+ lastmod（updatedAt 缺省回退 createdAt）+ priority；RSS 的 description 优先用 post.summary，没有摘要才截正文前 200 字。robots.txt 指向 sitemap。\n\n剩下的弱项只有正文首段：页面是空壳，禁 JS 打开只有标题与摘要、没有正文。这项连同「当前依赖服务端注入 meta」的现状一起写进了 AGENTS 的 Features，标注 prerender 为未决项（随后在决策记录里拍板不做）。\n\n明确不做的还有：为 SEO 拆掉全屏轨道交互——SceneShell 架构保持不动。",
+        "highlights": [
+          "/blog/:slug 服务端 injectPostMeta：title/description/og/twitter/canonical 实测可读",
+          "sitemap：每篇 loc + lastmod + priority，slug URL 编码",
+          "RSS：description 优先 summary，缺省截正文 200 字",
+          "已知限制：正文首段不静态渲染，需执行 JS（记入 AGENTS）",
+          "明确不做：为 SEO 拆全屏轨道，SceneShell 架构不动"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.1",
+        "icon": "globe",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "265",
+      "git": {
+        "sha": "d0158c4",
+        "subject": "样式图谱补「装饰互斥」剖面，与设计规范的互斥规则互相印证",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "图谱里也钉上这条互斥规则",
+        "summary": "style-atlas 第 05 节补「装饰互斥」剖面：spotlight 与 sheen 各自的适用场景、双挂的历史与清理，并指回 DESIGN_SYSTEM 的正式落点。",
+        "detail": "样式图谱是这个站的可视化设计文档，装饰互斥既然成了正式规则，图谱里也得有。在「卡片悬停运动」一节末尾加了一张剖面卡：spotlight-card 是鼠标跟随聚光，适合列表类、需要跟踪指针位置的卡片（友链胶囊、热力图、博客列表）；sheen-sweep 是固定热区扫光，适合上下篇、相关文章这类纯反馈热区；同一元素只能挂其一，双挂会叠出两层同类光效——博客列表曾是全仓唯一双挂点，已清理。\n\n卡片底部留了指回规则正式落点的说明：DESIGN_SYSTEM.md 卡片一节的「悬停光效互斥」。以后改装饰层的人无论先看到图谱还是先看到规范，都会被引到同一处口径。",
+        "highlights": [
+          "style-atlas 第 05 节新增装饰互斥剖面卡",
+          "spotlight 适用列表类跟踪，sheen 适用固定热区",
+          "注明博客列表曾是唯一双挂点、已清理",
+          "指回 DESIGN_SYSTEM 的正式规则落点"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.4.1",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "264",
+      "git": {
+        "sha": "91d61ef",
+        "subject": "快捷舱菜单增加轨道预览：主色点与一行摘要，悬停顺带预取",
+        "date": "2026-09-22",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "快捷舱菜单能「看见」下一屏了",
+        "summary": "展开菜单原来只有序号加标题。TrackConfig 增 summary 字段，菜单项渲染主色点+标题+一行摘要，悬停/聚焦展开并顺带预取该轨代码；移动端无 hover，仅当前轨展开。",
+        "detail": "快捷舱是纯键盘用户切轨的唯一入口，可展开后每项只有序号加标题——「编年史」三个字之外什么信息都没有，看不出下一屏是什么。计划里的说法是给轨道做「缩略图化」预览，但明确要求预览层保持轻量：纯文本加色点，不预挂整轨 DOM（预挂会把整轨组件的挂载成本提前，违背现有的按需挂载设计）。\n\n做法：TrackConfig 增加 summary 字段，五轨各配一行中文（「关于我、技能栈与联系方式」这类，语气与 pageCopy 对齐）；菜单项重排为两行——第一行序号、主色点、标题，第二行摘要。摘要默认收起，桌面 hover 或键盘聚焦时展开，当前轨常显；高度用 grid 0fr→1fr 过渡，和菜单壳展开用的是同一手法，显隐只动高度，菜单宽度由摘要行的固有宽撑开，不会悬停时抖动。移动端没有 hover，只有当前轨展开摘要，其余保持现状。\n\n顺带把预取接上：悬停或聚焦菜单项时通过新的 prefetch 事件调 HomeView.prefetchTrack，把博客轨、友链轨的异步 chunk 提前取回来，真正跳过去时零等待。aria-label 里也带上了摘要，屏幕阅读器不依赖视觉展开。\n\n测试：homeLayout 新增用例，断言五轨 summary 均为非空字符串、预览元素渲染、prefetch 接线存在——少一条摘要就会红。未验证的部分也照实写了：真机上摘要展开的节奏与菜单宽度需要浏览器里过目。",
+        "highlights": [
+          "TrackConfig 新增 summary，五轨各一行中文、语气对齐 pageCopy",
+          "hover/focus/当前轨展开，grid 0fr→1fr 过渡，宽度无悬停抖动",
+          "移动端无 hover，仅当前轨展开摘要",
+          "悬停/聚焦发 prefetch 事件，接 HomeView 预取异步 chunk",
+          "纯文本 + 色点，不预挂整轨 DOM",
+          "homeLayout 新用例：五轨 summary 非空 + 渲染与接线断言",
+          "真机观感（展开节奏、菜单宽度）待过目"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.0",
+        "icon": "eye",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "263",
+      "git": {
+        "sha": "ceea990",
+        "subject": "订正音效文档：howler 依赖已随功能一并移除，不再是待办残留",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "音效的「待办」其实早就办完了",
+        "summary": "文档还写着 howler 仍在 dependencies、属未清理残留待办——实际 package.json 早已没有 howler。订正为已随功能移除，文档与依赖清单重新一致。",
+        "detail": "docs/rationale-and-history.md 里音效那一节写着两件事：useSound / Howler 全链路已随提交 09dff46 下线（这部分没错），以及「但 howler 仍在 dependencies、@types/howler 仍在 devDependencies——属未清理残留，待办」。\n\n这句已经过期：package.json 里两个都查不到了，音效依赖当年是连着功能一起删干净的。唯一的 howler 字样在 server/music/scopeGuard.js 的守卫正则里——那是故意留的，用来确保音乐模块不会把 howler 再引进来。\n\n把待办段落改写成「依赖已随功能一并移除，无残留」，文档和依赖清单重新对上。以后谁按这份文档排查依赖，不会再白跑一趟。",
+        "highlights": [
+          "howler 与 @types/howler 均已不在 package.json",
+          "scopeGuard 守卫正则是唯一提及处，有意保留",
+          "rationale 文档的「待办」段落改写为已清理"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.0",
+        "icon": "rotate-ccw",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "262",
+      "git": {
+        "sha": "061e589",
+        "subject": "博客列表卡片只保留一种悬停光效，并把装饰互斥写进设计规范",
+        "date": "2026-09-22",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "卡片 hover 只留一种光",
+        "summary": "博客列表卡片同时挂 spotlight 和 sheen，hover 叠出两层同类光效。去掉 sheen-sweep 只留鼠标跟随聚光，并在 DESIGN_SYSTEM 卡片一节写死「同一元素二选一」的规则。",
+        "detail": "盘点全站卡片 hover 装饰时发现一个孤例：BlogListView 的文章卡同时挂了 spotlight-card 和 sheen-sweep——鼠标移上去，聚光跟着指针走的同时还有一道扫光横掠而过，两层同类光效叠加，视觉噪声明显。其余卡片都是单挂：友链胶囊、档案卡、热力图、博客预览用 spotlight，上下篇、相关文章、编年史终端条用 sheen，单独出现都属正常。\n\n处理分两步：代码上把博客列表的 sheen-sweep 去掉，只保留已有 @mousemove 接线的 spotlight（列表类卡片天然要跟踪指针位置，按规则优先 spotlight）；规范上在 DESIGN_SYSTEM.md 卡片一节新增结论式条目「悬停光效互斥」——同一元素的 hover 只保留 spotlight 或 sheen 之一，禁止双挂，列表类优先 spotlight、纯扫光反馈用 sheen。\n\n验收：全仓搜 spotlight-card sheen-sweep 双挂零命中。顺带把「同屏装饰要做减法」的判断从口头落成了可检索的规则，后来的样式图谱剖面也指回这条。",
+        "highlights": [
+          "BlogListView 是全仓唯一双挂点，去掉 sheen-sweep 只留 spotlight",
+          "DESIGN_SYSTEM 卡片一节新增「悬停光效互斥」结论式规则",
+          "列表类跟踪指针的卡片优先 spotlight，纯扫光热区用 sheen",
+          "验收：全仓双挂组合零命中"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.4.1",
+        "icon": "zap",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "261",
+      "git": {
+        "sha": "ef5d9c0",
+        "subject": "移除零引用的首页旧组件与唱片旋转残留导出",
+        "date": "2026-09-22",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "三个「幽灵组件」离场",
+        "summary": "KaomojiPop / TrackIndicator / ProfileSidebar 与 DEGREES_PER_TRACK 早已被弦上中枢和快捷舱取代，却还留在树里误导改首页的人。整组删除，AGENTS、README 与架构文档同步改写。",
+        "detail": "首页从黑胶唱片改版成全屏轨道后，有四个东西失去了存在意义却一直没删：KaomojiPop（颜文字弹出动画）、TrackIndicator（轨道指示器）、ProfileSidebar（个人资料侧栏）三个组件，以及 tracks.ts 里算唱片旋转角度的 DEGREES_PER_TRACK 导出。全仓零引用——但「零引用却还在」本身就是误导：改首页的人翻到它们，很容易照旧黑胶范式理解现状，AGENTS 里不得不专门写一段「别照它们理解现状」。\n\n直接删干净：三个组件文件与残留导出一并移除，AGENTS 那段注记改写为「零引用组件已删除」，README 目录树和架构文档里的对应行同步去掉。\n\n范围是克制的：编年史旧范式那组（ArchiveCover、ScoreTimeline 等）虽然同样不在产物链路上，但仍被 tests/timelineView.test.ts 引用，没有顺手当死代码删；data/timeline.json 与历史发布文档里出现的组件名是历史事实，按「已入册数据禁改」保留。",
+        "highlights": [
+          "删 KaomojiPop / TrackIndicator / ProfileSidebar 与 DEGREES_PER_TRACK",
+          "AGENTS 注记从「零引用但未删除」改为「已删除」",
+          "README 目录树与 stringtrace-architecture 同步去行",
+          "编年史旧范式仍被测试引用，明确不顺手删",
+          "timeline 与历史文档里的组件名属历史记录，保留"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.0",
+        "icon": "disc",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "260",
+      "git": {
+        "sha": "c24a9bf",
+        "subject": "清理已废止配置与旧单签名字段，联系人图标收敛为 Lucide 名",
+        "date": "2026-09-22",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "把「半成品感」从数据里清出去",
+        "summary": "config.json 里躺着 weatherCity「已废止」占位与空串 homeSignature，contacts 还是 pi pi-* 旧图标，socials 与 contacts 重复一条 GitHub。统一删旧字段、图标改 Lucide 名、去重，类型与后台同步收口。",
+        "detail": "数据文件里积了几处「一眼假」的东西：config.json 的 weatherCity 值是字符串「已废止」——删字段删到一半的样子；homeSignature 是个空串，真正生效的早就是 homeSignatures 多条轮播；contacts 六个图标全是 pi pi-github 这种 primeicons 写法，虽然运行时有 PRIME_ICON_MAP 兜底、没有静默失效，但和「Lucide 是唯一图标体系」的既定方向不同源；socials 里还躺着一条与 contacts 重复的 GitHub，靠去重合并兜着。\n\n一次清到位：weatherCity 与 homeSignature 从 config.json 删除，SiteConfig/BackgroundConfig 类型同步去掉这两个字段；contacts 图标改成 Lucide 名（github、video、message-circle、mail、gamepad-2，微博和 QQ 都归 message-circle）；socials 里重复的 GitHub 条目删掉、置空数组。服务端 defaultConfig 的单签名默认值改为 homeSignatures 数组，后台表单删掉「底部签名（单条，兼容旧版）」输入框，HeroSection 的旧 signature 兼容分支与 HomeView 的传参一并收掉——旧兼容整个不再读。\n\ncontactLinks.ts 的 PRIME_ICON_MAP 保留：它是旧数据的兜底映射，测试还覆盖着。验收按清单给的命令：在 data 与 src 下搜 pi pi-、weatherCity、已废止 零命中（timeline 里的历史记录不算，那是编年史正文）。",
+        "highlights": [
+          "删 weatherCity「已废止」占位与空串 homeSignature，类型声明同步",
+          "contacts 图标 pi pi-* 改 Lucide：github/video/message-circle/mail/gamepad-2",
+          "socials 去掉与 contacts 重复的旧 GitHub 条目",
+          "服务端默认值与后台表单收进 homeSignatures 新契约",
+          "PRIME_ICON_MAP 兼容映射保留，测试仍覆盖",
+          "验收：data 与 src 下废止字段与旧图标零命中"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.5.0",
+        "icon": "settings",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "259",
+      "git": {
+        "sha": "24be2b7",
+        "subject": "强化展示衬线字族，Hero 与弦上中枢共用品牌标题字体",
+        "date": "2026-09-22",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "标题有了自己的「脸」：展示衬线字族",
+        "summary": "Hero 欢迎语与弦上中枢此前用正文同款无衬线，品牌记忆点弱。新增 --font-family-display-serif 只给标题使用，正文仍是 Inter + HarmonyOS 路线不动。",
+        "detail": "问题很直白：站里最重要的两处标题——Hero 的欢迎语、弦上中枢的轨道标题——用的都是正文同一套无衬线，扫过去和正文没有层次差，「品牌字体」等于没有。\n\n新增 --font-family-display-serif：Georgia / Palatino / Noto Serif SC 的字族链（拉丁走前两个、中文落到 Noto Serif SC，系统没装也有合理回退）。HeroSection 的 .hero__welcome 与 KineticString 的中枢标题共用这一个变量，改一处两处同步变。\n\n克制的地方也记下来：这轮只强化「标题-only」的展示衬线，正文栈保持 Inter + HarmonyOS 不动——正文换字族是另一个量级的改动，牵扯可读性与全站排版，不在本轮范围。DESIGN_SYSTEM.md 与样式图谱的镜像变量同步更新。",
+        "highlights": [
+          "新增 --font-family-display-serif：Georgia → Palatino → Noto Serif SC",
+          "Hero 欢迎语与弦上中枢标题共用一个变量",
+          "正文栈未动，仍是 Inter + HarmonyOS 路线",
+          "DESIGN_SYSTEM 与 style-atlas 镜像变量同步"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.4.0",
+        "icon": "type",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "258",
+      "git": {
+        "sha": "d2944b2",
+        "subject": "浅色主页与公共页场景底改为双层交叉淡化，消除色温硬切",
+        "date": "2026-09-22",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "冷瓷到暖页不再「硬切一下」",
+        "summary": "浅色主页是冷瓷·钢青，公共页是日照金山暖调，路由切换时底色整块跳变。改成双层场景底按场景只动 opacity 交叉淡化，暗色两层同色本就统一。",
+        "detail": "浅色模式的主页覆写成冷瓷·钢青单色族，公共页（博客、编年史）保持日照金山暖调——设计上成立，但两个场景之间跳转时底色是整块硬切的：上一帧还是冷灰蓝，下一帧直接跳到暖米色，中间没有任何过渡，像换了个网站。\n\n改法是 SceneBackground 双层：.scene-background__base--home 与 --public 各铺一层，按 html[data-scene-mode] 只交叉改变两层的 opacity。关键取舍在于层的颜色写死在主题选择器里，而不是走令牌替换——令牌整体 swap 会在切换瞬间重算所有引用色，照样硬切；两层各自常驻、只动透明度，是合成器能并行的活。\n\n暗色不用处理：两层同为 --scene-bg-deep-dark，本来就是统一的暖调，交叉淡化在那里等于无操作。测试在 responsiveTheme 与 motionPerformance 用例里有对应断言。",
+        "highlights": [
+          "主页冷瓷·钢青 ↔ 公共页日照金山，切换只动 opacity",
+          "双层 base--home / base--public 按 html[data-scene-mode] 交叉",
+          "层色写死在主题选择器，避免令牌 swap 整体重算硬切",
+          "暗色两层同为 --scene-bg-deep-dark，本就统一",
+          "responsiveTheme / motionPerformance 用例有断言"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.4.0",
+        "icon": "sun-moon",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "257",
+      "git": {
+        "sha": "b0d6f1b",
+        "subject": "首屏增加首次会话切轨引导，切过一次后收敛为英文细提示",
+        "date": "2026-09-22",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "「这个页面怎么用」得有人先说一声",
+        "summary": "全屏轨道是站里独有的交互，但首次进站没人提示。首屏给一句中文「滚动 / 滑动 · 切换轨道」，切过一次后永久收敛为英文细提示，深链直达非首轨不打扰。",
+        "detail": "首页是整屏轨道切换：滚轮或滑动换轨、右下角快捷舱、弦上中枢指示——这套交互对老访客是肌肉记忆，对第一次来的人却是零提示：页面看起来是张海报，很多人可能根本不动，后面的轨道永远没被看到。\n\n做法是只打扰一次：localStorage 记一个 track_switch_hint_seen 键，首次进站在 Hero 侧边显示中文引导「滚动 / 滑动 · 切换轨道」；用户真的切过一轨后打标，之后永久回到原本的英文细提示 SCROLL TO PLUCK——中文那句只在最需要时出现，见过就不再啰嗦。从 hash 深链（#blog、#chronicle 等）直达非首轨的访客不显示引导：他们已经在用导航了，提示反而是噪音。\n\n文案与 dismiss 逻辑进了 tests/homeLayout.test.ts：首次文案、切轨后收敛、深链不提示三条行为各有断言，以后改文案或逻辑会被测试拦住。",
+        "highlights": [
+          "localStorage 键 track_switch_hint_seen：切过一轨即永久收敛",
+          "首次「滚动 / 滑动 · 切换轨道」，之后回到 SCROLL TO PLUCK",
+          "深链直达非首轨不显示引导",
+          "homeLayout 用例覆盖文案与 dismiss 三条行为"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.4.0",
+        "icon": "compass",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "256",
       "git": {
