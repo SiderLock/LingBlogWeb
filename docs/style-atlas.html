@@ -780,6 +780,18 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
       <div class="motion"><div class="motion__card is-new">hover me</div></div>
     </div>
   </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>装饰互斥：spotlight 与 sheen 二选一</h3>
+    <table>
+      <tbody>
+        <tr><td class="k">spotlight-card</td><td>鼠标跟随聚光——列表类、需要跟踪指针位置的卡片（友链胶囊、热力图、博客列表）</td></tr>
+        <tr><td class="k">sheen-sweep</td><td>固定热区扫光——上下篇、相关文章、编年史终端条等纯反馈</td></tr>
+        <tr><td class="k">同一元素</td><td>只能挂其一。双挂会让 hover 叠出两层同类光效；博客列表曾是全仓唯一双挂点，已清理。</td></tr>
+      </tbody>
+    </table>
+    <p class="note">规则的正式落点是 <code>DESIGN_SYSTEM.md</code> 卡片一节的「悬停光效互斥」。</p>
+  </div>
 </section>
 
 <!-- ══════════════ 6 · 光标点击语言 ══════════════ -->
