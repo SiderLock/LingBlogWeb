@@ -285,7 +285,7 @@ watch(filteredPosts, () => {
           <article
             v-for="(post, index) in filteredPosts"
             :key="post.slug"
-            class="blog-card spotlight-card sheen-sweep"
+            class="blog-card spotlight-card"
             tabindex="0"
             role="article"
             :aria-label="post.title"

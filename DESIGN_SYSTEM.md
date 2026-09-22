@@ -205,6 +205,7 @@ ease-elastic:  cubic-bezier(0.68, -0.3, 0.265, 1.3)
 - **内边距**: 32px（桌面）/ 24px（移动）
 - **悬停**: 向上移动 2-4px + 阴影增强
 - **边框高光**: `inset 0 1px 0 rgba(255,255,255,0.5)`
+- **悬停光效互斥**: 同一元素的 hover 只保留 `spotlight-card`（鼠标跟随聚光）或 `sheen-sweep`（扫光）之一，禁止双挂。列表类、需要鼠标跟踪位置的卡片优先 spotlight；纯扫光反馈（上下篇、相关文章等固定热区）用 sheen。
 
 ### 按钮（PrimeVue Button）
 - **圆角**: 通过全局覆写统一为胶囊形（`border-radius: 9999px`）
