@@ -3,10 +3,70 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v6.6.2",
-    "lastGitSyncAt": "2026-09-22T09:47:44.689Z"
+    "currentReleaseId": "v7.0.3",
+    "lastGitSyncAt": "2026-09-24T08:59:29.363Z"
   },
   "releases": [
+    {
+      "id": "v7.0.3",
+      "version": "v7.0.3",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "TS7 引擎与类型收紧",
+      "summary": "对应提交 0501254、3eefbf9、ed19c47、d6033c9、68e3c94、aadb808。typescript 换成 typescript-native-bridge（tsgo 7.0.2），server 除 apiEnhancedAdapter 外全部去掉 @ts-nocheck。",
+      "commit": "aadb808",
+      "featured": false
+    },
+    {
+      "id": "v7.0.2",
+      "version": "v7.0.2",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "后端全量迁到 TypeScript",
+      "summary": "对应提交 10c50bb。music / analytics / image-cache / index / scripts 全部改为 .ts，Node 类型剥离直接运行；scopeGuard 白名单同步接受 .js/.ts。",
+      "commit": "10c50bb",
+      "featured": false
+    },
+    {
+      "id": "v7.0.1",
+      "version": "v7.0.1",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "validation 模块迁 TS",
+      "summary": "对应提交 74ec07a。page-copy / timeline 校验改为 TypeScript 并收紧类型，新增 tsconfig.server.json，11 个校验测试全绿。",
+      "commit": "74ec07a",
+      "featured": false
+    },
+    {
+      "id": "v7.0.0",
+      "version": "v7.0.0",
+      "kind": "major",
+      "date": "2026-09-24",
+      "title": "服务端全面 TypeScript 化",
+      "summary": "后端从 JS 迁到 TS，并把类型检查引擎换成 tsgo（typescript-native-bridge）。分三步落地：校验模块收紧类型 → 全量扩展名迁移 → TS7 引擎与剩余模块收口。全量 273 单测通过。",
+      "commit": "aadb808",
+      "featured": true
+    },
+    {
+      "id": "v6.8.0",
+      "version": "v6.8.0",
+      "kind": "minor",
+      "date": "2026-09-24",
+      "title": "水印环境光泽与指针光点",
+      "summary": "对应提交 6fb416e、cd3cf23、b02b116、15fad83、384b67d。水印从活字厚度改环境光泽，指针收成全局光点驱动卡片与水印回光。",
+      "commit": "384b67d",
+      "featured": false
+    },
+    {
+      "id": "v6.7.0",
+      "version": "v6.7.0",
+      "kind": "minor",
+      "date": "2026-09-24",
+      "title": "活字单实例与卡片棱光",
+      "summary": "对应提交 689adac、eeca4f9、f2d2717、8c767e6、dc6a401。巨型活字改单实例 FLIP，琴弦中枢竖排联动；首页卡片加实底棱光，轨壳保持透明让水印穿缝。",
+      "commit": "dc6a401",
+      "featured": false
+    },
     {
       "id": "v6.6.2",
       "version": "v6.6.2",
@@ -1749,6 +1809,249 @@
     }
   ],
   "entries": [
+    {
+      "id": "283",
+      "git": {
+        "sha": "aadb808",
+        "subject": "收紧 index.ts 类型：Express 主服务去掉 @ts-nocheck",
+        "date": "2026-09-24",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "index 类型收口",
+        "summary": "Express 主服务补全函数签名，Steam 缓存、文件锁与孤儿图扫描等动态访问以 as any 收口，server 全量 vue-tsc 通过。",
+        "detail": "迁移阶段为快速可运行给大体量模块加了 @ts-nocheck。本轮按模块逐个去掉：先补函数参数/返回类型，再对 JSON 响应与错误对象做窄化。index.ts 是最后一块，去掉 nocheck 后 server 目录仅 apiEnhancedAdapter 仍保留（解构参数复杂，留待手写类型）。\n\n同批还有 3eefbf9、ed19c47、d6033c9、68e3c94 等类型收紧提交。",
+        "highlights": [
+          "index.ts 去掉 @ts-nocheck",
+          "Steam / 上传 / 分析路由签名补齐",
+          "273 单测全绿",
+          "对应提交 aadb808"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.3",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "282",
+      "git": {
+        "sha": "0501254",
+        "subject": "升级 TypeScript 7 引擎：typescript 替换为 typescript-native-bridge",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "TS7 引擎落地",
+        "summary": "typescript@7 程序化 API 与 vue-tsc 不兼容，按官方推荐换成 typescript-native-bridge（tsgo 7.0.2），保留 classic 接口。",
+        "detail": "typescript@7 是 Go 原生重写，createProgram 等 classic API 不存在，vue-tsc / Volar 直接挂。typescript-native-bridge 在进程内跑 tsgo，对外仍暴露 classic 包面，vue-tsc -b 与全量单测照常通过。overrides 用 $typescript 引用，避免 npm 解析歧义。\n\n对应提交 0501254。",
+        "highlights": [
+          "typescript → typescript-native-bridge",
+          "TNB ACTIVE，vue-tsc 正常",
+          "273 单测通过",
+          "对应提交 0501254"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.3",
+        "icon": "zap",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "281",
+      "git": {
+        "sha": "10c50bb",
+        "subject": "将服务端 music/analytics/image-cache/index 从 JS 迁到 TS",
+        "date": "2026-09-24",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "后端全量迁 TS",
+        "summary": "music、analytics、image-cache、index、scripts 全部改为 .ts，Node 类型剥离直接运行；scopeGuard 白名单同步接受 .js/.ts。",
+        "detail": "在 validation 试点通过后，把 server 其余 JS 一次性改为 .ts（Node 24 type stripping，无需编译步骤）。相对导入统一 .ts 扩展名；dev-server / package.json 启动路径同步更新。music scopeGuard 的允许清单同时收录 .js 与 .ts，兼容测试夹具。\n\n对应提交 10c50bb。",
+        "highlights": [
+          "server 无 .js 源文件",
+          "Node 类型剥离直跑 .ts",
+          "scopeGuard 双扩展名白名单",
+          "对应提交 10c50bb"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.2",
+        "icon": "refresh-cw",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "280",
+      "git": {
+        "sha": "74ec07a",
+        "subject": "将服务端 validation 模块从 JS 迁移到 TS 并收紧类型",
+        "date": "2026-09-24",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "validation 迁 TS",
+        "summary": "page-copy / timeline 校验改为 TypeScript 并补全类型，新增 tsconfig.server.json，11 个校验测试全绿。",
+        "detail": "后端 JS→TS 的试点切片：纯函数校验模块体量小、测试全，先迁。导出 ValidationResult 判别联合与内部规则表类型，动态 JSON 入口用 unknown + 收窄。tsconfig.server.json 纳入 vue-tsc -b 工程引用。\n\n对应提交 74ec07a。",
+        "highlights": [
+          "page-copy / timeline 类型化",
+          "tsconfig.server.json 挂上工程引用",
+          "11 个 validation 测试全绿",
+          "对应提交 74ec07a"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.1",
+        "icon": "shield-check",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "279",
+      "git": {
+        "sha": "3eefbf9",
+        "subject": "收紧 music 核心链路类型：normalize/cache/service/router/scheduler",
+        "date": "2026-09-24",
+        "type": "milestone",
+        "source": "git"
+      },
+      "content": {
+        "title": "服务端 TypeScript 化",
+        "summary": "后端从 JS 迁到 TS，类型检查引擎换成 tsgo。三步：validation 收紧类型 → 全量扩展名迁移 → TS7 与剩余模块收口。",
+        "detail": "前端早已是 TS，后端一直是单文件 Express + 若干 JS 模块。本轮把 server 全部改为 TypeScript，Node 24 类型剥离直接运行，不引入编译流水线。随后把 typescript 替换为 typescript-native-bridge，让 vue-tsc 用上 tsgo 7.0.2。\n\n公开模型（PublicTrack / DailyMusicDocument / MusicMetadataService 等）精确标注，动态 JSON 以 as any 收口。全量 273 单测通过。\n\n代表提交 3eefbf9，完整批次见 v7.0.1–v7.0.3。",
+        "highlights": [
+          "server 全量 .ts",
+          "typescript-native-bridge（tsgo 7.0.2）",
+          "公开模型精确类型",
+          "273 单测 + vue-tsc 全绿"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.0",
+        "icon": "rocket",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "278",
+      "git": {
+        "sha": "384b67d",
+        "subject": "去掉指针上的额外光圈，光坐标只作卡片与水印动效辅助",
+        "date": "2026-09-24",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "指针光点收束",
+        "summary": "去掉额外光圈，指针收成小投影光点；光坐标只驱动卡片回光与水印高光，不再叠第二层装饰。",
+        "detail": "与「装饰互斥」原则对齐：同一时刻只保留一种光。soft-light 暗块移除后，指针改为全局光点；再收掉光圈，只留投影光点与坐标驱动的回光。水印厚度层叠在首字母的 bug 一并修掉。\n\n同批提交 b02b116、15fad83。",
+        "highlights": [
+          "指针收成小投影光点",
+          "光坐标只作动效辅助",
+          "修复水印厚度层叠",
+          "对应提交 384b67d"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.8.0",
+        "icon": "eye",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "277",
+      "git": {
+        "sha": "6fb416e",
+        "subject": "水印去掉活字改环境光泽，卡片半透并加覆盖渗透衰减",
+        "date": "2026-09-24",
+        "type": "refactor",
+        "source": "git"
+      },
+      "content": {
+        "title": "水印改环境光泽",
+        "summary": "水印从活字厚度改为环境光泽，卡片改半透并加覆盖渗透衰减；移除会画出黑块的 SVG 覆盖遮罩。",
+        "detail": "活字厚度在部分背景下糊成色块，改为环境光泽表达「弦迹」质感。SVG 覆盖遮罩会画出黑块，移除后衰减回到卡片半透与晕影。与卡片棱光方案衔接，轨壳保持透明让水印穿缝。\n\n同批提交 cd3cf23。",
+        "highlights": [
+          "活字厚度 → 环境光泽",
+          "卡片半透 + 渗透衰减",
+          "移除黑块 SVG 遮罩",
+          "对应提交 6fb416e"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.8.0",
+        "icon": "feather",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "276",
+      "git": {
+        "sha": "dc6a401",
+        "subject": "玻璃实底与棱光改到轨内单块卡，整轨壳保持透明让水印穿缝",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "卡片实底与棱光",
+        "summary": "首页卡片加实底挡水印、边缘棱光折射与厚度；玻璃实底收到轨内单块卡，整轨壳透明让水印穿缝。",
+        "detail": "水印与卡片叠在一起时互相干扰。卡片加实底与棱光把内容层从水印层「抬」出来，轨壳保持透明保证水印在缝隙间连续。棱光只落在轨内单块卡上，避免整轨壳一起发光。\n\n同批提交 8c767e6。",
+        "highlights": [
+          "卡片实底挡水印",
+          "边缘棱光折射与厚度",
+          "轨壳透明，水印穿缝",
+          "对应提交 dc6a401"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.7.0",
+        "icon": "layout",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "275",
+      "git": {
+        "sha": "689adac",
+        "subject": "巨型活字改为单实例固定层，切轨时 FLIP 落点位移并重排字面",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "活字单实例与中枢联动",
+        "summary": "巨型活字改单实例固定层，切轨 FLIP 落点位移；琴弦中枢轨名随视口缩放、竖排字面，并与切轨意图同拍联动。",
+        "detail": "原先每轨各自一套活字，切轨时字面重排闪烁。改为单实例固定层，用 FLIP 在落点之间位移并重排字面。琴弦中枢字号收窄并竖排，避免压进内容卡片；轨名随视口缩放，与切轨意图/振动强度同拍。\n\n同批提交 eeca4f9、f2d2717。",
+        "highlights": [
+          "活字单实例 + FLIP 落点",
+          "琴弦中枢竖排与视口缩放",
+          "与切轨意图同拍联动",
+          "对应提交 689adac"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v6.7.0",
+        "icon": "type",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
     {
       "id": "274",
       "git": {
