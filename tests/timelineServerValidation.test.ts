@@ -5,7 +5,7 @@ import {
   normalizeTimelineDocument,
   validateTimelineDocument,
   validateTimelinePatch,
-} from '../server/validation/timeline.js';
+} from '../server/validation/timeline.ts';
 
 function document() {
   return normalizeTimelineDocument({

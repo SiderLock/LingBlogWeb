@@ -34,7 +34,7 @@ import {
   rewriteProfileImages,
   startImageCacheScheduler,
 } from './image-cache.js';
-import { validatePageCopy, validateProfilePayload } from './validation/page-copy.js';
+import { validatePageCopy, validateProfilePayload } from './validation/page-copy.ts';
 import { createBilibiliSourceResolver } from './music/bilibiliSource.js';
 import { createMusicMetadataRouter } from './music/router.js';
 import { createMusicMetadataService } from './music/service.js';
@@ -44,7 +44,7 @@ import {
   normalizeTimelineDocument,
   validateTimelineDocument,
   validateTimelinePatch,
-} from './validation/timeline.js';
+} from './validation/timeline.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');

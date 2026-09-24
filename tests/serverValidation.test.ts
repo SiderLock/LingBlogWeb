@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   validatePageCopy,
   validateProfilePayload,
-} from '../server/validation/page-copy.js';
+} from '../server/validation/page-copy.ts';
 
 test('server page-copy validation trims edges and preserves explicit empty optional values', () => {
   const result = validatePageCopy({

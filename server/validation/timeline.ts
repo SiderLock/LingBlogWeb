@@ -20,25 +20,31 @@ const GIT_KEYS = new Set(['sha', 'subject', 'date', 'type', 'source']);
 const CONTENT_KEYS = new Set(['title', 'summary', 'detail', 'highlights']);
 const PRESENTATION_KEYS = new Set(['releaseId', 'icon', 'featured', 'visibility']);
 
-function isRecord(value) {
+type JsonRecord = Record<string, any>;
+type ValidationErrors = Record<string, string>;
+type ValidationFailure = { ok: false; status: number; errors: ValidationErrors; value: undefined };
+type ValidationSuccess<T> = { ok: true; status: number; errors: ValidationErrors; value: T };
+type ValidationResult<T> = ValidationSuccess<T> | ValidationFailure;
+
+function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function invalid(errors, status = 400) {
+function invalid(errors: ValidationErrors, status = 400): ValidationFailure {
   return { ok: false, status, errors, value: undefined };
 }
 
-function valid(value) {
+function valid<T>(value: T): ValidationSuccess<T> {
   return { ok: true, status: 200, errors: {}, value };
 }
 
-function ownKeysOnly(value, allowed, path, errors) {
+function ownKeysOnly(value: JsonRecord, allowed: Set<string>, path: string, errors: ValidationErrors): void {
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) errors[`${path}.${key}`] = '存在不支持的字段';
   }
 }
 
-function plainText(value, path, maxLength, errors, { nullable = false, required = false } = {}) {
+function plainText(value: unknown, path: string, maxLength: number, errors: ValidationErrors, { nullable = false, required = false }: { nullable?: boolean; required?: boolean } = {}): string | null {
   if (value === null && nullable) return null;
   if (typeof value !== 'string') {
     errors[path] = '必须是纯文本';
@@ -54,7 +60,7 @@ function plainText(value, path, maxLength, errors, { nullable = false, required 
   return normalized;
 }
 
-function isoDate(value) {
+function isoDate(value: unknown): string | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [year, month, day] = value.split('-').map(Number);
   const parsed = new Date(0);
@@ -63,20 +69,20 @@ function isoDate(value) {
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day ? value : null;
 }
 
-function sha(value) {
+function sha(value: unknown): string | null | undefined {
   return value === null || value === undefined ? null : typeof value === 'string' && /^[a-f0-9]{7,40}$/.test(value) ? value : undefined;
 }
 
-function version(value) {
+function version(value: unknown): string | null {
   return typeof value === 'string' && /^v\d+\.\d+\.\d+$/.test(value) ? value : null;
 }
 
-function compactSummary(value) {
+function compactSummary(value: unknown): string {
   const normalized = String(value ?? '').trim();
   return normalized.length <= 240 ? normalized : `${normalized.slice(0, 237)}…`;
 }
 
-function normalizeLegacy(input) {
+function normalizeLegacy(input: unknown[]): JsonRecord {
   const entries = input.filter(isRecord).map((item) => {
     const id = typeof item.id === 'number' || typeof item.id === 'string' ? String(item.id) : '';
     const title = typeof item.title === 'string' ? item.title.trim() : '';
@@ -84,12 +90,12 @@ function normalizeLegacy(input) {
     const releaseMatch = /^(v\d+\.\d+\.\d+)\s*(?:-|—|:)?/.exec(title);
     return {
       id,
-      git: { sha: null, subject: title || id, date: item.date, type: TIMELINE_EVENT_TYPES.has(item.type) ? item.type : 'update', source: 'legacy' },
+      git: { sha: null, subject: title || id, date: item.date, type: TIMELINE_EVENT_TYPES.has(String(item.type)) ? item.type : 'update', source: 'legacy' },
       content: { title: title || id, summary: compactSummary(description), detail: description, highlights: [] },
       presentation: { releaseId: releaseMatch?.[1] ?? null, icon: typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : 'history', featured: false, visibility: 'public' },
     };
   });
-  const releases = [];
+  const releases: JsonRecord[] = [];
   for (const entry of entries) {
     if (!entry.presentation.releaseId || releases.some((release) => release.id === entry.presentation.releaseId)) continue;
     releases.push({
@@ -106,32 +112,34 @@ function normalizeLegacy(input) {
   return { schemaVersion: 2, meta: { title: '网站编年史', intro: '', currentReleaseId: releases[0]?.id ?? null, lastGitSyncAt: null }, releases, entries };
 }
 
-export function normalizeTimelineDocument(input) {
+export function normalizeTimelineDocument(input: unknown): unknown {
   if (Array.isArray(input)) return normalizeLegacy(input);
   return input;
 }
 
-export function validateTimelineDocument(input) {
+export function validateTimelineDocument(input: unknown): ValidationResult<JsonRecord> {
   const document = normalizeTimelineDocument(input);
   if (!isRecord(document)) return invalid({ timeline: 'Timeline 必须是对象或旧数组' });
-  const errors = {};
-  ownKeysOnly(document, ROOT_KEYS, 'timeline', errors);
-  if (document.schemaVersion !== 2) errors.schemaVersion = '只支持 schemaVersion 2';
-  if (!isRecord(document.meta)) errors.meta = 'meta 必须是对象';
-  if (!Array.isArray(document.releases)) errors.releases = 'releases 必须是数组';
-  if (!Array.isArray(document.entries)) errors.entries = 'entries 必须是数组';
+  const doc = document as JsonRecord;
+  const errors: ValidationErrors = {};
+  ownKeysOnly(doc, ROOT_KEYS, 'timeline', errors);
+  if (doc.schemaVersion !== 2) errors.schemaVersion = '只支持 schemaVersion 2';
+  if (!isRecord(doc.meta)) errors.meta = 'meta 必须是对象';
+  if (!Array.isArray(doc.releases)) errors.releases = 'releases 必须是数组';
+  if (!Array.isArray(doc.entries)) errors.entries = 'entries 必须是数组';
   if (Object.keys(errors).length) return invalid(errors);
 
-  ownKeysOnly(document.meta, META_KEYS, 'meta', errors);
+  const metaSource = doc.meta as JsonRecord;
+  ownKeysOnly(metaSource, META_KEYS, 'meta', errors);
   const meta = {
-    title: plainText(document.meta.title, 'meta.title', 120, errors, { required: true }),
-    intro: plainText(document.meta.intro, 'meta.intro', 500, errors),
-    currentReleaseId: document.meta.currentReleaseId === null ? null : typeof document.meta.currentReleaseId === 'string' ? document.meta.currentReleaseId : undefined,
-    lastGitSyncAt: document.meta.lastGitSyncAt === null ? null : typeof document.meta.lastGitSyncAt === 'string' ? document.meta.lastGitSyncAt : undefined,
+    title: plainText(metaSource.title, 'meta.title', 120, errors, { required: true }),
+    intro: plainText(metaSource.intro, 'meta.intro', 500, errors),
+    currentReleaseId: metaSource.currentReleaseId === null ? null : typeof metaSource.currentReleaseId === 'string' ? metaSource.currentReleaseId : undefined,
+    lastGitSyncAt: metaSource.lastGitSyncAt === null ? null : typeof metaSource.lastGitSyncAt === 'string' ? metaSource.lastGitSyncAt : undefined,
   };
   if (meta.lastGitSyncAt && Number.isNaN(Date.parse(meta.lastGitSyncAt))) errors['meta.lastGitSyncAt'] = '必须是 ISO 时间';
   const releaseIds = new Set();
-  const releases = document.releases.map((release, index) => {
+  const releases = (doc.releases as JsonRecord[]).map((release: JsonRecord, index: number) => {
     const path = `releases.${index}`;
     if (!isRecord(release)) { errors[path] = 'release 必须是对象'; return null; }
     ownKeysOnly(release, RELEASE_KEYS, path, errors);
@@ -139,7 +147,7 @@ export function validateTimelineDocument(input) {
     if (!releaseId || releaseIds.has(releaseId)) errors[`${path}.id`] = 'release id 必须唯一且为 semver';
     releaseIds.add(releaseId);
     if (release.version !== releaseId) errors[`${path}.version`] = 'version 必须与 id 一致';
-    if (!RELEASE_KINDS.has(release.kind)) errors[`${path}.kind`] = 'release kind 不受支持';
+    if (!RELEASE_KINDS.has(String(release.kind))) errors[`${path}.kind`] = 'release kind 不受支持';
     if (release.date !== null && !isoDate(release.date)) errors[`${path}.date`] = '日期必须为 YYYY-MM-DD';
     if (release.commit !== null && sha(release.commit) === undefined) errors[`${path}.commit`] = 'commit 必须是 SHA 或 null';
     plainText(release.title, `${path}.title`, 120, errors, { nullable: true });
@@ -150,7 +158,7 @@ export function validateTimelineDocument(input) {
   if (meta.currentReleaseId !== null && !releaseIds.has(meta.currentReleaseId)) errors['meta.currentReleaseId'] = '必须引用现有 release';
   const seenEntryIds = new Set();
   const seenShas = new Set();
-  const entries = document.entries.map((entry, index) => {
+  const entries = (doc.entries as JsonRecord[]).map((entry: JsonRecord, index: number) => {
     const path = `entries.${index}`;
     if (!isRecord(entry)) { errors[path] = 'entry 必须是对象'; return null; }
     ownKeysOnly(entry, ENTRY_KEYS, path, errors);
@@ -166,17 +174,17 @@ export function validateTimelineDocument(input) {
     if (entrySha) seenShas.add(entrySha);
     if (typeof entry.git.subject !== 'string' || !entry.git.subject.trim() || entry.git.subject.length > 200) errors[`${path}.git.subject`] = 'subject 长度不合法';
     if (!isoDate(entry.git.date)) errors[`${path}.git.date`] = '日期必须为 YYYY-MM-DD';
-    if (!TIMELINE_EVENT_TYPES.has(entry.git.type)) errors[`${path}.git.type`] = '事件类型不受支持';
+    if (!TIMELINE_EVENT_TYPES.has(String(entry.git.type))) errors[`${path}.git.type`] = '事件类型不受支持';
     if (entry.git.source !== 'git' && entry.git.source !== 'legacy') errors[`${path}.git.source`] = 'source 不受支持';
     plainText(entry.content.title, `${path}.content.title`, 120, errors, { nullable: true });
     plainText(entry.content.summary, `${path}.content.summary`, 240, errors, { nullable: true });
     plainText(entry.content.detail, `${path}.content.detail`, 4000, errors, { nullable: true });
     if (!Array.isArray(entry.content.highlights) || entry.content.highlights.length > 8) errors[`${path}.content.highlights`] = 'highlights 数量不合法';
-    else entry.content.highlights.forEach((highlight, highlightIndex) => plainText(highlight, `${path}.content.highlights.${highlightIndex}`, 160, errors, { required: true }));
-    if (entry.presentation.releaseId !== null && !releaseIds.has(entry.presentation.releaseId)) errors[`${path}.presentation.releaseId`] = '必须引用现有 release 或 null';
-    if (!ICON_NAMES.has(entry.presentation.icon)) errors[`${path}.presentation.icon`] = '图标不受支持';
+    else entry.content.highlights.forEach((highlight: any, highlightIndex: number) => plainText(highlight, `${path}.content.highlights.${highlightIndex}`, 160, errors, { required: true }));
+    if (entry.presentation.releaseId !== null && !releaseIds.has(String(entry.presentation.releaseId))) errors[`${path}.presentation.releaseId`] = '必须引用现有 release 或 null';
+    if (!ICON_NAMES.has(String(entry.presentation.icon))) errors[`${path}.presentation.icon`] = '图标不受支持';
     if (typeof entry.presentation.featured !== 'boolean') errors[`${path}.presentation.featured`] = 'featured 必须是布尔值';
-    if (!VISIBILITIES.has(entry.presentation.visibility)) errors[`${path}.presentation.visibility`] = 'visibility 不受支持';
+    if (!VISIBILITIES.has(String(entry.presentation.visibility))) errors[`${path}.presentation.visibility`] = 'visibility 不受支持';
     return entry;
   }).filter(Boolean);
   if (Object.keys(errors).length) return invalid(errors);
@@ -184,19 +192,19 @@ export function validateTimelineDocument(input) {
   return valid(value);
 }
 
-function allowedPatchKeys(value, allowed, path, errors) {
+function allowedPatchKeys(value: unknown, allowed: Set<string>, path: string, errors: ValidationErrors): void {
   if (!isRecord(value)) { errors[path] = '必须是对象'; return; }
   ownKeysOnly(value, allowed, path, errors);
 }
 
-function validatePatchText(value, path, maxLength, errors, nullable = true) {
+function validatePatchText(value: unknown, path: string, maxLength: number, errors: ValidationErrors, nullable = true): void {
   if (value === undefined) return;
   plainText(value, path, maxLength, errors, { nullable });
 }
 
-export function validateTimelinePatch(input, current) {
+export function validateTimelinePatch(input: any, current: any): ValidationResult<JsonRecord> {
   if (!isRecord(input)) return invalid({ timeline: 'patch 请求必须是对象' });
-  const errors = {};
+  const errors: ValidationErrors = {};
   if (input.baseSchemaVersion !== 2) errors.baseSchemaVersion = '只支持 schemaVersion 2';
   if (typeof input.baseLastGitSyncAt !== 'string' && input.baseLastGitSyncAt !== null) errors.baseLastGitSyncAt = '必须是 ISO 时间或 null';
   if (typeof input.scope !== 'string' || !/^(meta|release:v\d+\.\d+\.\d+|month:\d{4}-\d{2})$/.test(input.scope)) errors.scope = 'scope 不受支持';
@@ -210,7 +218,7 @@ export function validateTimelinePatch(input, current) {
       allowedPatchKeys(patch.meta, new Set(['title', 'intro', 'currentReleaseId']), 'patch.meta', errors);
       validatePatchText(patch.meta.title, 'patch.meta.title', 120, errors, false);
       validatePatchText(patch.meta.intro, 'patch.meta.intro', 500, errors);
-      if (patch.meta.currentReleaseId !== undefined && patch.meta.currentReleaseId !== null && !current.releases.some(release => release.id === patch.meta.currentReleaseId)) errors['patch.meta.currentReleaseId'] = '必须引用现有 release';
+      if (patch.meta.currentReleaseId !== undefined && patch.meta.currentReleaseId !== null && !current.releases.some((release: any) => release.id === patch.meta.currentReleaseId)) errors['patch.meta.currentReleaseId'] = '必须引用现有 release';
     }
   } else if (scope.startsWith('release:')) {
     const releaseId = scope.slice('release:'.length);
@@ -232,7 +240,7 @@ export function validateTimelinePatch(input, current) {
   return valid(patch);
 }
 
-function validateEntryPatches(value, current, errors, belongs, scopeName) {
+function validateEntryPatches(value: any, current: any, errors: ValidationErrors, belongs: (entry: any) => boolean, scopeName: string): void {
   if (!Array.isArray(value)) { errors['patch.entries'] = 'entries 必须是数组'; return; }
   const seen = new Set();
   value.forEach((patch, index) => {
@@ -240,7 +248,7 @@ function validateEntryPatches(value, current, errors, belongs, scopeName) {
     if (!isRecord(patch) || typeof patch.id !== 'string') { errors[path] = 'entry patch 必须包含 id'; return; }
     if (seen.has(patch.id)) errors[`${path}.id`] = 'entry patch id 不得重复';
     seen.add(patch.id);
-    const entry = current.entries.find(candidate => candidate.id === patch.id);
+    const entry = current.entries.find((candidate: any) => candidate.id === patch.id);
     if (!entry) { errors[`${path}.id`] = 'entry 不存在'; return; }
     if (!belongs(entry)) { errors[`${path}.id`] = `entry 不属于 ${scopeName} scope`; return; }
     allowedPatchKeys(patch, new Set(['id', 'content', 'presentation']), path, errors);
@@ -250,11 +258,11 @@ function validateEntryPatches(value, current, errors, belongs, scopeName) {
       validatePatchText(patch.content.summary, `${path}.content.summary`, 240, errors);
       validatePatchText(patch.content.detail, `${path}.content.detail`, 4000, errors);
       if (patch.content.highlights !== undefined && (!Array.isArray(patch.content.highlights) || patch.content.highlights.length > 8)) errors[`${path}.content.highlights`] = 'highlights 数量不合法';
-      if (Array.isArray(patch.content.highlights)) patch.content.highlights.forEach((highlight, highlightIndex) => plainText(highlight, `${path}.content.highlights.${highlightIndex}`, 160, errors, { required: true }));
+      if (Array.isArray(patch.content.highlights)) patch.content.highlights.forEach((highlight: any, highlightIndex: number) => plainText(highlight, `${path}.content.highlights.${highlightIndex}`, 160, errors, { required: true }));
     }
     if (patch.presentation !== undefined) {
       allowedPatchKeys(patch.presentation, PRESENTATION_KEYS, `${path}.presentation`, errors);
-      if (patch.presentation.releaseId !== undefined && patch.presentation.releaseId !== null && !current.releases.some(release => release.id === patch.presentation.releaseId)) errors[`${path}.presentation.releaseId`] = '必须引用现有 release 或 null';
+      if (patch.presentation.releaseId !== undefined && patch.presentation.releaseId !== null && !current.releases.some((release: any) => release.id === patch.presentation.releaseId)) errors[`${path}.presentation.releaseId`] = '必须引用现有 release 或 null';
       if (patch.presentation.icon !== undefined && !ICON_NAMES.has(patch.presentation.icon)) errors[`${path}.presentation.icon`] = '图标不受支持';
       if (patch.presentation.featured !== undefined && typeof patch.presentation.featured !== 'boolean') errors[`${path}.presentation.featured`] = 'featured 必须是布尔值';
       if (patch.presentation.visibility !== undefined && !VISIBILITIES.has(patch.presentation.visibility)) errors[`${path}.presentation.visibility`] = 'visibility 不受支持';
@@ -262,14 +270,14 @@ function validateEntryPatches(value, current, errors, belongs, scopeName) {
   });
 }
 
-export function mergeTimelinePatch(current, patch) {
-  const next = JSON.parse(JSON.stringify(current));
+export function mergeTimelinePatch(current: JsonRecord, patch: any): JsonRecord {
+  const next = JSON.parse(JSON.stringify(current)) as JsonRecord;
   if (patch.meta) {
     next.meta = { ...next.meta };
     for (const [key, value] of Object.entries(patch.meta)) next.meta[key] = typeof value === 'string' ? value.trim() : value;
   }
   if (patch.release) {
-    const target = next.releases.find((release) => release.id === patch.release.id);
+    const target = next.releases.find((release: any) => release.id === patch.release.id);
     if (target) {
       for (const key of ['title', 'summary', 'featured']) {
         if (Object.prototype.hasOwnProperty.call(patch.release, key)) target[key] = typeof patch.release[key] === 'string' ? patch.release[key].trim() : patch.release[key];
@@ -277,7 +285,7 @@ export function mergeTimelinePatch(current, patch) {
     }
   }
   for (const entryPatch of patch.entries ?? []) {
-    const target = next.entries.find((entry) => entry.id === entryPatch.id);
+    const target = next.entries.find((entry: any) => entry.id === entryPatch.id);
     if (!target) continue;
     if (entryPatch.content) {
       for (const [key, value] of Object.entries(entryPatch.content)) {
