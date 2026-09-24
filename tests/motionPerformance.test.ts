@@ -53,6 +53,7 @@ test('long-page work remains generation guarded and cancels pending frames', () 
 
 test('track watermark cancels rAF and clears pulse timers on teardown', () => {
   const watermark = source('src/components/home/TrackWatermark.vue');
+  const home = source('src/views/HomeView.vue');
   // 指针 rAF 必须可取消，静止后自停，卸载不留循环
   assert.match(watermark, /rafId = requestAnimationFrame\(writeFrame\)/);
   assert.match(watermark, /cancelAnimationFrame\(rafId\)/);
@@ -65,6 +66,14 @@ test('track watermark cancels rAF and clears pulse timers on teardown', () => {
   assert.match(watermark, /prefers-reduced-motion/);
   // 光标标签：活字
   assert.match(watermark, /data-cursor-label="活字"/);
+  // 单实例固定层：HomeView 只挂一枚，切轨走 FLIP + 字面重排
+  assert.match(home, /<TrackWatermark[\s\S]*?:track-index="targetTrackIndex"/);
+  assert.equal((home.match(/<TrackWatermark\b/g) ?? []).length, 1);
+  assert.match(watermark, /track-watermark-layer/);
+  assert.match(watermark, /track-watermark-flip/);
+  assert.match(watermark, /flipPlacement\(/);
+  assert.match(watermark, /morphLetters\(/);
+  assert.match(watermark, /clearMorphRuntime\(\)/);
 });
 
 test('scene background avoids an always-running JavaScript animation and trims mobile-only cost', () => {

@@ -1035,6 +1035,13 @@ watch(heroTitle, () => {
       :is-bouncing="isBouncing"
     />
 
+    <!-- 单实例巨型活字：切轨时 FLIP 在 high/low/center 落点间位移并重排字面 -->
+    <TrackWatermark
+      :track-index="targetTrackIndex"
+      :active="targetTrackIndex === currentTrackIndex"
+      :transitioning="isTransitioning"
+    />
+
     <!-- 飞行标题：Wrapper 解耦初始入场动画与滚动驱动 -->
     <div v-if="heroTitle" class="flying-hero-wrapper">
       <div ref="flyingTitleEl" class="flying-hero-title">
@@ -1054,12 +1061,6 @@ watch(heroTitle, () => {
     >
       <!-- 轨道 0: Hero -->
       <section class="snap-section hero-track">
-        <TrackWatermark
-          text="WELCOME"
-          caption="TRACK 01 · WELCOME"
-          placement="high"
-          :active="targetTrackIndex === 0"
-        />
         <HeroSection
           :title="''"
           :subtitle="heroSubtitle"
@@ -1073,24 +1074,12 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <TrackWatermark
-          text="PROFILE"
-          caption="TRACK 02 · PROFILE"
-          placement="low"
-          :active="targetTrackIndex === 1"
-        />
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
         <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
       </section>
 
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
-        <TrackWatermark
-          text="BLOG"
-          caption="TRACK 03 · BLOG"
-          placement="high"
-          :active="targetTrackIndex === 2"
-        />
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
           <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -1109,12 +1098,6 @@ watch(heroTitle, () => {
 
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
-        <TrackWatermark
-          text="FRIENDS"
-          caption="TRACK 04 · FRIENDS"
-          placement="low"
-          :active="targetTrackIndex === 3"
-        />
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
@@ -1128,12 +1111,6 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <TrackWatermark
-          text="CHRONICLE"
-          caption="TRACK 05 · CHRONICLE"
-          placement="center"
-          :active="targetTrackIndex === 4"
-        />
         <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
@@ -1491,7 +1468,7 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
-/* 便当盒排版：巨型水印已抽到 TrackWatermark.vue（活字 3D + 指针交互） */
+/* 便当盒排版：巨型活字为单实例固定层（TrackWatermark.vue），不占 section 流 */
 .bento-matrix {
   position: relative;
   z-index: 10;

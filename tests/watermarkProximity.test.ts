@@ -1,18 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  resolveLetterExitY,
+  resolveLetterMorphStagger,
   resolveLetterRadius,
   resolveLetterTargets,
   resolveLetterWeight,
+  resolvePlacementShiftRatio,
+  resolvePlacementShiftY,
   resolveWaveDelayMs,
   resolveWatermarkTilt,
+  WM_LETTER_EXIT_Y,
   WM_LETTER_RADIUS_RATIO,
   WM_MAX_LIFT_Y,
   WM_MAX_LIFT_Z,
   WM_MAX_TILT_X,
   WM_MAX_TILT_Y,
+  WM_MORPH_STAGGER_MS,
+  WM_PLACEMENT_RATIO,
   WM_WAVE_MS_PER_PX,
 } from '../src/utils/watermarkProximity.ts';
+import { TRACKS, resolveTrackConfig } from '../src/data/tracks.ts';
 
 test('tilt is zero at center and saturates toward the edges', () => {
   assert.deepEqual(resolveWatermarkTilt(0.5, 0.5), { rotateX: 0, rotateY: 0 });
@@ -80,4 +88,45 @@ test('lift budget constants stay within the designed visual range', () => {
   assert.equal(WM_MAX_LIFT_Y, 3);
   assert.equal(WM_MAX_TILT_X, 3);
   assert.equal(WM_MAX_TILT_Y, 4);
+});
+
+test('placement ratios keep the historical high/center/low anchor heights', () => {
+  assert.equal(WM_PLACEMENT_RATIO.high, 0.4);
+  assert.equal(WM_PLACEMENT_RATIO.center, 0.5);
+  assert.equal(WM_PLACEMENT_RATIO.low, 0.63);
+
+  // 浮点比例差用近似比较，避免 0.4-0.5 的 IEEE 误差误红
+  assert.ok(Math.abs(resolvePlacementShiftRatio('high') - (-0.1)) < 1e-9);
+  assert.equal(resolvePlacementShiftRatio('center'), 0);
+  assert.ok(Math.abs(resolvePlacementShiftRatio('low') - 0.13) < 1e-9);
+
+  assert.ok(Math.abs(resolvePlacementShiftY('high', 1000) - (-100)) < 1e-6);
+  assert.equal(resolvePlacementShiftY('center', 1000), 0);
+  assert.ok(Math.abs(resolvePlacementShiftY('low', 1000) - 130) < 1e-6);
+  assert.equal(resolvePlacementShiftY('high', 0), 0);
+});
+
+test('letter morph stagger and exit direction drive the track handoff', () => {
+  assert.equal(resolveLetterMorphStagger(0), 0);
+  assert.equal(resolveLetterMorphStagger(3), 3 * WM_MORPH_STAGGER_MS);
+  assert.equal(resolveLetterMorphStagger(-1), 0);
+
+  // 下翻旧字上抛（负 Y），上翻旧字下沉（正 Y）
+  assert.equal(resolveLetterExitY(1), -WM_LETTER_EXIT_Y);
+  assert.equal(resolveLetterExitY(-1), WM_LETTER_EXIT_Y);
+  assert.equal(resolveLetterExitY(0), -WM_LETTER_EXIT_Y);
+  assert.equal(resolveLetterExitY(Number.NaN), -WM_LETTER_EXIT_Y);
+});
+
+test('every track declares watermark copy and a placement anchor', () => {
+  assert.equal(TRACKS.length, 5);
+  for (const track of TRACKS) {
+    assert.ok(track.watermark.length > 0);
+    assert.match(track.caption, /^TRACK 0\d · /);
+    assert.ok(['high', 'center', 'low'].includes(track.placement));
+  }
+  // 与历史 HomeView 硬编码一致的高低节奏：高·低·高·低·中
+  assert.deepEqual(TRACKS.map((t) => t.placement), ['high', 'low', 'high', 'low', 'center']);
+  assert.equal(resolveTrackConfig(99).slug, 'chronicle');
+  assert.equal(resolveTrackConfig(-3).slug, 'welcome');
 });

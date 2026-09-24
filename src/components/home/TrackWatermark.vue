@@ -1,37 +1,56 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { resolveTrackConfig, type WatermarkPlacement } from '@/data/tracks';
 import { useMotionLifecycle } from '@/composables/useMotionLifecycle';
 import {
+  resolveLetterExitY,
+  resolveLetterMorphStagger,
   resolveLetterRadius,
   resolveLetterTargets,
+  resolvePlacementShiftY,
   resolveWaveDelayMs,
   resolveWatermarkTilt,
+  WM_LETTER_EXIT_Y,
   WM_MAX_LIFT_Y,
   WM_MAX_LIFT_Z,
+  WM_MORPH_ENTER_MS,
+  WM_MORPH_EXIT_MS,
   WM_WAVE_PULSE_MS,
 } from '@/utils/watermarkProximity';
 
 const props = withDefaults(defineProps<{
-  /** 巨型字面，如 WELCOME / CHRONICLE */
-  text: string;
-  /** 底部 TRACK 题注 */
-  caption: string;
-  placement?: 'high' | 'low' | 'center';
-  /** 目标轨到达时为 true：触发厚度「落版」（动效 B） */
+  /** 目标轨道序号；变化时触发 FLIP 位移 + 字面重排 */
+  trackIndex: number;
+  /** 落版厚度（目标轨到位） */
   active?: boolean;
+  /** 切轨飞行中：暂时压低指针交互 */
+  transitioning?: boolean;
 }>(), {
-  placement: 'center',
   active: false,
+  transitioning: false,
 });
 
 const rootEl = ref<HTMLElement | null>(null);
+const flipEl = ref<HTMLElement | null>(null);
 const letterEls: (HTMLElement | null)[] = [];
 const engaged = ref(false);
+const isMorphing = ref(false);
 
-const letters = computed(() => [...props.text]);
+/** 当前展示的轨（字面/题注滞后到蜕变完成才切换，placement 立即跟 FLIP） */
+const displayTrack = ref(resolveTrackConfig(0));
+const trackConfig = computed(() => resolveTrackConfig(props.trackIndex));
+const letters = computed(() => [...displayTrack.value.watermark]);
+const caption = computed(() => displayTrack.value.caption);
+const placement = computed(() => trackConfig.value.placement);
 
 function setLetterEl(el: unknown, index: number) {
   letterEls[index] = el instanceof HTMLElement ? el : null;
+}
+
+function resetLetterEls() {
+  letterEls.length = 0;
+  letterRects = [];
+  rootRect = null;
 }
 
 const lifecycle = useMotionLifecycle();
@@ -48,8 +67,12 @@ let targets: number[] = [];
 let letterRects: (DOMRect | null)[] = [];
 let rootRect: DOMRect | null = null;
 let pulseTimers: number[] = [];
+let morphTimers: number[] = [];
+let morphAnimations: Animation[] = [];
+let flipAnimation: Animation | null = null;
+let morphGeneration = 0;
+let lastPlacement: WatermarkPlacement = placement.value;
 
-// 矩形缓存失效：scroll/resize 后置空，下一帧再 getBoundingClientRect
 function invalidateLayout() {
   rootRect = null;
   letterRects = [];
@@ -89,7 +112,6 @@ function writeFrame() {
   const root = rootEl.value;
   if (!root) return;
 
-  // 读：几何失效后本帧刷新一次矩形
   ensureLayout();
 
   if (engaged.value && rootRect && rootRect.width > 0 && rootRect.height > 0) {
@@ -107,7 +129,6 @@ function writeFrame() {
 
   rebuildTargets();
 
-  // lerp：接近手感同光标环拖尾；离开时自然收回 0
   const k = lifecycle.reducedMotion.value ? 1 : 0.18;
   let moving = pointerDirty;
   for (let i = 0; i < weights.length; i += 1) {
@@ -124,7 +145,6 @@ function writeFrame() {
   if (moving || engaged.value) {
     rafId = requestAnimationFrame(writeFrame);
   } else {
-    // 收敛且已离开：清一次倾斜与权重，循环自停
     for (let i = 0; i < weights.length; i += 1) {
       weights[i] = 0;
       letterEls[i]?.style.setProperty('--wm-w', '0');
@@ -143,6 +163,8 @@ function clamp01(v: number): number {
 
 function canInteract(): boolean {
   return interactive
+    && !isMorphing.value
+    && !props.transitioning
     && !lifecycle.reducedMotion.value
     && lifecycle.documentVisible.value;
 }
@@ -219,6 +241,19 @@ function clearPulses() {
   pulseTimers = [];
 }
 
+function clearMorphRuntime() {
+  for (const timer of morphTimers) window.clearTimeout(timer);
+  morphTimers = [];
+  for (const anim of morphAnimations) {
+    try { anim.cancel(); } catch { /* already finished */ }
+  }
+  morphAnimations = [];
+  if (flipAnimation) {
+    try { flipAnimation.cancel(); } catch { /* already finished */ }
+    flipAnimation = null;
+  }
+}
+
 function bindInteractive() {
   interactive = true;
 }
@@ -243,6 +278,184 @@ function unbindInteractive() {
   }
 }
 
+/** placement 落点：写 --wm-shift-y（px，相对视口中心）。 */
+function writePlacementShift(target: WatermarkPlacement) {
+  const flip = flipEl.value;
+  if (!flip) return;
+  const y = resolvePlacementShiftY(target, window.innerHeight);
+  flip.style.setProperty('--wm-shift-y', `${y.toFixed(1)}px`);
+}
+
+/** FLIP：从上一 placement 飞到新 placement（WAAPI，transform 合成器）。 */
+function flipPlacement(from: WatermarkPlacement, to: WatermarkPlacement, generation: number) {
+  const flip = flipEl.value;
+  if (!flip) return;
+  const vh = window.innerHeight;
+  const fromY = resolvePlacementShiftY(from, vh);
+  const toY = resolvePlacementShiftY(to, vh);
+  writePlacementShift(to);
+
+  if (lifecycle.reducedMotion.value || from === to) return;
+
+  flipAnimation?.cancel();
+  flipAnimation = flip.animate(
+    [
+      { transform: `translate(-50%, -50%) translateY(${fromY.toFixed(1)}px)` },
+      { transform: `translate(-50%, -50%) translateY(${toY.toFixed(1)}px)` },
+    ],
+    {
+      duration: 720,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    },
+  );
+  morphAnimations.push(flipAnimation);
+  void flipAnimation.finished
+    .then(() => {
+      if (generation !== morphGeneration) return;
+      // 取消 fill，交回 CSS 的 --wm-shift-y 定位
+      writePlacementShift(to);
+      try { flipAnimation?.cancel(); } catch { /* noop */ }
+      flipAnimation = null;
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * 字面重排：旧字按方向抛离 → 换字面 → 新字自对侧落回。
+ * 与 FLIP 位移同拍启动，形成「标签接力」。
+ */
+function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, direction: number, generation: number) {
+  const root = rootEl.value;
+  if (!root) return;
+
+  const swapDisplay = () => {
+    if (generation !== morphGeneration) return;
+    resetLetterEls();
+    displayTrack.value = nextConfig;
+  };
+
+  const runEnter = () => {
+    if (generation !== morphGeneration) return;
+    isMorphing.value = true;
+    const exitY = resolveLetterExitY(direction, WM_LETTER_EXIT_Y);
+    for (let i = 0; i < letterEls.length; i += 1) {
+      const el = letterEls[i];
+      if (!el) continue;
+      const delay = resolveLetterMorphStagger(i);
+      const anim = el.animate(
+        [
+          { transform: `translate3d(0, ${(-exitY * 0.85).toFixed(1)}px, 8px)`, opacity: 0 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        {
+          duration: WM_MORPH_ENTER_MS,
+          delay,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'both',
+        },
+      );
+      morphAnimations.push(anim);
+      void anim.finished
+        .then(() => {
+          if (generation === morphGeneration) {
+            try { anim.cancel(); } catch { /* noop */ }
+          }
+        })
+        .catch(() => undefined);
+    }
+    const total = WM_MORPH_ENTER_MS + resolveLetterMorphStagger(Math.max(0, letterEls.length - 1));
+    const timer = window.setTimeout(() => {
+      if (generation !== morphGeneration) return;
+      isMorphing.value = false;
+      invalidateLayout();
+    }, total + 20);
+    morphTimers.push(timer);
+  };
+
+  // reduced-motion / 首帧：直接换字面
+  if (lifecycle.reducedMotion.value) {
+    swapDisplay();
+    isMorphing.value = false;
+    return;
+  }
+
+  isMorphing.value = true;
+  const exitY = resolveLetterExitY(direction, WM_LETTER_EXIT_Y);
+  const current = letterEls.filter((el): el is HTMLElement => el !== null);
+  if (!current.length) {
+    swapDisplay();
+    void nextTick().then(runEnter);
+    return;
+  }
+
+  current.forEach((el, i) => {
+    const delay = resolveLetterMorphStagger(i);
+    const anim = el.animate(
+      [
+        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        {
+          transform: `translate3d(0, ${exitY.toFixed(1)}px, ${WM_MAX_LIFT_Z}px)`,
+          opacity: 0,
+        },
+      ],
+      {
+        duration: WM_MORPH_EXIT_MS,
+        delay,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'both',
+      },
+    );
+    morphAnimations.push(anim);
+  });
+
+  const exitTotal = WM_MORPH_EXIT_MS + resolveLetterMorphStagger(Math.max(0, current.length - 1));
+  const timer = window.setTimeout(() => {
+    if (generation !== morphGeneration) return;
+    swapDisplay();
+    void nextTick().then(runEnter);
+  }, exitTotal);
+  morphTimers.push(timer);
+}
+
+watch(() => props.trackIndex, (next) => {
+  const generation = ++morphGeneration;
+  clearMorphRuntime();
+  clearPulses();
+  engaged.value = false;
+  rootEl.value?.classList.remove('is-engaged');
+
+  const nextConfig = resolveTrackConfig(next);
+  // 跨多轨跳转按「新 − 旧展示轨」定抛离方向
+  const fromIndex = displayTrack.value.id;
+  const dir = next === fromIndex ? 1 : Math.sign(next - fromIndex) || 1;
+
+  flipPlacement(lastPlacement, nextConfig.placement, generation);
+  lastPlacement = nextConfig.placement;
+
+  if (displayTrack.value.watermark === nextConfig.watermark
+    && displayTrack.value.caption === nextConfig.caption) {
+    resetLetterEls();
+    displayTrack.value = nextConfig;
+    isMorphing.value = false;
+    return;
+  }
+  morphLetters(nextConfig, dir, generation);
+});
+
+// 切后台 / 减动效：立刻收束到目标轨静止态，不留下半截蜕变
+watch([lifecycle.documentVisible, lifecycle.reducedMotion], ([visible, reduced]) => {
+  if (!visible || reduced) {
+    morphGeneration += 1;
+    clearMorphRuntime();
+    clearPulses();
+    isMorphing.value = false;
+    resetLetterEls();
+    displayTrack.value = trackConfig.value;
+    writePlacementShift(placement.value);
+    lastPlacement = placement.value;
+  }
+});
+
 let hoverMq: MediaQueryList | undefined;
 
 function handleHoverChange(event: MediaQueryListEvent | MediaQueryList) {
@@ -255,11 +468,14 @@ watch(() => lifecycle.reducedMotion.value, (reduced) => {
   else if (hoverMq?.matches) bindInteractive();
 });
 
-watch(() => props.active, () => {
+watch([() => props.active, () => props.transitioning], () => {
   invalidateLayout();
 });
 
 onMounted(() => {
+  displayTrack.value = trackConfig.value;
+  writePlacementShift(placement.value);
+  lastPlacement = placement.value;
   window.addEventListener('scroll', invalidateLayout, { passive: true, capture: true });
   window.addEventListener('resize', invalidateLayout);
   hoverMq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -271,65 +487,88 @@ onUnmounted(() => {
   window.removeEventListener('scroll', invalidateLayout, true);
   window.removeEventListener('resize', invalidateLayout);
   hoverMq?.removeEventListener('change', handleHoverChange);
+  morphGeneration += 1;
+  clearMorphRuntime();
   unbindInteractive();
   lifecycle.stop();
 });
 </script>
 
 <template>
-  <div
-    ref="rootEl"
-    class="track-watermark"
-    :class="[
-      `track-watermark--${placement}`,
-      {
-        'is-landed': active,
-        'is-engaged': engaged,
-      },
-    ]"
-    :data-caption="caption"
-    data-cursor-label="活字"
-    aria-hidden="true"
-    @pointerenter="onPointerEnter"
-    @pointermove="onPointerMove"
-    @pointerleave="onPointerLeave"
-    @click="onClick"
-  >
-    <div class="track-watermark__gloss" aria-hidden="true"></div>
-    <div class="track-watermark__body">
-      <div class="track-watermark__type">
-        <span
-          v-for="(ch, index) in letters"
-          :key="`${ch}-${index}`"
-          :ref="(el) => setLetterEl(el, index)"
-          class="track-watermark__letter"
-        >
-          <span class="track-watermark__pulse">
-            <span class="track-watermark__depth" aria-hidden="true">{{ ch }}</span>
-            <span class="track-watermark__face">{{ ch }}</span>
-          </span>
-        </span>
+  <div class="track-watermark-layer" aria-hidden="true">
+    <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
+      <div
+        ref="rootEl"
+        class="track-watermark"
+        :class="[
+          `track-watermark--${placement}`,
+          {
+            'is-landed': active,
+            'is-engaged': engaged,
+            'is-morphing': isMorphing,
+            'is-transitioning': transitioning,
+          },
+        ]"
+        :data-caption="caption"
+        data-cursor-label="活字"
+        @pointerenter="onPointerEnter"
+        @pointermove="onPointerMove"
+        @pointerleave="onPointerLeave"
+        @click="onClick"
+      >
+        <div class="track-watermark__gloss" aria-hidden="true"></div>
+        <div class="track-watermark__body">
+          <div class="track-watermark__type">
+            <span
+              v-for="(ch, index) in letters"
+              :key="`${displayTrack.id}-${ch}-${index}`"
+              :ref="(el) => setLetterEl(el, index)"
+              class="track-watermark__letter"
+            >
+              <span class="track-watermark__pulse">
+                <span class="track-watermark__depth" aria-hidden="true">{{ ch }}</span>
+                <span class="track-watermark__face">{{ ch }}</span>
+              </span>
+            </span>
+          </div>
+          <div class="track-watermark__caption">{{ caption }}</div>
+        </div>
       </div>
-      <div class="track-watermark__caption">{{ caption }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 巨型轨道水印 · 活字：
-   静止 = 描边字 + 可生长厚度；指针接近 = 局部抬升、高光跟手、整词微倾。
-   动效 A 字重压痕 / B 落版厚度 / C 点击落波，见下。 */
+/* 巨型轨道水印 · 活字（单实例固定层）
+   切轨：FLIP 在 high/low/center 落点之间位移 + 字面重排。
+   静止 = 描边字 + 可生长厚度；指针接近 = 局部抬升、高光跟手、整词微倾。 */
+
+.track-watermark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  /* 内容列 z=10 压在活字上：卡片覆盖水印是刻意构图 */
+  contain: layout style paint;
+}
+
+.track-watermark-flip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) translateY(var(--wm-shift-y, 0px));
+  transform-style: preserve-3d;
+  will-change: transform;
+}
 
 .track-watermark {
   --wm-rx: 0deg;
   --wm-ry: 0deg;
   --wm-mx: 50%;
   --wm-my: 50%;
-  position: absolute;
-  top: 50%;
-  left: 50%;
+  position: relative;
   transform:
-    translate(-50%, -50%)
     perspective(1400px)
     rotateX(var(--wm-rx))
     rotateY(var(--wm-ry));
@@ -341,7 +580,6 @@ onUnmounted(() => {
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
-  z-index: 0;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -357,8 +595,14 @@ onUnmounted(() => {
   will-change: transform;
 }
 
-.track-watermark--high { top: 40%; }
-.track-watermark--low { top: 63%; }
+.track-watermark.is-morphing,
+.track-watermark.is-transitioning {
+  pointer-events: none;
+}
+
+.track-watermark.is-transitioning .track-watermark__body {
+  opacity: 0.1;
+}
 
 /* 高光：只在 engaged 时显形，中心跟 --wm-mx/--wm-my */
 .track-watermark__gloss {
@@ -383,7 +627,6 @@ onUnmounted(() => {
 
 .track-watermark__body {
   position: relative;
-  /* 与旧版整词 opacity 0.12 对齐；engaged 只微提，避免整词发灰 */
   opacity: 0.12;
   transition: opacity 0.32s var(--ease-standard);
 }
@@ -394,15 +637,12 @@ onUnmounted(() => {
 
 .track-watermark__type {
   display: block;
-  /* 抵消末字符字距造成的视觉偏移（与旧版一致） */
   margin-right: -0.08em;
 }
 
 .track-watermark__letter {
   display: inline-block;
   transform-style: preserve-3d;
-  /* 逐字抬升由 --wm-w 驱动（rAF 写入）。
-     10px / 3px 与 watermarkProximity 的 WM_MAX_LIFT_* 保持同值。 */
   transform: translate3d(
     0,
     calc(var(--wm-w, 0) * -3px),
@@ -420,9 +660,7 @@ onUnmounted(() => {
   display: block;
 }
 
-/* 厚度层：细侧壁浮雕，不是整字实心块。
-   此前用 0.02→0.14em 的 text-shadow——13vw 下 0.14em ≈ 35px，
-   叠出一大团灰泥，把描边印刷感糊掉。改用固定 px 短阶，最多约 6px。 */
+/* 厚度层：细侧壁浮雕，固定 px 短阶 */
 .track-watermark__depth {
   position: absolute;
   left: 0;
@@ -444,13 +682,11 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* 落版后静止只留很淡的侧影；指针压近的字才把厚度提起来（动效 B 仍保留） */
 .track-watermark.is-landed .track-watermark__depth {
   opacity: calc(0.35 + var(--wm-w, 0) * 0.55);
   transform: translate3d(1px, 1px, -1px) scale(calc(1 + var(--wm-w, 0) * 0.015));
 }
 
-/* 字面：描边仍是主角；动效 A = 近处略加粗 */
 .track-watermark__face {
   position: relative;
   color: transparent;
@@ -459,7 +695,6 @@ onUnmounted(() => {
     color-mix(in srgb, var(--text-main) 38%, transparent);
 }
 
-/* 题注：视觉权重对齐旧版（父 0.12 × 自 0.32 ≈ 0.04） */
 .track-watermark__caption {
   position: absolute;
   left: 50%;
@@ -488,15 +723,26 @@ onUnmounted(() => {
     letter-spacing: 0.3em;
   }
 
-  /* 触屏无指针：厚度仍可落版，但不挂 engaged 高光层的 will-change */
   .track-watermark.is-engaged {
     will-change: auto;
+  }
+
+  /* 移动端 GPU 预算：侧壁压到 3 阶 */
+  .track-watermark__depth {
+    text-shadow:
+      1px 1px 0 color-mix(in srgb, var(--text-main) 14%, transparent),
+      2px 2px 0 color-mix(in srgb, var(--text-main) 10%, transparent),
+      3px 3px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .track-watermark {
-    transform: translate(-50%, -50%);
+    transform: none;
+  }
+
+  .track-watermark-flip {
+    transition: none;
   }
 
   .track-watermark__letter {

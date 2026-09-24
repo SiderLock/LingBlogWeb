@@ -5,8 +5,60 @@
  * 选择器外的几何权重需要可单测，DOM/rAF 只负责搬运数字。
  */
 
+import type { WatermarkPlacement } from '../data/tracks';
+
+/** placement → 视口高度比例（与历史 CSS top 值一致）。 */
+export const WM_PLACEMENT_RATIO: Record<WatermarkPlacement, number> = {
+  high: 0.4,
+  center: 0.5,
+  low: 0.63,
+};
+
+/** 单字退场/入场基础时长（ms）。 */
+export const WM_MORPH_EXIT_MS = 280;
+export const WM_MORPH_ENTER_MS = 420;
+export const WM_MORPH_STAGGER_MS = 28;
+/** 退场纵向抛出距离（px）。 */
+export const WM_LETTER_EXIT_Y = 36;
+
+/**
+ * placement 相对视口中心（50%）的偏移比例。
+ * 负值偏上（high），正值偏下（low）。
+ */
+export function resolvePlacementShiftRatio(placement: WatermarkPlacement): number {
+  return WM_PLACEMENT_RATIO[placement] - 0.5;
+}
+
+/** placement → 相对视口中心的像素偏移。 */
+export function resolvePlacementShiftY(
+  placement: WatermarkPlacement,
+  viewportHeight: number,
+): number {
+  if (!(viewportHeight > 0)) return 0;
+  return resolvePlacementShiftRatio(placement) * viewportHeight;
+}
+
+/** 切轨字面重排：第 index 个字母的交错延迟（ms）。 */
+export function resolveLetterMorphStagger(
+  index: number,
+  staggerMs: number = WM_MORPH_STAGGER_MS,
+): number {
+  if (!(index >= 0) || !(staggerMs >= 0)) return 0;
+  return index * staggerMs;
+}
+
+/**
+ * 字母退场位移方向：下翻（direction > 0）旧字上抛，上翻旧字下沉。
+ * 返回 Y 像素（负值向上）。
+ */
+export function resolveLetterExitY(direction: number, amplitude = WM_LETTER_EXIT_Y): number {
+  if (!Number.isFinite(direction) || direction === 0) return -amplitude;
+  return direction > 0 ? -amplitude : amplitude;
+}
+
 /** 逐字抬升的作用半径 = 字高 × 该系数。 */
 export const WM_LETTER_RADIUS_RATIO = 0.9;
+
 
 /** 逐字最大抬升（px，translateZ）。 */
 export const WM_MAX_LIFT_Z = 10;
