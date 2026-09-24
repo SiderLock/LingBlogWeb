@@ -9,6 +9,7 @@
     "typescript": "$typescript"
   },
   "scripts": {
+    "start": "node ./server/index.ts",
     "dev": "vite",
     "dev:client": "vite",
     "server": "node ./scripts/dev-server.mjs",

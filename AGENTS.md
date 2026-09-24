@@ -97,7 +97,7 @@ Run `npx vue-tsc -b` to verify types before committing.
 - 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
-- **`server/index.js` 约 1350 行**，单文件承载全部路由、鉴权与文件读写
+- **`server/index.ts` 约 1350 行**，单文件承载全部路由、鉴权与文件读写
 - **移动端卡片不要写 `backdrop-filter`**：`main.css` 的「移动端 GPU 预算层」已用 `!important` 全站关停，写了只会被静默覆盖。
 - **轨道判定必须是无缝分区，别退回「每轨各自判断 `[top, 分界)`」**：归属区间由 `utils/trackGeometry.ts` 的 `resolveTrackIndexFromScroll` 统一给出（「上一条分界 → 本条分界」）。各自独立判断会在短轨中点与下一轨顶之间留下一段无人认领的缝隙，缝隙里的滚动位置一路落到最后的兜底分支——于是出现「视图已在博客轨、hash 与中枢却写着编年史」。移动端地址栏收起会改 `dvh`，切轨落点在飞行途中失效，这条缝隙必现；落点漂移另由 `HomeView.realignToTrack` 在落地后按现测几何补齐。
 - `vue-tsc -b` must pass before `vite build` — they run sequentially in `npm run build`
@@ -112,7 +112,7 @@ Run `npx vue-tsc -b` to verify types before committing.
 ## Architecture
 
 **Frontend** (`src/`): Vue 3 SPA, no SSR. Path alias `@` → `src/`.
-**Backend** (`server/index.js`): Single-file Express API. All data as JSON (`data/`) + Markdown (`content/`). No database.
+**Backend** (`server/index.ts`): Single-file Express API. All data as JSON (`data/`) + Markdown (`content/`). No database.
 
 API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sitemap.xml`、`/robots.txt` → `http://localhost:4000`（与生产一致，详见 `## Key gotchas` 的 Linux/WSL 一节）。
 
@@ -186,7 +186,7 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 - **博客正文交互**：`ArticleLightbox` 图片放大层（点击/Esc/空点击关闭）、语义化标题锚点（`#` 深链，slug 保留中文）、任务列表 checkbox、表格窄屏滚动容器、首字下沉；正文交互统一走 `<article>` 上的一次事件委托
 - **草稿自动保存**：`useDraft` 在编辑器输入时自动保存草稿到 localStorage（15s 防抖）
 - **聚焦模式**：`useFocusMode` 在博客阅读区悬停 3s 后进入聚焦模式
-- **SEO 与分享卡片**：站点级静态 meta 在 `index.html`；`/blog/:slug` 由 Express 兜底按文章注入 title / description / og:* / twitter:* / canonical（`server/index.js` 的 `injectPostMeta`），curl、微信、Twitter 等不执行 JS 的抓取器能直接读到**本文标题与摘要**；`/rss.xml`（优先 summary，缺省截正文 200 字）、`/sitemap.xml`（loc + lastmod + priority）、`/robots.txt` 同在服务端。**已知限制（2026-09-22 已决策：不补）**：正文首段不静态渲染，禁 JS 打开只见标题与摘要，正文内容需执行 JS 才有——prerender 经评估维持不做，别再当未决项提起，也别试图补半套。
+- **SEO 与分享卡片**：站点级静态 meta 在 `index.html`；`/blog/:slug` 由 Express 兜底按文章注入 title / description / og:* / twitter:* / canonical（`server/index.ts` 的 `injectPostMeta`），curl、微信、Twitter 等不执行 JS 的抓取器能直接读到**本文标题与摘要**；`/rss.xml`（优先 summary，缺省截正文 200 字）、`/sitemap.xml`（loc + lastmod + priority）、`/robots.txt` 同在服务端。**已知限制（2026-09-22 已决策：不补）**：正文首段不静态渲染，禁 JS 打开只见标题与摘要，正文内容需执行 JS 才有——prerender 经评估维持不做，别再当未决项提起，也别试图补半套。
 
 ## Dark mode
 

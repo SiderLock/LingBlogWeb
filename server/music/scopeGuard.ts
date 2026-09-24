@@ -41,7 +41,6 @@ export const MUSIC_METADATA_SOURCE_ALLOWLIST = Object.freeze([
   'server/music/bilibiliSource.js',
   'server/index.ts',
   'server/index.js',
-  'server/index.js',
   'src/components/layout/MusicDailyPill.vue',
   'src/components/layout/SiteTopBar.vue',
   'src/utils/musicMetadata.ts',
