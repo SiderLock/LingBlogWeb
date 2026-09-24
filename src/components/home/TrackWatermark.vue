@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { resolveTrackConfig, type WatermarkPlacement } from '@/data/tracks';
 import { useMotionLifecycle } from '@/composables/useMotionLifecycle';
+import { useGlobalPointerLight } from '@/composables/usePointerLight';
 import {
   resolveLetterExitY,
   resolveLetterMorphStagger,
@@ -45,6 +46,8 @@ function resetLetterEls() {
 
 const lifecycle = useMotionLifecycle();
 lifecycle.start();
+// 指针 = 全局光点：水印在光下接光回亮；半透卡会透光，卡下也能看到回光
+useGlobalPointerLight();
 
 let morphTimers: number[] = [];
 let morphAnimations: Animation[] = [];
@@ -234,6 +237,8 @@ onUnmounted(() => {
 
 <template>
   <div class="track-watermark-layer" aria-hidden="true">
+    <!-- 全局指针光点（必须在 flip 外：transform 子树内 fixed 会失准） -->
+    <div class="track-watermark__light"></div>
     <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
       <div
         ref="rootEl"
@@ -248,8 +253,6 @@ onUnmounted(() => {
         ]"
         :data-caption="caption"
       >
-        <!-- 环境光泽：与 surface-sheen 同族的斜向光带，不依赖指针 -->
-        <div class="track-watermark__sheen" aria-hidden="true"></div>
         <div class="track-watermark__body">
           <div class="track-watermark__type">
             <span
@@ -274,8 +277,8 @@ onUnmounted(() => {
 <style scoped>
 /* 巨型轨道水印（单实例固定层）
    切轨：FLIP 落点位移 + 字面重排。
-   光泽：surface-sheen 同族环境光带（无活字指针交互）。
-   覆盖衰减：不靠 SVG mask（会画出黑块），由卡片半透底 + 外圈晕影完成。 */
+   光：全局指针光点（--lx/--ly），screen 混合只加亮——禁止 soft-light（会压出暗块）。
+   覆盖：卡片半透 + 外圈晕影做渗透衰减，光可透入卡下字面。 */
 
 .track-watermark-layer {
   position: fixed;
@@ -309,35 +312,24 @@ onUnmounted(() => {
   opacity: 0.1;
 }
 
-/* 环境光泽带（对齐 blog surface-sheen 语言） */
-.track-watermark__sheen {
+/* 指针光点：视口坐标径向光，叠在字面上（只加亮） */
+.track-watermark__light {
   position: absolute;
-  inset: -20% -30%;
+  inset: 0;
+  z-index: 2;
   pointer-events: none;
-  z-index: 0;
-  background: linear-gradient(
-    102deg,
-    transparent 8%,
-    color-mix(in srgb, var(--surface-sheen-warm, rgba(245, 158, 66, 0.09)) 100%, transparent) 36%,
-    color-mix(in srgb, var(--surface-sheen-color, rgba(255, 255, 255, 0.24)) 100%, transparent) 51%,
-    transparent 78%
+  background: radial-gradient(
+    circle min(38vw, 460px) at var(--lx, 50%) var(--ly, 45%),
+    color-mix(in srgb, var(--color-primary) 34%, transparent) 0%,
+    color-mix(in srgb, var(--color-primary) 12%, transparent) 34%,
+    transparent 68%
   );
-  mix-blend-mode: soft-light;
-  opacity: 0;
-  animation: wm-sheen-drift 18s var(--ease-standard) infinite;
+  mix-blend-mode: screen;
+  opacity: calc(var(--light-on, 0) * 0.55);
+  transition: opacity 0.25s ease;
 }
 
-.track-watermark.is-landed .track-watermark__sheen {
-  opacity: var(--surface-sheen-opacity, 0.42);
-}
-
-@keyframes wm-sheen-drift {
-  0% { transform: translate3d(-28%, 0, 0) rotate(7deg); opacity: 0; }
-  12% { opacity: var(--surface-sheen-opacity, 0.42); }
-  55% { opacity: var(--surface-sheen-opacity, 0.42); }
-  100% { transform: translate3d(48%, 0, 0) rotate(7deg); opacity: 0; }
-}
-
+/* 字面微回光：光斑附近描边略提亮（与光层同向，不再用 soft-light） */
 .track-watermark__body {
   position: relative;
   z-index: 1;
@@ -431,9 +423,8 @@ onUnmounted(() => {
       3px 3px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
   }
 
-  .track-watermark__sheen {
-    animation: none;
-    opacity: 0.2;
+  .track-watermark__light {
+    opacity: calc(var(--light-on, 0) * 0.35);
   }
 }
 
@@ -451,7 +442,7 @@ onUnmounted(() => {
     transition-duration: 0.01ms;
   }
 
-  .track-watermark__sheen {
+  .track-watermark__light {
     display: none;
   }
 }

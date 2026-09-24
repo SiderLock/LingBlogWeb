@@ -1386,11 +1386,29 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   }
 }
 
-/* Spotlight Hover 效果 */
+/* Spotlight Hover 效果 + 半透卡透光回亮 */
 @media (hover: hover) {
   .spotlight-card {
     position: relative;
     overflow: hidden;
+  }
+
+  /* 指针光点落到卡面：外圈高光 + 内圈透光（模拟光穿入玻璃） */
+  .spotlight-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      circle closest-side at var(--mouse-x) var(--mouse-y),
+      color-mix(in srgb, var(--color-primary) 22%, transparent) 0%,
+      color-mix(in srgb, var(--color-primary) 6%, transparent) 42%,
+      transparent 78%
+    );
+    opacity: var(--spotlight-opacity, 0);
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 0;
   }
 
   .spotlight-card::after {

@@ -57,25 +57,27 @@ test('long-page work remains generation guarded and cancels pending frames', () 
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });
 
-test('track watermark drops the live-type pointer layer and keeps morph + sheen', () => {
+test('track watermark drops the live-type pointer layer and keeps morph + global light', () => {
   const watermark = source('src/components/home/TrackWatermark.vue');
   const home = source('src/views/HomeView.vue');
-  // 已删除活字指针：无点击落波 / 无 cursor-label 活字
+  const pointerLight = source('src/composables/usePointerLight.ts');
+  // 已删除活字指针：无点击落波 / 无 cursor-label 活字 / 无 soft-light 压暗块
   assert.doesNotMatch(watermark, /data-cursor-label="活字"/);
   assert.doesNotMatch(watermark, /onPointerEnter/);
   assert.doesNotMatch(watermark, /clearPulses\(/);
-  assert.doesNotMatch(watermark, /pulseTimers/);
-  // 不再使用 SVG coverage mask（曾把黑块画到页面上）
+  assert.doesNotMatch(watermark, /mix-blend-mode:\s*soft-light/);
   assert.doesNotMatch(watermark, /wm-coverage-mask/);
-  assert.doesNotMatch(watermark, /svgMaskEl/);
-  // 保留：单实例 FLIP + 字面重排 + 环境光泽
+  // 全局指针光点 + 水印接光
+  assert.match(pointerLight, /--lx/);
+  assert.match(pointerLight, /requestAnimationFrame\(flush\)/);
+  assert.match(watermark, /useGlobalPointerLight/);
+  assert.match(watermark, /track-watermark__light/);
+  assert.match(watermark, /mix-blend-mode:\s*screen/);
+  // 保留：单实例 FLIP + 字面重排
   assert.match(home, /<TrackWatermark[\s\S]*?:track-index="targetTrackIndex"/);
   assert.equal((home.match(/<TrackWatermark\b/g) ?? []).length, 1);
-  assert.match(watermark, /track-watermark-layer/);
   assert.match(watermark, /flipPlacement\(/);
   assert.match(watermark, /morphLetters\(/);
-  assert.match(watermark, /track-watermark__sheen/);
-  assert.match(watermark, /wm-sheen-drift/);
   assert.match(watermark, /prefers-reduced-motion/);
 });
 
