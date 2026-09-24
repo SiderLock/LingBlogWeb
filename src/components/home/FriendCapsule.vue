@@ -67,30 +67,61 @@ function getInitial(name: string): string {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border: none;
   cursor: pointer;
   position: relative;
   overflow: hidden;
 
-  /* 光学玻璃底座 */
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-glass);
+  /* 轨内单块胶囊：近不透明实底（卡下水印成空档）+ 棱光描边 */
+  border: 1px solid transparent;
   border-radius: 999px;
+  background:
+    var(--surface-card-face) padding-box,
+    linear-gradient(var(--home-liquid-base, #f7f9fc), var(--home-liquid-base, #f7f9fc)) padding-box,
+    var(--home-liquid-rim, var(--border-glass)) border-box;
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  backdrop-filter: blur(8px) saturate(120%);
+  box-shadow: var(--home-liquid-shadow, var(--shadow-glass));
 
   /* 果冻悬浮 */
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
   transform: translateY(0) scale(1);
   color: inherit;
   text-decoration: none;
 }
 
+/* 沿边折射细环 */
+.capsule::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.06) 30%,
+    transparent 48%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
+}
+
 /* 果冻级空间悬浮 */
 .capsule:hover {
   transform: translateY(-4px) scale(1.02);
-  border-color: var(--border-glass-hover);
-  box-shadow: var(--shadow-glass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -2px 0 rgba(31, 42, 56, 0.06),
+    var(--shadow-glass);
 }
 
 .capsule:focus-visible {

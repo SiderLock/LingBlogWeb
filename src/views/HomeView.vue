@@ -1484,21 +1484,21 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
-/* ===== 高级玻璃卡片容器 =====
-   实底 + 棱光描边：卡内空档（盖住水印），边缘有折射与厚度，大面积仍走轻磨砂。 */
+/* ===== 高级玻璃布局壳（整轨容器）=====
+   实际视觉面在轨内单块卡（.blog-stack-item / .capsule / .bento-card…）。
+   此处只负责排版与进出场 opacity；文件末尾会强制 background: transparent，
+   勿依赖整壳玻璃——否则卡缝里露不出水印，字面上下无法拼接。 */
 .modern-wrapper {
   position: relative;
   width: 82%;
   max-width: 1040px;
-  border: 1px solid transparent;
-  border-radius: 24px;
+  border: 0;
+  border-radius: 0;
   padding: 2.5rem;
-  -webkit-backdrop-filter: var(--home-liquid-filter);
-  backdrop-filter: var(--home-liquid-filter);
-  box-shadow: var(--home-liquid-shadow);
-  background:
-    var(--home-liquid-surface) padding-box,
-    var(--home-liquid-rim) border-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  background: transparent;
   /* 初始隐藏；显隐由 targetTrackIndex 驱动的 is-shown 类声明式接管——
      JS 动画被打断（快翻/切后台）时 CSS 仍保证内容落在正确可见状态。
      退场淡出 0.28s 干脆离场；入场淡入由 is-shown 规则放宽到 0.45s。 */
@@ -1506,8 +1506,7 @@ watch(heroTitle, () => {
   transition: opacity 0.28s var(--ease-standard);
 }
 
-/* 沿边折射细环：只画 1.5px 边圈（mask 挖空中心），无额外 blur */
-.modern-wrapper::after,
+/* 单块 bento 卡沿边折射细环（modern-wrapper 是布局壳，不画环） */
 .bento-card::after {
   content: '';
   position: absolute;
@@ -1636,7 +1635,7 @@ watch(heroTitle, () => {
   transform: none;
 }
 
-/* 右下方：时光机跃迁引擎 */
+/* 右下方：时光机跃迁引擎（轨内单块卡） */
 .bento-portal {
   grid-row: 2 / 3;
   grid-column: 2 / 3;
@@ -1644,11 +1643,14 @@ watch(heroTitle, () => {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  background:
-    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 58%),
-    var(--home-liquid-surface);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
   position: relative;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 58%) padding-box,
+    var(--home-liquid-surface) padding-box,
+    var(--home-liquid-rim) border-box;
+  box-shadow: var(--home-liquid-shadow);
   overflow: hidden;
   view-transition-name: timeline-space-expansion;
 }
@@ -1796,25 +1798,23 @@ watch(heroTitle, () => {
     align-items: flex-start;
   }
 
-  /* 玻璃卡片容器：全宽 + 紧凑内边距 + 液态降级（实底与棱光保留） */
+  /* 玻璃壳保持透明（与文件末尾 .modern-wrapper 规则一致） */
   .modern-wrapper {
     width: 100%;
     max-width: none;
-    padding: 1.25rem;
-    border-radius: 20px;
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    backdrop-filter: blur(12px) saturate(135%);
-    background:
-      var(--home-liquid-surface) padding-box,
-      var(--home-liquid-rim) border-box;
-    border: 1px solid transparent;
-    box-shadow: var(--home-liquid-shadow);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 
-  /* 移动端关闭 bento-card 液态滤镜，避免 SVG 折射 GPU 压力 */
+  /* 移动端关掉 bento 大模糊，实底与棱光保留 */
   .bento-card {
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    backdrop-filter: blur(12px) saturate(135%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     background:
       var(--home-liquid-surface) padding-box,
       var(--home-liquid-rim) border-box;
@@ -1912,7 +1912,8 @@ watch(heroTitle, () => {
 .chronicle-entry__meta { margin-top: 18px; color: var(--text-main); font-size: .8rem; }
 .chronicle-entry .portal-arrow { position: absolute; right: clamp(24px, 5vw, 58px); bottom: clamp(24px, 5vw, 56px); color: var(--color-primary); font-size: 2rem; }
 @media (max-width: 768px) { .chronicle-entry-wrap { width: calc(100% - 36px); }.chronicle-entry { min-height: 300px; padding: 28px 22px; }.chronicle-entry .portal-arrow { right: 22px; bottom: 24px; } }
-.modern-wrapper { width: min(1000px, calc(100% - 64px)); max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 整轨壳强制透明：水印只在单块卡缝隙穿出，勿被整层玻璃盖死 */
+.modern-wrapper { width: min(1000px, calc(100% - 64px)); max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .snap-section--profile { padding-inline: clamp(18px, 7vw, 96px); }
 .home-layout--motion-paused *, .home-layout--motion-paused *::before, .home-layout--motion-paused *::after { animation-play-state: paused !important; }
 @media (max-width: 768px) { .modern-wrapper { width: calc(100% - 36px); } .snap-section--profile { padding-inline: 18px; } }

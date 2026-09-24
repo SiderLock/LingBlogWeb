@@ -162,33 +162,62 @@ onMounted(() => {
   backdrop-filter: blur(12px) saturate(130%);
 }
 
-/* ===== 左侧巨幕 ===== */
+/* ===== 左侧巨幕（轨内单块卡）=====
+   实底/封面挡住水印；边缘棱光与厚度来自 home-liquid-rim/shadow。 */
 .blog-featured {
   position: relative;
   border-radius: var(--radius-card-lg);
-  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border: 1px solid transparent;
   overflow: hidden;
   cursor: pointer;
-  /* 封面卡此前只有一圈内高光、没有投影，压在极光底上像一张贴纸。
-     补上与其它卡片同源的抬升阴影，材质对齐。 */
-  box-shadow: var(--surface-card-shadow);
-  background: color-mix(in srgb, var(--public-surface) 88%, transparent);
-  background-size: cover;
+  box-shadow: var(--home-liquid-shadow, var(--surface-card-shadow));
+  background:
+    linear-gradient(var(--home-liquid-base, #f7f9fc), var(--home-liquid-base, #f7f9fc)) padding-box,
+    var(--home-liquid-rim, var(--surface-card-border)) border-box;
+  background-size: auto, auto;
   background-position: center;
   display: flex;
   align-items: flex-end;
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
   transition:
     transform 0.42s var(--ease-out-expo),
-    border-color 0.3s var(--ease-standard),
     box-shadow 0.36s var(--ease-standard);
+}
+
+/* 沿边折射细环 */
+.blog-featured::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.04) 30%,
+    transparent 48%,
+    rgba(255, 255, 255, 0.1) 64%,
+    rgba(255, 255, 255, 0.4) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.95;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .blog-featured:hover {
     transform: translateY(-3px) scale(1.006);
-    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-    box-shadow: 0 16px 34px rgba(23, 31, 41, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      inset 0 -2px 0 rgba(31, 42, 56, 0.08),
+      0 16px 34px rgba(23, 31, 41, 0.16);
   }
 }
 
@@ -329,7 +358,8 @@ onMounted(() => {
   border-color: var(--public-on-image-border);
 }
 
-/* ===== 右侧堆叠 ===== */
+/* ===== 右侧堆叠（轨内单块卡）=====
+   卡间 12px 缝让水印穿出并上下拼接；每张卡自身实底成空档。 */
 .blog-stack {
   display: flex;
   flex-direction: column;
@@ -338,12 +368,15 @@ onMounted(() => {
 
 .blog-stack-item {
   flex: 1;
+  position: relative;
   border-radius: var(--radius-card-md);
-  border: 1px solid var(--home-liquid-border, var(--surface-card-border));
+  border: 1px solid transparent;
   padding: 16px 20px;
-  background-color: color-mix(in srgb, var(--public-surface) 92%, transparent);
-  background-image: var(--surface-card-face);
-  box-shadow: var(--surface-card-shadow);
+  background:
+    var(--surface-card-face) padding-box,
+    linear-gradient(var(--home-liquid-base, #f7f9fc), var(--home-liquid-base, #f7f9fc)) padding-box,
+    var(--home-liquid-rim, var(--surface-card-border)) border-box;
+  box-shadow: var(--home-liquid-shadow, var(--surface-card-shadow));
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -351,17 +384,46 @@ onMounted(() => {
   gap: 6px;
   transition:
     transform 0.36s var(--ease-out-expo),
-    border-color 0.3s var(--ease-standard),
-    background 0.3s var(--ease-standard);
+    box-shadow 0.36s var(--ease-standard);
   overflow: hidden;
-  position: relative;
+}
+
+/* 沿边折射细环 */
+.blog-stack-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.06) 28%,
+    transparent 46%,
+    rgba(255, 255, 255, 0.08) 62%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .blog-stack-item:hover {
     transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
-    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      inset 1px 0 0 rgba(255, 255, 255, 0.3),
+      inset 0 -2px 0 rgba(31, 42, 56, 0.07),
+      0 16px 36px rgba(31, 42, 56, 0.14),
+      0 4px 14px color-mix(in srgb, var(--color-primary) 8%, transparent);
   }
 }
 

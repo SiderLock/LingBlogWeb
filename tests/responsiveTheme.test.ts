@@ -23,17 +23,20 @@ const hub = read('src/components/home/KineticString.vue');
 
 test('home glass cards block the watermark under an opaque base and carry a refraction rim', () => {
   const home = read('src/views/HomeView.vue');
-  // 实底：卡内空档，巨型水印不透过半透明玻璃发糊
+  // 实底令牌 + 3D 厚度
   assert.match(home, /--home-liquid-base:\s*rgb\(/);
-  assert.match(home, /var\(--home-liquid-base\)/);
-  // 棱光描边 + 细折射环
   assert.match(home, /--home-liquid-rim:/);
-  assert.match(home, /padding-box,\s*\n?\s*var\(--home-liquid-rim\) border-box/);
-  assert.match(home, /\.modern-wrapper::after/);
-  assert.match(home, /mask-composite:\s*exclude/);
-  // 3D 厚度：上缘镜面 + 底缘暗收
   assert.match(home, /inset 0 1px 0 rgba\(255, 255, 255, 0\.78\)/);
   assert.match(home, /inset 0 -2px 0/);
+  // 整轨壳保持透明：水印只在单块卡之间穿出
+  assert.match(home, /background:\s*transparent !important/);
+  // 博客堆叠卡 / 友链胶囊：实底 + 棱光 + 细折射环（轨内一块一块的卡）
+  assert.match(preview, /\.blog-stack-item[\s\S]*home-liquid-base/);
+  assert.match(preview, /\.blog-stack-item::after/);
+  assert.match(preview, /mask-composite:\s*exclude/);
+  assert.match(friendCapsule, /home-liquid-base/);
+  assert.match(friendCapsule, /home-liquid-rim/);
+  assert.match(friendCapsule, /mask-composite:\s*exclude/);
 });
 
 test('display typography is scoped to editorial content while body stays sans-serif', () => {
