@@ -57,29 +57,29 @@ test('long-page work remains generation guarded and cancels pending frames', () 
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });
 
-test('track watermark cancels rAF and clears pulse timers on teardown', () => {
+test('track watermark drops the live-type pointer layer and keeps morph + coverage decay', () => {
   const watermark = source('src/components/home/TrackWatermark.vue');
   const home = source('src/views/HomeView.vue');
-  // 指针 rAF 必须可取消，静止后自停，卸载不留循环
-  assert.match(watermark, /rafId = requestAnimationFrame\(writeFrame\)/);
-  assert.match(watermark, /cancelAnimationFrame\(rafId\)/);
-  assert.match(watermark, /unbindInteractive\(\)/);
-  // 点击落波用定时器，卸载/离开时要清
-  assert.match(watermark, /clearPulses\(\)/);
-  assert.match(watermark, /pulseTimers/);
-  // 触屏不挂指针命中；减动效短路
-  assert.match(watermark, /hover: hover\) and \(pointer: fine\)/);
-  assert.match(watermark, /prefers-reduced-motion/);
-  // 光标标签：活字
-  assert.match(watermark, /data-cursor-label="活字"/);
-  // 单实例固定层：HomeView 只挂一枚，切轨走 FLIP + 字面重排
+  // 已删除活字指针：无点击落波 / 无 cursor-label 活字
+  assert.doesNotMatch(watermark, /data-cursor-label="活字"/);
+  assert.doesNotMatch(watermark, /onPointerEnter/);
+  assert.doesNotMatch(watermark, /clearPulses\(/);
+  assert.doesNotMatch(watermark, /pulseTimers/);
+  // 保留：单实例 FLIP + 字面重排
   assert.match(home, /<TrackWatermark[\s\S]*?:track-index="targetTrackIndex"/);
   assert.equal((home.match(/<TrackWatermark\b/g) ?? []).length, 1);
   assert.match(watermark, /track-watermark-layer/);
-  assert.match(watermark, /track-watermark-flip/);
   assert.match(watermark, /flipPlacement\(/);
   assert.match(watermark, /morphLetters\(/);
-  assert.match(watermark, /clearMorphRuntime\(\)/);
+  // 光泽：surface-sheen 同族环境光带
+  assert.match(watermark, /track-watermark__sheen/);
+  assert.match(watermark, /wm-sheen-drift/);
+  // 覆盖渗透衰减：SVG mask + 内容卡观测
+  assert.match(watermark, /updateCoverageMask\(/);
+  assert.match(watermark, /wm-coverage-mask/);
+  assert.match(watermark, /OCCLUDER_SELECTOR/);
+  assert.match(watermark, /scheduleCoverage\(/);
+  assert.match(watermark, /prefers-reduced-motion/);
 });
 
 test('scene background avoids an always-running JavaScript animation and trims mobile-only cost', () => {

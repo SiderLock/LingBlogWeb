@@ -23,8 +23,9 @@ const hub = read('src/components/home/KineticString.vue');
 
 test('home glass cards block the watermark under an opaque base and carry a refraction rim', () => {
   const home = read('src/views/HomeView.vue');
-  // 实底令牌 + 3D 厚度
-  assert.match(home, /--home-liquid-base:\s*rgb\(/);
+  // 半透实底：卡内大幅压低水印，仍有渗透；外缘晕圈再衰减一档
+  assert.match(home, /--home-liquid-base:\s*rgb\([^)]+\/\s*0\./);
+  assert.match(home, /0 0 36px 10px/);
   assert.match(home, /--home-liquid-rim:/);
   assert.match(home, /inset 0 1px 0 rgba\(255, 255, 255, 0\.78\)/);
   assert.match(home, /inset 0 -2px 0/);

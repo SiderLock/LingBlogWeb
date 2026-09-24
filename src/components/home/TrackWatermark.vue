@@ -5,17 +5,11 @@ import { useMotionLifecycle } from '@/composables/useMotionLifecycle';
 import {
   resolveLetterExitY,
   resolveLetterMorphStagger,
-  resolveLetterRadius,
-  resolveLetterTargets,
   resolvePlacementShiftY,
-  resolveWaveDelayMs,
-  resolveWatermarkTilt,
   WM_LETTER_EXIT_Y,
-  WM_MAX_LIFT_Y,
   WM_MAX_LIFT_Z,
   WM_MORPH_ENTER_MS,
   WM_MORPH_EXIT_MS,
-  WM_WAVE_PULSE_MS,
 } from '@/utils/watermarkProximity';
 
 const props = withDefaults(defineProps<{
@@ -23,24 +17,38 @@ const props = withDefaults(defineProps<{
   trackIndex: number;
   /** 落版厚度（目标轨到位） */
   active?: boolean;
-  /** 切轨飞行中：暂时压低指针交互 */
+  /** 切轨飞行中 */
   transitioning?: boolean;
 }>(), {
   active: false,
   transitioning: false,
 });
 
+/**
+ * 覆盖衰减遮罩的观测目标：轨内单块内容卡（博客/友链/便当）。
+ * 盖住的区域把水印压到低透射，并做羽化边，形成「渗透衰减」。
+ */
+const OCCLUDER_SELECTOR = [
+  '.blog-featured',
+  '.blog-stack-item',
+  '.friend-grid__item',
+  '.capsule',
+  '.bento-card',
+  '.bento-portal',
+  '.profile-panel',
+  '.tag-card',
+].join(',');
+
 const rootEl = ref<HTMLElement | null>(null);
 const flipEl = ref<HTMLElement | null>(null);
+const svgMaskEl = ref<SVGSVGElement | null>(null);
 const letterEls: (HTMLElement | null)[] = [];
-const engaged = ref(false);
 const isMorphing = ref(false);
 
-/** 当前展示的轨（字面/题注滞后到蜕变完成才切换，placement 立即跟 FLIP） */
 const displayTrack = ref(resolveTrackConfig(0));
 const trackConfig = computed(() => resolveTrackConfig(props.trackIndex));
 const letters = computed(() => [...displayTrack.value.watermark]);
-const caption = computed(() => displayTrack.value.caption);
+const caption = computed(() => trackConfig.value.caption);
 const placement = computed(() => trackConfig.value.placement);
 
 function setLetterEl(el: unknown, index: number) {
@@ -49,196 +57,82 @@ function setLetterEl(el: unknown, index: number) {
 
 function resetLetterEls() {
   letterEls.length = 0;
-  letterRects = [];
-  rootRect = null;
 }
 
 const lifecycle = useMotionLifecycle();
 lifecycle.start();
 
-// === 指针状态（纯变量，不进响应式） ===
-let pointerClientX = 0;
-let pointerClientY = 0;
-let rafId: number | null = null;
-let pointerDirty = false;
-let interactive = false;
-let weights: number[] = [];
-let targets: number[] = [];
-let letterRects: (DOMRect | null)[] = [];
-let rootRect: DOMRect | null = null;
-let pulseTimers: number[] = [];
 let morphTimers: number[] = [];
 let morphAnimations: Animation[] = [];
 let flipAnimation: Animation | null = null;
 let morphGeneration = 0;
 let lastPlacement: WatermarkPlacement = placement.value;
 
-function invalidateLayout() {
-  rootRect = null;
-  letterRects = [];
+// === 覆盖衰减：按内容卡矩形写 SVG mask ===
+let coverageRaf = 0;
+let occluderObserver: ResizeObserver | undefined;
+
+function ensureOccluderNodes(parent: SVGElement, count: number) {
+  const existing = parent.querySelectorAll('rect[data-occluder]');
+  for (let i = existing.length; i < count; i += 1) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    node.setAttribute('data-occluder', '');
+    node.setAttribute('fill', '#000');
+    // 部分透射：盖住后仍留一点渗透，配合 blur 羽化成衰减而非硬切
+    node.setAttribute('fill-opacity', '0.9');
+    parent.appendChild(node);
+  }
+  for (let i = count; i < existing.length; i += 1) {
+    existing[i]!.setAttribute('width', '0');
+    existing[i]!.setAttribute('height', '0');
+  }
 }
 
-function ensureLayout() {
-  if (rootRect !== null && letterRects.length === letterEls.length) return;
+function updateCoverageMask() {
+  coverageRaf = 0;
+  const svg = svgMaskEl.value;
   const root = rootEl.value;
-  if (!root) return;
-  rootRect = root.getBoundingClientRect();
-  letterRects = letterEls.map((el) => el?.getBoundingClientRect() ?? null);
-}
+  if (!svg || !root) return;
 
-function rebuildTargets() {
-  const count = letterEls.length;
-  if (weights.length !== count) {
-    weights = new Array(count).fill(0);
-    targets = new Array(count).fill(0);
-  }
-  if (!engaged.value || !rootRect) {
-    targets = weights.map(() => 0);
-    return;
-  }
-  const distances = letterRects.map((rect) => {
-    if (!rect || rect.width <= 0) return Number.POSITIVE_INFINITY;
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    return Math.hypot(pointerClientX - cx, pointerClientY - cy);
-  });
-  const sample = letterRects.find(rect => rect !== null && rect.height > 0);
-  const radius = resolveLetterRadius(sample?.height ?? 0);
-  targets = resolveLetterTargets(distances, radius, true);
-}
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const mask = svg.querySelector<SVGMaskElement>('#wm-coverage-mask');
+  const base = mask?.querySelector<SVGRectElement>('[data-base]');
+  const group = mask?.querySelector<SVGGElement>('[data-occluders]');
+  if (!mask || !base || !group) return;
 
-function writeFrame() {
-  rafId = null;
-  const root = rootEl.value;
-  if (!root) return;
+  mask.setAttribute('width', String(vw));
+  mask.setAttribute('height', String(vh));
+  base.setAttribute('width', String(vw));
+  base.setAttribute('height', String(vh));
 
-  ensureLayout();
+  const found = Array.from(document.querySelectorAll<HTMLElement>(OCCLUDER_SELECTOR))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 4 && r.height > 4);
 
-  if (engaged.value && rootRect && rootRect.width > 0 && rootRect.height > 0) {
-    const nx = (pointerClientX - rootRect.left) / rootRect.width;
-    const ny = (pointerClientY - rootRect.top) / rootRect.height;
-    const tilt = resolveWatermarkTilt(nx, ny);
-    root.style.setProperty('--wm-rx', `${tilt.rotateX.toFixed(3)}deg`);
-    root.style.setProperty('--wm-ry', `${tilt.rotateY.toFixed(3)}deg`);
-    root.style.setProperty('--wm-mx', `${(clamp01(nx) * 100).toFixed(2)}%`);
-    root.style.setProperty('--wm-my', `${(clamp01(ny) * 100).toFixed(2)}%`);
-  } else {
-    root.style.setProperty('--wm-rx', '0deg');
-    root.style.setProperty('--wm-ry', '0deg');
-  }
-
-  rebuildTargets();
-
-  const k = lifecycle.reducedMotion.value ? 1 : 0.18;
-  let moving = pointerDirty;
-  for (let i = 0; i < weights.length; i += 1) {
-    const target = targets[i] ?? 0;
-    const current = weights[i] ?? 0;
-    const next = current + (target - current) * k;
-    if (Math.abs(next - target) > 0.002) moving = true;
-    weights[i] = next < 0.002 ? 0 : next;
-    const el = letterEls[i];
-    if (el) el.style.setProperty('--wm-w', weights[i]!.toFixed(4));
-  }
-
-  pointerDirty = false;
-  if (moving || engaged.value) {
-    rafId = requestAnimationFrame(writeFrame);
-  } else {
-    for (let i = 0; i < weights.length; i += 1) {
-      weights[i] = 0;
-      letterEls[i]?.style.setProperty('--wm-w', '0');
+  ensureOccluderNodes(group, found.length);
+  const nodes = group.querySelectorAll('rect[data-occluder]');
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i]!;
+    const r = found[i];
+    if (!r) {
+      node.setAttribute('width', '0');
+      node.setAttribute('height', '0');
+      continue;
     }
+    // 外扩 + 滤镜羽化：边界是软衰减
+    node.setAttribute('x', String(Math.round(r.left - 20)));
+    node.setAttribute('y', String(Math.round(r.top - 20)));
+    node.setAttribute('width', String(Math.round(r.width + 40)));
+    node.setAttribute('height', String(Math.round(r.height + 40)));
   }
+
+  root.style.setProperty('--wm-covered', found.length > 0 ? '1' : '0');
 }
 
-function ensureLoop() {
-  if (rafId === null) rafId = requestAnimationFrame(writeFrame);
-}
-
-function clamp01(v: number): number {
-  if (!Number.isFinite(v)) return 0;
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function canInteract(): boolean {
-  return interactive
-    && !isMorphing.value
-    && !props.transitioning
-    && !lifecycle.reducedMotion.value
-    && lifecycle.documentVisible.value;
-}
-
-function onPointerEnter(event: PointerEvent) {
-  if (!canInteract()) return;
-  if (event.pointerType && event.pointerType !== 'mouse') return;
-  engaged.value = true;
-  rootEl.value?.classList.add('is-engaged');
-  pointerClientX = event.clientX;
-  pointerClientY = event.clientY;
-  pointerDirty = true;
-  invalidateLayout();
-  ensureLoop();
-}
-
-function onPointerMove(event: PointerEvent) {
-  if (!canInteract()) return;
-  if (event.pointerType && event.pointerType !== 'mouse') return;
-  if (!engaged.value) {
-    engaged.value = true;
-    rootEl.value?.classList.add('is-engaged');
-  }
-  pointerClientX = event.clientX;
-  pointerClientY = event.clientY;
-  pointerDirty = true;
-  ensureLoop();
-}
-
-function onPointerLeave() {
-  engaged.value = false;
-  rootEl.value?.classList.remove('is-engaged');
-  pointerDirty = true;
-  ensureLoop();
-}
-
-/** 动效 C：沿字面从落点向两侧扩波（WAAPI 脉冲，不改写 --wm-w）。 */
-function onClick(event: MouseEvent) {
-  if (!canInteract()) return;
-  clearPulses();
-  const root = rootEl.value;
-  if (!root) return;
-  ensureLayout();
-
-  for (let i = 0; i < letterEls.length; i += 1) {
-    const el = letterEls[i];
-    const rect = letterRects[i];
-    if (!el || !rect || rect.width <= 0) continue;
-    const cx = rect.left + rect.width / 2;
-    const delay = resolveWaveDelayMs(cx, event.clientX);
-    const timer = window.setTimeout(() => {
-      el.animate(
-        [
-          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-          {
-            transform: `translate3d(0, ${(-WM_MAX_LIFT_Y * 1.2).toFixed(2)}px, ${WM_MAX_LIFT_Z}px)`,
-            opacity: 1,
-            offset: 0.4,
-          },
-          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-        ],
-        {
-          duration: WM_WAVE_PULSE_MS,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        },
-      ).finished.catch(() => undefined);
-    }, delay);
-    pulseTimers.push(timer);
-  }
-}
-
-function clearPulses() {
-  for (const timer of pulseTimers) window.clearTimeout(timer);
-  pulseTimers = [];
+function scheduleCoverage() {
+  if (coverageRaf) return;
+  coverageRaf = requestAnimationFrame(updateCoverageMask);
 }
 
 function clearMorphRuntime() {
@@ -249,36 +143,11 @@ function clearMorphRuntime() {
   }
   morphAnimations = [];
   if (flipAnimation) {
-    try { flipAnimation.cancel(); } catch { /* already finished */ }
+    try { flipAnimation.cancel(); } catch { /* noop */ }
     flipAnimation = null;
   }
 }
 
-function bindInteractive() {
-  interactive = true;
-}
-
-function unbindInteractive() {
-  interactive = false;
-  engaged.value = false;
-  rootEl.value?.classList.remove('is-engaged');
-  clearPulses();
-  if (rafId !== null) {
-    cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  for (let i = 0; i < letterEls.length; i += 1) {
-    weights[i] = 0;
-    letterEls[i]?.style.setProperty('--wm-w', '0');
-  }
-  const root = rootEl.value;
-  if (root) {
-    root.style.setProperty('--wm-rx', '0deg');
-    root.style.setProperty('--wm-ry', '0deg');
-  }
-}
-
-/** placement 落点：写 --wm-shift-y（px，相对视口中心）。 */
 function writePlacementShift(target: WatermarkPlacement) {
   const flip = flipEl.value;
   if (!flip) return;
@@ -286,7 +155,6 @@ function writePlacementShift(target: WatermarkPlacement) {
   flip.style.setProperty('--wm-shift-y', `${y.toFixed(1)}px`);
 }
 
-/** FLIP：从上一 placement 飞到新 placement（WAAPI，transform 合成器）。 */
 function flipPlacement(from: WatermarkPlacement, to: WatermarkPlacement, generation: number) {
   const flip = flipEl.value;
   if (!flip) return;
@@ -312,7 +180,6 @@ function flipPlacement(from: WatermarkPlacement, to: WatermarkPlacement, generat
   void flipAnimation.finished
     .then(() => {
       if (generation !== morphGeneration) return;
-      // 取消 fill，交回 CSS 的 --wm-shift-y 定位
       writePlacementShift(to);
       try { flipAnimation?.cancel(); } catch { /* noop */ }
       flipAnimation = null;
@@ -320,10 +187,6 @@ function flipPlacement(from: WatermarkPlacement, to: WatermarkPlacement, generat
     .catch(() => undefined);
 }
 
-/**
- * 字面重排：旧字按方向抛离 → 换字面 → 新字自对侧落回。
- * 与 FLIP 位移同拍启动，形成「标签接力」。
- */
 function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, direction: number, generation: number) {
   const root = rootEl.value;
   if (!root) return;
@@ -341,7 +204,6 @@ function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, directi
     for (let i = 0; i < letterEls.length; i += 1) {
       const el = letterEls[i];
       if (!el) continue;
-      const delay = resolveLetterMorphStagger(i);
       const anim = el.animate(
         [
           { transform: `translate3d(0, ${(-exitY * 0.85).toFixed(1)}px, 8px)`, opacity: 0 },
@@ -349,7 +211,7 @@ function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, directi
         ],
         {
           duration: WM_MORPH_ENTER_MS,
-          delay,
+          delay: resolveLetterMorphStagger(i),
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'both',
         },
@@ -364,15 +226,13 @@ function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, directi
         .catch(() => undefined);
     }
     const total = WM_MORPH_ENTER_MS + resolveLetterMorphStagger(Math.max(0, letterEls.length - 1));
-    const timer = window.setTimeout(() => {
+    morphTimers.push(window.setTimeout(() => {
       if (generation !== morphGeneration) return;
       isMorphing.value = false;
-      invalidateLayout();
-    }, total + 20);
-    morphTimers.push(timer);
+      scheduleCoverage();
+    }, total + 20));
   };
 
-  // reduced-motion / 首帧：直接换字面
   if (lifecycle.reducedMotion.value) {
     swapDisplay();
     isMorphing.value = false;
@@ -389,43 +249,32 @@ function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, directi
   }
 
   current.forEach((el, i) => {
-    const delay = resolveLetterMorphStagger(i);
-    const anim = el.animate(
+    morphAnimations.push(el.animate(
       [
         { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-        {
-          transform: `translate3d(0, ${exitY.toFixed(1)}px, ${WM_MAX_LIFT_Z}px)`,
-          opacity: 0,
-        },
+        { transform: `translate3d(0, ${exitY.toFixed(1)}px, ${WM_MAX_LIFT_Z}px)`, opacity: 0 },
       ],
       {
         duration: WM_MORPH_EXIT_MS,
-        delay,
+        delay: resolveLetterMorphStagger(i),
         easing: 'cubic-bezier(0.4, 0, 1, 1)',
         fill: 'both',
       },
-    );
-    morphAnimations.push(anim);
+    ));
   });
 
   const exitTotal = WM_MORPH_EXIT_MS + resolveLetterMorphStagger(Math.max(0, current.length - 1));
-  const timer = window.setTimeout(() => {
+  morphTimers.push(window.setTimeout(() => {
     if (generation !== morphGeneration) return;
     swapDisplay();
     void nextTick().then(runEnter);
-  }, exitTotal);
-  morphTimers.push(timer);
+  }, exitTotal));
 }
 
 watch(() => props.trackIndex, (next) => {
   const generation = ++morphGeneration;
   clearMorphRuntime();
-  clearPulses();
-  engaged.value = false;
-  rootEl.value?.classList.remove('is-engaged');
-
   const nextConfig = resolveTrackConfig(next);
-  // 跨多轨跳转按「新 − 旧展示轨」定抛离方向
   const fromIndex = displayTrack.value.id;
   const dir = next === fromIndex ? 1 : Math.sign(next - fromIndex) || 1;
 
@@ -437,17 +286,17 @@ watch(() => props.trackIndex, (next) => {
     resetLetterEls();
     displayTrack.value = nextConfig;
     isMorphing.value = false;
+    scheduleCoverage();
     return;
   }
   morphLetters(nextConfig, dir, generation);
+  scheduleCoverage();
 });
 
-// 切后台 / 减动效：立刻收束到目标轨静止态，不留下半截蜕变
 watch([lifecycle.documentVisible, lifecycle.reducedMotion], ([visible, reduced]) => {
   if (!visible || reduced) {
     morphGeneration += 1;
     clearMorphRuntime();
-    clearPulses();
     isMorphing.value = false;
     resetLetterEls();
     displayTrack.value = trackConfig.value;
@@ -456,46 +305,58 @@ watch([lifecycle.documentVisible, lifecycle.reducedMotion], ([visible, reduced])
   }
 });
 
-let hoverMq: MediaQueryList | undefined;
+watch([() => props.active, () => props.transitioning], scheduleCoverage);
 
-function handleHoverChange(event: MediaQueryListEvent | MediaQueryList) {
-  if (event.matches) bindInteractive();
-  else unbindInteractive();
+function handleViewportChange() {
+  scheduleCoverage();
 }
-
-watch(() => lifecycle.reducedMotion.value, (reduced) => {
-  if (reduced) unbindInteractive();
-  else if (hoverMq?.matches) bindInteractive();
-});
-
-watch([() => props.active, () => props.transitioning], () => {
-  invalidateLayout();
-});
 
 onMounted(() => {
   displayTrack.value = trackConfig.value;
   writePlacementShift(placement.value);
   lastPlacement = placement.value;
-  window.addEventListener('scroll', invalidateLayout, { passive: true, capture: true });
-  window.addEventListener('resize', invalidateLayout);
-  hoverMq = window.matchMedia('(hover: hover) and (pointer: fine)');
-  handleHoverChange(hoverMq);
-  hoverMq.addEventListener('change', handleHoverChange);
+  scheduleCoverage();
+  window.addEventListener('scroll', handleViewportChange, { passive: true, capture: true });
+  window.addEventListener('resize', handleViewportChange);
+  if (typeof ResizeObserver !== 'undefined') {
+    occluderObserver = new ResizeObserver(() => scheduleCoverage());
+    for (const el of document.querySelectorAll<HTMLElement>(OCCLUDER_SELECTOR)) {
+      occluderObserver.observe(el);
+    }
+  }
+  try {
+    void document.fonts.ready.then(() => scheduleCoverage());
+  } catch { /* no FontFaceSet */ }
 });
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', invalidateLayout, true);
-  window.removeEventListener('resize', invalidateLayout);
-  hoverMq?.removeEventListener('change', handleHoverChange);
+  window.removeEventListener('scroll', handleViewportChange, true);
+  window.removeEventListener('resize', handleViewportChange);
+  occluderObserver?.disconnect();
+  occluderObserver = undefined;
+  if (coverageRaf) cancelAnimationFrame(coverageRaf);
+  coverageRaf = 0;
   morphGeneration += 1;
   clearMorphRuntime();
-  unbindInteractive();
   lifecycle.stop();
 });
 </script>
 
 <template>
   <div class="track-watermark-layer" aria-hidden="true">
+    <!-- 覆盖衰减遮罩：黑块压低盖住区域的透射，Gaussian 羽化成软边 -->
+    <svg ref="svgMaskEl" class="track-watermark-mask-svg" width="100%" height="100%" aria-hidden="true">
+      <defs>
+        <filter id="wm-coverage-blur" x="-15%" y="-15%" width="130%" height="130%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="12" />
+        </filter>
+        <mask id="wm-coverage-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+          <rect data-base x="0" y="0" width="100%" height="100%" fill="#fff" />
+          <g data-occluders filter="url(#wm-coverage-blur)"></g>
+        </mask>
+      </defs>
+    </svg>
+
     <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
       <div
         ref="rootEl"
@@ -504,19 +365,14 @@ onUnmounted(() => {
           `track-watermark--${placement}`,
           {
             'is-landed': active,
-            'is-engaged': engaged,
             'is-morphing': isMorphing,
             'is-transitioning': transitioning,
           },
         ]"
         :data-caption="caption"
-        data-cursor-label="活字"
-        @pointerenter="onPointerEnter"
-        @pointermove="onPointerMove"
-        @pointerleave="onPointerLeave"
-        @click="onClick"
       >
-        <div class="track-watermark__gloss" aria-hidden="true"></div>
+        <!-- 环境光泽：与 surface-sheen 同族的斜向光带，不依赖指针 -->
+        <div class="track-watermark__sheen" aria-hidden="true"></div>
         <div class="track-watermark__body">
           <div class="track-watermark__type">
             <span
@@ -539,9 +395,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* 巨型轨道水印 · 活字（单实例固定层）
-   切轨：FLIP 在 high/low/center 落点之间位移 + 字面重排。
-   静止 = 描边字 + 可生长厚度；指针接近 = 局部抬升、高光跟手、整词微倾。 */
+/* 巨型轨道水印（单实例固定层）
+   切轨：FLIP 落点位移 + 字面重排。
+   光泽：surface-sheen 同族环境光带（无活字指针交互）。
+   覆盖衰减：SVG mask 对内容卡区域压低透射并羽化。 */
 
 .track-watermark-layer {
   position: fixed;
@@ -549,8 +406,17 @@ onUnmounted(() => {
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
-  /* 内容列 z=10 压在活字上：卡片覆盖水印是刻意构图 */
   contain: layout style paint;
+}
+
+.track-watermark-mask-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  /* 不写 opacity:0——部分浏览器会连带让 mask 引用失效；defs 本身不占绘制 */
 }
 
 .track-watermark-flip {
@@ -558,21 +424,11 @@ onUnmounted(() => {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%) translateY(var(--wm-shift-y, 0px));
-  transform-style: preserve-3d;
   will-change: transform;
 }
 
 .track-watermark {
-  --wm-rx: 0deg;
-  --wm-ry: 0deg;
-  --wm-mx: 50%;
-  --wm-my: 50%;
   position: relative;
-  transform:
-    perspective(1400px)
-    rotateX(var(--wm-rx))
-    rotateY(var(--wm-ry));
-  transform-style: preserve-3d;
   font-size: 13vw;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
@@ -580,59 +436,58 @@ onUnmounted(() => {
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* 桌面精确指针才接管命中：触屏保持 none，避免误触与手势打架 */
-@media (hover: hover) and (pointer: fine) {
-  .track-watermark {
-    pointer-events: auto;
-    cursor: none;
-  }
-}
-
-.track-watermark.is-engaged {
-  will-change: transform;
+  -webkit-mask-image: url(#wm-coverage-mask);
+  mask-image: url(#wm-coverage-mask);
 }
 
 .track-watermark.is-morphing,
 .track-watermark.is-transitioning {
-  pointer-events: none;
+  opacity: 0.92;
 }
 
 .track-watermark.is-transitioning .track-watermark__body {
   opacity: 0.1;
 }
 
-/* 高光：只在 engaged 时显形，中心跟 --wm-mx/--wm-my */
-.track-watermark__gloss {
+/* 环境光泽带（对齐 blog surface-sheen 语言） */
+.track-watermark__sheen {
   position: absolute;
-  inset: -12% -8%;
-  background: radial-gradient(
-    ellipse 42% 55% at var(--wm-mx) var(--wm-my),
-    color-mix(in srgb, var(--color-primary) 42%, transparent) 0%,
-    color-mix(in srgb, var(--color-primary) 14%, transparent) 38%,
-    transparent 72%
-  );
-  opacity: 0;
-  transition: opacity 0.32s var(--ease-standard);
+  inset: -20% -30%;
   pointer-events: none;
-  z-index: 2;
-  transform: translateZ(28px);
+  z-index: 0;
+  background: linear-gradient(
+    102deg,
+    transparent 8%,
+    color-mix(in srgb, var(--surface-sheen-warm, rgba(245, 158, 66, 0.09)) 100%, transparent) 36%,
+    color-mix(in srgb, var(--surface-sheen-color, rgba(255, 255, 255, 0.24)) 100%, transparent) 51%,
+    transparent 78%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  animation: wm-sheen-drift 18s var(--ease-standard) infinite;
+  pointer-events: none;
 }
 
-.track-watermark.is-engaged .track-watermark__gloss {
-  opacity: 0.32;
+.track-watermark.is-landed .track-watermark__sheen {
+  opacity: var(--surface-sheen-opacity, 0.42);
+}
+
+@keyframes wm-sheen-drift {
+  0% { transform: translate3d(-28%, 0, 0) rotate(7deg); opacity: 0; }
+  12% { opacity: var(--surface-sheen-opacity, 0.42); }
+  55% { opacity: var(--surface-sheen-opacity, 0.42); }
+  100% { transform: translate3d(48%, 0, 0) rotate(7deg); opacity: 0; }
 }
 
 .track-watermark__body {
   position: relative;
-  opacity: 0.12;
+  z-index: 1;
+  opacity: 0.14;
   transition: opacity 0.32s var(--ease-standard);
 }
 
-.track-watermark.is-engaged .track-watermark__body {
-  opacity: 0.16;
+.track-watermark.is-transitioning .track-watermark__body {
+  opacity: 0.1;
 }
 
 .track-watermark__type {
@@ -642,17 +497,10 @@ onUnmounted(() => {
 
 .track-watermark__letter {
   display: inline-block;
-  transform-style: preserve-3d;
-  transform: translate3d(
-    0,
-    calc(var(--wm-w, 0) * -3px),
-    calc(var(--wm-w, 0) * 10px)
-  );
 }
 
 .track-watermark__pulse {
   display: inline-block;
-  transform-style: preserve-3d;
 }
 
 .track-watermark__depth,
@@ -660,13 +508,11 @@ onUnmounted(() => {
   display: block;
 }
 
-/* 厚度层：细侧壁浮雕，固定 px 短阶 */
 .track-watermark__depth {
   position: absolute;
   left: 0;
   top: 0;
   color: color-mix(in srgb, var(--text-main) 22%, transparent);
-  -webkit-text-stroke: 0;
   text-shadow:
     1px 1px 0 color-mix(in srgb, var(--text-main) 16%, transparent),
     2px 2px 0 color-mix(in srgb, var(--text-main) 12%, transparent),
@@ -683,15 +529,15 @@ onUnmounted(() => {
 }
 
 .track-watermark.is-landed .track-watermark__depth {
-  opacity: calc(0.35 + var(--wm-w, 0) * 0.55);
-  transform: translate3d(1px, 1px, -1px) scale(calc(1 + var(--wm-w, 0) * 0.015));
+  opacity: 0.38;
+  transform: translate3d(1px, 1px, -1px);
 }
 
 .track-watermark__face {
   position: relative;
   color: transparent;
   -webkit-text-stroke:
-    calc(1.5px + var(--wm-w, 0) * 0.55px)
+    1.5px
     color-mix(in srgb, var(--text-main) 38%, transparent);
 }
 
@@ -716,31 +562,27 @@ onUnmounted(() => {
   }
 
   .track-watermark__face {
-    -webkit-text-stroke-width: calc(1px + var(--wm-w, 0) * 0.4px);
+    -webkit-text-stroke-width: 1px;
   }
 
   .track-watermark__caption {
     letter-spacing: 0.3em;
   }
 
-  .track-watermark.is-engaged {
-    will-change: auto;
-  }
-
-  /* 移动端 GPU 预算：侧壁压到 3 阶 */
   .track-watermark__depth {
     text-shadow:
       1px 1px 0 color-mix(in srgb, var(--text-main) 14%, transparent),
       2px 2px 0 color-mix(in srgb, var(--text-main) 10%, transparent),
       3px 3px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
   }
+
+  .track-watermark__sheen {
+    animation: none;
+    opacity: 0.2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track-watermark {
-    transform: none;
-  }
-
   .track-watermark-flip {
     transition: none;
   }
@@ -750,12 +592,11 @@ onUnmounted(() => {
   }
 
   .track-watermark__depth,
-  .track-watermark__body,
-  .track-watermark__gloss {
+  .track-watermark__body {
     transition-duration: 0.01ms;
   }
 
-  .track-watermark__gloss {
+  .track-watermark__sheen {
     display: none;
   }
 }

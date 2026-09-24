@@ -1152,9 +1152,9 @@ watch(heroTitle, () => {
   overflow: hidden;
   position: relative;
   --home-liquid-filter: blur(22px) saturate(158%) contrast(1.02);
-  /* 近不透明实底：卡内完全盖住巨型水印（空档），上下露出的字面才能读成被切开的连续词。
-     上层液态渐变只负责色泽，不负责透底——半透明是水印发糊的根因。 */
-  --home-liquid-base: rgb(255 250 246);
+  /* 近不透明但仍透一点的实底：单块卡内水印被大幅压低（空档+衰减），
+     缝里仍能穿出并上下拼接。上层液态渐变只负责色泽。 */
+  --home-liquid-base: rgb(255 250 246 / 0.9);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.34), transparent 34%),
     linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(246, 248, 250, 0.09) 48%, rgba(88, 108, 132, 0.06)),
@@ -1173,7 +1173,7 @@ watch(heroTitle, () => {
      白线在浅底上几乎不可见、压在封面图上更是等于没画——这正是首页卡片
      读起来比公共页卡片「散」的原因。令牌值一改，下面 50 处引用自动跟上。 */
   --home-liquid-border: var(--surface-card-border);
-  /* 3D 厚度：上缘镜面 + 侧缘微折 + 底缘暗收，再落投影 */
+  /* 3D 厚度 + 覆盖渗透衰减晕圈：大扩散 shadow 在卡外把水印再压一档 */
   --home-liquid-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.78),
     inset 1px 0 0 rgba(255, 255, 255, 0.28),
@@ -1181,12 +1181,13 @@ watch(heroTitle, () => {
     inset 0 -2px 0 rgba(31, 42, 56, 0.07),
     inset 0 -1px 0 rgba(255, 255, 255, 0.1),
     0 18px 48px rgba(31, 42, 56, 0.14),
-    0 3px 12px rgba(31, 42, 56, 0.08);
+    0 3px 12px rgba(31, 42, 56, 0.08),
+    0 0 36px 10px rgba(31, 42, 56, 0.06);
 }
 
 :global([data-theme="dark"] .home-layout) {
   --home-liquid-filter: blur(22px) saturate(145%) contrast(1.04);
-  --home-liquid-base: rgb(30 26 22);
+  --home-liquid-base: rgb(30 26 22 / 0.92);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.12), transparent 34%),
     linear-gradient(138deg, rgba(44, 37, 31, 0.68), rgba(25, 21, 18, 0.54) 52%, rgba(245, 158, 66, 0.06)),
@@ -1208,7 +1209,8 @@ watch(heroTitle, () => {
     inset 0 -2px 0 rgba(0, 0, 0, 0.28),
     inset 0 -1px 0 rgba(0, 0, 0, 0.22),
     0 20px 52px rgba(0, 0, 0, 0.34),
-    0 3px 12px rgba(0, 0, 0, 0.2);
+    0 3px 12px rgba(0, 0, 0, 0.2),
+    0 0 40px 12px rgba(0, 0, 0, 0.18);
 }
 
 /* ===== 浅色模式 · 冷峻化调色（主页组件层） =====
@@ -1219,7 +1221,7 @@ watch(heroTitle, () => {
 :global(html[data-theme='light'] .home-layout) {
   /* 液态玻璃表面：暖橙渗透 → 冷白 + 极轻钢青 */
   --home-liquid-filter: blur(22px) saturate(118%) contrast(1.02);
-  --home-liquid-base: rgb(247 249 252);
+  --home-liquid-base: rgb(247 249 252 / 0.9);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.42), transparent 34%),
     linear-gradient(138deg, rgba(255, 255, 255, 0.22), rgba(246, 248, 250, 0.1) 48%, rgba(88, 108, 132, 0.06)),
@@ -1241,7 +1243,8 @@ watch(heroTitle, () => {
     inset 0 -2px 0 rgba(31, 42, 56, 0.08),
     inset 0 -1px 0 rgba(255, 255, 255, 0.12),
     0 18px 48px rgba(31, 42, 56, 0.1),
-    0 3px 12px rgba(31, 42, 56, 0.05);
+    0 3px 12px rgba(31, 42, 56, 0.05),
+    0 0 36px 10px rgba(31, 42, 56, 0.05);
 
   /* 轨道色场强度降档：五轨扫过多色相改为低饱和钢青微光（暗色走默认值）。
      档位与 design-tokens 的场景光晕同批下调（方案 A），两者叠加才是最终底色。 */
