@@ -1032,6 +1032,8 @@ watch(heroTitle, () => {
       :scroll-top-ref="scrollSource.scrollTop"
       :scroll-height="kineticScrollHeight"
       :current-track="currentTrackIndex"
+      :target-track="targetTrackIndex"
+      :is-transitioning="isTransitioning"
       :is-bouncing="isBouncing"
     />
 

@@ -8,23 +8,44 @@ interface Props {
    *  进入响应式渲染图，导致父组件与自身每帧 vdom diff。 */
   scrollTopRef: Ref<number>;
   scrollHeight: number;
+  /** 判定轨：真正跨过分界的那一轨（中枢/hash 的兜底） */
   currentTrack: number;
+  /** 意图轨：切轨起飞时的目标轨——字面/序号与巨字水印同拍启动 */
+  targetTrack?: number;
+  /** 切轨飞行中：点亮中枢，字号略弹，与内容转场同窗 */
+  isTransitioning?: boolean;
   isBouncing?: boolean;
 }
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  targetTrack: undefined,
+  isTransitioning: false,
+  isBouncing: false,
+});
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 const isMotionPaused = computed(() => !motionLifecycle.documentVisible.value || motionLifecycle.reducedMotion.value);
 
 const rootEl = ref<HTMLElement | null>(null);
 
+/** 展示轨：意图优先（与水印 FLIP 同拍），否则跟随判定轨 */
+const displayTrack = computed(() => {
+  const intent = props.targetTrack;
+  if (typeof intent === 'number' && intent >= 0) return Math.min(Math.max(intent, 0), TRACKS.length - 1);
+  return Math.min(Math.max(props.currentTrack, 0), TRACKS.length - 1);
+});
+
+const displayIndexLabel = computed(() => `${String(displayTrack.value + 1).padStart(2, '0')}/05`);
+
 // 滚动强度检测
 const scrollIntensity = ref(0);
 let lastScrollTop = 0;
 let intensityTimer: number | undefined;
 
-// 振动光效变量 + 移动端进度条：直写 DOM（CSS 变量），绕过 Vue 逐帧重渲染。
-function writeVibrationVars(i: number) {
+/**
+ * 振动 + 中枢字面缩放：同一强度一次写完 CSS 变量，
+ * 绕过 Vue 逐帧 vdom。静止时 --hub-scale 回到 1，不做常驻动画。
+ */
+function writeMotionVars(i: number) {
   const el = rootEl.value;
   if (!el) return;
   el.style.setProperty('--vibe-height', `${(60 + i * 35).toFixed(1)}%`);
@@ -32,6 +53,11 @@ function writeVibrationVars(i: number) {
   el.style.setProperty('--aura-opacity', (0.15 + i * 0.25).toFixed(3));
   el.style.setProperty('--aura-scale', (1 + i * 0.5).toFixed(3));
   el.style.setProperty('--vibe-amp', `${(0.5 + i * 3).toFixed(2)}px`);
+  // 轨道文字：滚动越快字号越"顶"一点，字距略开——与琴弦振动同源
+  el.style.setProperty('--hub-scale', (1 + i * 0.055).toFixed(4));
+  el.style.setProperty('--hub-shift-y', `${(-i * 2.5).toFixed(2)}px`);
+  el.style.setProperty('--hub-letter', `${(0.08 + i * 0.035).toFixed(4)}em`);
+  el.style.setProperty('--hub-glow', (i * 0.55).toFixed(3));
 }
 
 function writeProgress(scrollY: number) {
@@ -40,22 +66,29 @@ function writeProgress(scrollY: number) {
   el.style.setProperty('--track-progress', String(Math.min(scrollY / props.scrollHeight, 1)));
 }
 
+function setIntensity(next: number, decayDelay?: number) {
+  if (isMotionPaused.value) return;
+  const clamped = Math.min(Math.max(next, 0), 1);
+  if (clamped !== scrollIntensity.value) {
+    scrollIntensity.value = clamped;
+    writeMotionVars(clamped);
+  }
+  if (decayDelay !== undefined) decayIntensity(decayDelay);
+}
+
 function decayIntensity(delay: number) {
-  if (intensityTimer) clearTimeout(intensityTimer);
+  if (intensityTimer !== undefined) clearTimeout(intensityTimer);
   intensityTimer = window.setTimeout(() => {
+    if (scrollIntensity.value === 0) return;
     scrollIntensity.value = 0;
-    writeVibrationVars(0);
+    writeMotionVars(0);
   }, delay);
 }
 
 // 果冻回弹：触发琴弦最大振动
 watch(() => props.isBouncing, (bouncing) => {
   if (isMotionPaused.value) return;
-  if (bouncing) {
-    scrollIntensity.value = 1;
-    writeVibrationVars(1);
-    decayIntensity(800);
-  }
+  if (bouncing) setIntensity(1, 800);
 });
 
 watch(() => props.scrollTopRef.value, (val) => {
@@ -66,58 +99,88 @@ watch(() => props.scrollTopRef.value, (val) => {
 
   // 滚动越快，强度越高（最大 1.0）；仅在数值变化时触发响应式
   const raw = Math.min(velocity / 100, 1);
-  const next = Math.max(scrollIntensity.value, raw);
-  if (next !== scrollIntensity.value) {
-    scrollIntensity.value = next;
-    writeVibrationVars(next);
-  }
-
-  // 渐弱回弹
-  decayIntensity(150);
+  setIntensity(Math.max(scrollIntensity.value, raw), 150);
 });
 
 // 字符蜕变状态
-const displayText = ref(TRACKS[0]?.title ?? 'Hero');
+const displayText = ref(TRACKS[displayTrack.value]?.title ?? 'Hero');
 const isGlitching = ref(false);
+const isLit = ref(false);
+const switchDirection = ref(1);
 
-// 字符蜕变动画
+// 字符蜕变动画：左→右逐步定字（比整段乱码更像"落版"）
 const glitchChars = '!@#$%^&*()_+-=[]{}|;:,.<>?/~`01';
 let glitchTimer: number | null = null;
-let pendingTitle = ''; // 快速跳转时缓存最终目标
+let pendingTitle = '';
+let litTimer: number | undefined;
+let switchAnimKey = 0;
+
+function clearGlitchTimer() {
+  if (glitchTimer !== null) {
+    clearTimeout(glitchTimer);
+    glitchTimer = null;
+  }
+}
+
+function clearLitTimer() {
+  if (litTimer !== undefined) {
+    clearTimeout(litTimer);
+    litTimer = undefined;
+  }
+}
+
+/** 点亮中枢：与水印 FLIP 同窗（~720ms），到点自动熄灭 */
+function pulseHubLit(durationMs = 720) {
+  clearLitTimer();
+  isLit.value = true;
+  switchAnimKey += 1;
+  litTimer = window.setTimeout(() => {
+    isLit.value = false;
+    litTimer = undefined;
+  }, durationMs);
+}
+
+function scrambleTarget(targetText: string, settled: number): string {
+  let out = '';
+  for (let i = 0; i < targetText.length; i += 1) {
+    out += i < settled
+      ? targetText[i]!
+      : glitchChars[Math.floor(Math.random() * glitchChars.length)]!;
+  }
+  return out;
+}
 
 function glitchMorph(targetText: string) {
-  if (isMotionPaused.value) return;
-  // 如果正在蜕变，缓存新的目标，等当前完成后执行
+  if (isMotionPaused.value) {
+    displayText.value = targetText;
+    isGlitching.value = false;
+    return;
+  }
   if (isGlitching.value) {
     pendingTitle = targetText;
     return;
   }
-
-  // 如果文本没变，直接返回
   if (targetText === displayText.value) return;
 
   isGlitching.value = true;
   pendingTitle = '';
 
-  const duration = 350;
-  const steps = 7;
+  const duration = 380;
+  const steps = 8;
   const stepDuration = duration / steps;
   let step = 0;
 
   function tick() {
-    step++;
+    step += 1;
     if (step < steps) {
-      let glitched = '';
-      for (let i = 0; i < targetText.length; i++) {
-        glitched += glitchChars[Math.floor(Math.random() * glitchChars.length)];
-      }
-      displayText.value = glitched;
+      const settled = Math.floor((step / steps) * targetText.length);
+      displayText.value = scrambleTarget(targetText, settled);
       glitchTimer = window.setTimeout(tick, stepDuration);
     } else {
       displayText.value = targetText;
       isGlitching.value = false;
+      glitchTimer = null;
 
-      // 如果有缓存的目标，继续执行
       if (pendingTitle && pendingTitle !== targetText) {
         const next = pendingTitle;
         pendingTitle = '';
@@ -129,42 +192,66 @@ function glitchMorph(targetText: string) {
   tick();
 }
 
-// 监听轨道变化触发蜕变
-watch(() => props.currentTrack, (newTrack) => {
-  if (isMotionPaused.value) return;
-  const newTitle = TRACKS[newTrack]?.title ?? '欢迎';
+// 意图轨变化：与巨字水印同拍点亮 + 蜕变；中强度拨一下琴弦
+watch(displayTrack, (next, prev) => {
+  const from = typeof prev === 'number' ? prev : next;
+  switchDirection.value = next === from ? 1 : Math.sign(next - from) || 1;
+
+  pulseHubLit();
+  // 切轨拨弦：给一点可见振动，但不顶满滚轮强度
+  if (!isMotionPaused.value) {
+    setIntensity(Math.max(scrollIntensity.value, 0.45), 420);
+  }
+
+  const newTitle = TRACKS[next]?.title ?? '欢迎';
   glitchMorph(newTitle);
 });
 
 watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
   if (!visible || reduced) {
-    if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
-    if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+    clearGlitchTimer();
+    clearLitTimer();
+    if (intensityTimer !== undefined) {
+      clearTimeout(intensityTimer);
+      intensityTimer = undefined;
+    }
     isGlitching.value = false;
+    isLit.value = false;
     pendingTitle = '';
     scrollIntensity.value = 0;
+    writeMotionVars(0);
     lastScrollTop = props.scrollTopRef.value;
+    displayText.value = TRACKS[displayTrack.value]?.title ?? '欢迎';
     return;
   }
-  glitchMorph(TRACKS[props.currentTrack]?.title ?? '欢迎');
+  glitchMorph(TRACKS[displayTrack.value]?.title ?? '欢迎');
 });
 
 // 初始化
-displayText.value = TRACKS[0]?.title ?? '欢迎';
+displayText.value = TRACKS[displayTrack.value]?.title ?? '欢迎';
 
 motionLifecycle.registerCleanup(() => {
-  if (glitchTimer !== null) { clearTimeout(glitchTimer); glitchTimer = null; }
-  if (intensityTimer !== undefined) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+  clearGlitchTimer();
+  clearLitTimer();
+  if (intensityTimer !== undefined) {
+    clearTimeout(intensityTimer);
+    intensityTimer = undefined;
+  }
 });
 
 onUnmounted(() => {
-  if (glitchTimer) { clearTimeout(glitchTimer); glitchTimer = null; }
-  if (intensityTimer) { clearTimeout(intensityTimer); intensityTimer = undefined; }
+  clearGlitchTimer();
+  clearLitTimer();
+  if (intensityTimer !== undefined) clearTimeout(intensityTimer);
 });
 </script>
 
 <template>
-  <div ref="rootEl" class="kinetic-string">
+  <div
+    ref="rootEl"
+    class="kinetic-string"
+    :class="{ 'kinetic-string--shift-up': switchDirection < 0 }"
+  >
     <!-- 基准线 -->
     <div class="kinetic-string__baseline"></div>
 
@@ -181,20 +268,33 @@ onUnmounted(() => {
     </div>
 
     <!-- 中枢磁吸锚点（固定在屏幕正中央） -->
-    <div class="kinetic-string__hub">
+    <div
+      class="kinetic-string__hub"
+      :class="{
+        'kinetic-string__hub--lit': (isLit || isTransitioning) && !isMotionPaused,
+        'kinetic-string__hub--glitch': isGlitching && !isMotionPaused,
+      }"
+    >
       <!-- 指示点 -->
       <div class="hub__dot"></div>
 
-      <!-- 蜕变文字 -->
+      <!-- 蜕变文字：key 绑意图轨+换轨代次，蜕变中只改文本内容、不重建节点 -->
       <span
         class="hub__text"
+        :key="`text-${displayTrack}-${switchAnimKey}`"
         :class="{ 'hub__text--glitch': isGlitching }"
       >
         {{ displayText }}
       </span>
 
-      <!-- 轨道序号 -->
-      <span class="hub__index">{{ String(currentTrack + 1).padStart(2, '0') }}/05</span>
+      <!-- 轨道序号：换轨时自上/下滑入，与字面蜕变同窗 -->
+      <span
+        class="hub__index"
+        :key="`idx-${displayIndexLabel}-${switchAnimKey}`"
+        :data-dir="switchDirection > 0 ? 'down' : 'up'"
+      >
+        {{ displayIndexLabel }}
+      </span>
     </div>
   </div>
 </template>
@@ -208,6 +308,11 @@ onUnmounted(() => {
   height: 100vh;
   z-index: 50;
   pointer-events: none;
+  /* 中枢字面由滚动强度驱动缩放（写 motion vars） */
+  --hub-scale: 1;
+  --hub-shift-y: 0px;
+  --hub-letter: 0.08em;
+  --hub-glow: 0;
 }
 
 /* 基准线 */
@@ -300,12 +405,34 @@ onUnmounted(() => {
   position: absolute;
   top: 50%;
   left: 12px;
-  transform: translateY(-50%);
+  transform: translateY(-50%) translateY(var(--hub-shift-y)) scale(var(--hub-scale));
+  transform-origin: left center;
   display: flex;
   align-items: center;
   gap: 10px;
-  transition: all 0.4s var(--ease-jelly);
+  /* 缩放由强度变量驱动，点亮/熄灭走状态过渡——拆开属性避免 transition all 吃掉 scale */
+  transition:
+    filter 0.35s var(--ease-jelly),
+    color 0.3s ease;
   opacity: 1;
+}
+
+/* 切轨飞行/蜕变中：中枢点亮（金点 + 暖字 + 轻微光晕） */
+.kinetic-string__hub--lit .hub__dot {
+  background: color-mix(in srgb, var(--color-primary) 92%, white);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--color-primary) 55%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-primary) 28%, transparent);
+  transform: scale(1.35);
+}
+
+.kinetic-string__hub--lit .hub__text {
+  color: color-mix(in srgb, var(--color-primary) 78%, var(--text-muted));
+  text-shadow: 0 0 calc(12px * var(--hub-glow, 0.4)) color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+.kinetic-string__hub--lit .hub__index {
+  color: color-mix(in srgb, var(--color-primary) 70%, var(--text-muted));
 }
 
 .hub__dot {
@@ -313,47 +440,81 @@ onUnmounted(() => {
   height: 8px;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: all 0.3s var(--ease-jelly);
+  transition: background 0.3s var(--ease-jelly), box-shadow 0.3s ease, transform 0.3s var(--ease-jelly);
   flex-shrink: 0;
 }
 
-.kinetic-string__hub--lit .hub__dot {
-  background: rgba(255, 180, 50, 0.9);
-  box-shadow: 0 0 12px rgba(255, 180, 50, 0.6);
-  transform: scale(1.3);
-}
-
-/* 蜕变文字：与 Hero 主标题同用展示衬线，中文轨名才有品牌脸 */
+/* 蜕变文字：与 Hero 主标题同用展示衬线，中文轨名才有品牌脸。
+   字号随视口缩放：窄桌到宽屏 16→24，不再写死 19px。 */
 .hub__text {
   font-family: var(--font-family-display-serif);
-  font-size: 19px;
+  font-size: clamp(15px, 0.55vw + 0.85rem, 24px);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: none;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--hub-letter, 0.08em);
   white-space: nowrap;
-  transition: color 0.3s ease, transform 0.3s var(--ease-jelly), text-shadow 0.3s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, letter-spacing 0.2s ease;
 }
 
 .hub__text--glitch {
-  color: rgba(255, 180, 50, 0.8);
-  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--color-primary) 82%, var(--text-muted));
+  animation: hub-text-pulse 0.38s var(--ease-out-expo);
 }
 
-/* 轨道序号 */
+@keyframes hub-text-pulse {
+  0% { opacity: 0.55; transform: translateX(calc(var(--hub-shift-y) * 0.3)) scale(0.97); }
+  55% { opacity: 1; transform: translateX(0) scale(1.03); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* 轨道序号：随视口缩放；换轨按方向滑入 */
 .hub__index {
   font-family: 'SF Mono', 'JetBrains Mono', monospace;
-  font-size: 14px;
+  font-size: clamp(10px, 0.35vw + 0.55rem, 15px);
   font-weight: 500;
   /* 原为 --text-dim：浅色主页底色 #d5dae0 上只有 2.0:1，且中枢会压到内容面板左缘，
      数字基本看不清。提到次级色，与标签同色、靠字号维持层级。 */
   color: var(--text-muted);
   white-space: nowrap;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 
-.kinetic-string__hub--lit .hub__index {
-  color: rgba(255, 180, 50, 0.6);
+.hub__index[data-dir='down'] {
+  animation: hub-index-in-down 0.42s var(--ease-out-expo);
+}
+
+.hub__index[data-dir='up'] {
+  animation: hub-index-in-up 0.42s var(--ease-out-expo);
+}
+
+@keyframes hub-index-in-down {
+  0% { opacity: 0; transform: translateY(-0.65em); }
+  60% { opacity: 1; transform: translateY(0.08em); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hub-index-in-up {
+  0% { opacity: 0; transform: translateY(0.65em); }
+  60% { opacity: 1; transform: translateY(-0.08em); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* 宽屏略放中枢，避免 8% 弦线旁显得过小 */
+@media (min-width: 1440px) {
+  .kinetic-string__hub {
+    left: 16px;
+    gap: 12px;
+  }
+
+  .hub__text {
+    font-size: clamp(18px, 0.6vw + 0.9rem, 26px);
+  }
+
+  .hub__index {
+    font-size: clamp(12px, 0.38vw + 0.55rem, 16px);
+  }
 }
 
 /* 移动端：转为顶部水平进度条 */
@@ -365,13 +526,13 @@ onUnmounted(() => {
     height: 2px;
     z-index: 100;
   }
-  
+
   .kinetic-string__baseline,
   .kinetic-string__vibration,
   .kinetic-string__hub {
     display: none;
   }
-  
+
   /* 显示水平进度条 */
   .kinetic-string::after {
     content: '';
@@ -382,6 +543,18 @@ onUnmounted(() => {
     background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 80%, transparent), color-mix(in srgb, var(--color-secondary) 60%, transparent));
     transition: width 0.3s ease;
     width: calc(var(--track-progress, 0) * 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kinetic-string__hub {
+    transform: translateY(-50%);
+  }
+
+  .hub__text--glitch,
+  .hub__index[data-dir='down'],
+  .hub__index[data-dir='up'] {
+    animation: none;
   }
 }
 </style>

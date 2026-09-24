@@ -27,6 +27,12 @@ test('high-frequency visual work is paused at the actual animated node', () => {
   assert.match(kinetic, /kinetic-string__vibration--active/);
   assert.match(kinetic, /vibration--paused[\s\S]*vibration-core/);
   assert.match(kinetic, /\.kinetic-string__vibration-core \{[\s\S]*animation: none/);
+  // 中枢：意图轨与水印同拍点亮，强度驱动字面缩放，蜕变可被打断
+  assert.match(kinetic, /targetTrack/);
+  assert.match(kinetic, /pulseHubLit\(/);
+  assert.match(kinetic, /clearLitTimer\(\)/);
+  assert.match(kinetic, /writeMotionVars\(/);
+  assert.match(kinetic, /kinetic-string__hub--lit/);
   // 光标：rAF 合并、静止后自停、卸载时取消待处理帧
   assert.match(cursor, /rafId = requestAnimationFrame\(frame\)/);
   assert.match(cursor, /cancelAnimationFrame\(rafId\)/);
