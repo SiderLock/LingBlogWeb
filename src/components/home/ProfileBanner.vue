@@ -146,18 +146,48 @@ function handleTagSpotlight(e: MouseEvent) {
 
 <style scoped>
 .profile-panel {
+  position: relative;
   width: 100%;
   max-width: 960px;
   display: flex;
   flex-direction: column;
   gap: 28px;
   padding: clamp(24px, 3vw, 36px);
-  border: 1px solid var(--home-liquid-border);
+  border: 1px solid transparent;
   border-radius: 28px;
-  background: var(--home-liquid-surface);
+  background:
+    var(--home-liquid-surface) padding-box,
+    var(--home-liquid-rim, var(--home-liquid-border)) border-box;
   -webkit-backdrop-filter: var(--home-liquid-filter);
   backdrop-filter: var(--home-liquid-filter);
   box-shadow: var(--home-liquid-shadow);
+}
+
+/* 沿边折射细环（与首页卡片一致，scoped 自持） */
+.profile-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.06) 28%,
+    transparent 46%,
+    rgba(255, 255, 255, 0.08) 62%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
 }
 
 /* 头像 */

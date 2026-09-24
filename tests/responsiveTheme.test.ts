@@ -21,6 +21,21 @@ const notFound = read('src/views/NotFoundView.vue');
 const hero = read('src/components/home/HeroSection.vue');
 const hub = read('src/components/home/KineticString.vue');
 
+test('home glass cards block the watermark under an opaque base and carry a refraction rim', () => {
+  const home = read('src/views/HomeView.vue');
+  // 实底：卡内空档，巨型水印不透过半透明玻璃发糊
+  assert.match(home, /--home-liquid-base:\s*rgb\(/);
+  assert.match(home, /var\(--home-liquid-base\)/);
+  // 棱光描边 + 细折射环
+  assert.match(home, /--home-liquid-rim:/);
+  assert.match(home, /padding-box,\s*\n?\s*var\(--home-liquid-rim\) border-box/);
+  assert.match(home, /\.modern-wrapper::after/);
+  assert.match(home, /mask-composite:\s*exclude/);
+  // 3D 厚度：上缘镜面 + 底缘暗收
+  assert.match(home, /inset 0 1px 0 rgba\(255, 255, 255, 0\.78\)/);
+  assert.match(home, /inset 0 -2px 0/);
+});
+
 test('display typography is scoped to editorial content while body stays sans-serif', () => {
   assert.match(tokens, /--font-family-display-serif:\s*Georgia,[^;]+serif;/);
   assert.match(main, /\.display-title,[\s\S]*\.display-quote[\s\S]*font-family:\s*var\(--font-family-display-serif\)/);

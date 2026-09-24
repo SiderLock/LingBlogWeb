@@ -468,11 +468,12 @@ watch(() => props.introActive, async (active) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid transparent;
   border-radius: clamp(20px, 3vw, 36px);
   background:
-    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.09) 0%, transparent 54%),
-    var(--home-liquid-surface);
+    linear-gradient(150deg, rgba(var(--color-mint-rgb), 0.09) 0%, transparent 54%) padding-box,
+    var(--home-liquid-surface) padding-box,
+    var(--home-liquid-rim) border-box;
   -webkit-backdrop-filter: var(--home-liquid-filter, blur(22px) saturate(158%));
   backdrop-filter: var(--home-liquid-filter, blur(22px) saturate(158%));
   box-shadow: var(--home-liquid-shadow);

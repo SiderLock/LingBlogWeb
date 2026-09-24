@@ -1152,15 +1152,33 @@ watch(heroTitle, () => {
   overflow: hidden;
   position: relative;
   --home-liquid-filter: blur(22px) saturate(158%) contrast(1.02);
+  /* 近不透明实底：卡内完全盖住巨型水印（空档），上下露出的字面才能读成被切开的连续词。
+     上层液态渐变只负责色泽，不负责透底——半透明是水印发糊的根因。 */
+  --home-liquid-base: rgb(255 250 246);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.34), transparent 34%),
-    linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(246, 248, 250, 0.09) 48%, rgba(88, 108, 132, 0.06));
+    linear-gradient(138deg, rgba(255, 255, 255, 0.2), rgba(246, 248, 250, 0.09) 48%, rgba(88, 108, 132, 0.06)),
+    var(--home-liquid-base);
+  /* 棱光描边：斜向高光→暗部→回亮，和 padding-box 叠成玻璃折射边（不加大 blur） */
+  --home-liquid-rim:
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.28) 22%,
+      rgba(255, 255, 255, 0.04) 44%,
+      rgba(255, 255, 255, 0.12) 68%,
+      rgba(255, 255, 255, 0.52) 100%
+    );
   /* 收敛：首页卡片的描边不再自成一套白线，直接取公共页卡片的发丝边框。
      白线在浅底上几乎不可见、压在封面图上更是等于没画——这正是首页卡片
      读起来比公共页卡片「散」的原因。令牌值一改，下面 50 处引用自动跟上。 */
   --home-liquid-border: var(--surface-card-border);
+  /* 3D 厚度：上缘镜面 + 侧缘微折 + 底缘暗收，再落投影 */
   --home-liquid-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.64),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset -1px 0 0 rgba(0, 0, 0, 0.03),
+    inset 0 -2px 0 rgba(31, 42, 56, 0.07),
     inset 0 -1px 0 rgba(255, 255, 255, 0.1),
     0 18px 48px rgba(31, 42, 56, 0.14),
     0 3px 12px rgba(31, 42, 56, 0.08);
@@ -1168,12 +1186,26 @@ watch(heroTitle, () => {
 
 :global([data-theme="dark"] .home-layout) {
   --home-liquid-filter: blur(22px) saturate(145%) contrast(1.04);
+  --home-liquid-base: rgb(30 26 22);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.12), transparent 34%),
-    linear-gradient(138deg, rgba(44, 37, 31, 0.68), rgba(25, 21, 18, 0.54) 52%, rgba(245, 158, 66, 0.06));
+    linear-gradient(138deg, rgba(44, 37, 31, 0.68), rgba(25, 21, 18, 0.54) 52%, rgba(245, 158, 66, 0.06)),
+    var(--home-liquid-base);
+  --home-liquid-rim:
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(255, 255, 255, 0.1) 24%,
+      rgba(255, 255, 255, 0.02) 48%,
+      rgba(245, 158, 66, 0.12) 72%,
+      rgba(255, 255, 255, 0.28) 100%
+    );
   --home-liquid-border: var(--surface-card-border);
   --home-liquid-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(0, 0, 0, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
     inset 0 -1px 0 rgba(0, 0, 0, 0.22),
     0 20px 52px rgba(0, 0, 0, 0.34),
     0 3px 12px rgba(0, 0, 0, 0.2);
@@ -1187,12 +1219,26 @@ watch(heroTitle, () => {
 :global(html[data-theme='light'] .home-layout) {
   /* 液态玻璃表面：暖橙渗透 → 冷白 + 极轻钢青 */
   --home-liquid-filter: blur(22px) saturate(118%) contrast(1.02);
+  --home-liquid-base: rgb(247 249 252);
   --home-liquid-surface:
     radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.42), transparent 34%),
-    linear-gradient(138deg, rgba(255, 255, 255, 0.22), rgba(246, 248, 250, 0.1) 48%, rgba(88, 108, 132, 0.06));
+    linear-gradient(138deg, rgba(255, 255, 255, 0.22), rgba(246, 248, 250, 0.1) 48%, rgba(88, 108, 132, 0.06)),
+    var(--home-liquid-base);
+  --home-liquid-rim:
+    linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.35) 20%,
+      rgba(180, 196, 210, 0.18) 42%,
+      rgba(255, 255, 255, 0.1) 66%,
+      rgba(255, 255, 255, 0.62) 100%
+    );
   --home-liquid-border: var(--surface-card-border);
   --home-liquid-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 1px 0 0 rgba(255, 255, 255, 0.4),
+    inset -1px 0 0 rgba(120, 136, 152, 0.08),
+    inset 0 -2px 0 rgba(31, 42, 56, 0.08),
     inset 0 -1px 0 rgba(255, 255, 255, 0.12),
     0 18px 48px rgba(31, 42, 56, 0.1),
     0 3px 12px rgba(31, 42, 56, 0.05);
@@ -1438,8 +1484,10 @@ watch(heroTitle, () => {
   overflow: hidden;
 }
 
-/* ===== 高级玻璃卡片容器 ===== */
+/* ===== 高级玻璃卡片容器 =====
+   实底 + 棱光描边：卡内空档（盖住水印），边缘有折射与厚度，大面积仍走轻磨砂。 */
 .modern-wrapper {
+  position: relative;
   width: 82%;
   max-width: 1040px;
   border: 1px solid transparent;
@@ -1448,13 +1496,42 @@ watch(heroTitle, () => {
   -webkit-backdrop-filter: var(--home-liquid-filter);
   backdrop-filter: var(--home-liquid-filter);
   box-shadow: var(--home-liquid-shadow);
-  background: var(--home-liquid-surface);
-  border-color: var(--home-liquid-border);
+  background:
+    var(--home-liquid-surface) padding-box,
+    var(--home-liquid-rim) border-box;
   /* 初始隐藏；显隐由 targetTrackIndex 驱动的 is-shown 类声明式接管——
      JS 动画被打断（快翻/切后台）时 CSS 仍保证内容落在正确可见状态。
      退场淡出 0.28s 干脆离场；入场淡入由 is-shown 规则放宽到 0.45s。 */
   opacity: 0;
   transition: opacity 0.28s var(--ease-standard);
+}
+
+/* 沿边折射细环：只画 1.5px 边圈（mask 挖空中心），无额外 blur */
+.modern-wrapper::after,
+.bento-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.06) 28%,
+    transparent 46%,
+    rgba(255, 255, 255, 0.08) 62%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
 }
 
 /* 目标轨道内容可见：声明式兜底，永不卡死在 opacity:0 */
@@ -1487,12 +1564,14 @@ watch(heroTitle, () => {
 
 /* 基础卡片样式 */
 .bento-card {
+  position: relative;
   -webkit-backdrop-filter: var(--home-liquid-filter);
   backdrop-filter: var(--home-liquid-filter);
   box-shadow: var(--home-liquid-shadow);
   border: 1px solid transparent;
-  background: var(--home-liquid-surface);
-  border-color: var(--home-liquid-border);
+  background:
+    var(--home-liquid-surface) padding-box,
+    var(--home-liquid-rim) border-box;
   border-radius: 24px;
   padding: 24px;
   transition:
@@ -1505,9 +1584,10 @@ watch(heroTitle, () => {
 @media (hover: hover) and (pointer: fine) {
   .bento-card:hover {
     transform: translateY(-5px) scale(1.008);
-    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.88),
+      inset 1px 0 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 0 rgba(31, 42, 56, 0.08),
       0 24px 56px rgba(15, 23, 32, 0.2),
       0 5px 18px color-mix(in srgb, var(--color-primary) 7%, transparent);
   }
@@ -1716,7 +1796,7 @@ watch(heroTitle, () => {
     align-items: flex-start;
   }
 
-  /* 玻璃卡片容器：全宽 + 紧凑内边距 + 液态降级 */
+  /* 玻璃卡片容器：全宽 + 紧凑内边距 + 液态降级（实底与棱光保留） */
   .modern-wrapper {
     width: 100%;
     max-width: none;
@@ -1724,8 +1804,10 @@ watch(heroTitle, () => {
     border-radius: 20px;
     -webkit-backdrop-filter: blur(12px) saturate(135%);
     backdrop-filter: blur(12px) saturate(135%);
-    background: var(--home-liquid-surface);
-    border: 1px solid var(--home-liquid-border);
+    background:
+      var(--home-liquid-surface) padding-box,
+      var(--home-liquid-rim) border-box;
+    border: 1px solid transparent;
     box-shadow: var(--home-liquid-shadow);
   }
 
@@ -1733,8 +1815,10 @@ watch(heroTitle, () => {
   .bento-card {
     -webkit-backdrop-filter: blur(12px) saturate(135%);
     backdrop-filter: blur(12px) saturate(135%);
-    background: var(--home-liquid-surface);
-    border: 1px solid var(--home-liquid-border);
+    background:
+      var(--home-liquid-surface) padding-box,
+      var(--home-liquid-rim) border-box;
+    border: 1px solid transparent;
     box-shadow: var(--home-liquid-shadow);
   }
 
@@ -1820,7 +1904,7 @@ watch(heroTitle, () => {
 }
 /* V2: the chronicle is a quiet archive doorway, not a second dashboard. */
 .chronicle-entry-wrap { display: flex; width: min(900px, calc(100% - 48px)); max-width: 900px; min-height: 0; opacity: 0; }
-.chronicle-entry { width: 100%; min-height: min(350px, 48dvh); padding: clamp(26px, 5vw, 64px); border: 1px solid var(--home-liquid-border); border-radius: 24px; text-align: left; color: var(--text-main); }
+.chronicle-entry { position: relative; width: 100%; min-height: min(350px, 48dvh); padding: clamp(26px, 5vw, 64px); border: 1px solid transparent; border-radius: 24px; text-align: left; color: var(--text-main); background: var(--home-liquid-surface) padding-box, var(--home-liquid-rim) border-box; box-shadow: var(--home-liquid-shadow); }
 .chronicle-entry .portal-content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .chronicle-entry__eyebrow { color: var(--color-primary); font: 600 .7rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
 .chronicle-entry h2 { margin: 0; font: 700 clamp(2rem, 5vw, 4.3rem)/1 var(--font-family-display-serif); letter-spacing: -.03em; }
