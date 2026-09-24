@@ -1,9 +1,10 @@
+// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { shanghaiDate } from './normalize.js';
+import { shanghaiDate } from './normalize.ts';
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CACHE_DIRECTORY = path.resolve(moduleDirectory, '../../data/cache/music');

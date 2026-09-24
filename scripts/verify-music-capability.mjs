@@ -6,7 +6,7 @@ import {
   assertSafeCapabilityRecord,
   capabilityStatusToExitCode,
   evaluateMusicCapability,
-} from '../server/music/capability.js';
+} from '../server/music/capability.ts';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const defaultRecordPath = path.resolve(scriptDirectory, '../data/music-capability.json');

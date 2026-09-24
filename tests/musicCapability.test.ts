@@ -11,7 +11,7 @@ import {
   MUSIC_CAPABILITY_CRITERIA,
   assertSafeCapabilityRecord,
   evaluateMusicCapability,
-} from '../server/music/capability.js';
+} from '../server/music/capability.ts';
 
 const fixedInterfaceSource = 'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced/blob/d55d92cd0031d7c7746b7068faecd7ade1d354ac/README.MD';
 const providerRepoSource = 'https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced';
@@ -429,7 +429,7 @@ test('capability CLI emits one sanitized blocked JSON line and hides invalid det
 });
 
 test('status-to-exit mapping is independently testable without a fabricated passed record', async () => {
-  const capabilityModule = await import('../server/music/capability.js') as Record<string, unknown>;
+  const capabilityModule = await import('../server/music/capability.ts') as Record<string, unknown>;
   const mapStatus = capabilityModule.capabilityStatusToExitCode;
 
   assert.equal(typeof mapStatus, 'function');

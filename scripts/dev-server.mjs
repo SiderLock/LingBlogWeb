@@ -22,7 +22,7 @@ const onDrvFs = process.platform === 'linux' && /^\/mnt\/[a-z]\//i.test(`${proce
 const forced = process.env.DEV_FORCE_POLLING;
 const usePolling = forced === '1' || (forced !== '0' && onDrvFs);
 
-const args = ['--watch', 'server', '--ext', 'js,json'];
+const args = ['--watch', 'server', '--ext', 'ts,json'];
 if (usePolling) {
   // nodemon 的轮询开关沿用 chokidar 的旧名
   args.push('--legacy-watch');
@@ -31,7 +31,7 @@ if (usePolling) {
       '原生文件系统上请设 DEV_FORCE_POLLING=0 关掉以免白耗 CPU。',
   );
 }
-args.push('--exec', 'node ./server/index.js');
+args.push('--exec', 'node ./server/index.ts');
 
 const nodemon = require.resolve('nodemon/bin/nodemon.js');
 const child = spawn(process.execPath, [nodemon, ...args], { stdio: 'inherit' });

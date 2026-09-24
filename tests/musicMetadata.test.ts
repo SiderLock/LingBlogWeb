@@ -6,7 +6,7 @@ import test from 'node:test';
 
 async function loadAdapterModule() {
   try {
-    return await import('../server/music/apiEnhancedAdapter.js');
+    return await import('../server/music/apiEnhancedAdapter.ts');
   } catch {
     return null;
   }
@@ -14,7 +14,7 @@ async function loadAdapterModule() {
 
 async function loadNormalizeModule() {
   try {
-    return await import('../server/music/normalize.js');
+    return await import('../server/music/normalize.ts');
   } catch {
     return null;
   }
@@ -22,7 +22,7 @@ async function loadNormalizeModule() {
 
 async function loadCacheModule() {
   try {
-    return await import('../server/music/cache.js');
+    return await import('../server/music/cache.ts');
   } catch {
     return null;
   }
@@ -30,7 +30,7 @@ async function loadCacheModule() {
 
 async function loadServiceModule() {
   try {
-    return await import('../server/music/service.js');
+    return await import('../server/music/service.ts');
   } catch {
     return null;
   }
@@ -38,7 +38,7 @@ async function loadServiceModule() {
 
 async function loadRouterModule() {
   try {
-    return await import('../server/music/router.js');
+    return await import('../server/music/router.ts');
   } catch {
     return null;
   }
@@ -46,7 +46,7 @@ async function loadRouterModule() {
 
 async function loadSchedulerModule() {
   try {
-    return await import('../server/music/scheduler.js');
+    return await import('../server/music/scheduler.ts');
   } catch {
     return null;
   }

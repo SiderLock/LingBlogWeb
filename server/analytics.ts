@@ -1,3 +1,4 @@
+// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs-extra';

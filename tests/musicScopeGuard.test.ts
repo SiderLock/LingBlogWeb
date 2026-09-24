@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { findMusicScopeViolations, scopeGuardExitCode } from '../server/music/scopeGuard.js';
+import { findMusicScopeViolations, scopeGuardExitCode } from '../server/music/scopeGuard.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scopeGuardCliPath = path.join(repoRoot, 'scripts/verify-music-scope.mjs');

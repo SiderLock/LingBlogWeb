@@ -8,7 +8,7 @@ import {
   pickBestVideo,
   signSearchParams,
   stripEmTags,
-} from '../server/music/bilibiliSource.js';
+} from '../server/music/bilibiliSource.ts';
 
 const TRACK = Object.freeze({
   trackId: 'track_1',
@@ -124,7 +124,7 @@ test('pickBestVideo prefers exact tier over loose and smaller delta within a tie
 });
 
 test('resolveDocument caches per revision, retries errored tracks, and never caches errors', async () => {
-  const { createBilibiliSourceResolver } = await import('../server/music/bilibiliSource.js');
+  const { createBilibiliSourceResolver } = await import('../server/music/bilibiliSource.ts');
   const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const path = await import('node:path');

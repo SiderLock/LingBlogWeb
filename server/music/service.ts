@@ -1,8 +1,9 @@
+// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { randomBytes } from 'node:crypto';
 
-import { createMusicMetadataCache } from './cache.js';
-import { createApiEnhancedAdapter, MusicMetadataProviderError } from './apiEnhancedAdapter.js';
-import { normalizeDailyRecommendations, shanghaiDate } from './normalize.js';
+import { createMusicMetadataCache } from './cache.ts';
+import { createApiEnhancedAdapter, MusicMetadataProviderError } from './apiEnhancedAdapter.ts';
+import { normalizeDailyRecommendations, shanghaiDate } from './normalize.ts';
 
 const DAY_MS = 86_400_000;
 // 陈旧数据可对外服务的窗口（北京日），与缓存层快照保留天数一致。

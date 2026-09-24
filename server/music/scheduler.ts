@@ -1,3 +1,4 @@
+// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 const DAY_MS = 86_400_000;
 // 北京时间固定 UTC+8（无夏令时）：当地 06:00 == 前一日 22:00 UTC。
 const SIX_AM_CST_UTC_OFFSET_MS = 22 * 3_600_000;

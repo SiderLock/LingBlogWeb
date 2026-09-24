@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertSafeCapabilityRecord, evaluateMusicCapability } from '../server/music/capability.js';
-import { findMusicScopeViolations, scopeGuardExitCode } from '../server/music/scopeGuard.js';
+import { assertSafeCapabilityRecord, evaluateMusicCapability } from '../server/music/capability.ts';
+import { findMusicScopeViolations, scopeGuardExitCode } from '../server/music/scopeGuard.ts';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDirectory, '..');

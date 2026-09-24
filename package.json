@@ -14,7 +14,7 @@
     "dev:full": "concurrently \"npm:server\" \"npm:dev:client\"",
     "prebuild": "npm run music:guard",
     "build": "vue-tsc -b && vite build",
-    "image-cache:refresh": "node ./server/refresh-image-cache.js",
+    "image-cache:refresh": "node ./server/refresh-image-cache.ts",
     "music:capability": "node ./scripts/verify-music-capability.mjs",
     "music:guard": "node ./scripts/verify-music-scope.mjs",
     "test": "node --test \"tests/*.test.ts\"",
