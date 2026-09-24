@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 // 歌单数据源自自托管的 NeteaseCloudMusicApiEnhanced（api-enhanced）服务；
 // 接口证据固定在 main 分支的已审阅 commit 与 npm 发布版本上。
 const FIXED_INTERFACE_COMMIT = 'd55d92cd0031d7c7746b7068faecd7ade1d354ac';
@@ -482,7 +481,7 @@ function getMissingCriteria(criteria, keys = CRITERION_KEYS) {
   return keys.filter((key) => !criterionHasApprovedEvidence(key, criteria[key]));
 }
 
-export function assertSafeCapabilityRecord(record) {
+export function assertSafeCapabilityRecord(record: any) {
   assertPlainObject(record, 'record');
   assertJsonValue(record, 'record', new Set());
 
@@ -565,7 +564,7 @@ export function assertSafeCapabilityRecord(record) {
   return record;
 }
 
-export function evaluateMusicCapability(record) {
+export function evaluateMusicCapability(record: any): Record<string, any> {
   assertSafeCapabilityRecord(record);
   const missingCriteria = getMissingCriteria(record.criteria);
   const missingMetadataCriteria = getMissingCriteria(record.criteria, MUSIC_METADATA_CRITERIA);
@@ -581,7 +580,7 @@ export function evaluateMusicCapability(record) {
   };
 }
 
-export function capabilityStatusToExitCode(status) {
+export function capabilityStatusToExitCode(status: unknown): number {
   if (status === 'passed') {
     return 0;
   }

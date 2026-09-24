@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -98,13 +97,13 @@ async function listFiles(root, relativeDirectory) {
   try {
     entries = await readdir(absoluteDirectory, { withFileTypes: true });
   } catch (error) {
-    if (error && error.code === 'ENOENT') {
+    if (error && (error as any).code === 'ENOENT') {
       return [];
     }
     throw error;
   }
 
-  const files = [];
+  const files: string[] = [];
   for (const entry of entries) {
     const relativePath = path.join(relativeDirectory, entry.name);
     if (entry.isDirectory()) {
@@ -120,7 +119,7 @@ async function readOptionalFile(root, relativePath) {
   try {
     return await readFile(path.join(root, relativePath), 'utf8');
   } catch (error) {
-    if (error && error.code === 'ENOENT') {
+    if (error && (error as any).code === 'ENOENT') {
       return null;
     }
     throw error;
@@ -275,7 +274,7 @@ export async function findMusicScopeViolations({
   return sortViolations(violations);
 }
 
-export function scopeGuardExitCode(violations) {
+export function scopeGuardExitCode(violations: Array<{ rule?: string }>): number {
   if (!Array.isArray(violations)) {
     throw new TypeError('violations must be an array');
   }
