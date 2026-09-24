@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs-extra';
@@ -28,21 +27,21 @@ let analyticsWriteQueue = Promise.resolve();
 let cumulativeVisits = 0;
 // 统计重算节流：每次访问只写入 visitors.json，stats.json 最多每 30s 重算一次
 let statsDirty = false;
-let statsFlushHandle = null;
+let statsFlushHandle: ReturnType<typeof setTimeout> | null = null;
 
-function withAnalyticsLock(action) {
+async function withAnalyticsLock(action: () => Promise<any>): Promise<any> {
   const run = analyticsWriteQueue.then(action, action);
   analyticsWriteQueue = run.catch(() => {});
   return run;
 }
 
-async function writeJSONAtomic(filePath, data) {
+async function writeJSONAtomic(filePath: string, data: unknown): Promise<void> {
   const tempPath = `${filePath}.${process.pid}.${nanoid(6)}.tmp`;
   await fs.writeJSON(tempPath, data, { spaces: 2 });
   await fs.move(tempPath, filePath, { overwrite: true });
 }
 
-function unknownGeo() {
+function unknownGeo(): Record<string, unknown> {
   return {
     country: 'Unknown',
     region: 'Unknown',
@@ -52,12 +51,12 @@ function unknownGeo() {
   };
 }
 
-function normalizeIp(ip = 'Unknown') {
+function normalizeIp(ip: string = 'Unknown'): string {
   const value = String(ip).split(',')[0].trim();
   return value.startsWith('::ffff:') ? value.slice(7) : value;
 }
 
-function isPrivateIp(ip) {
+function isPrivateIp(ip: string): boolean {
   const normalized = normalizeIp(ip);
   if (
     normalized === 'localhost' ||
@@ -76,7 +75,7 @@ function isPrivateIp(ip) {
   return octets.length === 4 && octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31;
 }
 
-function localGeo() {
+function localGeo(): Record<string, unknown> {
   return {
     country: 'Local',
     region: 'Local',
@@ -86,7 +85,7 @@ function localGeo() {
   };
 }
 
-function getRequestIp(req) {
+function getRequestIp(req: any): string {
   if (TRUST_PROXY) {
     const forwardedIp = req.headers['x-forwarded-for']?.split(',')[0].trim();
     if (forwardedIp) {
@@ -100,7 +99,7 @@ function getRequestIp(req) {
   return normalizeIp(req.ip || req.socket.remoteAddress || 'Unknown');
 }
 
-function anonymizeIp(ip) {
+function anonymizeIp(ip: string): string {
   const normalized = normalizeIp(ip);
   const octets = normalized.split('.');
   if (octets.length === 4 && octets.every((part) => /^\d+$/.test(part))) {
@@ -115,21 +114,21 @@ function anonymizeIp(ip) {
   return normalized;
 }
 
-function redactVisitorRecord(record) {
+function redactVisitorRecord(record: any): any {
   return {
     ...record,
     ip: anonymizeIp(record.ip),
   };
 }
 
-function isBotUserAgent(userAgent = '') {
+function isBotUserAgent(userAgent: string = ''): boolean {
   return BOT_UA_PATTERN.test(String(userAgent));
 }
 
 /**
  * 统计重算节流：标记脏数据，最多每 30s 重算并写入一次 stats.json
  */
-function scheduleStatsFlush() {
+function scheduleStatsFlush(): void {
   statsDirty = true;
   if (statsFlushHandle) return;
   statsFlushHandle = setTimeout(() => {
@@ -139,7 +138,7 @@ function scheduleStatsFlush() {
   statsFlushHandle.unref?.();
 }
 
-async function flushStats() {
+async function flushStats(): Promise<void> {
   if (!statsDirty) return;
   statsDirty = false;
   try {
@@ -154,7 +153,7 @@ async function flushStats() {
 /**
  * 初始化访客统计目录和文件
  */
-export async function initAnalytics() {
+export async function initAnalytics(): Promise<void> {
   await fs.ensureDir(ANALYTICS_DIR);
   await fs.ensureDir(CACHE_DIR);
   
@@ -191,7 +190,7 @@ export async function initAnalytics() {
 /**
  * 获取 IP 地理位置信息（带缓存）
  */
-async function getGeoLocation(ip) {
+async function getGeoLocation(ip: string): Promise<Record<string, unknown>> {
   const normalizedIp = normalizeIp(ip);
 
   if (!ENABLE_GEO_LOOKUP) {
@@ -232,7 +231,7 @@ async function getGeoLocation(ip) {
       return geo;
     }
   } catch (error) {
-    console.error('[Analytics] 获取地理位置失败:', error.message);
+    console.error('[Analytics] 获取地理位置失败:', (error as any).message);
   }
   
   // 失败时返回默认值
@@ -242,7 +241,7 @@ async function getGeoLocation(ip) {
 /**
  * 记录访客信息
  */
-export async function recordVisitor(req) {
+export async function recordVisitor(req: any): Promise<any> {
   try {
     const ip = getRequestIp(req);
     const anonymizedIp = anonymizeIp(ip);
@@ -285,7 +284,7 @@ export async function recordVisitor(req) {
 /**
  * 更新统计数据
  */
-async function updateStats(existingRecords) {
+async function updateStats(existingRecords: any[]): Promise<any> {
   try {
     const data = existingRecords ? null : await fs.readJSON(VISITORS_PATH);
     const records = existingRecords || data.records || [];
@@ -316,7 +315,7 @@ async function updateStats(existingRecords) {
     });
     
     const topPages = Object.entries(pageVisits)
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
       .slice(0, 10)
       .map(([path, visits]) => ({ path, visits }));
     
@@ -343,7 +342,7 @@ async function updateStats(existingRecords) {
 /**
  * 获取统计数据
  */
-export async function getStats() {
+export async function getStats(): Promise<any> {
   try {
     // 有未落盘的统计重算时先刷新，保证后台看到的数字尽量新
     if (statsDirty) await flushStats();
@@ -357,9 +356,9 @@ export async function getStats() {
 /**
  * 获取访客记录（支持分页）
  */
-export async function getVisitors(options = {}) {
-  const fallbackPage = Number(options.page) || 1;
-  const fallbackLimit = Number(options.limit) || 50;
+export async function getVisitors(options: any = {}): Promise<any> {
+  const fallbackPage = Number(Number((options as any).page)) || 1;
+  const fallbackLimit = Number(Number((options as any).limit)) || 50;
 
   try {
     const { page = fallbackPage, limit = fallbackLimit, startDate, endDate, q } = options;
@@ -384,11 +383,11 @@ export async function getVisitors(options = {}) {
     }
     
     // 排序（最新的在前）
-    records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    records.sort((a, b) => new Date((b as any).timestamp).getTime() - new Date((a as any).timestamp).getTime());
     
     // 分页
-    const start = (page - 1) * limit;
-    const end = start + limit;
+    const start = (Number(page) - 1) * Number(limit);
+    const end = start + Number(limit);
     const paginatedRecords = records.slice(start, end).map(redactVisitorRecord);
     
     return {
@@ -410,7 +409,7 @@ const SKIP_VISIT_PATH_PATTERN = /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|t
 /**
  * Express 中间件：记录访客
  */
-export function analyticsMiddleware(req, res, next) {
+export function analyticsMiddleware(req: any, _res: any, next: any): void {
   // 只记录 GET 页面请求：排除 API、静态资源与常见爬虫/脚本 UA
   if (
     req.method === 'GET' &&

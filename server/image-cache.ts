@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync } from 'node:fs';
@@ -60,7 +59,7 @@ let initializePromise;
 let refreshPromise;
 let schedulerTimer;
 
-function readPositiveNumber(name, fallback) {
+function readPositiveNumber(name: any, fallback: any) {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
@@ -73,7 +72,7 @@ function createEmptyManifest() {
   };
 }
 
-function normalizeManifest(value) {
+function normalizeManifest(value: any) {
   if (!value || value.version !== 1 || !value.entries || typeof value.entries !== 'object') {
     return createEmptyManifest();
   }
@@ -84,14 +83,14 @@ function normalizeManifest(value) {
   };
 }
 
-async function writeJSONAtomic(filePath, value) {
+async function writeJSONAtomic(filePath: any, value: any) {
   await ensureDir(dirname(filePath));
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   await writeJSON(tempPath, value, { spaces: 2 });
   await move(tempPath, filePath, { overwrite: true });
 }
 
-async function writeBufferAtomic(filePath, value) {
+async function writeBufferAtomic(filePath: any, value: any) {
   await ensureDir(dirname(filePath));
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tempPath, value);
@@ -106,16 +105,16 @@ export async function initializeImageCache() {
       try {
         manifest = normalizeManifest(await readJSON(MANIFEST_PATH));
       } catch (error) {
-        console.warn('[image-cache] 缓存清单损坏，将重新建立:', error.message);
+        console.warn('[image-cache] 缓存清单损坏，将重新建立:', (error as any).message);
         manifest = createEmptyManifest();
       }
     }
 
     let changed = false;
     for (const [sourceUrl, entry] of Object.entries(manifest.entries)) {
-      if (entry.fileName && !(await pathExists(join(IMAGE_CACHE_FILES_DIR, entry.fileName)))) {
+      if ((entry as any).fileName && !(await pathExists(join(IMAGE_CACHE_FILES_DIR, (entry as any).fileName)))) {
         manifest.entries[sourceUrl] = {
-          ...entry,
+          ...(entry as any),
           fileName: null,
           contentHash: null,
           lastError: '缓存文件缺失',
@@ -137,11 +136,11 @@ export async function initializeImageCache() {
 }
 
 async function saveManifest() {
-  manifest.updatedAt = new Date().toISOString();
+  (manifest as any).updatedAt = new Date().toISOString();
   await writeJSONAtomic(MANIFEST_PATH, manifest);
 }
 
-function parseRemoteImageUrl(value) {
+function parseRemoteImageUrl(value: any) {
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
     const url = new URL(value);
@@ -155,7 +154,7 @@ function parseRemoteImageUrl(value) {
   }
 }
 
-function isBlockedIpv4(address) {
+function isBlockedIpv4(address: any) {
   const parts = address.split('.').map(Number);
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
   const [a, b] = parts;
@@ -171,7 +170,7 @@ function isBlockedIpv4(address) {
     || a >= 224;
 }
 
-function isBlockedIp(address) {
+function isBlockedIp(address: any) {
   if (isIP(address) === 4) return isBlockedIpv4(address);
   const normalized = address.toLowerCase().split('%')[0];
   if (normalized.startsWith('::ffff:')) return isBlockedIpv4(normalized.slice(7));
@@ -184,13 +183,13 @@ function isBlockedIp(address) {
     || normalized.startsWith('2001:db8:');
 }
 
-function isProxyFakeIp(address) {
+function isProxyFakeIp(address: any) {
   if (isIP(address) !== 4) return false;
   const [first, second] = address.split('.').map(Number);
   return first === 198 && (second === 18 || second === 19);
 }
 
-async function assertSafeRemoteUrl(url) {
+async function assertSafeRemoteUrl(url: any) {
   if (!parseRemoteImageUrl(url.href)) throw new Error('仅允许无凭据的 HTTPS 图片地址');
   const hostnameIsIp = isIP(url.hostname) !== 0;
   const addresses = hostnameIsIp
@@ -206,11 +205,11 @@ async function assertSafeRemoteUrl(url) {
   }
 }
 
-function safeHeaderValue(value) {
+function safeHeaderValue(value: any) {
   return typeof value === 'string' && value.length <= 512 ? value : undefined;
 }
 
-async function readResponseBuffer(response) {
+async function readResponseBuffer(response: any) {
   const advertisedLength = Number(response.headers.get('content-length'));
   if (Number.isFinite(advertisedLength) && advertisedLength > MAX_IMAGE_BYTES) {
     throw new Error(`图片超过 ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)}MB 限制`);
@@ -218,7 +217,7 @@ async function readResponseBuffer(response) {
   if (!response.body) throw new Error('图片响应没有内容');
 
   const reader = response.body.getReader();
-  const chunks = [];
+  const chunks: Buffer[] = [];
   let totalBytes = 0;
   while (true) {
     const { done, value } = await reader.read();
@@ -230,10 +229,10 @@ async function readResponseBuffer(response) {
     }
     chunks.push(Buffer.from(value));
   }
-  return Buffer.concat(chunks, totalBytes);
+  return Buffer.concat(chunks as any, totalBytes);
 }
 
-function validateSvg(buffer) {
+function validateSvg(buffer: any): any {
   const text = buffer.toString('utf8');
   if (!/<svg(?:\s|>)/i.test(text.slice(0, 4096))) throw new Error('SVG 内容格式不正确');
   if (/<script|<foreignObject|\son\w+\s*=|javascript:/i.test(text)) {
@@ -242,7 +241,7 @@ function validateSvg(buffer) {
   return { mime: 'image/svg+xml', ext: 'svg' };
 }
 
-async function validateImageBuffer(buffer, contentType, sourceUrl) {
+async function validateImageBuffer(buffer: any, contentType: any, _sourceUrl: any) {
   const declaredType = contentType.split(';', 1)[0].trim().toLowerCase();
   if (!declaredType.startsWith('image/')) throw new Error(`远程响应不是图片（${declaredType || 'unknown'}）`);
   if (declaredType === 'image/svg+xml') return validateSvg(buffer);
@@ -253,7 +252,7 @@ async function validateImageBuffer(buffer, contentType, sourceUrl) {
   return { mime: detected.mime, ext: extension };
 }
 
-async function fetchRemoteImage(sourceUrl, existingEntry) {
+async function fetchRemoteImage(sourceUrl: any, existingEntry: any) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let currentUrl = new URL(sourceUrl);
@@ -300,14 +299,14 @@ async function fetchRemoteImage(sourceUrl, existingEntry) {
     }
     throw new Error('无法获取远程图片');
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error(`图片请求超过 ${REQUEST_TIMEOUT_MS}ms`);
+    if ((error as any).name === 'AbortError') throw new Error(`图片请求超过 ${REQUEST_TIMEOUT_MS}ms`);
     throw error;
   } finally {
     clearTimeout(timeout);
   }
 }
 
-function addSource(target, value, ttlMs, label) {
+function addSource(target: any, value: any, ttlMs: any, label: any) {
   const url = parseRemoteImageUrl(value);
   if (!url) return;
   const sourceUrl = url.href;
@@ -319,7 +318,7 @@ function addSource(target, value, ttlMs, label) {
   });
 }
 
-async function readJsonIfPresent(filePath, fallback) {
+async function readJsonIfPresent(filePath: any, fallback: any) {
   try {
     return await readJSON(filePath);
   } catch {
@@ -344,20 +343,20 @@ async function collectConfiguredSources() {
   return [...sources.values()];
 }
 
-function shouldRefresh(entry, force) {
+function shouldRefresh(entry: any, force: any) {
   if (force) return true;
   const now = Date.now();
-  if (entry?.nextRetryAt && entry.nextRetryAt > now) return false;
-  if (!entry?.fileName || !existsSync(join(IMAGE_CACHE_FILES_DIR, entry.fileName))) return true;
-  return !entry.expiresAt || entry.expiresAt <= now;
+  if (entry?.nextRetryAt && (entry as any).nextRetryAt > now) return false;
+  if (!entry?.fileName || !existsSync(join(IMAGE_CACHE_FILES_DIR, (entry as any).fileName))) return true;
+  return !(entry as any).expiresAt || (entry as any).expiresAt <= now;
 }
 
-function compactError(error) {
-  const message = error instanceof Error ? error.message : String(error);
+function compactError(error: any) {
+  const message = error instanceof Error ? (error as any).message : String(error);
   return message.replace(/\s+/g, ' ').slice(0, 240);
 }
 
-async function refreshSource(source, force) {
+async function refreshSource(source: any, force: any) {
   const existing = manifest.entries[source.sourceUrl];
   if (!shouldRefresh(existing, force)) return 'skipped';
   const now = Date.now();
@@ -378,10 +377,10 @@ async function refreshSource(source, force) {
     }
 
     const sourceHash = createHash('sha256').update(source.sourceUrl).digest('hex').slice(0, 20);
-    const contentHash = createHash('sha256').update(result.buffer).digest('hex');
-    const fileName = `${sourceHash}-${contentHash.slice(0, 16)}.${result.imageType.ext}`;
+    const contentHash = createHash('sha256').update((result as any).buffer).digest('hex');
+    const fileName = `${sourceHash}-${contentHash.slice(0, 16)}.${(result as any).imageType.ext}`;
     const filePath = join(IMAGE_CACHE_FILES_DIR, fileName);
-    if (!(await pathExists(filePath))) await writeBufferAtomic(filePath, result.buffer);
+    if (!(await pathExists(filePath))) await writeBufferAtomic(filePath, (result as any).buffer);
 
     manifest.entries[source.sourceUrl] = {
       sourceUrl: source.sourceUrl,
@@ -389,8 +388,8 @@ async function refreshSource(source, force) {
       label: source.label,
       fileName,
       contentHash,
-      contentType: result.imageType.mime,
-      size: result.buffer.byteLength,
+      contentType: (result as any).imageType.mime,
+      size: (result as any).buffer.byteLength,
       etag: result.etag ?? null,
       lastModified: result.lastModified ?? null,
       fetchedAt: new Date(now).toISOString(),
@@ -419,7 +418,7 @@ async function refreshSource(source, force) {
 
 async function cleanupOrphanFiles() {
   const referencedFiles = new Set(
-    Object.values(manifest.entries).map((entry) => entry.fileName).filter(Boolean),
+    Object.values(manifest.entries).map((entry) => (entry as any).fileName).filter(Boolean),
   );
   const now = Date.now();
   for (const fileName of await readdir(IMAGE_CACHE_FILES_DIR)) {
@@ -433,7 +432,7 @@ async function cleanupOrphanFiles() {
   }
 }
 
-export async function refreshImageCache(options = {}) {
+export async function refreshImageCache(options: any = {}) {
   await initializeImageCache();
   if (refreshPromise) return refreshPromise;
 
@@ -481,22 +480,22 @@ export function startImageCacheScheduler() {
   schedulerTimer.unref();
 }
 
-export function resolveCachedImageUrl(value) {
+export function resolveCachedImageUrl(value: any) {
   const url = parseRemoteImageUrl(value);
   if (!url) return value;
   const entry = manifest.entries[url.href];
-  if (!entry?.fileName || !existsSync(join(IMAGE_CACHE_FILES_DIR, entry.fileName))) return value;
-  return `/media-cache/${entry.fileName}`;
+  if (!entry?.fileName || !existsSync(join(IMAGE_CACHE_FILES_DIR, (entry as any).fileName))) return value;
+  return `/media-cache/${(entry as any).fileName}`;
 }
 
-export function restoreOriginalImageUrl(value) {
+export function restoreOriginalImageUrl(value: any) {
   if (typeof value !== 'string' || !value.startsWith('/media-cache/')) return value;
   const fileName = value.slice('/media-cache/'.length).split(/[?#]/, 1)[0];
-  const entry = Object.values(manifest.entries).find((candidate) => candidate.fileName === fileName);
-  return entry?.sourceUrl ?? value;
+  const entry = Object.values(manifest.entries).find((candidate) => (candidate as any).fileName === fileName);
+  return (entry as any)?.sourceUrl ?? value;
 }
 
-export function rewriteConfigImages(config) {
+export function rewriteConfigImages(config: any) {
   return {
     ...config,
     backgroundImages: Array.isArray(config?.backgroundImages)
@@ -505,7 +504,7 @@ export function rewriteConfigImages(config) {
   };
 }
 
-export function rewriteProfileImages(profile) {
+export function rewriteProfileImages(profile: any) {
   return {
     ...profile,
     avatar: resolveCachedImageUrl(profile?.avatar),
@@ -515,11 +514,11 @@ export function rewriteProfileImages(profile) {
   };
 }
 
-export function rewritePostImage(post) {
+export function rewritePostImage(post: any) {
   return { ...post, cover: resolveCachedImageUrl(post?.cover) };
 }
 
-export function restoreConfigImageSources(config) {
+export function restoreConfigImageSources(config: any) {
   return {
     ...config,
     backgroundImages: Array.isArray(config?.backgroundImages)
@@ -528,7 +527,7 @@ export function restoreConfigImageSources(config) {
   };
 }
 
-export function restoreProfileImageSources(profile) {
+export function restoreProfileImageSources(profile: any) {
   return {
     ...profile,
     avatar: restoreOriginalImageUrl(profile?.avatar),
@@ -538,7 +537,7 @@ export function restoreProfileImageSources(profile) {
   };
 }
 
-export function restorePostImageSource(post) {
+export function restorePostImageSource(post: any) {
   const restored = { ...post };
   if (Object.prototype.hasOwnProperty.call(restored, 'cover')) {
     restored.cover = restoreOriginalImageUrl(restored.cover);
@@ -550,10 +549,10 @@ export function getImageCacheManifestPath() {
   return MANIFEST_PATH;
 }
 
-export async function readCachedImageBuffer(sourceUrl) {
+export async function readCachedImageBuffer(sourceUrl: any) {
   await initializeImageCache();
   const resolved = resolveCachedImageUrl(sourceUrl);
   if (resolved === sourceUrl) return null;
   const entry = manifest.entries[new URL(sourceUrl).href];
-  return readFile(join(IMAGE_CACHE_FILES_DIR, entry.fileName));
+  return readFile(join(IMAGE_CACHE_FILES_DIR, (entry as any).fileName));
 }
