@@ -237,8 +237,6 @@ onUnmounted(() => {
 
 <template>
   <div class="track-watermark-layer" aria-hidden="true">
-    <!-- 全局指针光点（必须在 flip 外：transform 子树内 fixed 会失准） -->
-    <div class="track-watermark__light"></div>
     <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
       <div
         ref="rootEl"
@@ -312,34 +310,8 @@ onUnmounted(() => {
   opacity: 0.1;
 }
 
-/* 指针光点：只在光标旁一小块投影，不做大片光晕 */
-.track-watermark__light {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 120px;
-  height: 120px;
-  margin-left: -60px;
-  margin-top: -60px;
-  z-index: 2;
-  pointer-events: none;
-  background: radial-gradient(
-    circle closest-side at center,
-    color-mix(in srgb, var(--color-primary) 28%, transparent) 0%,
-    color-mix(in srgb, var(--color-primary) 8%, transparent) 42%,
-    transparent 72%
-  );
-  /* 轻投影：像一小块光斑落在纸上，不是全屏光场 */
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-primary) 12%, transparent);
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  opacity: calc(var(--light-on, 0) * 0.7);
-  transform: translate3d(var(--lx, 50vw), var(--ly, 45vh), 0);
-  transition: opacity 0.2s ease;
-  will-change: transform;
-}
-
-/* 字面微回光：光斑附近描边略提亮（与光层同向，不再用 soft-light） */
+/* 字面：指针坐标只作动效辅助（--lx/--ly 驱动卡片 spotlight / 水印描边微亮），
+   不在指针上另画光圈——那是 CustomCursor 的事。 */
 .track-watermark__body {
   position: relative;
   z-index: 1;
@@ -435,13 +407,6 @@ onUnmounted(() => {
       2px 2px 0 color-mix(in srgb, var(--text-main) 10%, transparent),
       3px 3px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
   }
-
-  .track-watermark__light {
-    width: 88px;
-    height: 88px;
-    margin-left: -44px;
-    margin-top: -44px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -456,10 +421,6 @@ onUnmounted(() => {
   .track-watermark__depth,
   .track-watermark__body {
     transition-duration: 0.01ms;
-  }
-
-  .track-watermark__light {
-    display: none;
   }
 }
 </style>

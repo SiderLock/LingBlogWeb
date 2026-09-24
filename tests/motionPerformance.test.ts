@@ -67,14 +67,12 @@ test('track watermark drops the live-type pointer layer and keeps morph + global
   assert.doesNotMatch(watermark, /clearPulses\(/);
   assert.doesNotMatch(watermark, /mix-blend-mode:\s*soft-light/);
   assert.doesNotMatch(watermark, /wm-coverage-mask/);
-  // 全局指针光点 + 水印接光
+  // 指针坐标只作卡片/水印动效辅助，不在指针上另画光圈
   assert.match(pointerLight, /--lx/);
   assert.match(pointerLight, /requestAnimationFrame\(flush\)/);
   assert.match(watermark, /useGlobalPointerLight/);
-  assert.match(watermark, /track-watermark__light/);
-  // 小投影光点，不是全屏光场
-  assert.doesNotMatch(watermark, /circle min\(38vw/);
-  // depth 必须相对 letter/pulse 定位，否则各字厚度叠在首字母上
+  assert.doesNotMatch(watermark, /track-watermark__light/);
+  // depth 相对定位，避免叠在首字母
   assert.match(watermark, /\.track-watermark__letter \{[^}]*position:\s*relative/);
   assert.match(watermark, /\.track-watermark__pulse \{[^}]*position:\s*relative/);
   // 保留：单实例 FLIP + 字面重排
