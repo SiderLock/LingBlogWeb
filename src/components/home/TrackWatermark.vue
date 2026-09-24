@@ -24,24 +24,8 @@ const props = withDefaults(defineProps<{
   transitioning: false,
 });
 
-/**
- * 覆盖衰减遮罩的观测目标：轨内单块内容卡（博客/友链/便当）。
- * 盖住的区域把水印压到低透射，并做羽化边，形成「渗透衰减」。
- */
-const OCCLUDER_SELECTOR = [
-  '.blog-featured',
-  '.blog-stack-item',
-  '.friend-grid__item',
-  '.capsule',
-  '.bento-card',
-  '.bento-portal',
-  '.profile-panel',
-  '.tag-card',
-].join(',');
-
 const rootEl = ref<HTMLElement | null>(null);
 const flipEl = ref<HTMLElement | null>(null);
-const svgMaskEl = ref<SVGSVGElement | null>(null);
 const letterEls: (HTMLElement | null)[] = [];
 const isMorphing = ref(false);
 
@@ -67,73 +51,6 @@ let morphAnimations: Animation[] = [];
 let flipAnimation: Animation | null = null;
 let morphGeneration = 0;
 let lastPlacement: WatermarkPlacement = placement.value;
-
-// === 覆盖衰减：按内容卡矩形写 SVG mask ===
-let coverageRaf = 0;
-let occluderObserver: ResizeObserver | undefined;
-
-function ensureOccluderNodes(parent: SVGElement, count: number) {
-  const existing = parent.querySelectorAll('rect[data-occluder]');
-  for (let i = existing.length; i < count; i += 1) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    node.setAttribute('data-occluder', '');
-    node.setAttribute('fill', '#000');
-    // 部分透射：盖住后仍留一点渗透，配合 blur 羽化成衰减而非硬切
-    node.setAttribute('fill-opacity', '0.9');
-    parent.appendChild(node);
-  }
-  for (let i = count; i < existing.length; i += 1) {
-    existing[i]!.setAttribute('width', '0');
-    existing[i]!.setAttribute('height', '0');
-  }
-}
-
-function updateCoverageMask() {
-  coverageRaf = 0;
-  const svg = svgMaskEl.value;
-  const root = rootEl.value;
-  if (!svg || !root) return;
-
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const mask = svg.querySelector<SVGMaskElement>('#wm-coverage-mask');
-  const base = mask?.querySelector<SVGRectElement>('[data-base]');
-  const group = mask?.querySelector<SVGGElement>('[data-occluders]');
-  if (!mask || !base || !group) return;
-
-  mask.setAttribute('width', String(vw));
-  mask.setAttribute('height', String(vh));
-  base.setAttribute('width', String(vw));
-  base.setAttribute('height', String(vh));
-
-  const found = Array.from(document.querySelectorAll<HTMLElement>(OCCLUDER_SELECTOR))
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width > 4 && r.height > 4);
-
-  ensureOccluderNodes(group, found.length);
-  const nodes = group.querySelectorAll('rect[data-occluder]');
-  for (let i = 0; i < nodes.length; i += 1) {
-    const node = nodes[i]!;
-    const r = found[i];
-    if (!r) {
-      node.setAttribute('width', '0');
-      node.setAttribute('height', '0');
-      continue;
-    }
-    // 外扩 + 滤镜羽化：边界是软衰减
-    node.setAttribute('x', String(Math.round(r.left - 20)));
-    node.setAttribute('y', String(Math.round(r.top - 20)));
-    node.setAttribute('width', String(Math.round(r.width + 40)));
-    node.setAttribute('height', String(Math.round(r.height + 40)));
-  }
-
-  root.style.setProperty('--wm-covered', found.length > 0 ? '1' : '0');
-}
-
-function scheduleCoverage() {
-  if (coverageRaf) return;
-  coverageRaf = requestAnimationFrame(updateCoverageMask);
-}
 
 function clearMorphRuntime() {
   for (const timer of morphTimers) window.clearTimeout(timer);
@@ -229,7 +146,6 @@ function morphLetters(nextConfig: ReturnType<typeof resolveTrackConfig>, directi
     morphTimers.push(window.setTimeout(() => {
       if (generation !== morphGeneration) return;
       isMorphing.value = false;
-      scheduleCoverage();
     }, total + 20));
   };
 
@@ -286,11 +202,9 @@ watch(() => props.trackIndex, (next) => {
     resetLetterEls();
     displayTrack.value = nextConfig;
     isMorphing.value = false;
-    scheduleCoverage();
     return;
   }
   morphLetters(nextConfig, dir, generation);
-  scheduleCoverage();
 });
 
 watch([lifecycle.documentVisible, lifecycle.reducedMotion], ([visible, reduced]) => {
@@ -305,37 +219,13 @@ watch([lifecycle.documentVisible, lifecycle.reducedMotion], ([visible, reduced])
   }
 });
 
-watch([() => props.active, () => props.transitioning], scheduleCoverage);
-
-function handleViewportChange() {
-  scheduleCoverage();
-}
-
 onMounted(() => {
   displayTrack.value = trackConfig.value;
   writePlacementShift(placement.value);
   lastPlacement = placement.value;
-  scheduleCoverage();
-  window.addEventListener('scroll', handleViewportChange, { passive: true, capture: true });
-  window.addEventListener('resize', handleViewportChange);
-  if (typeof ResizeObserver !== 'undefined') {
-    occluderObserver = new ResizeObserver(() => scheduleCoverage());
-    for (const el of document.querySelectorAll<HTMLElement>(OCCLUDER_SELECTOR)) {
-      occluderObserver.observe(el);
-    }
-  }
-  try {
-    void document.fonts.ready.then(() => scheduleCoverage());
-  } catch { /* no FontFaceSet */ }
 });
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', handleViewportChange, true);
-  window.removeEventListener('resize', handleViewportChange);
-  occluderObserver?.disconnect();
-  occluderObserver = undefined;
-  if (coverageRaf) cancelAnimationFrame(coverageRaf);
-  coverageRaf = 0;
   morphGeneration += 1;
   clearMorphRuntime();
   lifecycle.stop();
@@ -344,19 +234,6 @@ onUnmounted(() => {
 
 <template>
   <div class="track-watermark-layer" aria-hidden="true">
-    <!-- 覆盖衰减遮罩：黑块压低盖住区域的透射，Gaussian 羽化成软边 -->
-    <svg ref="svgMaskEl" class="track-watermark-mask-svg" width="100%" height="100%" aria-hidden="true">
-      <defs>
-        <filter id="wm-coverage-blur" x="-15%" y="-15%" width="130%" height="130%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="12" />
-        </filter>
-        <mask id="wm-coverage-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
-          <rect data-base x="0" y="0" width="100%" height="100%" fill="#fff" />
-          <g data-occluders filter="url(#wm-coverage-blur)"></g>
-        </mask>
-      </defs>
-    </svg>
-
     <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
       <div
         ref="rootEl"
@@ -398,7 +275,7 @@ onUnmounted(() => {
 /* 巨型轨道水印（单实例固定层）
    切轨：FLIP 落点位移 + 字面重排。
    光泽：surface-sheen 同族环境光带（无活字指针交互）。
-   覆盖衰减：SVG mask 对内容卡区域压低透射并羽化。 */
+   覆盖衰减：不靠 SVG mask（会画出黑块），由卡片半透底 + 外圈晕影完成。 */
 
 .track-watermark-layer {
   position: fixed;
@@ -407,16 +284,6 @@ onUnmounted(() => {
   pointer-events: none;
   overflow: hidden;
   contain: layout style paint;
-}
-
-.track-watermark-mask-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: hidden;
-  /* 不写 opacity:0——部分浏览器会连带让 mask 引用失效；defs 本身不占绘制 */
 }
 
 .track-watermark-flip {
@@ -436,13 +303,6 @@ onUnmounted(() => {
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
-  -webkit-mask-image: url(#wm-coverage-mask);
-  mask-image: url(#wm-coverage-mask);
-}
-
-.track-watermark.is-morphing,
-.track-watermark.is-transitioning {
-  opacity: 0.92;
 }
 
 .track-watermark.is-transitioning .track-watermark__body {
@@ -465,7 +325,6 @@ onUnmounted(() => {
   mix-blend-mode: soft-light;
   opacity: 0;
   animation: wm-sheen-drift 18s var(--ease-standard) infinite;
-  pointer-events: none;
 }
 
 .track-watermark.is-landed .track-watermark__sheen {
@@ -484,10 +343,6 @@ onUnmounted(() => {
   z-index: 1;
   opacity: 0.14;
   transition: opacity 0.32s var(--ease-standard);
-}
-
-.track-watermark.is-transitioning .track-watermark__body {
-  opacity: 0.1;
 }
 
 .track-watermark__type {

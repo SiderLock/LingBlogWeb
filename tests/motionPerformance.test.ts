@@ -57,7 +57,7 @@ test('long-page work remains generation guarded and cancels pending frames', () 
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });
 
-test('track watermark drops the live-type pointer layer and keeps morph + coverage decay', () => {
+test('track watermark drops the live-type pointer layer and keeps morph + sheen', () => {
   const watermark = source('src/components/home/TrackWatermark.vue');
   const home = source('src/views/HomeView.vue');
   // 已删除活字指针：无点击落波 / 无 cursor-label 活字
@@ -65,20 +65,17 @@ test('track watermark drops the live-type pointer layer and keeps morph + covera
   assert.doesNotMatch(watermark, /onPointerEnter/);
   assert.doesNotMatch(watermark, /clearPulses\(/);
   assert.doesNotMatch(watermark, /pulseTimers/);
-  // 保留：单实例 FLIP + 字面重排
+  // 不再使用 SVG coverage mask（曾把黑块画到页面上）
+  assert.doesNotMatch(watermark, /wm-coverage-mask/);
+  assert.doesNotMatch(watermark, /svgMaskEl/);
+  // 保留：单实例 FLIP + 字面重排 + 环境光泽
   assert.match(home, /<TrackWatermark[\s\S]*?:track-index="targetTrackIndex"/);
   assert.equal((home.match(/<TrackWatermark\b/g) ?? []).length, 1);
   assert.match(watermark, /track-watermark-layer/);
   assert.match(watermark, /flipPlacement\(/);
   assert.match(watermark, /morphLetters\(/);
-  // 光泽：surface-sheen 同族环境光带
   assert.match(watermark, /track-watermark__sheen/);
   assert.match(watermark, /wm-sheen-drift/);
-  // 覆盖渗透衰减：SVG mask + 内容卡观测
-  assert.match(watermark, /updateCoverageMask\(/);
-  assert.match(watermark, /wm-coverage-mask/);
-  assert.match(watermark, /OCCLUDER_SELECTOR/);
-  assert.match(watermark, /scheduleCoverage\(/);
   assert.match(watermark, /prefers-reduced-motion/);
 });
 
