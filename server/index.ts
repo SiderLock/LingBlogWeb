@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
@@ -116,7 +115,7 @@ const defaultPosts = [
   },
 ];
 
-async function withFileLock(filePath, action) {
+async function withFileLock(filePath: any, action: any) {
   const previous = writeLocks.get(filePath) ?? Promise.resolve();
   let release;
   const current = new Promise((resolve) => {
@@ -134,7 +133,7 @@ async function withFileLock(filePath, action) {
   }
 }
 
-async function writeJSONAtomic(filePath, data, { locked = false } = {}) {
+async function writeJSONAtomic(filePath: any, data: any, { locked = false }: { locked?: boolean } = {}) {
   const write = async () => {
     await ensureDir(dirname(filePath));
     const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -144,7 +143,7 @@ async function writeJSONAtomic(filePath, data, { locked = false } = {}) {
   return locked ? write() : withFileLock(filePath, write);
 }
 
-async function writeFileAtomic(filePath, data, encoding = 'utf-8') {
+async function writeFileAtomic(filePath: any, data: any, encoding: any = 'utf-8') {
   return withFileLock(filePath, async () => {
     await ensureDir(dirname(filePath));
     const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -153,12 +152,12 @@ async function writeFileAtomic(filePath, data, encoding = 'utf-8') {
   });
 }
 
-function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+function hashPassword(password: any, salt: any = randomBytes(16).toString('hex')) {
   const hash = scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
 }
 
-function timingSafeStringEqual(a = '', b = '') {
+function timingSafeStringEqual(a: any = '', b: any = '') {
   const left = Buffer.from(String(a));
   const right = Buffer.from(String(b));
   if (left.length !== right.length) {
@@ -167,7 +166,7 @@ function timingSafeStringEqual(a = '', b = '') {
   return timingSafeEqual(left, right);
 }
 
-function verifyAdminPassword(password, admin) {
+function verifyAdminPassword(password: any, admin: any) {
   if (admin.passwordHash) {
     const [salt, storedHash] = String(admin.passwordHash).split(':');
     if (!salt || !storedHash) {
@@ -191,7 +190,7 @@ function getEnvAdmin() {
   return { username, passwordHash: hashPassword(password) };
 }
 
-function stripMarkup(input = '') {
+function stripMarkup(input: any = '') {
   return String(input)
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -201,14 +200,14 @@ function stripMarkup(input = '') {
     .trim();
 }
 
-function countWords(input = '') {
+function countWords(input: any = '') {
   const text = stripMarkup(input);
   const cjkCount = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
   const latinCount = (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g) ?? []).length;
   return cjkCount + latinCount;
 }
 
-function escapeXml(input = '') {
+function escapeXml(input: any = '') {
   return String(input)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -217,7 +216,7 @@ function escapeXml(input = '') {
     .replace(/'/g, '&apos;');
 }
 
-async function readPostContent(slug) {
+async function readPostContent(slug: any) {
   return readFile(join(CONTENT_DIR, `${slug}.md`), 'utf-8').catch(() => '');
 }
 
@@ -226,7 +225,7 @@ async function readPostContent(slug) {
  * - 如果 posts.json 中已有预计算字段（列表接口），直接返回，不读文件
  * - 如果缺失（详情接口 / 迁移），读取 .md 计算
  */
-async function enrichPostMeta(post, options = {}) {
+async function enrichPostMeta(post: any, options: any = {}) {
   // 已有预计算字段 → 直接用，不读文件
   if (post.wordCount != null && post.readingMinutes != null && !options.includeSearchText) {
     return post;
@@ -296,7 +295,7 @@ async function bootstrapStorage() {
       console.log('[startup] 已为现有文章补充 wordCount/readingMinutes');
     }
   } catch (e) {
-    console.warn('[startup] 文章字数迁移失败:', e.message);
+    console.warn('[startup] 文章字数迁移失败:', (e as any).message);
   }
 }
 
@@ -304,7 +303,7 @@ async function readConfig() {
   return readJSON(CONFIG_PATH);
 }
 
-async function writeConfig(data) {
+async function writeConfig(data: any) {
   return writeJSONAtomic(CONFIG_PATH, data);
 }
 
@@ -312,7 +311,7 @@ async function readProfile() {
   return readJSON(PROFILE_PATH);
 }
 
-async function writeProfile(data) {
+async function writeProfile(data: any) {
   return writeJSONAtomic(PROFILE_PATH, data);
 }
 
@@ -320,7 +319,7 @@ async function readPosts() {
   return readJSON(POSTS_PATH);
 }
 
-async function writePosts(data) {
+async function writePosts(data: any) {
   return writeJSONAtomic(POSTS_PATH, data);
 }
 
@@ -362,11 +361,11 @@ async function readAdmin() {
   }
 
   const error = new Error('Admin credentials are not configured');
-  error.statusCode = 503;
+  (error as any).statusCode = 503;
   throw error;
 }
 
-function slugify(input) {
+function slugify(input: any) {
   return input
     .toLowerCase()
     .trim()
@@ -374,7 +373,7 @@ function slugify(input) {
     .replace(/\s+/g, '-');
 }
 
-function getBearerToken(req) {
+function getBearerToken(req: any) {
   const header = req.headers.authorization;
   if (!header) {
     return null;
@@ -386,7 +385,7 @@ function getBearerToken(req) {
   return token;
 }
 
-function isAuthenticatedRequest(req) {
+function isAuthenticatedRequest(req: any) {
   const token = getBearerToken(req);
   if (!token) {
     return false;
@@ -405,18 +404,18 @@ function isAuthenticatedRequest(req) {
   return true;
 }
 
-function requireAuth(req, res, next) {
+function requireAuth(req: any, res: any, next: any) {
   if (!isAuthenticatedRequest(req)) {
     return res.status(401).json({ message: '令牌无效或已过期' });
   }
   return next();
 }
 
-function clientKey(req) {
+function clientKey(req: any) {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
-function loginRateLimit(req, res, next) {
+function loginRateLimit(req: any, res: any, next: any) {
   const key = clientKey(req);
   const now = Date.now();
   const record = loginAttempts.get(key) ?? { count: 0, resetAt: now + LOGIN_WINDOW_MS };
@@ -435,7 +434,7 @@ function loginRateLimit(req, res, next) {
   return next();
 }
 
-function clearLoginAttempts(req) {
+function clearLoginAttempts(req: any) {
   loginAttempts.delete(clientKey(req));
 }
 
@@ -447,14 +446,14 @@ function clearLoginAttempts(req) {
 const app = express();
 const PORT = process.env.PORT ?? 4000;
 
-function queueImageCacheRefresh(context, ensureLatestSources = false) {
+function queueImageCacheRefresh(context: any, ensureLatestSources: any = false) {
   let task = refreshImageCache();
   if (ensureLatestSources) {
     // 管理端写入可能与正在执行的扫描重叠；完成后再扫一次，确保新链接不会等到下个周期。
     task = task.then(() => refreshImageCache());
   }
   void task.catch((error) => {
-    console.warn(`[image-cache] ${context}刷新失败:`, error.message);
+    console.warn(`[image-cache] ${context}刷新失败:`, (error as any).message);
   });
 }
 
@@ -475,7 +474,7 @@ const PRECOMPRESSED_ENCODINGS = [
   { token: 'gzip', ext: '.gz' },
 ];
 
-function precompressedAssets(rootDir) {
+function precompressedAssets(rootDir: any) {
   const root = resolve(rootDir);
   return (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
@@ -603,7 +602,7 @@ app.post('/api/auth/login', loginRateLimit, async (req, res) => {
       return res.json({ token });
     }
   } catch (error) {
-    return res.status(error.statusCode ?? 500).json({ message: '后台账号尚未配置' });
+    return res.status((error as any).statusCode ?? 500).json({ message: '后台账号尚未配置' });
   }
 
   return res.status(401).json({ message: '账号或密码错误' });
@@ -940,7 +939,7 @@ app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
       }
     }
   } catch (e) {
-    console.warn('[server] 级联清理图片失败:', e.message);
+    console.warn('[server] 级联清理图片失败:', (e as any).message);
   }
 
   await writePosts(filtered);
@@ -954,7 +953,7 @@ app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
       await writeProfile(profile);
     }
   } catch (e) {
-    console.warn('[server] 清理个人资料文章引用失败:', e.message);
+    console.warn('[server] 清理个人资料文章引用失败:', (e as any).message);
   }
 
   if (await pathExists(filePath)) {
@@ -966,7 +965,7 @@ app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
 // ========== 孤儿图片检测 API ==========
 app.get('/api/media/orphans', requireAuth, async (_req, res) => {
   // 1. 扫描 public/uploads/ 下所有图片文件
-  const allFiles = [];
+  const allFiles: any[] = [];
   if (await pathExists(UPLOAD_DIR)) {
     const walk = async (dir) => {
       const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -999,11 +998,11 @@ app.get('/api/media/orphans', requireAuth, async (_req, res) => {
   }
 
   // 3. 返回差集
-  const orphans = allFiles.filter((f) => !referenced.has(f.path));
-  const totalSize = orphans.reduce((s, f) => s + f.size, 0);
+  const orphans = allFiles.filter((f: any) => !referenced.has(f.path));
+  const totalSize = orphans.reduce((s: number, f: any) => s + f.size, 0);
 
   res.json({
-    orphans: orphans.map((f) => f.path),
+    orphans: orphans.map((f: any) => f.path),
     count: orphans.length,
     totalSize,
   });
@@ -1039,12 +1038,12 @@ if (STEAM_PROXY) {
   console.log(`[Steam] 使用代理: ${STEAM_PROXY}`);
 }
 
-let steamCache = null; // { data, ts }
+let steamCache: any = null; // { data, ts }
 const STEAM_CACHE_TTL = 60_000; // 60 秒缓存
 let steamPrivacyWarn = false; // 隐私警告只输出一次
 
 // 已拥有的游戏缓存（含 playtime_forever，5 分钟刷新一次）
-let ownedGamesCache = null; // { games: [{appid, playtime_forever}], ts }
+let ownedGamesCache: any = null; // { games: [{appid, playtime_forever}], ts }
 const OWNED_GAMES_CACHE_TTL = 300_000; // 5 分钟
 
 // 游戏详情缓存（Steam Store API，10 分钟刷新一次）
@@ -1052,13 +1051,13 @@ let gameDetailsCache = new Map(); // appId → { data, ts }
 const GAME_DETAILS_CACHE_TTL = 600_000; // 10 分钟
 
 /** 从 GetOwnedGames 获取指定游戏的总游玩时长（分钟） */
-async function fetchGamePlaytime(apiKey, steamId, appId) {
+async function fetchGamePlaytime(apiKey: any, steamId: any, appId: any) {
   if (!appId) return 0;
   const now = Date.now();
 
   // 命中缓存直接查找
-  if (ownedGamesCache && now - ownedGamesCache.ts < OWNED_GAMES_CACHE_TTL) {
-    const game = ownedGamesCache.games.find((g) => g.appid === appId);
+  if (ownedGamesCache && now - (ownedGamesCache as any).ts < OWNED_GAMES_CACHE_TTL) {
+    const game = (ownedGamesCache as any).games.find((g: any) => g.appid === appId);
     return game ? game.playtime_forever : 0;
   }
 
@@ -1066,7 +1065,7 @@ async function fetchGamePlaytime(apiKey, steamId, appId) {
     const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${apiKey}&steamid=${steamId}&format=json&include_appinfo=false`;
     const resp = await fetch(url);
     if (!resp.ok) return 0;
-    const json = await resp.json();
+    const json: any = await resp.json();
     const games = json?.response?.games || [];
     ownedGamesCache = { games, ts: now };
     const game = games.find((g) => g.appid === appId);
@@ -1081,7 +1080,7 @@ let achievementsCache = new Map(); // appId → { data, ts }
 const ACHIEVEMENTS_CACHE_TTL = 300_000;
 
 /** 从 GetUserStatsForGame 获取成就进度 */
-async function fetchGameAchievements(apiKey, steamId, appId) {
+async function fetchGameAchievements(apiKey: any, steamId: any, appId: any) {
   if (!appId) return null;
   const now = Date.now();
 
@@ -1097,9 +1096,8 @@ async function fetchGameAchievements(apiKey, steamId, appId) {
       // 403 或 400 = 该游戏无成就或未公开
       return null;
     }
-    const json = await resp.json();
-    const stats = json?.playerstats?.stats;
-    const achievements = json?.playerstats?.achievements;
+    const json: any = await resp.json();
+    const achievements = (json as any)?.playerstats?.achievements;
     if (!achievements || !Array.isArray(achievements)) return null;
 
     // 统计已解锁的成就数
@@ -1115,7 +1113,7 @@ async function fetchGameAchievements(apiKey, steamId, appId) {
 }
 
 /** 从 Steam Store API 获取游戏详情（描述、类型、开发商等，无需 API Key） */
-async function fetchGameDetails(appId) {
+async function fetchGameDetails(appId: any) {
   if (!appId) return null;
   const now = Date.now();
 
@@ -1173,14 +1171,14 @@ async function fetchGameDetails(appId) {
 
     // 如果 Steam Store API 失败，用 SteamSpy 补充
     if (!details.shortDescription && spyResp && spyResp.ok) {
-      const spy = await spyResp.json();
+      const spy: any = await spyResp.json();
       if (spy) {
-        details.shortDescription = spy.short_description || spy.developer || '';
+        details.shortDescription = (spy as any).short_description || (spy as any).developer || '';
         details.developers = spy.developer ? spy.developer.split(',').map((s) => s.trim()) : [];
-        details.publishers = spy.publisher ? spy.publisher.split(',').map((s) => s.trim()) : [];
-        details.genres = spy.genre ? spy.genre.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        details.publishers = (spy as any).publisher ? spy.publisher.split(',').map((s) => s.trim()) : [];
+        details.genres = (spy as any).genre ? spy.genre.split(',').map((s) => s.trim()).filter(Boolean) : [];
         details.headerImage = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`;
-        if (spy.price) {
+        if ((spy as any).price) {
           details.price = spy.price === '0' ? '免费' : spy.price;
         }
       }
@@ -1196,7 +1194,7 @@ async function fetchGameDetails(appId) {
     console.error('[Steam] gameDetails 全部失败, appId:', appId);
     return null;
   } catch (err) {
-    console.error('[Steam] fetchGameDetails 异常:', err.message);
+    console.error('[Steam] fetchGameDetails 异常:', (err as any).message);
     return null;
   }
 }
@@ -1221,7 +1219,7 @@ app.get('/api/steam-status', async (_req, res) => {
     const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`;
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`Steam API ${resp.status}`);
-    const json = await resp.json();
+    const json: any = await resp.json();
     const player = json?.response?.players?.[0];
 
     if (!player) {
@@ -1280,7 +1278,7 @@ app.get('/api/steam-status', async (_req, res) => {
       };
     } else {
       // 离线 — 计算 lastSeen
-      let lastSeen = null;
+      let lastSeen: any = null;
       if (player.lastlogoff) {
         const diff = Math.floor((now / 1000 - player.lastlogoff) / 60); // 分钟
         if (diff < 60) lastSeen = `${diff} min ago`;
@@ -1293,7 +1291,7 @@ app.get('/api/steam-status', async (_req, res) => {
     steamCache = { data, ts: now };
     res.json(data);
   } catch (error) {
-    console.error('[Steam] 状态获取失败:', error.message);
+    console.error('[Steam] 状态获取失败:', (error as any).message);
     // 降级返回离线
     res.json({ status: 'offline', gameInfo: null, lastSeen: null });
   }
@@ -1318,7 +1316,7 @@ async function readIndexHtml() {
 }
 
 /** 绝对化分享用图片地址：data/ 里既可能存外链，也可能存 /uploads 相对路径 */
-function toAbsoluteAssetUrl(value) {
+function toAbsoluteAssetUrl(value: any) {
   if (!value) return '';
   try {
     return new URL(value, `${SITE_URL}/`).href;
@@ -1328,13 +1326,13 @@ function toAbsoluteAssetUrl(value) {
 }
 
 /** 把 index.html 里的一处 <meta> 内容替换掉；属性名同样转义，避免内容逃逸出标签 */
-function replaceMetaContent(html, selector, content) {
+function replaceMetaContent(html: any, selector: any, content: any) {
   const escaped = escapeXml(content);
   const pattern = new RegExp(`(<meta\\s+${selector}\\s+content=")[^"]*(")`, 'i');
   return pattern.test(html) ? html.replace(pattern, `$1${escaped}$2`) : html;
 }
 
-function injectPostMeta(html, post, config) {
+function injectPostMeta(html: any, post: any, config: any) {
   const siteName = config.siteTitle || defaultConfig.siteTitle;
   const fallbackDescription = config.heroSubtitle || defaultConfig.heroSubtitle;
   const title = `${post.title} | ${siteName}`;
@@ -1394,10 +1392,10 @@ app.use((error, _req, res, next) => {
     return;
   }
 
-  const message = error.message === 'Not allowed by CORS'
+  const message = (error as any).message === 'Not allowed by CORS'
     ? '跨域来源未被允许'
-    : error.message || '服务器内部错误';
-  const statusCode = error.statusCode ?? error.status ?? (error.message === 'Not allowed by CORS' ? 403 : 500);
+    : (error as any).message || '服务器内部错误';
+  const statusCode = (error as any).statusCode ?? error.status ?? ((error as any).message === 'Not allowed by CORS' ? 403 : 500);
 
   if (statusCode >= 500) {
     console.error('[API] 请求处理失败:', error);
@@ -1408,7 +1406,7 @@ app.use((error, _req, res, next) => {
 
 // 图片缓存属于性能增强，初始化失败时回退远程地址，不能阻断主站启动。
 const imageCacheInitialization = initializeImageCache().catch((error) => {
-  console.warn('[image-cache] 初始化失败，暂时使用远程图片:', error.message);
+  console.warn('[image-cache] 初始化失败，暂时使用远程图片:', (error as any).message);
 });
 
 // 初始化并启动服务器
