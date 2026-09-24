@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { randomBytes } from 'node:crypto';
 
 const COVER_HOST_PATTERN = /^p\d+\.music\.126\.net$/i;
@@ -10,47 +9,84 @@ const SHANGHAI_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-function assertPlainObject(value, label) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+type UnknownRecord = Record<string, unknown>;
+
+export type PublicTrack = {
+  trackId: string;
+  name: string;
+  artists: string[];
+  album: string;
+  coverUrl: string;
+  durationMs: number;
+  playable: boolean;
+  fullPlay: boolean;
+  unavailableReason: 'not_visible' | 'not_playable' | null;
+  externalUrl: string;
+};
+
+export type DailyMusicDocument = {
+  date: string;
+  playlistRevision: string;
+  fetchedAt: string;
+  stale: boolean;
+  metadataCapability: 'ready';
+  streamCapability: 'blocked';
+  tracks: PublicTrack[];
+};
+
+export type NormalizeOptions = {
+  now?: Date;
+  revision: string;
+  createTrackId?: (track: UnknownRecord, index: number) => string;
+};
+
+function isPlainObject(value: unknown): value is UnknownRecord {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function assertPlainObject(value: unknown, label: string): asserts value is UnknownRecord {
+  if (!isPlainObject(value)) {
     throw new TypeError(`${label} must be an object`);
   }
 }
 
-function nonEmptyString(value, label) {
+function nonEmptyString(value: unknown, label: string): string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new TypeError(`${label} must be a non-empty string`);
   }
   return value.trim();
 }
 
-function normalizeArtists(track) {
-  const source = Array.isArray(track.fullArtists) && track.fullArtists.length > 0
-    ? track.fullArtists
-    : track.artists;
+function normalizeArtists(track: UnknownRecord): string[] {
+  const fullArtists = track.fullArtists;
+  const artistsField = track.artists;
+  const source = Array.isArray(fullArtists) && (fullArtists as unknown[]).length > 0
+    ? (fullArtists as unknown[])
+    : artistsField;
   if (!Array.isArray(source) || source.length === 0) {
     throw new TypeError('track artists must be a non-empty array');
   }
-  const artists = source.map((artist, index) => {
+  const names = (source as unknown[]).map((artist, index) => {
     if (typeof artist === 'string') {
       return nonEmptyString(artist, `track artist ${index}`);
     }
     assertPlainObject(artist, `track artist ${index}`);
     return nonEmptyString(artist.name, `track artist ${index} name`);
   });
-  return [...new Set(artists)];
+  return [...new Set(names)];
 }
 
-function normalizeAlbum(album) {
+function normalizeAlbum(album: unknown): string {
   if (typeof album === 'string') {
     return album.trim();
   }
-  if (album && typeof album === 'object' && !Array.isArray(album) && typeof album.name === 'string') {
+  if (isPlainObject(album) && typeof album.name === 'string') {
     return album.name.trim();
   }
   return '';
 }
 
-function normalizeCoverUrl(value) {
+function normalizeCoverUrl(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') return '';
   try {
     const url = new URL(value);
@@ -65,7 +101,7 @@ function normalizeCoverUrl(value) {
   }
 }
 
-function normalizeOriginalId(value) {
+function normalizeOriginalId(value: unknown): string {
   const id = typeof value === 'bigint' ? value.toString() : String(value ?? '');
   if (!/^\d+$/.test(id) || id === '0') {
     throw new TypeError('track originalId must be a positive integer');
@@ -73,22 +109,22 @@ function normalizeOriginalId(value) {
   return id;
 }
 
-function defaultTrackId() {
+function defaultTrackId(): string {
   return randomBytes(12).toString('base64url');
 }
 
-export function shanghaiDate(now) {
+export function shanghaiDate(now: Date): string {
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
     throw new TypeError('now must be a valid Date');
   }
   return SHANGHAI_DATE_FORMATTER.format(now);
 }
 
-export function normalizeDailyRecommendations(raw, {
+export function normalizeDailyRecommendations(raw: unknown, {
   now = new Date(),
   revision,
   createTrackId = defaultTrackId,
-} = {}) {
+}: NormalizeOptions): DailyMusicDocument {
   assertPlainObject(raw, 'provider document');
   if (raw.code !== 200 || !Array.isArray(raw.data)) {
     throw new TypeError('provider document must contain code 200 and a data array');
@@ -100,7 +136,8 @@ export function normalizeDailyRecommendations(raw, {
     throw new TypeError('createTrackId must be a function');
   }
 
-  const tracks = raw.data.map((track, index) => {
+  const tracks = (raw.data as unknown[]).map((item, index): PublicTrack => {
+    const track = item as UnknownRecord;
     assertPlainObject(track, `track ${index}`);
     const name = nonEmptyString(track.name, `track ${index} name`);
     const originalId = normalizeOriginalId(track.originalId);
@@ -144,4 +181,3 @@ export function normalizeDailyRecommendations(raw, {
     tracks,
   };
 }
-

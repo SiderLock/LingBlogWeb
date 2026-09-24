@@ -1,16 +1,19 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { randomBytes } from 'node:crypto';
 
-import { createMusicMetadataCache } from './cache.ts';
-import { createApiEnhancedAdapter, MusicMetadataProviderError } from './apiEnhancedAdapter.ts';
-import { normalizeDailyRecommendations, shanghaiDate } from './normalize.ts';
+import { createMusicMetadataCache, type MusicMetadataCache } from './cache.ts';
+import { createApiEnhancedAdapter, MusicMetadataProviderError, type MusicMetadataAdapter } from './apiEnhancedAdapter.ts';
+import { normalizeDailyRecommendations, shanghaiDate, type DailyMusicDocument } from './normalize.ts';
 
 const DAY_MS = 86_400_000;
 // 陈旧数据可对外服务的窗口（北京日），与缓存层快照保留天数一致。
 const RETENTION_DAYS = 3;
 
+export type MusicMetadataErrorCode = 'MUSIC_AUTH_REQUIRED' | 'MUSIC_METADATA_UNAVAILABLE';
+
 export class MusicMetadataServiceError extends Error {
-  constructor(code) {
+  code: MusicMetadataErrorCode;
+
+  constructor(code: MusicMetadataErrorCode) {
     super(code === 'MUSIC_AUTH_REQUIRED'
       ? 'Music account authorization is required'
       : 'Music metadata is unavailable');
@@ -19,22 +22,34 @@ export class MusicMetadataServiceError extends Error {
   }
 }
 
-function defaultRevision() {
+function defaultRevision(): string {
   return randomBytes(16).toString('base64url');
 }
 
-function withinRetentionWindow(date, now, withinDays = RETENTION_DAYS) {
+function withinRetentionWindow(date: string | undefined, now: Date, withinDays = RETENTION_DAYS): boolean {
   const today = shanghaiDate(now);
   const earliest = shanghaiDate(new Date(now.getTime() - (withinDays - 1) * DAY_MS));
   return typeof date === 'string' && date >= earliest && date <= today;
 }
+
+export type MusicMetadataService = {
+  getDaily(): Promise<DailyMusicDocument>;
+  refreshIfOutdated(): Promise<DailyMusicDocument>;
+};
+
+export type MusicMetadataServiceOptions = {
+  adapter?: MusicMetadataAdapter;
+  cache?: MusicMetadataCache;
+  now?: () => Date;
+  createRevision?: () => string;
+};
 
 export function createMusicMetadataService({
   adapter = createApiEnhancedAdapter(),
   cache = createMusicMetadataCache(),
   now = () => new Date(),
   createRevision = defaultRevision,
-} = {}) {
+}: MusicMetadataServiceOptions = {}): MusicMetadataService {
   if (!adapter || typeof adapter.checkLogin !== 'function' || typeof adapter.fetchDaily !== 'function') {
     throw new TypeError('adapter must expose checkLogin and fetchDaily');
   }
@@ -45,18 +60,18 @@ export function createMusicMetadataService({
     throw new TypeError('now and createRevision must be functions');
   }
 
-  let refreshPromise = null;
+  let refreshPromise: Promise<DailyMusicDocument> | null = null;
   // 刷新失败日志节流：provider 持续不可用时 getDaily 每次请求都会重试，
   // 不节流会把服务端日志刷满同一句告警。
   let lastWarnAt = 0;
-  function warnRefreshFailure(message) {
+  function warnRefreshFailure(message: string): void {
     const timestamp = Date.now();
     if (timestamp - lastWarnAt < 60_000) return;
     lastWarnAt = timestamp;
     console.warn(`[music] ${message}`);
   }
 
-  async function refresh(cached, requestedAt) {
+  async function refresh(cached: DailyMusicDocument | null, requestedAt: Date): Promise<DailyMusicDocument> {
     try {
       const login = await adapter.checkLogin();
       // required=false（固定歌单模式）不需要账号授权，跳过登录门禁。
@@ -80,7 +95,7 @@ export function createMusicMetadataService({
         : (error instanceof MusicMetadataProviderError && error.code === 'MUSIC_PROVIDER_AUTH_REQUIRED');
       const reason = error instanceof MusicMetadataServiceError
         ? error.code
-        : (error?.code ?? error?.message ?? 'unknown error');
+        : ((error as { code?: string; message?: string })?.code ?? (error as Error)?.message ?? 'unknown error');
       warnRefreshFailure(`每日推荐刷新失败：${reason}`);
       if (cached && withinRetentionWindow(cached.date, requestedAt)) {
         warnRefreshFailure(`回退提供 ${cached.date} 的旧快照（响应 stale=true）`);
@@ -96,7 +111,7 @@ export function createMusicMetadataService({
     }
   }
 
-  function startRefresh(cached, requestedAt) {
+  function startRefresh(cached: DailyMusicDocument | null, requestedAt: Date): Promise<DailyMusicDocument> {
     if (!refreshPromise) {
       refreshPromise = refresh(cached, requestedAt).finally(() => {
         refreshPromise = null;
@@ -105,8 +120,8 @@ export function createMusicMetadataService({
     return refreshPromise;
   }
 
-  async function latestKnownDocument(requestedAt) {
-    let cached = null;
+  async function latestKnownDocument(requestedAt: Date): Promise<DailyMusicDocument | null> {
+    let cached: DailyMusicDocument | null = null;
     try {
       cached = await cache.readCurrent();
     } catch {

@@ -17,8 +17,41 @@ const PROVIDER_AUTH_CODE = 301;
 // 会话续期节流：登录族接口调用过频会触发网易风控，同一窗口内只尝试一次。
 const RENEWAL_THROTTLE_MS = 10 * 60_000;
 
+
+export type MusicMetadataLoginStatus = {
+  loggedIn: boolean;
+  required: boolean;
+};
+
+export type MusicMetadataAdapter = {
+  checkLogin(): Promise<MusicMetadataLoginStatus>;
+  fetchDaily(limit: number): Promise<unknown>;
+};
+export type MusicMetadataProviderErrorCode =
+  | 'MUSIC_PROVIDER_INVALID_RESPONSE'
+  | 'MUSIC_PROVIDER_AUTH_REQUIRED'
+  | 'MUSIC_PROVIDER_UNAVAILABLE';
+
+export type MusicMetadataProviderErrorCode =
+  | 'MUSIC_PROVIDER_INVALID_RESPONSE'
+  | 'MUSIC_PROVIDER_AUTH_REQUIRED'
+  | 'MUSIC_PROVIDER_UNAVAILABLE';
+
+export type MusicMetadataProviderErrorCode =
+  | 'MUSIC_PROVIDER_INVALID_RESPONSE'
+  | 'MUSIC_PROVIDER_AUTH_REQUIRED'
+  | 'MUSIC_PROVIDER_UNAVAILABLE';
+
 export class MusicMetadataProviderError extends Error {
-  constructor(code) {
+  code: MusicMetadataProviderErrorCode;
+
+  code: MusicMetadataProviderErrorCode;
+
+  code: string;
+
+  code: MusicMetadataProviderErrorCode;
+
+  constructor(code: MusicMetadataProviderErrorCode) {
     const messages = {
       MUSIC_PROVIDER_INVALID_RESPONSE: 'Music provider returned an invalid response',
       MUSIC_PROVIDER_AUTH_REQUIRED: 'Music provider requires an authorized account',
