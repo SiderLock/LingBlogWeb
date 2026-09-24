@@ -1,4 +1,3 @@
-// @ts-nocheck — JS→TS 迁移阶段暂不收紧隐式 any；后续按模块补类型
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -43,12 +42,12 @@ const MIXIN_KEY_ENC_TAB = [
 ];
 
 /** 去掉搜索结果标题里的关键词高亮标记。 */
-export function stripEmTags(title) {
+export function stripEmTags(title: unknown): string {
   return String(title ?? '').replace(/<em[^>]*>/g, '').replace(/<\/em>/g, '').trim();
 }
 
 /** "M:SS" / "MM:SS" / "HH:MM:SS" → 毫秒；无法解析返回 null。 */
-export function parseLengthToMs(length) {
+export function parseLengthToMs(length: unknown): number | null {
   if (typeof length !== 'string') return null;
   const parts = length.split(':').map((part) => Number.parseInt(part, 10));
   if (parts.some((part) => !Number.isInteger(part)) || parts.length < 2 || parts.length > 3) {
@@ -59,7 +58,7 @@ export function parseLengthToMs(length) {
 }
 
 /** 匹配归一化：小写、去空白与中英文标点，保留字母数字与 CJK。 */
-export function normalizeForMatch(value) {
+export function normalizeForMatch(value: unknown): string {
   return String(value ?? '')
     .toLowerCase()
     .replace(/[\s\p{P}\p{S}]+/gu, '')
@@ -67,7 +66,7 @@ export function normalizeForMatch(value) {
 }
 
 /** 由 img/sub key 计算 wbi mixin key（截取重排后前 32 位）。 */
-export function computeMixinKey(imgKey, subKey) {
+export function computeMixinKey(imgKey: string, subKey: string): string {
   const combined = `${imgKey}${subKey}`;
   return MIXIN_KEY_ENC_TAB.reduce((acc, index) => acc + (combined[index] ?? ''), '').slice(0, 32);
 }
@@ -76,7 +75,7 @@ export function computeMixinKey(imgKey, subKey) {
  * 生成带 wbi 签名的检索查询串（纯函数，便于测试）。
  * 返回 URLSearchParams：原参数按字典序排列 + wts + w_rid。
  */
-export function signSearchParams(params, imgKey, subKey, { timestamp = Date.now() / 1000 } = {}) {
+export function signSearchParams(params: Record<string, string>, imgKey: string, subKey: string, { timestamp = Date.now() / 1000 }: { timestamp?: number } = {}): URLSearchParams {
   const mixinKey = computeMixinKey(imgKey, subKey);
   const wts = Math.floor(timestamp);
   const entries = Object.entries({ ...params, wts })
@@ -91,12 +90,12 @@ export function signSearchParams(params, imgKey, subKey, { timestamp = Date.now(
 }
 
 /** 检索结果项的时长字段是 duration（"4:30"）；兼容旧的 length 字段名。 */
-function readItemDurationMs(item) {
+function readItemDurationMs(item: Record<string, unknown>): number | null {
   return parseLengthToMs(item?.duration) ?? parseLengthToMs(item?.length);
 }
 
 /** 歌手名变体：B 站标题常省略"得/的/地"（如 买辣椒也得用券 → 买辣椒也用券）。 */
-export function artistNameVariants(artist) {
+export function artistNameVariants(artist: string): string[] {
   const base = normalizeForMatch(artist);
   if (!base) return [];
   const loose = base.replace(/[得的地]/g, '');
@@ -111,11 +110,11 @@ export function artistNameVariants(artist) {
  * 3. 标题不含翻唱/教学等负向信号；
  * 4. 时长差 ±8s 为 exact 档，±16s 为宽松档，其余拒绝。
  */
-export function pickBestVideo(items, track) {
+export function pickBestVideo(items: Array<Record<string, unknown>>, track: { name: string; artists: string[]; durationMs: number }): Record<string, unknown> | null {
   const normName = normalizeForMatch(track.name);
   if (normName.length < 2 || !Array.isArray(items)) return null;
   const artistVariants = (track.artists ?? []).flatMap((artist) => artistNameVariants(artist));
-  let best = null;
+  let best: Record<string, unknown> | null = null;
   let bestDelta = Number.POSITIVE_INFINITY;
   let bestExact = false;
   for (const item of items) {
@@ -154,8 +153,8 @@ export function pickBestVideo(items, track) {
   return best;
 }
 
-function createFetchJson({ fetchImpl }) {
-  return async function fetchJson(url, { headers = {}, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+function createFetchJson({ fetchImpl }: { fetchImpl: (...args: any[]) => Promise<any> }) {
+  return async function fetchJson(url: string, { headers = {}, timeoutMs = REQUEST_TIMEOUT_MS }: { headers?: Record<string, string>; timeoutMs?: number } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -174,17 +173,22 @@ function createFetchJson({ fetchImpl }) {
 }
 
 export function createBilibiliSourceResolver({
-  fetchImpl = (...args) => fetch(...args),
+  fetchImpl = (...args: any[]) => (fetch as any)(...args),
   cacheDirectory = DEFAULT_CACHE_DIRECTORY,
   now = () => new Date(),
   concurrency = 5,
+}: {
+  fetchImpl?: (...args: any[]) => Promise<any>;
+  cacheDirectory?: string;
+  now?: () => Date;
+  concurrency?: number;
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
 
   const fetchJson = createFetchJson({ fetchImpl });
   let sessionCookie = '';
   let sessionCookieFailed = false;
-  let wbiCache = { keys: null, expiresAt: 0 };
+  let wbiCache: { keys: { imgKey: string; subKey: string } | null; expiresAt: number } = { keys: null, expiresAt: 0 };
 
   /**
    * 会话 cookie：首页拿初始 buvid3，再经官方 finger/spi 换取 buvid3/buvid4 配对。
@@ -217,7 +221,7 @@ export function createBilibiliSourceResolver({
     return sessionCookie;
   }
 
-  async function loadWbiKeys() {
+  async function loadWbiKeys(): Promise<{ imgKey: string; subKey: string }> {
     if (wbiCache.keys && Date.now() < wbiCache.expiresAt) return wbiCache.keys;
     // 注意：匿名调用 nav 会返回 code -101（未登录），但 wbi_img 密钥照常下发，
     // 因此这里不能用严格 code===0 的 fetchJson，只要求拿到密钥即可。
@@ -229,14 +233,14 @@ export function createBilibiliSourceResolver({
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = await response.json();
+      const payload: any = await response.json();
       const imgUrl = String(payload?.data?.wbi_img?.img_url ?? '');
       const subUrl = String(payload?.data?.wbi_img?.sub_url ?? '');
       const imgKey = path.basename(imgUrl).replace(/\.[a-z]+$/i, '');
       const subKey = path.basename(subUrl).replace(/\.[a-z]+$/i, '');
       if (!imgKey || !subKey) throw new Error('wbi keys unavailable');
       wbiCache = { keys: { imgKey, subKey }, expiresAt: Date.now() + WBI_KEY_TTL_MS };
-      return wbiCache.keys;
+      return { imgKey, subKey };
     } finally {
       clearTimeout(timer);
     }
