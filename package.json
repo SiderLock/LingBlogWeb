@@ -5,7 +5,8 @@
   "type": "module",
   "overrides": {
     "body-parser": "1.20.6",
-    "brace-expansion": "5.0.9"
+    "brace-expansion": "5.0.9",
+    "typescript": "$typescript"
   },
   "scripts": {
     "dev": "vite",
@@ -69,7 +70,7 @@
     "concurrently": "^10.0.5",
     "nodemon": "^3.1.7",
     "terser": "^5.50.0",
-    "typescript": "~6.0.3",
+    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.17.tsgo.7.0.2",
     "vite": "^8.2.1",
     "vite-plugin-compression2": "^2.5.3",
     "vue-tsc": "^3.3.10"
