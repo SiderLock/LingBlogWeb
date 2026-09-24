@@ -37,9 +37,11 @@ test('display typography is scoped to editorial content while body stays sans-se
   assert.match(tokens, /--font-family-display-serif:[^;]*Palatino/);
   assert.match(hero, /\.hero__welcome \{[^}]*font-family:\s*var\(--font-family-display-serif\)/);
   assert.match(hub, /\.hub__text \{[^}]*font-family:\s*var\(--font-family-display-serif\)/);
-  // 中枢轨名/序号随视口缩放，不再写死 19px/14px
+  // 中枢轨名/序号随视口缩放，且字号上限低于原 19px（8% 弦与 14% 内容列只余 ~6%）
   assert.match(hub, /\.hub__text \{[^}]*font-size:\s*clamp\(/);
   assert.match(hub, /\.hub__index \{[^}]*font-size:\s*clamp\(/);
+  assert.match(hub, /max-width:\s*calc\(14vw/);
+  assert.match(hub, /\.hub__copy/);
   // 切轨：意图轨驱动 + 中枢点亮 + 强度联动缩放
   assert.match(hub, /targetTrack/);
   assert.match(hub, /kinetic-string__hub--lit/);

@@ -54,9 +54,9 @@ function writeMotionVars(i: number) {
   el.style.setProperty('--aura-scale', (1 + i * 0.5).toFixed(3));
   el.style.setProperty('--vibe-amp', `${(0.5 + i * 3).toFixed(2)}px`);
   // 轨道文字：滚动越快字号越"顶"一点，字距略开——与琴弦振动同源
-  el.style.setProperty('--hub-scale', (1 + i * 0.055).toFixed(4));
-  el.style.setProperty('--hub-shift-y', `${(-i * 2.5).toFixed(2)}px`);
-  el.style.setProperty('--hub-letter', `${(0.08 + i * 0.035).toFixed(4)}em`);
+  el.style.setProperty('--hub-scale', (1 + i * 0.028).toFixed(4));
+  el.style.setProperty('--hub-shift-y', `${(-i * 1.5).toFixed(2)}px`);
+  el.style.setProperty('--hub-letter', `${(0.06 + i * 0.02).toFixed(4)}em`);
   el.style.setProperty('--hub-glow', (i * 0.55).toFixed(3));
 }
 
@@ -278,23 +278,26 @@ onUnmounted(() => {
       <!-- 指示点 -->
       <div class="hub__dot"></div>
 
-      <!-- 蜕变文字：key 绑意图轨+换轨代次，蜕变中只改文本内容、不重建节点 -->
-      <span
-        class="hub__text"
-        :key="`text-${displayTrack}-${switchAnimKey}`"
-        :class="{ 'hub__text--glitch': isGlitching }"
-      >
-        {{ displayText }}
-      </span>
+      <!-- 竖排字面：序号叠在轨名下，收窄横向占用，避免压进 14% 起的内容列 -->
+      <div class="hub__copy">
+        <!-- 蜕变文字：key 绑意图轨+换轨代次，蜕变中只改文本内容、不重建节点 -->
+        <span
+          class="hub__text"
+          :key="`text-${displayTrack}-${switchAnimKey}`"
+          :class="{ 'hub__text--glitch': isGlitching }"
+        >
+          {{ displayText }}
+        </span>
 
-      <!-- 轨道序号：换轨时自上/下滑入，与字面蜕变同窗 -->
-      <span
-        class="hub__index"
-        :key="`idx-${displayIndexLabel}-${switchAnimKey}`"
-        :data-dir="switchDirection > 0 ? 'down' : 'up'"
-      >
-        {{ displayIndexLabel }}
-      </span>
+        <!-- 轨道序号：换轨时自上/下滑入，与字面蜕变同窗 -->
+        <span
+          class="hub__index"
+          :key="`idx-${displayIndexLabel}-${switchAnimKey}`"
+          :data-dir="switchDirection > 0 ? 'down' : 'up'"
+        >
+          {{ displayIndexLabel }}
+        </span>
+      </div>
     </div>
   </div>
 </template>
@@ -311,7 +314,7 @@ onUnmounted(() => {
   /* 中枢字面由滚动强度驱动缩放（写 motion vars） */
   --hub-scale: 1;
   --hub-shift-y: 0px;
-  --hub-letter: 0.08em;
+  --hub-letter: 0.06em;
   --hub-glow: 0;
 }
 
@@ -400,21 +403,34 @@ onUnmounted(() => {
   100% { transform: translate(-50%, -50%) translateX(0.8px) scaleY(1.01); }
 }
 
-/* ===== 中枢磁吸锚点 ===== */
+/* ===== 中枢磁吸锚点 =====
+   内容列从 ~14% 起（scroll-container 86% + right:0），弦在 8%。
+   可用横向余量约 6% 视口——字面必须收窄，否则必然压卡片。 */
 .kinetic-string__hub {
   position: absolute;
   top: 50%;
-  left: 12px;
+  left: 8px;
   transform: translateY(-50%) translateY(var(--hub-shift-y)) scale(var(--hub-scale));
   transform-origin: left center;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  max-width: calc(14vw - 16px);
   /* 缩放由强度变量驱动，点亮/熄灭走状态过渡——拆开属性避免 transition all 吃掉 scale */
   transition:
     filter 0.35s var(--ease-jelly),
     color 0.3s ease;
   opacity: 1;
+}
+
+/* 竖排：轨名上、序号下，横向只取最长一行 */
+.hub__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+  line-height: 1.15;
 }
 
 /* 切轨飞行/蜕变中：中枢点亮（金点 + 暖字 + 轻微光晕） */
@@ -444,15 +460,15 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* 蜕变文字：与 Hero 主标题同用展示衬线，中文轨名才有品牌脸。
-   字号随视口缩放：窄桌到宽屏 16→24，不再写死 19px。 */
+/* 蜕变文字：与 Hero 主标题同用展示衬线。
+   上限压在原 19px 以下——8% 弦与 14% 内容列之间只剩约 6% 余量。 */
 .hub__text {
   font-family: var(--font-family-display-serif);
-  font-size: clamp(15px, 0.55vw + 0.85rem, 24px);
+  font-size: clamp(13px, 0.32vw + 0.65rem, 17px);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: none;
-  letter-spacing: var(--hub-letter, 0.08em);
+  letter-spacing: var(--hub-letter, 0.06em);
   white-space: nowrap;
   transition: color 0.3s ease, text-shadow 0.3s ease, letter-spacing 0.2s ease;
 }
@@ -471,14 +487,15 @@ onUnmounted(() => {
 /* 轨道序号：随视口缩放；换轨按方向滑入 */
 .hub__index {
   font-family: 'SF Mono', 'JetBrains Mono', monospace;
-  font-size: clamp(10px, 0.35vw + 0.55rem, 15px);
+  font-size: clamp(9px, 0.22vw + 0.4rem, 12px);
   font-weight: 500;
   /* 原为 --text-dim：浅色主页底色 #d5dae0 上只有 2.0:1，且中枢会压到内容面板左缘，
      数字基本看不清。提到次级色，与标签同色、靠字号维持层级。 */
   color: var(--text-muted);
   white-space: nowrap;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
+  opacity: 0.78;
 }
 
 .hub__index[data-dir='down'] {
@@ -501,19 +518,15 @@ onUnmounted(() => {
   100% { opacity: 1; transform: translateY(0); }
 }
 
-/* 宽屏略放中枢，避免 8% 弦线旁显得过小 */
+/* 宽屏只略松间距，不再抬大字号（避免再压卡片） */
 @media (min-width: 1440px) {
   .kinetic-string__hub {
-    left: 16px;
-    gap: 12px;
+    left: 10px;
+    gap: 8px;
   }
 
   .hub__text {
-    font-size: clamp(18px, 0.6vw + 0.9rem, 26px);
-  }
-
-  .hub__index {
-    font-size: clamp(12px, 0.38vw + 0.55rem, 16px);
+    font-size: clamp(14px, 0.35vw + 0.7rem, 18px);
   }
 }
 
