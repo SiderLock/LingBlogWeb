@@ -72,7 +72,11 @@ test('track watermark drops the live-type pointer layer and keeps morph + global
   assert.match(pointerLight, /requestAnimationFrame\(flush\)/);
   assert.match(watermark, /useGlobalPointerLight/);
   assert.match(watermark, /track-watermark__light/);
-  assert.match(watermark, /mix-blend-mode:\s*screen/);
+  // 小投影光点，不是全屏光场
+  assert.doesNotMatch(watermark, /circle min\(38vw/);
+  // depth 必须相对 letter/pulse 定位，否则各字厚度叠在首字母上
+  assert.match(watermark, /\.track-watermark__letter \{[^}]*position:\s*relative/);
+  assert.match(watermark, /\.track-watermark__pulse \{[^}]*position:\s*relative/);
   // 保留：单实例 FLIP + 字面重排
   assert.match(home, /<TrackWatermark[\s\S]*?:track-index="targetTrackIndex"/);
   assert.equal((home.match(/<TrackWatermark\b/g) ?? []).length, 1);

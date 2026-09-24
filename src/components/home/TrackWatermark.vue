@@ -312,21 +312,31 @@ onUnmounted(() => {
   opacity: 0.1;
 }
 
-/* 指针光点：视口坐标径向光，叠在字面上（只加亮） */
+/* 指针光点：只在光标旁一小块投影，不做大片光晕 */
 .track-watermark__light {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
+  margin-top: -60px;
   z-index: 2;
   pointer-events: none;
   background: radial-gradient(
-    circle min(38vw, 460px) at var(--lx, 50%) var(--ly, 45%),
-    color-mix(in srgb, var(--color-primary) 34%, transparent) 0%,
-    color-mix(in srgb, var(--color-primary) 12%, transparent) 34%,
-    transparent 68%
+    circle closest-side at center,
+    color-mix(in srgb, var(--color-primary) 28%, transparent) 0%,
+    color-mix(in srgb, var(--color-primary) 8%, transparent) 42%,
+    transparent 72%
   );
+  /* 轻投影：像一小块光斑落在纸上，不是全屏光场 */
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-radius: 50%;
   mix-blend-mode: screen;
-  opacity: calc(var(--light-on, 0) * 0.55);
-  transition: opacity 0.25s ease;
+  opacity: calc(var(--light-on, 0) * 0.7);
+  transform: translate3d(var(--lx, 50vw), var(--ly, 45vh), 0);
+  transition: opacity 0.2s ease;
+  will-change: transform;
 }
 
 /* 字面微回光：光斑附近描边略提亮（与光层同向，不再用 soft-light） */
@@ -344,10 +354,13 @@ onUnmounted(() => {
 
 .track-watermark__letter {
   display: inline-block;
+  /* depth 是 absolute：必须由 letter/pulse 定位，否则全部叠到 word 原点 */
+  position: relative;
 }
 
 .track-watermark__pulse {
   display: inline-block;
+  position: relative;
 }
 
 .track-watermark__depth,
@@ -424,7 +437,10 @@ onUnmounted(() => {
   }
 
   .track-watermark__light {
-    opacity: calc(var(--light-on, 0) * 0.35);
+    width: 88px;
+    height: 88px;
+    margin-left: -44px;
+    margin-top: -44px;
   }
 }
 
