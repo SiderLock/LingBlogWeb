@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../common/AppIcon.vue';
 import GithubHeatmap from '../home/GithubHeatmap.vue';
 import type { TimelineEvent } from '../../types/models';
@@ -34,6 +35,8 @@ const props = defineProps<{
   title: string;
   intro: string;
   liftingGroupId?: string | null;
+  /** meta.currentReleaseId：官方 HEAD 语义，比「数组第一位」稳 */
+  currentReleaseId?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -43,6 +46,20 @@ const emit = defineEmits<{
 
 function versionLabel(group: ReleaseGroup): string {
   return group.version ?? '未发布';
+}
+
+function isHead(group: ReleaseGroup): boolean {
+  if (props.currentReleaseId) return group.id === props.currentReleaseId;
+  return group.id === props.groups[0]?.id;
+}
+
+/** 年份组的发布节奏：major 实心 / minor 中块 / patch 短点，一眼读出「这一年几个大版本」 */
+function kindRhythm(releases: ReleaseGroup[]): { key: string; kind: string; weight: number }[] {
+  return releases.slice(0, 12).map((release, index) => ({
+    key: `${release.id}-${index}`,
+    kind: release.kind,
+    weight: release.kind === 'major' ? 1 : release.kind === 'minor' ? 0.62 : 0.34,
+  }));
 }
 
 function formatDate(date: string): string {
@@ -59,6 +76,55 @@ const allEvents = computed(() => props.groups.flatMap(group => group.events));
    筛选条件变化时窗口回到初始值，避免"筛完只剩 3 条却还显示载入更多"。 */
 const filter = ref<ChronicleFilter>({ ...EMPTY_CHRONICLE_FILTER, types: [] });
 const visibleCount = ref(CHRONICLE_INITIAL_WINDOW);
+const route = useRoute();
+const router = useRouter();
+let querySyncSuspended = false;
+
+function readFilterFromQuery(): ChronicleFilter {
+  const q = typeof route.query.q === 'string' ? route.query.q : '';
+  const rawType = Array.isArray(route.query.type) ? route.query.type[0] : route.query.type;
+  const types = typeof rawType === 'string' && rawType
+    ? rawType.split(',').filter(Boolean) as TimelineEvent['type'][]
+    : [];
+  return { query: q, types, kinds: [] };
+}
+
+// 首次进入 / 浏览器前进后退：从 URL 恢复筛选（与博客列表同一契约）
+filter.value = readFilterFromQuery();
+
+watch(
+  () => route.query,
+  (query, prev) => {
+    if (route.name !== 'Timeline') return;
+    if (query.q === prev?.q && query.type === prev?.type) return;
+    const next = readFilterFromQuery();
+    if (
+      next.query === filter.value.query
+      && next.types.join(',') === filter.value.types.join(',')
+    ) return;
+    querySyncSuspended = true;
+    filter.value = next;
+    void nextTick(() => { querySyncSuspended = false; });
+  },
+);
+
+/**
+ * 筛选写回 URL：从版本详情返回、分享链接都能复现「筛到哪儿」。
+ * replace 而非 push——筛选不是页面跳转。
+ */
+watch(filter, () => {
+  if (querySyncSuspended) return;
+  visibleCount.value = CHRONICLE_INITIAL_WINDOW;
+  const query: Record<string, string> = { ...route.query } as Record<string, string>;
+  if (filter.value.query.trim()) query.q = filter.value.query.trim();
+  else delete query.q;
+  if (filter.value.types.length) query.type = filter.value.types.join(',');
+  else delete query.type;
+  const currentQ = typeof route.query.q === 'string' ? route.query.q : '';
+  const currentType = typeof route.query.type === 'string' ? route.query.type : '';
+  if ((query.q ?? '') === currentQ && (query.type ?? '') === currentType) return;
+  void router.replace({ name: 'Timeline', query });
+}, { deep: true });
 
 const facets = computed(() => releaseTypeFacets(props.groups));
 
@@ -69,10 +135,6 @@ const yearGroups = computed(() => groupReleasesByYear(visibleGroups.value));
 const isFiltering = computed(() => (
   filter.value.query.trim().length > 0 || filter.value.types.length > 0
 ));
-
-watch(filter, () => {
-  visibleCount.value = CHRONICLE_INITIAL_WINDOW;
-}, { deep: true });
 
 function toggleType(type: TimelineEvent['type']) {
   const current = filter.value.types;
@@ -218,6 +280,14 @@ const stats = computed(() => {
           <span class="classic-timeline__year-meta">
             {{ yearGroup.releases.length }} 版本 · {{ yearGroup.commitCount }} commits
           </span>
+          <span class="classic-timeline__year-rhythm" aria-hidden="true">
+            <i
+              v-for="tick in kindRhythm(yearGroup.releases)"
+              :key="tick.key"
+              :data-kind="tick.kind"
+              :style="{ opacity: tick.weight }"
+            ></i>
+          </span>
         </h2>
         <div class="classic-timeline__release-list">
           <span class="classic-timeline__year-line" aria-hidden="true"></span>
@@ -233,13 +303,19 @@ const stats = computed(() => {
             <button
               type="button"
               class="classic-timeline__card glass-card"
-              :class="[`classic-timeline__card--${group.kind}`, { 'classic-timeline__card--latest': group.id === groups[0]?.id }]"
+              :class="[
+                `classic-timeline__card--${group.kind}`,
+                {
+                  'classic-timeline__card--latest': isHead(group),
+                },
+              ]"
               :data-version="group.version ?? ''"
               data-cursor-label="打开"
               :aria-label="`查看版本详情：${versionLabel(group)}`"
               @click="emit('select', group)"
             >
               <span class="classic-timeline__meta">
+                <span v-if="isHead(group)" class="classic-timeline__head-badge">HEAD</span>
                 <span class="classic-timeline__version">{{ versionLabel(group) }}</span>
                 <span class="classic-timeline__kind">{{ chronicleKindLabel(group.kind) }}</span>
                 <time :datetime="group.date">{{ formatDate(group.date) }}</time>
@@ -367,7 +443,7 @@ const stats = computed(() => {
 .classic-timeline__year { position: relative; }
 .classic-timeline__year-heading {
   position: sticky;
-  top: 76px;
+  top: var(--scene-sticky-offset, 76px);
   z-index: 2;
   display: flex;
   align-items: baseline;
@@ -382,7 +458,33 @@ const stats = computed(() => {
 }
 .classic-timeline__year-label { font: 700 1.02rem/1 var(--font-family-mono); letter-spacing: .1em; color: var(--color-primary); }
 .classic-timeline__year-meta { color: var(--text-muted); font: .68rem/1 var(--font-family-mono); }
+.classic-timeline__year-rhythm {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+  margin-left: auto;
+}
+.classic-timeline__year-rhythm i {
+  display: block;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+.classic-timeline__year-rhythm i[data-kind='major'] { height: 14px; width: 5px; }
+.classic-timeline__year-rhythm i[data-kind='minor'] { height: 10px; }
+.classic-timeline__year-rhythm i[data-kind='patch'] { height: 6px; width: 2px; }
 .classic-timeline__year + .classic-timeline__year { margin-top: 30px; }
+
+.classic-timeline__head-badge {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--color-mint) 55%, transparent);
+  border-radius: 999px;
+  color: var(--color-mint);
+  background: color-mix(in srgb, var(--color-mint) 12%, transparent);
+  font: 700 .62rem/1.3 var(--font-family-mono);
+  letter-spacing: .08em;
+}
 
 /* 版本卡列表：一卡 = 一个版本，按时间自新而旧 */
 .classic-timeline__release-list { position: relative; display: flex; flex-direction: column; }
@@ -538,7 +640,10 @@ const stats = computed(() => {
   .classic-timeline__facet { flex: 0 0 auto; min-height: 34px; }
 
   .classic-timeline__search { flex: 1 1 100%; }
-  .classic-timeline__year-heading { top: 60px; padding-block: 5px; }
+  .classic-timeline__year-heading {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    padding-block: 5px;
+  }
   .classic-timeline__year-label { font-size: .92rem; }
   .classic-timeline__release-list .classic-timeline__year-line { left: 7px; }
   .classic-timeline__event { gap: 10px; margin-bottom: 14px; }
