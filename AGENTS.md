@@ -79,6 +79,19 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 
 **版本号语义**（沿用 semver）：大 = 破坏性/架构换代；中 = 一轮可感知的能力或设计主题；小 = 修复与局部优化。
 
+**编年史文案口径**（写 `releases[].summary` / `entries[].content` 时）：
+
+每条只回答三件事，顺序固定：
+
+1. **改了什么** —— 读者能感知到什么变了（不要文件名、变量名、CSS 选择器当主句）
+2. **量化多少** —— 有前后对比就写「指标：A 从 x → y」；没有对比就写规模（几处、几轨、几页）
+3. **用了什么** —— 技术手段一句话收尾
+
+示例：
+> 打开首页少背约 350KB 历史数据。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。
+
+**禁止**：summary 以「对应提交 xxx」开头（hash 写在 `release.commit` / `entry.git.sha`）；只列改动清单不说结果；实现细节占满整段。`detail` 可稍展开，但仍以结果与指标为主，实现最多一两句带过。
+
 ## Type checking
 
 TypeScript strict mode is on. Key flags that will cause build failures:

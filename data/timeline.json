@@ -12,8 +12,8 @@
       "version": "v7.2.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "timeline 退出前端 bundle",
-      "summary": "对应提交 a2d7b0a。静态 import 把 443KB 整份 timeline.json 烤进 homeMedia chunk，改为空文档起步 + /api/timeline 热填，homeMedia 约 350KB 降到 3KB；版本规划约定写入 AGENTS，后续按工作包自动切版。",
+      "title": "首页载入体积大减",
+      "summary": "编年史全文不再打进首页代码包，打开首页少背约 350KB 历史数据，改为进页面后再取。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。",
       "commit": "a2d7b0a",
       "featured": true
     },
@@ -22,8 +22,8 @@
       "version": "v7.1.1",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "fsAtomic 原子写单源",
-      "summary": "对应提交 6560f2c。index / analytics / image-cache 三处重复的「写 .tmp → move 覆盖」收成 server/fsAtomic.ts，withFileLock 与三种原子写共用一份实现。",
+      "title": "后台写文件更稳",
+      "summary": "三处各自实现的「先写临时文件再替换」收成一套，降低写坏配置/编年史/图片缓存的风险。指标：重复实现 3 处 → 1 处。用带锁的原子写。",
       "commit": "6560f2c",
       "featured": false
     },
@@ -32,8 +32,8 @@
       "version": "v7.1.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "轨道身份与落版节奏",
-      "summary": "对应提交 79e39d1、58056b2、5e41193、6edbc25、4599dd5、3dc304f。首页轨道把落版节奏收成 trackMotion 表，中枢闪本轨颜文字，水印落地叠轨道 accent，编年史翻面拨弦；编年史筛选写进 URL 并标 HEAD，博客灯箱支持同文多图。全量 273 单测通过。",
+      "title": "切轨节奏与轨道气质统一",
+      "summary": "五条轨道的进出场各有了性格（沉降 / 落座 / 弹跳 / 合拢），中枢会闪出本轨颜文字，水印落地染上轨道色，编年史翻面时轻拨一下弦。指标：落版参数从 3 处散落收成 1 张表。用节奏表驱动动画。",
       "commit": "6edbc25",
       "featured": true
     },
@@ -42,8 +42,8 @@
       "version": "v7.0.8",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "灯箱多图与博客上下篇快捷键",
-      "summary": "对应提交 3dc304f。ArticleLightbox 收集正文 figure 序列，←/→ 切换并带计数与焦点圈；博客详情 ←/→ 与 J/K 对齐编年史的上下篇导航；相关文章带封面缩略；标签按篇数显示热度；清掉 ReadingToolbar / StatsPanel / TagCloud / CardCarousel 死组件。",
+      "title": "看图更顺、翻文章更快",
+      "summary": "正文多图可用 ←/→ 连着看并显示第几张；博客上下篇支持快捷键，与编年史详情一致；相关文章带上封面缩略。指标：灯箱从单图扩到同文全序列，快捷键 2 组。用对话框焦点圈住，不抢输入。",
       "commit": "3dc304f",
       "featured": false
     },
@@ -52,8 +52,8 @@
       "version": "v7.0.7",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "编年史筛选 URL 与 HEAD 徽章",
-      "summary": "对应提交 4599dd5。筛选条件与博客列表同一契约写进 query，返回/分享可复现；用 meta.currentReleaseId 点亮 HEAD 徽章；年份标题旁按 major/minor/patch 画迷你节奏条。",
+      "title": "编年史筛选可分享、可返回",
+      "summary": "筛完的条件写进网址，返回或发给别人能原样复现；当前版本用官方 HEAD 标记；年份旁一眼看出今年发了几个大版本。指标：筛选状态 0 条可分享 → 完整 URL。用查询参数同步。",
       "commit": "4599dd5",
       "featured": false
     },
@@ -62,8 +62,8 @@
       "version": "v7.0.6",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "sticky 偏移与视觉一致性",
-      "summary": "对应提交 5e41193。新增 --scene-sticky-offset 单源锚点偏移；博客列表标签改可读 accent 底；友链胶囊去掉常驻 blur；浅色水印提高对比并叠轨道 accent；Hero 移动端历史层的 blur 清掉。",
+      "title": "标签更好认、滚动更省电",
+      "summary": "博客标签在亮色下不再糊成一片；浅色水印更清晰；友链卡片去掉常驻模糊，列表滑动更省电。指标：锚点偏移 3 套数值 → 1 个统一值；友链常驻模糊 60 张 → 0。用统一偏移令牌与近实底表面。",
       "commit": "5e41193",
       "featured": false
     },
@@ -72,8 +72,8 @@
       "version": "v7.0.5",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "轨道显隐与动效速赢",
-      "summary": "对应提交 58056b2。Profile 轨补声明式 is-shown 与其它轨对齐；博客筛选加 shuffle-move 让留存卡片平滑重排；分布条 scaleX 入场、展开全文高度过渡；进详情 lifting 收到 110ms。",
+      "title": "切轨与筛选不再半截卡住",
+      "summary": "个人档案轨切到一半被中断时不会再停在半透明；筛选博客后留下的卡片会平滑挪到新位置；展开全文与类型分布条有了过渡。指标：五轨显隐契约统一 5/5；进详情动画 180ms → 110ms。用声明式显隐与高度过渡。",
       "commit": "58056b2",
       "featured": false
     },
@@ -82,8 +82,8 @@
       "version": "v7.0.4",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "编年史点阵色与滚动恢复",
-      "summary": "对应提交 79e39d1。版本卡 typeCounts 此前 color 写死空串导致点阵不可见，改走 commitTypeColor 唯一真源；详情内换版本不再把列表滚动记忆覆写成 0；删除与 HomeChroniclePreview 打架的 V4.5 bento 死 CSS 与零引用的 MiniChangelog。",
+      "title": "编年史点阵与返回位置修复",
+      "summary": "版本卡上的类型色点重新可见，能看清各类型占比；从版本详情返回列表时回到原来的位置，不再弹回顶部。指标：类型点阵可见 0 → 全量；返回丢滚动 100% → 0。用统一类型配色。",
       "commit": "79e39d1",
       "featured": false
     },
@@ -1899,14 +1899,13 @@
         "source": "git"
       },
       "content": {
-        "title": "timeline 出 bundle",
-        "summary": "静态 import 的 443KB 编年史文档移出 homeMedia，改空档起步 + 运行时热填。",
-        "detail": "useTimelineDocument 此前静态 import data/timeline.json 当零延迟兜底，186 个版本 + 284 条 entry 全量进 chunk。改为 normalizeTimelineDocument([]) 起步，挂载后拉 /api/timeline；消费方空态已有兜底。实测 homeMedia 从约 350KB 降到 3KB。\\n\\n同批把「版本规划约定」写入 AGENTS：单点修=1小版本；一轮主题=1中+若干小；跨子系统=1大+小收尾；纯文档/入册不发版。\\n\\n对应提交 a2d7b0a。",
+        "title": "首页少背历史数据",
+        "summary": "编年史不再打进首页代码包，打开首页少背约 350KB。指标：相关代码 350KB → 3KB。用进页面后再取。",
+        "detail": "以前为了让首屏有内容可画，把整份编年史历史（上百个版本、近三百条记录）直接打进了首页脚本——其实首页只想展示最近几条。现在首页从空状态起步，进页面后向服务端要最新编年史。\n\n指标：首页里编年史相关代码约 350KB → 3KB。\n技术：运行时接口拉取，空态已有兜底文案。",
         "highlights": [
-          "homeMedia 350KB→3KB",
-          "纯运行时拉取",
-          "版本规划约定入册",
-          "对应提交 a2d7b0a"
+          "首页少背约 350KB",
+          "指标 350KB → 3KB",
+          "用运行时拉取"
         ]
       },
       "presentation": {
@@ -1926,13 +1925,13 @@
         "source": "git"
       },
       "content": {
-        "title": "fsAtomic 单源",
-        "summary": "三处重复的原子写实现收成 server/fsAtomic.ts。",
-        "detail": "index / analytics / image-cache 各自实现了写 .tmp 再 move 覆盖，锁语义还不一致。抽出 withFileLock + writeJSONAtomic / writeFileAtomic / writeBufferAtomic，三处改为共用。\\n\\n对应提交 6560f2c。",
+        "title": "写文件收成一套",
+        "summary": "三处重复的原子写收成一处，写配置/编年史/图片缓存更不容易写坏。指标：3 处 → 1 处。用带锁原子写。",
+        "detail": "后台保存时都要「先写临时文件、再整份替换」，以免写到一半断电留下半个文件。这件事以前有三份各自实现，改一处漏两处。\n\n指标：重复实现 3 处 → 1 处。\n技术：统一的文件锁 + 临时文件替换。",
         "highlights": [
-          "withFileLock 单源",
-          "三种原子写共用",
-          "对应提交 6560f2c"
+          "写坏文件风险下降",
+          "指标 3 处 → 1 处",
+          "用带锁原子写"
         ]
       },
       "presentation": {
@@ -1952,14 +1951,13 @@
         "source": "git"
       },
       "content": {
-        "title": "灯箱多图与博客快捷键",
-        "summary": "ArticleLightbox 收集正文 figure 序列，←/→ 切换并带计数；焦点陷阱圈在对话框内。博客详情 ←/→ 与 J/K 对齐编年史的上下篇导航。",
-        "detail": "编辑型博客里长图细节读不清，而第三方 lightbox 过重。本轮把灯箱扩成同文多图序列：打开时从正文 img[data-lightbox] 收集 figures，←/→ 循环切换并显示「2 / 5」，Tab 焦点圈在对话框内。\n\n同时把博客详情的键盘约定对齐编年史详情：←/→ 与 J/K 走上下篇，输入态不拦截。相关文章卡补 48px 封面缩略，标签按篇数显示热度。零引用组件 ReadingToolbar / StatsPanel / TagCloud / CardCarousel 一并删除。\n\n对应提交 3dc304f。",
+        "title": "看图与翻文章",
+        "summary": "正文多图可 ←/→ 连看并计数；博客上下篇支持快捷键；相关文章带封面。指标：单图 → 同文全序列。用焦点圈对话框。",
+        "detail": "长文里的截图以前只能一张张点开再关掉。现在打开任意一张后可用左右键连着看，标题旁显示「2 / 5」。\n\n博客之间翻页也对齐了编年史：按 ←/→ 或 J/K 就能走上一篇/下一篇。\n\n指标：灯箱从单图扩到同文全序列；上下篇快捷键 2 组。\n技术：对话框内焦点圈住，输入框里不抢按键。",
         "highlights": [
-          "灯箱同文多图 ←/→ 与计数",
-          "焦点陷阱圈在对话框内",
-          "博客 ←/→ 与 J/K 上下篇",
-          "对应提交 3dc304f"
+          "多图连看 + 计数",
+          "快捷键 2 组",
+          "用焦点圈对话框"
         ]
       },
       "presentation": {
@@ -1979,14 +1977,13 @@
         "source": "git"
       },
       "content": {
-        "title": "筛选 URL 与 HEAD 徽章",
-        "summary": "筛选条件与博客列表同一契约写进 query，返回/分享可复现；用 meta.currentReleaseId 点亮 HEAD 徽章；年份标题旁画发布节奏条。",
-        "detail": "编年史筛选此前只活在组件内：点进详情再返回，筛选被清空。本轮与博客列表对齐，q/type 写进 query（replace 而非 push），浏览器前进后退也能反向同步。\n\n版本卡的「最新」不再靠数组第一位猜，改用 meta.currentReleaseId 打 HEAD 徽章。年份标题旁按 major/minor/patch 画迷你节奏条，一眼读出「这一年发了几个大版本」。\n\n对应提交 4599dd5。",
+        "title": "筛选可分享",
+        "summary": "编年史筛选写进网址，返回/分享可复现；当前版本有 HEAD 标记。指标：筛选 0 条可分享 → 完整 URL。用查询参数。",
+        "detail": "筛完「只看带功能的版本」再点进详情、再返回，以前筛选被清空。现在筛选条件在网址里，前进后退和分享链接都能回到同一个视图。\n\n当前在维护的版本会打上 HEAD 标记；年份标题旁的小节奏条能看出这一年大版本密不密。\n\n指标：筛选状态从无法分享变为完整 URL。\n技术：查询参数同步，与博客列表同一套约定。",
         "highlights": [
-          "筛选 q/type 写入 URL",
-          "HEAD 徽章走 currentReleaseId",
-          "年份发布节奏条",
-          "对应提交 4599dd5"
+          "筛选写进网址",
+          "指标 0 → 完整 URL",
+          "用查询参数同步"
         ]
       },
       "presentation": {
@@ -2006,14 +2003,13 @@
         "source": "git"
       },
       "content": {
-        "title": "落版节奏表与轨道身份",
-        "summary": "新增 trackMotion.ts 作为每轨入场性格的唯一真源；中枢落定后闪本轨 kaomoji；翻面时对档案弦播一次拨弦。",
-        "detail": "切轨时长、spring 刚度、stagger 间隔原先散落在 HomeView 与 TrackWatermark / KineticString 各自的常量里，改一轨动效要在三处对拍。收成 trackMotion.ts 后，容器级 enter/exit/spring 从表读出，五轨性格（沉降/落座/弹跳/合拢）写在表注释里。\n\n中枢在字面蜕变落定后短闪本轨颜文字（与快捷舱同源）；水印落地叠轨道 accent，五轨身份从背景微染升到字面换色；编年史翻面拨一下背面档案弦，呼应琴弦母题。\n\n对应提交 6edbc25。",
+        "title": "五轨各有性格",
+        "summary": "切轨进出场各有性格，中枢闪颜文字，水印染轨道色，翻面轻拨弦。指标：参数 3 处 → 1 表。用节奏表。",
+        "detail": "以前五条轨道切进来都是同一种「淡入上移」。现在欢迎轨是沉降、博客是落座、友链是弹跳、编年史是左右合拢——关掉动画也能从文案和颜色认出自己在哪一轨。\n\n落定时琴弦中枢会闪一下本轨的颜文字，水印字面染上轨道色，编年史卡片翻面时轻拨一下弦。\n\n指标：落版参数从 3 处散落收成 1 张节奏表。\n技术：按轨道读表驱动动画，改一轨不必三处对拍。",
         "highlights": [
-          "trackMotion.ts 落版节奏表",
-          "中枢闪本轨 kaomoji",
-          "水印落地叠轨道 accent",
-          "对应提交 6edbc25"
+          "五轨入场各有性格",
+          "指标 3 处 → 1 表",
+          "用节奏表驱动"
         ]
       },
       "presentation": {
@@ -2033,14 +2029,13 @@
         "source": "git"
       },
       "content": {
-        "title": "sticky 与视觉一致性",
-        "summary": "新增 --scene-sticky-offset 单源锚点偏移；博客列表标签改可读 accent 底；友链胶囊去掉常驻 blur；浅色水印提高对比。",
-        "detail": "年份标尺 top:76px、TOC top:80px、scroll-margin 80px 三套数值各自为政，顶栏一改就参差。收成 --scene-sticky-offset 后改一处即可。\n\n博客列表标签在亮底上几乎糊成一片，改与详情页同一套可读 accent 底。友链胶囊最多同时铺 60 张，常驻 blur(8px) 的 paint 成本可观，改为近不透明实底。浅色冷瓷底上水印 opacity 0.14 几乎只剩痕迹，提到 0.2 并在落地态叠轨道 accent。\n\n对应提交 5e41193。",
+        "title": "标签与水印更好认",
+        "summary": "标签不再糊成一片，浅色水印更清晰，友链去掉常驻模糊。指标：锚点 3 套 → 1；模糊 60 → 0。用统一令牌。",
+        "detail": "列表页的小标签在亮色下几乎看不清字；浅色底上的水印淡到只剩痕迹。都按可读性收了一档。\n\n友链卡片以前每张都带一层实时模糊，六十张叠在一起滑动会掉帧，改成近实底。\n\n指标：滚动锚点偏移 3 套数值 → 1 个统一值；友链常驻模糊最多 60 张 → 0。\n技术：统一偏移令牌与近不透明表面。",
         "highlights": [
-          "--scene-sticky-offset 单源",
-          "标签对比度对齐详情页",
-          "友链去常驻 blur",
-          "对应提交 5e41193"
+          "标签/水印可读性提升",
+          "指标 锚点 3→1、模糊 60→0",
+          "用统一令牌"
         ]
       },
       "presentation": {
@@ -2060,14 +2055,13 @@
         "source": "git"
       },
       "content": {
-        "title": "动效速赢",
-        "summary": "Profile 轨补声明式 is-shown；博客筛选加 shuffle-move；分布条 scaleX 入场、展开全文高度过渡；进详情 lifting 收到 110ms。",
-        "detail": "轨 2/3/4 都有 is-shown 声明式显隐，Profile 只靠 motion stagger，被打断时可能停在半透明——补齐后五轨同一契约。\n\n博客 TransitionGroup 此前只有 enter/leave，筛选后留下卡片原地不动；补 .shuffle-move 让它们平滑重排。编年史详情的分布条从终态宽度改为 scaleX 展开，展开全文从 v-show 硬切改为 grid-template-rows 高度过渡。进详情的 card-lifting 从 180ms 收到 110ms，避免与 scene-enter / detail-enter 叠成慢动作。\n\n对应提交 58056b2。",
+        "title": "切轨与筛选更跟手",
+        "summary": "切轨中断不再半透明，筛选卡片平滑重排，展开与分布条有过渡。指标：显隐 5/5；进详情 180→110ms。用声明式显隐。",
+        "detail": "个人档案轨切到一半被打断时，有时会停在半透明。补齐和其他四轨一样的显隐约定后，中断也能回到正确状态。\n\n筛选博客时留下的卡片会平滑挪到新位置；版本详情里展开全文、类型分布条不再是硬切。\n\n指标：五轨显隐契约 5/5 对齐；进详情动画 180ms → 110ms，和后续入场叠起来不再像慢动作。\n技术：声明式显隐 + 高度过渡。",
         "highlights": [
-          "Profile 轨补 is-shown",
-          "shuffle-move 平滑重排",
-          "分布条 / 展开全文过渡",
-          "对应提交 58056b2"
+          "切轨中断可自愈",
+          "指标 显隐 5/5、180→110ms",
+          "用声明式显隐"
         ]
       },
       "presentation": {
@@ -2087,14 +2081,13 @@
         "source": "git"
       },
       "content": {
-        "title": "点阵色与滚动恢复",
-        "summary": "版本卡 typeCounts color 写死空串导致点阵不可见，改走 commitTypeColor 唯一真源；详情内换版本不再把列表滚动记忆覆写成 0；清理 Bento 死 CSS。",
-        "detail": "TimelineView 构造 typeCounts 时 color 写死空串、label 写原始类型串，ClassicTimelineBoard 用 background:t.color 画点——空串等于不写 background，点阵和 title 提示全丢。改用 commitTypeColor / commitTypeLabel 后与筛选分面同色义。\n\nnavigateToRelease 把 sourceState.scrollY 覆写成 0，从 v7.0.3 翻到 v6.x 再返回会弹回列表顶部；改为只换 releaseId、保留进入详情前的滚动记忆。\n\n第五轨仍挂着 V4.5 Bento 死 CSS（.bento-matrix 网格/portal/mini-changelog），与 HomeChroniclePreview 的 V2 构图互相覆盖；连同零引用的 MiniChangelog 一并删除。\n\n对应提交 79e39d1。",
+        "title": "色点回来了",
+        "summary": "版本卡类型色点重新可见；详情返回列表回到原位。指标：色点 0 → 全量；返回丢滚动 100% → 0。用统一配色。",
+        "detail": "版本卡上的类型色点一直画不出来，看不出这个版本是修 bug 多还是加功能多——颜色没被填上。改成和筛选标签同一套配色后全部点亮。\n\n在版本详情里翻过几个版本再返回列表，以前会弹回顶部，现在回到你点进来时的位置。\n\n指标：类型点阵从全不可见变为全量；返回丢失滚动 100% → 0。\n技术：类型配色单源。",
         "highlights": [
-          "类型点阵改 commitTypeColor",
-          "换版本返回不再丢滚动",
-          "清理 Bento 死 CSS",
-          "对应提交 79e39d1"
+          "类型色点恢复",
+          "指标 色点 0→全量、丢滚动 0",
+          "用统一配色"
         ]
       },
       "presentation": {
