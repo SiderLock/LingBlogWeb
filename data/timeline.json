@@ -12,7 +12,7 @@
       "version": "v7.2.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "首页载入体积大减",
+      "title": "首页瘦身，少背历史数据",
       "summary": "编年史全文不再打进首页代码包，打开首页少背约 350KB 历史数据，改为进页面后再取。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。",
       "commit": "a2d7b0a",
       "featured": true
@@ -22,7 +22,7 @@
       "version": "v7.1.1",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "后台写文件更稳",
+      "title": "写文件收成一套，更不容易写坏",
       "summary": "三处各自实现的「先写临时文件再替换」收成一套，降低写坏配置/编年史/图片缓存的风险。指标：重复实现 3 处 → 1 处。用带锁的原子写。",
       "commit": "6560f2c",
       "featured": false
@@ -32,7 +32,7 @@
       "version": "v7.1.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "切轨节奏与轨道气质统一",
+      "title": "五轨各有性格",
       "summary": "五条轨道的进出场各有了性格（沉降 / 落座 / 弹跳 / 合拢），中枢会闪出本轨颜文字，水印落地染上轨道色，编年史翻面时轻拨一下弦。指标：落版参数从 3 处散落收成 1 张表。用节奏表驱动动画。",
       "commit": "6edbc25",
       "featured": true
@@ -42,7 +42,7 @@
       "version": "v7.0.8",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "看图更顺、翻文章更快",
+      "title": "多图连看，翻文章更快",
       "summary": "正文多图可用 ←/→ 连着看并显示第几张；博客上下篇支持快捷键，与编年史详情一致；相关文章带上封面缩略。指标：灯箱从单图扩到同文全序列，快捷键 2 组。用对话框焦点圈住，不抢输入。",
       "commit": "3dc304f",
       "featured": false
@@ -52,7 +52,7 @@
       "version": "v7.0.7",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "编年史筛选可分享、可返回",
+      "title": "筛选写进网址，可分享可返回",
       "summary": "筛完的条件写进网址，返回或发给别人能原样复现；当前版本用官方 HEAD 标记；年份旁一眼看出今年发了几个大版本。指标：筛选状态 0 条可分享 → 完整 URL。用查询参数同步。",
       "commit": "4599dd5",
       "featured": false
@@ -62,7 +62,7 @@
       "version": "v7.0.6",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "标签更好认、滚动更省电",
+      "title": "标签更清楚，滑动更省电",
       "summary": "博客标签在亮色下不再糊成一片；浅色水印更清晰；友链卡片去掉常驻模糊，列表滑动更省电。指标：锚点偏移 3 套数值 → 1 个统一值；友链常驻模糊 60 张 → 0。用统一偏移令牌与近实底表面。",
       "commit": "5e41193",
       "featured": false
@@ -72,7 +72,7 @@
       "version": "v7.0.5",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "切轨与筛选不再半截卡住",
+      "title": "切轨不再卡在半截",
       "summary": "个人档案轨切到一半被中断时不会再停在半透明；筛选博客后留下的卡片会平滑挪到新位置；展开全文与类型分布条有了过渡。指标：五轨显隐契约统一 5/5；进详情动画 180ms → 110ms。用声明式显隐与高度过渡。",
       "commit": "58056b2",
       "featured": false
@@ -82,7 +82,7 @@
       "version": "v7.0.4",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "编年史点阵与返回位置修复",
+      "title": "类型色点回来了",
       "summary": "版本卡上的类型色点重新可见，能看清各类型占比；从版本详情返回列表时回到原来的位置，不再弹回顶部。指标：类型点阵可见 0 → 全量；返回丢滚动 100% → 0。用统一类型配色。",
       "commit": "79e39d1",
       "featured": false
@@ -92,7 +92,7 @@
       "version": "v7.0.3",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "TS7 引擎与类型收紧",
+      "title": "类型检查提速，后端标注收干净",
       "summary": "对应提交 0501254、3eefbf9、ed19c47、d6033c9、68e3c94、aadb808。typescript 换成 typescript-native-bridge（tsgo 7.0.2），server 除 apiEnhancedAdapter 外全部去掉 @ts-nocheck。",
       "commit": "aadb808",
       "featured": false
@@ -102,7 +102,7 @@
       "version": "v7.0.2",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "后端全量迁到 TypeScript",
+      "title": "后端代码统一成一种语言",
       "summary": "对应提交 10c50bb。music / analytics / image-cache / index / scripts 全部改为 .ts，Node 类型剥离直接运行；scopeGuard 白名单同步接受 .js/.ts。",
       "commit": "10c50bb",
       "featured": false
@@ -112,7 +112,7 @@
       "version": "v7.0.1",
       "kind": "patch",
       "date": "2026-09-24",
-      "title": "validation 模块迁 TS",
+      "title": "数据校验改写得更严",
       "summary": "对应提交 74ec07a。page-copy / timeline 校验改为 TypeScript 并收紧类型，新增 tsconfig.server.json，11 个校验测试全绿。",
       "commit": "74ec07a",
       "featured": false
@@ -122,7 +122,7 @@
       "version": "v7.0.0",
       "kind": "major",
       "date": "2026-09-24",
-      "title": "服务端全面 TypeScript 化",
+      "title": "服务端全面换成 TypeScript",
       "summary": "后端从 JS 迁到 TS，并把类型检查引擎换成 tsgo（typescript-native-bridge）。分三步落地：校验模块收紧类型 → 全量扩展名迁移 → TS7 引擎与剩余模块收口。全量 273 单测通过。",
       "commit": "aadb808",
       "featured": true
@@ -132,7 +132,7 @@
       "version": "v6.8.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "水印环境光泽与指针光点",
+      "title": "水印跟着指针的光走",
       "summary": "对应提交 6fb416e、cd3cf23、b02b116、15fad83、384b67d。水印从活字厚度改环境光泽，指针收成全局光点驱动卡片与水印回光。",
       "commit": "384b67d",
       "featured": false
@@ -142,7 +142,7 @@
       "version": "v6.7.0",
       "kind": "minor",
       "date": "2026-09-24",
-      "title": "活字单实例与卡片棱光",
+      "title": "大字换轨更干净，卡片有了棱光",
       "summary": "对应提交 689adac、eeca4f9、f2d2717、8c767e6、dc6a401。巨型活字改单实例 FLIP，琴弦中枢竖排联动；首页卡片加实底棱光，轨壳保持透明让水印穿缝。",
       "commit": "dc6a401",
       "featured": false
@@ -152,7 +152,7 @@
       "version": "v6.6.2",
       "kind": "patch",
       "date": "2026-09-22",
-      "title": "活字水印收成细侧壁",
+      "title": "巨型水印不再糊成灰块",
       "summary": "对应提交 7bc24bc。厚度从 em 阶梯（13vw 下可达约 35px）改为固定 1–6px 细侧壁，落版静止更淡；抬升与倾角同步压低，避免巨型描边字糊成灰块。",
       "commit": "7bc24bc",
       "featured": false
@@ -162,7 +162,7 @@
       "version": "v6.6.1",
       "kind": "patch",
       "date": "2026-09-22",
-      "title": "博客详情加宽与溶解收窄",
+      "title": "博客正文加宽，顶栏磨砂不再糊侧栏",
       "summary": "对应提交 dafdc95。正文行长 44em 放宽到 52em；顶栏 deep 溶解与底部 fade 改为只盖正文列（实测 --blog-column-inset-*），TOC 侧栏不再被磨砂糊住。",
       "commit": "dafdc95",
       "featured": false
@@ -172,7 +172,7 @@
       "version": "v6.6.0",
       "kind": "minor",
       "date": "2026-09-22",
-      "title": "轨道水印升为活字",
+      "title": "轨道水印升成立体大字",
       "summary": "对应提交 7fd0b96、4362f8a。五轨巨型描边水印抽成 TrackWatermark：静态厚度落版、指针局部抬升与高光、点击沿字面扩波，光标标签「活字」。",
       "commit": "4362f8a",
       "featured": false
@@ -182,7 +182,7 @@
       "version": "v6.5.2",
       "kind": "patch",
       "date": "2026-09-22",
-      "title": "依赖环境按 Linux 部署收口",
+      "title": "部署环境按 Linux 对齐",
       "summary": "对应提交 9237cfb。部署目标是 Linux，依赖环境先看齐：node_modules 从 Windows 侧安装改为 npm ci 按 lockfile 干净重装，rolldown 原生绑定交回 npm 管理；顺带查明 npm 报 EACCES 时的 chown 提示是误导，把两条安装坑记进 AGENTS。",
       "commit": "9237cfb",
       "featured": false
@@ -192,7 +192,7 @@
       "version": "v6.5.1",
       "kind": "patch",
       "date": "2026-09-22",
-      "title": "SEO 收尾与提优清单收口",
+      "title": "分享卡片与搜索收录达标",
       "summary": "对应提交 10d1cd4、7b046e3、5f6e916、70e727f。sitemap、RSS 与文章级 meta 实测全部达标，禁 JS 也能读到标题与摘要；八条提优的进度清单入仓并收口，prerender 不做、友链暂不补、光标不降档三项决策拍板入册。",
       "commit": "70e727f",
       "featured": false
@@ -202,7 +202,7 @@
       "version": "v6.5.0",
       "kind": "minor",
       "date": "2026-09-22",
-      "title": "数据与组件整备，快捷舱学会预览",
+      "title": "配置清理干净，快捷舱会预览了",
       "summary": "对应提交 c24a9bf、ef5d9c0、ceea990、91d61ef。清掉数据里的废止字段与旧图标、删除三个零引用的黑胶时代组件、订正 howler 过期文档；快捷舱菜单加上主色点与一行摘要，悬停即预览并顺带预取该轨代码。",
       "commit": "91d61ef",
       "featured": false
@@ -212,7 +212,7 @@
       "version": "v6.4.1",
       "kind": "patch",
       "date": "2026-09-22",
-      "title": "装饰互斥：hover 只留一种光",
+      "title": "悬停只留一种光",
       "summary": "对应提交 061e589、d0158c4。博客列表卡片 spotlight 与 sheen 双挂，hover 叠出两层同类光效；去掉其一只留鼠标跟随聚光，「同一元素二选一」写进 DESIGN_SYSTEM 卡片一节，样式图谱补上符号剖面。",
       "commit": "061e589",
       "featured": false
@@ -222,7 +222,7 @@
       "version": "v6.4.0",
       "kind": "minor",
       "date": "2026-09-22",
-      "title": "首屏引导、场景色温与展示字族",
+      "title": "首屏会教你怎么逛，标题有了自己的字体",
       "summary": "对应提交 b0d6f1b、d2944b2、24be2b7。首次进站给一句中文切轨引导，切过一次即收敛；主页冷瓷与公共页暖调改双层交叉淡化消除硬切；Hero 与弦上中枢共用新增的展示衬线字族，品牌标题有了自己的脸。",
       "commit": "24be2b7",
       "featured": false
@@ -232,7 +232,7 @@
       "version": "v6.3.2",
       "kind": "minor",
       "date": "2026-09-21",
-      "title": "歌单滚动区与 Toast 形态定案",
+      "title": "歌单列表滚起来更顺",
       "summary": "对应提交 e762d41、2e66e3b。每日推荐浮层的歌单列表换上同一套 ScrollArea——滚动条自绘、上下边缘渐隐；Toast 先按「与升级前一致」写成竖排，看过实际观感后决定改用 v5 默认的叠放。",
       "commit": "2e66e3b",
       "featured": false
@@ -242,7 +242,7 @@
       "version": "v6.3.1",
       "kind": "minor",
       "date": "2026-09-21",
-      "title": "博客目录的滚动与边缘渐隐",
+      "title": "长文目录不再跟内容抢滚动",
       "summary": "对应提交 a24e8a1。长文章目录原来整张卡片滚、标题跟着滚走；换用 v5 的 ScrollArea 后标题留在了滚动区外，列表上下边缘按内容是否被挡住渐进渐隐。",
       "commit": "a24e8a1",
       "featured": false
@@ -252,7 +252,7 @@
       "version": "v6.3.0",
       "kind": "minor",
       "date": "2026-09-21",
-      "title": "PrimeVue 5 与许可接入",
+      "title": "组件库升到第 5 代",
       "summary": "对应提交 7072d21。上一轮因许可问题回退的 PrimeVue 5 重新升上来：Community 档 key 走环境变量注入，三个改了名的组件与整族更换的页签类名一并迁完，顺带订正了一批从 v4 起就失效的后台样式。",
       "commit": "7072d21",
       "featured": false
@@ -262,7 +262,7 @@
       "version": "v6.2.0",
       "kind": "minor",
       "date": "2026-09-21",
-      "title": "档案轨定名与错轨标签修正",
+      "title": "档案轨有了正式名字，不再滑错轨",
       "summary": "对应提交 c9574cd。手机从档案轨划向博客轨，人进了博客轨、标签却写着编年史：轨道判定给每条轨单独算区间，短轨与下一轨之间漏出半格没人认领，落进去就判成最后一轨。改成无缝分区，并在落地后按现测几何补齐落点；那条轨的名字同时定为「档案 / PROFILE」。",
       "commit": "c9574cd",
       "featured": false
@@ -272,7 +272,7 @@
       "version": "v6.1.1",
       "kind": "patch",
       "date": "2026-09-18",
-      "title": "正文裁切与首页轨道判定修正",
+      "title": "正文不再被卡片裁掉，轨道判定修好",
       "summary": "对应提交 75f21d9。博客正文被卡片的溢出裁切剪掉右侧——网格子项补上最小宽度归零；首页则在开屏彩排与轨道几何过期时判到错的轨道，真实输入现在能立刻接管彩排。",
       "commit": "75f21d9",
       "featured": false
@@ -282,7 +282,7 @@
       "version": "v6.1.0",
       "kind": "minor",
       "date": "2026-09-18",
-      "title": "长按蓄力环：回退与那点小惊喜",
+      "title": "长按蓄力：松开会回弹，还有点小惊喜",
       "summary": "对应提交 7715294、51c0265、f679958。松开后蓄力弧不再瞬时清零，而是转回原处、路上飘出颜文字；转满之后一直按着……还有点别的，自己试。",
       "commit": "f679958",
       "featured": true
@@ -292,7 +292,7 @@
       "version": "v6.0.5",
       "kind": "patch",
       "date": "2026-09-18",
-      "title": "公共页互切过渡修正",
+      "title": "公共页切换不再闪空白",
       "summary": "对应提交 3073b4b、ff27276。同级互切在交接处露过一帧全透明——先在进入端抬高起点，再把出场改成不淡到全透明，空白彻底消掉。",
       "commit": "ff27276",
       "featured": false
@@ -302,7 +302,7 @@
       "version": "v6.0.4",
       "kind": "patch",
       "date": "2026-09-17",
-      "title": "编年史过渡与死文件清理",
+      "title": "编年史过渡更顺，清掉无用文件",
       "summary": "对应提交 f22a056、992a34b。过渡放完时页面还没组装好——预热贡献热力图消掉空页占位；并清掉一个存着冲突动画定义的未引用样式文件。",
       "commit": "992a34b",
       "featured": false
@@ -312,7 +312,7 @@
       "version": "v6.0.3",
       "kind": "patch",
       "date": "2026-09-17",
-      "title": "文章页代码块与溶解层修正",
+      "title": "代码块结构修好，顶栏磨砂收窄",
       "summary": "对应提交 09220db。修掉代码块把块级外壳嵌进 pre 造成的非法结构，并按反馈收窄博客详情页的溶解层。",
       "commit": "09220db",
       "featured": false
@@ -322,7 +322,7 @@
       "version": "v6.0.2",
       "kind": "patch",
       "date": "2026-09-17",
-      "title": "飞行标题对齐实测槽位",
+      "title": "飞行标题落回正确位置",
       "summary": "对应提交 2082463。飞行标题的静止位原先按 CSS 百分比猜，实测四个视口三个错位、移动端会压住问候语；改为量 HeroSection 预留标题槽的真实中心。",
       "commit": "2082463",
       "featured": false
@@ -332,7 +332,7 @@
       "version": "v6.0.1",
       "kind": "patch",
       "date": "2026-09-17",
-      "title": "移动端顶栏与内容布局修正",
+      "title": "手机顶栏与轨道留白修好",
       "summary": "对应提交 2f335d1、b52f7bc。修掉三条移动端可见问题：轨道 0 缺安全区被顶栏压住、内容轨垂直居中留出大片空白、音乐播放时甲板原地展开把顶栏挤爆。",
       "commit": "b52f7bc",
       "featured": false
@@ -342,7 +342,7 @@
       "version": "v6.0.0",
       "kind": "major",
       "date": "2026-09-17",
-      "title": "依赖与工具链现代化",
+      "title": "依赖与工具链全部翻新",
       "summary": "对应提交 9a640ec、f721672、615a5af、750a781、61a1aeb、a150421、15a8ac7、8501cb0。把依赖整体推到当前版本：20 个包范围内升级、7 个 major 按官方迁移说明逐个改造，并修好 WSL 下双双失效的文件监听与开发代理缺口。",
       "commit": "8501cb0",
       "featured": false
@@ -352,7 +352,7 @@
       "version": "v5.20.0",
       "kind": "minor",
       "date": "2026-09-16",
-      "title": "卡片材质与边缘立体感",
+      "title": "卡片有了厚度和受光边",
       "summary": "对应提交 e06a7e0、5f08bbc、87760c6。卡片投影从摊得又宽又淡改为负 spread 收拢到正下方；首页两张卡补上此前缺失的材质；首页白线描边收敛到公共页的发丝边框；边缘按受光方向分级并叠一层表面微渐变。封面上胶囊底提到 α 0.58，修掉白字压在明亮插画上读不出的问题。",
       "commit": "87760c6",
       "featured": false
@@ -372,7 +372,7 @@
       "version": "v5.18.2",
       "kind": "patch",
       "date": "2026-09-16",
-      "title": "文档对齐现实",
+      "title": "文档改成和真实界面一致",
       "summary": "对应提交 c30156d。README 与移动端文档仍在描述已下线的黑胶唱片左右分栏，按代码实况改写为整屏轨道加弦上中枢，并补上「方向键不切轨」「hash 深链接只在首次导航生效」两条容易被忽略的行为。",
       "commit": "c30156d",
       "featured": false
@@ -382,7 +382,7 @@
       "version": "v5.18.1",
       "kind": "patch",
       "date": "2026-09-16",
-      "title": "爬虫可达与分享卡片",
+      "title": "分享出去有封面，搜索引擎也能读懂",
       "summary": "对应提交 0a68aa4。/robots.txt 此前落进 SPA 兜底返回 HTML，补上正式路由；og:* 全由前端运行时写入而抓取器不执行 JS，改为给博客详情做服务端注入，并补站点级 og:image 与 theme-color。",
       "commit": "0a68aa4",
       "featured": false
@@ -392,7 +392,7 @@
       "version": "v5.18.0",
       "kind": "minor",
       "date": "2026-09-16",
-      "title": "全站可读性与可访问性修复",
+      "title": "全站对比度与可读性过了一遍",
       "summary": "对应提交 aaeb7f8、f35a10c。用浏览器实测跑了一遍全站：跑马灯旋转后被视口切掉 10–14px、个人简介重复渲染、正文 62 字一行、多处文字与焦点环低于 AA——逐项修正，次级与三级文字不透明度按 AA 反推上调。",
       "commit": "f35a10c",
       "featured": false
@@ -402,7 +402,7 @@
       "version": "v5.17.2",
       "kind": "patch",
       "date": "2026-09-11",
-      "title": "溶解层改渐进模糊",
+      "title": "顶栏溶解改成渐进模糊",
       "summary": "对应提交 d5658e0。顶栏溶解层从固定 136px 的平铺色罩改为渐进模糊并按页面分档，覆盖范围收窄到顶栏下沿 +24px，同时补上纵深。",
       "commit": "d5658e0",
       "featured": true
@@ -412,7 +412,7 @@
       "version": "v5.17.1",
       "kind": "patch",
       "date": "2026-09-11",
-      "title": "歌单抽屉表面不透明化",
+      "title": "歌单抽屉不再透出底下幽灵字",
       "summary": "对应提交 cfb9908。抽屉实际不透明度只有 0.658，背景的幽灵版本号能透过面板读出来；补专用浮层表面令牌提到 0.97。",
       "commit": "cfb9908",
       "featured": false
@@ -422,7 +422,7 @@
       "version": "v5.17.0",
       "kind": "minor",
       "date": "2026-09-11",
-      "title": "版本详情页呈现归档长文",
+      "title": "版本详情能读到完整归档长文",
       "summary": "对应提交 707b052。版本详情页补上亮点 chip 行与可展开的归档长文，解锁全档案 87 条此前只存在于数据里的记录。",
       "commit": "707b052",
       "featured": false
@@ -432,7 +432,7 @@
       "version": "v5.16.1",
       "kind": "patch",
       "date": "2026-09-11",
-      "title": "音乐播放卡顿修复",
+      "title": "音乐播放不再卡顿",
       "summary": "对应提交 3b6a545。整改屏氛围光晕：去掉 soft-light 整屏混合与常驻呼吸动画，改静态淡入——实测帧间隔从 33.4ms 翻倍到 66.7ms 的开销归零。",
       "commit": "3b6a545",
       "featured": false
@@ -442,7 +442,7 @@
       "version": "v5.16.0",
       "kind": "minor",
       "date": "2026-09-11",
-      "title": "开屏动效与友链胶囊轨道",
+      "title": "开屏有编排，友链超量改横向滑",
       "summary": "对应提交 e8b8f0d。开屏改分层编排（逐字从虚到实 + 拨弦），友链超容量改横向轨道，三条历史红灯全部收口、测试首次全绿。",
       "commit": "e8b8f0d",
       "featured": false
@@ -452,7 +452,7 @@
       "version": "v5.15.1",
       "kind": "patch",
       "date": "2026-09-11",
-      "title": "可视化样式图谱",
+      "title": "样式做成了可点开的图谱",
       "summary": "对应提交 8a213b6、852c1fb。新增单文件可视化样式图谱，并为三条历史红灯补「断言期望 vs 代码现状」对照。",
       "commit": "8a213b6",
       "featured": false
@@ -462,7 +462,7 @@
       "version": "v5.15.0",
       "kind": "minor",
       "date": "2026-09-10",
-      "title": "博客清晰度与移动端 GPU 预算",
+      "title": "博客更清晰，手机上更省电",
       "summary": "对应提交 1868dbd。清晰感落成「安静底 + 明确表面」：背景色斑只剩色温、卡片摘掉 backdrop-filter、正文向主色收敛；新增顶栏溶解层与边缘渐隐，并按 GPU 预算统一移动端降级。",
       "commit": "1868dbd",
       "featured": false
@@ -472,7 +472,7 @@
       "version": "v5.14.0",
       "kind": "minor",
       "date": "2026-09-10",
-      "title": "界面与交互四线重构",
+      "title": "返回、滚动、正文、光标四线一起理顺",
       "summary": "对应提交 9223166。补齐跨界面切换的滚动位置记忆、语义化返回与焦点接管；博客正文补语义锚点、图片放大、任务列表；光标扩成四类点击语言；编年史修掉返回入口误报并改渐进渲染。",
       "commit": "9223166",
       "featured": false
@@ -482,7 +482,7 @@
       "version": "v5.13.6",
       "kind": "patch",
       "date": "2026-09-09",
-      "title": "网易云登录态自动续期",
+      "title": "音乐登录过期会自己续",
       "summary": "对应提交 a656302。适配器在登录态失效时自动换发 cookie 并写回配置，环境变量注入的凭据只更新内存；续期按 Set-Cookie 形态解析合并、10 分钟节流。",
       "commit": "a656302",
       "featured": false
@@ -492,7 +492,7 @@
       "version": "v5.13.5",
       "kind": "patch",
       "date": "2026-09-09",
-      "title": "裸 pre 粘贴修复",
+      "title": "粘贴代码不再被壳标签毁掉",
       "summary": "对应提交 e2db06a。代码编辑器复制的 markdown 源码常被 pre 标签包裹，此前被当代码块整段吞掉；现剥壳识别为纯文本，交回 markdown 解析。",
       "commit": "e2db06a",
       "featured": false
@@ -502,7 +502,7 @@
       "version": "v5.13.4",
       "kind": "patch",
       "date": "2026-09-09",
-      "title": "后台编辑器表格支持",
+      "title": "后台编辑器能插表格了",
       "summary": "对应提交 7b56fb1。注册 Tiptap 表格节点，粘贴的 markdown 表格不再被 schema 压平成连排文字；工具栏加表格行/列操作，编辑器与博客正文补齐表格样式。",
       "commit": "7b56fb1",
       "featured": false
@@ -512,7 +512,7 @@
       "version": "v5.13.3",
       "kind": "patch",
       "date": "2026-09-09",
-      "title": "后台编辑器 markdown 粘贴修复",
+      "title": "粘贴 Markdown 能正确转成排版",
       "summary": "对应提交 fa13838。粘贴 markdown 源码不再被退化 HTML 抢占，语法正常转成排版；键入链接语法即时成链；修复气泡菜单导入错误使其恢复渲染。",
       "commit": "fa13838",
       "featured": false
@@ -522,7 +522,7 @@
       "version": "v5.13.2",
       "kind": "patch",
       "date": "2026-09-09",
-      "title": "api-enhanced 迁移遗留问题收口",
+      "title": "音乐歌单遗留问题收干净",
       "summary": "对应提交 e770494、3393091。歌单模式可播性改读响应顶层 privileges 数组，修复无版权灰歌被误判可播；固定歌单跳过登录门禁、301 归为授权错误、登录态改走 Cookie 头避免明文落盘，另补 ncm-api 配置模板与文档。",
       "commit": "e770494",
       "featured": false
@@ -532,7 +532,7 @@
       "version": "v5.13.1",
       "kind": "patch",
       "date": "2026-09-07",
-      "title": "音乐歌单源迁移 api-enhanced",
+      "title": "音乐歌单换了更稳的数据源",
       "summary": "对应提交 1789647、fa33fe1、2f81edc。歌单数据源由 ncm-cli 子进程整体迁移至自托管 NeteaseCloudMusicApiEnhanced 服务（登录校验 + 每日推荐，playlistId 可切固定歌单），适配层换 HTTP、管线与前端零改动；另含每日胶囊空闲态桥位填充与档案数据维护。鸣谢：https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced",
       "commit": "1789647",
       "featured": false
@@ -542,7 +542,7 @@
       "version": "v5.13.0",
       "kind": "minor",
       "date": "2026-09-01",
-      "title": "主页编年史翻转卡重设计",
+      "title": "首页编年史翻转卡重做",
       "summary": "对应提交 753f47f、f0f034d、9165b59、6ea0804。翻转卡整体重设计：正面 HEAD 锚点与弹性提交轨道，背面退役压缩封面、换原生档案索引卡；翻面方向跟随点击半边，年份芯片拉出该年档案抽屉。",
       "commit": "6ea0804",
       "featured": false
@@ -552,7 +552,7 @@
       "version": "v5.12.0",
       "kind": "minor",
       "date": "2026-09-01",
-      "title": "后台治理、聚光灯性能与详情页加宽",
+      "title": "后台更好管，详情页更宽",
       "summary": "对应提交 f62895f、f74cf23、cfc2724。后台访客统计与编年史编辑双优化（筛选、折叠、脏标记、跳转）；全站聚光灯投影 rAF 性能收敛；PC 博客详情页布局上限提至 1680px，1920 正文列宽 +31%。",
       "commit": "cfc2724",
       "featured": false
@@ -562,7 +562,7 @@
       "version": "v5.11.1",
       "kind": "patch",
       "date": "2026-08-30",
-      "title": "全库文档体检：让档案重新对齐现实",
+      "title": "全库文档对了一遍现实",
       "summary": "对应提交 2748fd6。60 份文档逐份核对代码事实：AGENTS/README/架构文档补齐 node --test 测试套件、音乐系统、编年史 v2、Rolldown 分包、冷瓷浅色与 useKineticScroll 等现状；CLAUDE.md 改薄指针消除双活漂移；删除 2 份过期文档（Vditor 复盘、过期代码备份）并补交 6 份未跟踪档案。",
       "commit": "2748fd6",
       "featured": false
@@ -572,7 +572,7 @@
       "version": "v5.11.0",
       "kind": "minor",
       "date": "2026-08-30",
-      "title": "全站动效物理化：受光边缘与方向语义",
+      "title": "动效有了方向感和受光边",
       "summary": "对应提交 a82cf03、a72af1c、0ed0dd0。编年史 129 张版本卡接入滚动级联显现与悬停视差；页面切换进入段改为方向感知 keyframes（前进自下升起/返回自上落定/同级轻升），对齐封面形变层的导航栈惯例；卡片表面升级六层受光阴影模型，重建悬停光泽扫过并为可点卡片补按压反馈。",
       "commit": "0ed0dd0",
       "featured": false
@@ -582,7 +582,7 @@
       "version": "v5.10.1",
       "kind": "patch",
       "date": "2026-08-30",
-      "title": "详情页体验收口：滚动条与动效",
+      "title": "详情页滚动与动效收口",
       "summary": "对应提交 7b366bc。页内滚动容器与页面级滚动条收敛为细条透明轨道（Firefox 同步适配，html:has 自限定作用域）；文章区四大块入场级联、Mermaid 渲染淡入、上下篇箭头微动效、阅读舱进度环连续化，全量 reduced-motion 守卫。",
       "commit": "7b366bc",
       "featured": false
@@ -592,7 +592,7 @@
       "version": "v5.10.0",
       "kind": "minor",
       "date": "2026-08-30",
-      "title": "博客详情页架构重构：上帝组件拆解",
+      "title": "博客详情拆开，不再一个巨型文件",
       "summary": "对应提交 b8d4557。1771 行详情页拆为薄壳视图 + markdown 渲染服务 + Mermaid/TOC 双 composable + 三子组件；:deep 五十条收敛为独立样式块，暗色双选择器合并，hljs 语言注册表归一，行为与像素零变化。",
       "commit": "b8d4557",
       "featured": false
@@ -602,7 +602,7 @@
       "version": "v5.9.1",
       "kind": "patch",
       "date": "2026-08-30",
-      "title": "文章跳转补强：悬空引用解析与选择器收口",
+      "title": "文章跳转不再指向已删除的文",
       "summary": "对应提交 ddef318。复查优化一次落齐：后台选择器锁满宽防超长标题撑爆布局；首页按已发布列表解析目标文章，文章被删或下架即隐藏按钮杜绝 404；按钮文案入 pageCopy 系统可在后台改；删除文章时服务端级联解除 profile 引用；移动端按钮压缩让出纵向预算；头像作为封面转场源统一形变语言。",
       "commit": "ddef318",
       "featured": false
@@ -612,7 +612,7 @@
       "version": "v5.9.0",
       "kind": "minor",
       "date": "2026-08-30",
-      "title": "About轨道文章跳转：个人详细介绍一键直达",
+      "title": "关于我一键跳到完整介绍",
       "summary": "对应提交 d3ecd51。About轨道新增「阅读完整介绍」跳转按钮：profile 新增 aboutPostSlug 字段随现有保存链路持久化（无新增 API），管理后台个人信息卡「详细介绍文章」下拉可选已发布文章作为跳转目标，首页叙事区尾部按钮带转场直达文章详情，不设置即隐藏。",
       "commit": "d3ecd51",
       "featured": false
@@ -622,7 +622,7 @@
       "version": "v5.8.2",
       "kind": "patch",
       "date": "2026-08-25",
-      "title": "转场动效体系升级与浅色主页冷峻化",
+      "title": "页面切换更顺，浅色首页更冷静",
       "summary": "对应提交组 d07df49..f995073。页面互切换非对称节奏+深度位移，顶栏帧宽平滑形变与导航退场淡出，移除玻璃幽灵桥根治抽搐；滚动常驻顶栏、窄屏甲板适配与续播反馈补齐；浅色主页冷峻化：冷瓷底+钢青单色族替换暖调多色相堆叠。",
       "commit": "f995073",
       "featured": false
@@ -632,7 +632,7 @@
       "version": "v5.8.1",
       "kind": "patch",
       "date": "2026-08-25",
-      "title": "双声源实战修复与播放体验收口",
+      "title": "双声源实战修稳，播放体验收口",
       "summary": "对应提交 b7f0bc6、de80a17、317fa1b、2c220aa。B站声源 nav 匿名码放行与歌手虚词变体匹配两处实战修复，队列抽屉失效样式清理并强化 B 站优先；详情页顶栏撤下时钟让位播放器；歌单抽屉上的自定义光标 Teleport 到 body 根部不再被遮盖。",
       "commit": "2c220aa",
       "featured": false
@@ -642,7 +642,7 @@
       "version": "v5.8.0",
       "kind": "minor",
       "date": "2026-08-24",
-      "title": "全站音乐播放器成形：从试听弹窗到常驻黑胶甲板",
+      "title": "全站音乐播放器成型",
       "summary": "对应提交组 ecebac0..dd0d619。弹窗内嵌官方外链试听并打磨轮播与动效；会话解耦为常驻迷你条，胶囊形变融入顶栏、自有皮肤控制面、非会员歌自动放整曲；暂听三态同步+快捷舱颜文字律动完成联动闭环；声源架构升级跨页不断声并引入 B 站第二声源，最终重设计为迷你黑胶甲板+队列抽屉。",
       "commit": "dd0d619",
       "featured": false
@@ -652,7 +652,7 @@
       "version": "v5.7.1",
       "kind": "patch",
       "date": "2026-08-24",
-      "title": "健壮性收口：缓存迁移兜底与移动端渲染自愈",
+      "title": "缓存与移动端渲染能自愈",
       "summary": "对应提交 51bff01、6826871。修复缓存字段演进导致的音乐接口离线（旧文档自动迁移+指针异常兜底）；修正博客详情目录锚定偏差、首页轨道几何自愈与编年史运行时刷新。",
       "commit": "6826871",
       "featured": false
@@ -662,7 +662,7 @@
       "version": "v5.7.0",
       "kind": "minor",
       "date": "2026-08-24",
-      "title": "网易云音乐基座：官方媒体能力门禁与每日推荐管线",
+      "title": "每日推荐音乐上架",
       "summary": "对应提交组 0d6a7a8..473b393。三篇设计文档先行，官方媒体能力门禁 CLI 经十余轮证据收紧划定可播边界；元数据适配、缓存接口与诊断限流契约落地，顶栏接入每日推荐，按北京时间 06:00 定时快照并保留 3 天缓存。",
       "commit": "473b393",
       "featured": false
@@ -672,7 +672,7 @@
       "version": "v5.6.0",
       "kind": "minor",
       "date": "2026-08-23",
-      "title": "移动端体验版本：触摸手势引擎重做、首页轨道布局收敛与滚动引擎加固",
+      "title": "手机滑动重做，布局与引擎加固",
       "summary": "对应提交组 01fd6a8..af0fa58。触摸：轴向锁定+捏合放行、轨内跟手与惯性滑行、轻弹切轨、快捷舱点外收起、44px 触控目标、viewport-fit=cover 安全区；布局：修复编年史终端卡内容裁切并收敛双卡一屏，关于我卡小屏完整入屏；引擎：Lenis 转 stop()+force 纯程序化执行器，切轨目标现测几何。",
       "commit": "af0fa58",
       "featured": false
@@ -682,7 +682,7 @@
       "version": "v5.5.0",
       "kind": "minor",
       "date": "2026-08-22",
-      "title": "编年史重构：版本卡片式列表、类型徽章与设计范式",
+      "title": "编年史改成一卡一版本",
       "summary": "对应提交组 6c4356b..cdbd25e。列表阶段一卡 = 一个版本（版本胶囊 + kind 标签 + release 摘要 + 类型色点），点进详情页以 git log 形式展开该版本全部提交；新增可读类型徽章与统计色点，幽灵版本号/kind 表面节奏/最新版焦点锚构建层次感；设计语言成文为 docs/TIMELINE_PARADIGM.md 范式文档。",
       "commit": "cdbd25e",
       "featured": false
@@ -692,7 +692,7 @@
       "version": "v5.4.1",
       "kind": "patch",
       "date": "2026-08-21",
-      "title": "界面打磨：欢迎页填充、顶栏信息胶囊与五轨布局审查",
+      "title": "欢迎页填满，五轨布局过了一遍",
       "summary": "对应提交组 8072d9b..8bc076c。欢迎页补齐社交链接行与快捷导航芯片并弃用假数据天气服务；顶栏中部由装饰线改为轨道指示胶囊（hash 实时同步）并在公共页加逐秒时钟；五轨布局经视觉审查与 DOM 实测逐项修正；移除音效功能全链路。",
       "commit": "8bc076c",
       "featured": false
@@ -702,7 +702,7 @@
       "version": "v5.4.0",
       "kind": "minor",
       "date": "2026-08-21",
-      "title": "自定义鼠标三层光标系统与分轨差异化动效",
+      "title": "光标分三层，五轨动效各不相同",
       "summary": "对应提交组 76e87b0..73cecbb。自定义鼠标重做为精准点/拖尾环/文本条三层系统，配五种状态语言、双段水花点击涟漪与 data-cursor-label 悬停标签扩展点；上翻动效改轻抬曲线；欢迎/关于我两轨补齐级联入场与水印标志物；水印改描边字加 TRACK 题注，三条后期轨道各自获得差异化入场性格。",
       "commit": "73cecbb",
       "featured": false
@@ -712,7 +712,7 @@
       "version": "v5.3.1",
       "kind": "patch",
       "date": "2026-08-21",
-      "title": "性能与体验修复：首滚冷启动、翻页卡顿与聚光灯",
+      "title": "首滚不再冷启动，翻页不再卡",
       "summary": "对应提交组 dadf00b..2f80746。消除首次滚动冷启动（开屏隐形彩排预热全管线、几何缓存预热、chunk 预取）；修复翻页异常卡顿（转场期挂起 backdrop-filter、scrollTop 退出逐帧渲染）；修复签名不自动轮换与聚光灯光效两处体验问题。",
       "commit": "2f80746",
       "featured": false
@@ -722,7 +722,7 @@
       "version": "v5.3.0",
       "kind": "minor",
       "date": "2026-08-21",
-      "title": "背景光场系统：滚动联动分区光区与主题色混合",
+      "title": "背景光随滚动分轨流动",
       "summary": "对应提交组 acb2019..bf5905c。常驻无限动画光斑重构为滚动联动分区光场——每轨道定义光区随滚动插值、静止零开销；光区改追赶模型平滑滑行至目标位置；轨道主题色随光区连续混合；欢迎轨光球附加呼吸动画。含合成层提升与自适应降级的性能配套。",
       "commit": "bf5905c",
       "featured": false
@@ -732,7 +732,7 @@
       "version": "v5.2.0",
       "kind": "minor",
       "date": "2026-08-18",
-      "title": "首页视觉精修、编年史翻转卡片与顶栏放大",
+      "title": "首页精修，编年史能翻面",
       "summary": "对应提交组 6d4a2ca..8eaf1c7。首页背景色场与字体可读性全面优化，轨道响应式对齐与留白密度调整；编年史入口从静态封面重构为 Git 提交风格翻转卡片，支持整卡点击、反复翻转与可点击提示；友链改网格布局，弱化移动端适配提示，收敛重复进度指示；顶栏尺寸放大并优化变化动画流畅度。",
       "commit": "8eaf1c7",
       "featured": false
@@ -742,7 +742,7 @@
       "version": "v5.1.1",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "Timeline v2 数据校验与边界收紧",
+      "title": "编年史数据边界收严",
       "summary": "对应提交 2c39fa9、7a2668a、4b019ea。服务端 legacy timeline 摘要长度限制与 Unicode 边界测试，nullable timeline copy 字段对齐，确保 schema v2 文档在后台编辑与 Git 同步之间保持一致性。",
       "commit": "4b019ea",
       "featured": false
@@ -752,7 +752,7 @@
       "version": "v5.1.0",
       "kind": "minor",
       "date": "2026-08-17",
-      "title": "Timeline 文档 v2 与编年史工作台",
+      "title": "编年史数据模型与后台工作台",
       "summary": "将编年史数据、Git 同步、前台展示与后台编辑统一为可迁移、可校验的 schema v2。",
       "commit": "4b019eae774fca2dd514132938fb8db0cfe839ff",
       "featured": false
@@ -762,7 +762,7 @@
       "version": "v5.0.7",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "兼容依赖升级与安全告警清零",
+      "title": "依赖升级，安全告警清零",
       "summary": "对应提交 d78b2f6、d5600f3。升级 Tiptap 3.30.1、Vue 3.5.41、Vue Router 5.2.0、Vite 8.2.1、Axios 1.19.0、DOMPurify 3.4.13、Mermaid 11.16.1、Multer 2.2.0、nanoid 5.1.16、undici 8.10.0 等兼容小版本与补丁版本；暂不跨越 Express、PrimeVue、Pinia、KaTeX 等主版本边界，重新生成并同步锁文件，官方 npm re…",
       "commit": "d78b2f6",
       "featured": false
@@ -772,7 +772,7 @@
       "version": "v5.0.6",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "动效线程生命周期与长页面性能治理",
+      "title": "长页动效线程能收放",
       "summary": "对应提交 22843e2，并承接 53c961c..0efcb32 的响应式与暗色优化。统一管理 Lenis rAF、IntersectionObserver、聚光灯延迟、Howler 异步播放、自定义光标、琴弦振动、场景背景与编年史定时器，在页面隐藏、路由离开、组件卸载和 reduced-motion 时停止或降级工作；博客长页的 Mermaid 重绘继续使用代际取消与视口优先策略，移动端关闭高成本噪点层，同时以 Georgia 仅服务展示层，保持正文可读性。",
       "commit": "22843e2",
       "featured": false
@@ -782,7 +782,7 @@
       "version": "v5.0.5",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "后台页面文案与联系人工作台",
+      "title": "后台能改页面文案与联系人",
       "summary": "对应提交 53c961c、0efcb32、e334fac、601cd63、70f3504、eb119cf、6705f64、3b678ee、9a56b5d。关于我、博客、友链和编年史新增文字区域可在后台分组编辑，保存前刷新最新配置并只合并当前分组，失败时保留草稿；联系人取代重复 socials 编辑区，支持 Lucide 图标、http/https/mailto 校验、增删排序与首次旧数据归并，Bilibili、Steam 等标签可配置跳转；服务端沿用鉴权、2MB 请求限…",
       "commit": "53c961c",
       "featured": false
@@ -792,7 +792,7 @@
       "version": "v5.0.4",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "博客链接编辑与公共阅读壳层",
+      "title": "博客能改链接，阅读壳统一",
       "summary": "对应提交组 5c75538..b41860c。富文本工具栏和气泡菜单共用可访问的链接编辑面板，支持插入、修改、移除和复制 http/https/mailto 链接，并允许文稿列出参考网页；图片编辑改为更新当前节点属性，Markdown 渲染对不安全链接采用惰性文本降级；博客列表与详情页接入统一公共壳层、文章链接样式、焦点恢复和主题转场。",
       "commit": "5c75538",
       "featured": false
@@ -802,7 +802,7 @@
       "version": "v5.0.3",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "按月编排的琴谱式编年史",
+      "title": "编年史改成按月编排的琴谱",
       "summary": "对应提交组 1c2a934..83a456c。编年史不再受固定年份或既有卡片结构限制，改为从 Timeline 数据自动派生月份、事件密度与静默区间；入口通过拨开琴弦进入，返回时恢复琴弦和首页状态，月度琴谱、事件卡片、详情展开与查询参数保持连贯；桌面使用 240px 月份轨道，平板横向浏览，手机保留三个月窗口，未来新增日志无需手工改界面。",
       "commit": "1c2a934",
       "featured": false
@@ -812,7 +812,7 @@
       "version": "v5.0.2",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "首页 A1+A2 重排与琴弦内容联动",
+      "title": "首页重排，琴弦跟着内容走",
       "summary": "对应提交组 06b0471..b51011f。首页采用确认后的 A1 顶部与 A2 板块排布，移除黑胶语义并以 KineticString 和 KineticScroll 接管轨道互动；重新平衡两岛比例、Hero、个人资料、博客预览、友链关系网络与编年史入口，Bilibili、Steam 等标签支持安全链接跳转；补齐预热、暂停恢复、触屏与 reduced-motion 行为，使各板块在同一背景和玻璃层级中保持协调。",
       "commit": "06b0471",
       "featured": false
@@ -822,7 +822,7 @@
       "version": "v5.0.1",
       "kind": "patch",
       "date": "2026-08-17",
-      "title": "持久场景壳层、双岛顶栏与琴弦路由转场",
+      "title": "全站场景壳与琴弦路由转场",
       "summary": "对应提交组 41ed2b6、06f0065..17fa111、3ed5e80..732b770。新增全站持久 SceneShell、主题感知的环境背景与 home/public/admin/auth 场景模式；首页与公共页切换按 100/180/360/520/620ms 驱动拨弦、回收、玻璃桥融合和收束状态，快速导航可取消旧会话；顶栏采用克制的双岛比例，首页保留琴桥引线与调音钮语义，其他公共页面自动去除引线并居中，后台则使用面向内容查看和编辑的独立工作台导航。",
       "commit": "41ed2b6",
       "featured": false
@@ -832,7 +832,7 @@
       "version": "v5.0.0",
       "kind": "major",
       "date": "2026-08-17",
-      "title": "全站持久场景与琴弦视觉系统大版本",
+      "title": "全站视觉与动效架构换代",
       "summary": "对应发布合并提交 5f707ba，覆盖自最近一次 Timeline 同步后的 47 个真实提交：设计与计划提交 228b1dc..7b5f301、实现与复核提交 41ed2b6..d5600f3。完成全站视觉与动效架构换代：以持久 SceneShell 统一公共页面背景、玻璃表面与路由状态，首页采用 A1 顶部结构与 A2 内容排布，并以琴弦、双岛和调音钮建立核心视觉联动；公共顶栏与后台工作台顶栏分工独立，编年史、博客、关于我、友链、暗色模式和响应式布局纳入同一套视觉语…",
       "commit": "5f707ba",
       "featured": false
@@ -842,7 +842,7 @@
       "version": "v4.28.0",
       "kind": "minor",
       "date": "2026-07-09",
-      "title": "废弃 TrackIndicator，FloatingNavPod 统一接管全端右下角导航",
+      "title": "右下角导航统一由快捷舱接管",
       "summary": "解决新旧两代右下角指示器视觉重叠与移动端交互断层：移除 HomeView 中 TrackIndicator 的挂载，右下角导航统一由 FloatingNavPod 接管；新增 isMobileExpanded 受控展开状态，移动端点击胶囊切换菜单，跳转后自动收起，并防止 hover、点击与滚动状态冲突；滚动状态加入 100ms 防抖，避免快速切轨时颜文字闪烁；移动端样式从 display:none 改为适配布局，补齐 40px 触控高度与安全区。TrackIndicat…",
       "commit": null,
       "featured": false
@@ -852,7 +852,7 @@
       "version": "v4.27.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "博客阅读流滚动驱动微动效（CSS animation-timeline + TOC 弹簧指示器）",
+      "title": "博客阅读微动效改成纯 CSS 驱动",
       "summary": "完全移除博客详情页的 JS 滚动揭示动画，改用 CSS animation-timeline: view() 实现纯 CSS 滚动驱动：非段落元素以 scroll-reveal 入场，段落以聚光灯效果跟随视口全程，桌面端 TOC 改用 motion spring 弹簧指示器。通过 @supports 与 prefers-reduced-motion 双重渐进增强，不支持或偏好减少动效时直接显示静态内容；删除 setupScrollReveal 等 JS 实现，窗口 re…",
       "commit": null,
       "featured": false
@@ -862,7 +862,7 @@
       "version": "v4.26.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "View Transitions API 博客封面跨路由形变动画",
+      "title": "博客封面能一路形变到详情页",
       "summary": "引入 View Transitions API 实现博客卡片封面到详情页头图的空间连贯形变，消除 SPA 路由切换的视觉割裂感。新建 useViewTransition composable：点击时命令式标记封面元素，startViewTransition 回调内 await router.push + nextTick 等待 DOM 刷新；不支持 startViewTransition、prefers-reduced-motion 或页面隐藏时自动回退普通跳转。首页、…",
       "commit": null,
       "featured": false
@@ -872,7 +872,7 @@
       "version": "v4.25.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "博客详情页接入 RoughNotation 手绘动态高亮 + Lenis 平滑滚动",
+      "title": "博客长文有手绘高亮与平滑滚动",
       "summary": "引入 RoughNotation 为博客长文添加手绘风动态标注：新建 useRoughNotation composable，动态 import 按需加载，IntersectionObserver 驱动绘制，元素进入视口后延迟 400ms 触发；支持 highlight、underline、box、circle、bracket、strike-through、crossed-off 七种类型，适配日照金山色板与暗色模式；Markdown 中用 data-rn 属性声明标注…",
       "commit": null,
       "featured": false
@@ -882,7 +882,7 @@
       "version": "v4.24.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "iOS 液态玻璃原生升维：SVG 折射 + 液态 Tokens + 渐变边框",
+      "title": "界面升级成液态玻璃质感",
       "summary": "将 React 生态常见的光学滤镜思路落地到 Vue 原生架构：App.vue 植入隐形 SVG 折射滤镜；design-tokens.css 新增 --liquid-bg/filter/shadow/border 四组变量，组合 blur、saturate 与折射变形实现四级景深；SiteTopBar 与首页卡片升级为液态质感，通过双 background-clip 实现渐变透明边框，hover 增强位移与阴影；移动端关闭 SVG 折射与高斯模糊，退化为实色卡片保证性能。",
       "commit": null,
       "featured": false
@@ -892,7 +892,7 @@
       "version": "v4.23.1",
       "kind": "patch",
       "date": "2026-07-08",
-      "title": "代码精炼：移动端静默 + 滚动防抖 + A11y + 响应式微优化",
+      "title": "触屏安静、滚动更稳、焦点更清楚",
       "summary": "CustomCursor 在触屏设备上直接跳过事件绑定，消除不必要开销；FloatingNavPod 滚动方向监听加 50ms 防抖，避免颜文字在 falling/rocket 间频繁闪烁，并为胶囊与轨道按钮补充 aria-label；useSpotlight 仅在状态变化时触发响应式更新，掐断重复 Setter。",
       "commit": null,
       "featured": false
@@ -902,7 +902,7 @@
       "version": "v4.23.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "UI/UX 五方向扩展：首屏聚光 + Steam 胶囊化 + 轨道反馈 + 便当盒暗化 + 专注模式",
+      "title": "聚光、Steam 胶囊、专注模式五件套",
       "summary": "五个方向同步升级：Hero 跑马灯压低透明度并在离开首轨后渐变浮现，切轨期间禁用 3D 倾斜；SteamBento 移入顶栏胶囊，点击展开详情浮层；TrackIndicator 增加跟随滑块与冷却期果冻动画，并修复组件未导入的 Bug；BentoMatrix 同级卡片 hover 暗化、箭头残影拉伸并播放音效；新增专注模式 Pinia store 与开关，一键关闭极光、毛玻璃与自定义光标，localStorage 持久化。",
       "commit": null,
       "featured": false
@@ -912,7 +912,7 @@
       "version": "v4.22.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "滚动状态机解耦 + 移除 content-visibility 卡顿源",
+      "title": "滚动状态解耦，长列表不再掉帧",
       "summary": "滚动状态机解耦：useVinylScroll 移除逐帧触发响应式的 useScroll，改为 ref + onScrollUpdate 回调统一收拢滚动数据源，currentTrackIndex 仅在跨轨时触发更新，并清理死代码；移除 .snap-section 的 content-visibility，避免 Lenis 滚动期间 JIT 渲染导致掉帧，保留博客列表与长文场景的适用项。",
       "commit": null,
       "featured": false
@@ -922,7 +922,7 @@
       "version": "v4.21.0",
       "kind": "minor",
       "date": "2026-07-08",
-      "title": "首页性能优化：消除 Reflow 刺客 + 降低 GPU Overdraw",
+      "title": "首页去掉隐形布局刺客",
       "summary": "飞行标题停止逐帧修改 width、height 与 letterSpacing，改用 transform: scale() 与固定初始尺寸，加入 rAF 节流与动画取消，消除主线程 Layout Reflow；极光背景将 4 个独立模糊层合并为容器单层，缩小 orb 尺寸并添加 contain 提示，移动端模糊半径同步下调，降低 GPU 像素填充过载。",
       "commit": null,
       "featured": false
@@ -932,7 +932,7 @@
       "version": "v4.20.5",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "CSS 独立属性隔离：translate/scale 替代 transform 解除 WAAPI 冲突",
+      "title": "悬停不再和入场动画打架",
       "summary": "编年史卡片 hover 原使用 transform，与 WAAPI 的 x/scale 动画争夺矩阵控制权，造成掉帧与粘滞。改用现代 CSS 独立属性 translate/scale 承载 hover，WAAPI 独享 transform，两者互不干扰。",
       "commit": null,
       "featured": false
@@ -942,7 +942,7 @@
       "version": "v4.20.4",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "飞行标题改用 scrollTop 直接控制，修复 scroll() 与 Lenis 兼容问题",
+      "title": "飞行标题重新贴回滚动",
       "summary": "motion scroll() 依赖 ScrollTimeline 或 scroll 事件，与 Lenis 的程序化 scrollTo 存在事件链缺失，导致飞行标题绑定失效。改为监听容器原生 scroll 事件，按 scrollTop 直接计算并写入 DOM 样式；滚动监听保持 passive，卸载时正确清理。",
       "commit": null,
       "featured": false
@@ -952,7 +952,7 @@
       "version": "v4.20.3",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "Lenis prevent 禁用 wheel/touch 监听，离散轨道引擎生效",
+      "title": "滚轮只归离散轨道引擎管",
       "summary": "Lenis 内部监听 wheel 会与首页离散轨道引擎竞争，即使阻止默认滚动仍产生连续平滑插值。初始化时通过 prevent: () => true 禁止 Lenis 监听 wheel/touch，只保留其作为程序化 scrollTo 的物理执行器，滚轮与触摸全部交由 HomeView 的离散轨道引擎劫持。",
       "commit": null,
       "featured": false
@@ -962,7 +962,7 @@
       "version": "v4.20.2",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "FloatingNavPod 切轨黑胶动效：isTransitioning 状态联动",
+      "title": "切轨时快捷舱会跟着切换",
       "summary": "将 isTransitioning 响应式化并传入 FloatingNavPod：切轨时胶囊自动展开、原内容虚化，新增黑胶唱片旋转指示器与 SWITCHING 脉动文字；切轨期间禁止 hover 与滚动状态把颜文字重置为 sleeping，过渡结束通过 Vue Transition 淡出覆盖层。",
       "commit": null,
       "featured": false
@@ -972,7 +972,7 @@
       "version": "v4.20.1",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "离散轨道引擎三重防抖：触摸板惯性冷却 + 飞行标题性能保护 + 触摸防抖",
+      "title": "切轨三重防抖，连滑不误触",
       "summary": "为离散轨道引擎增加三重保护：wheel 与 touch 统一 800ms 冷却期并清空累积量，斩断触摸板长惯性连触；飞行标题淡出增加终点关键帧，防止滚动时间线残留计算；移动端高频 touchmove 复用同一冷却期，避免误切轨。",
       "commit": null,
       "featured": false
@@ -982,7 +982,7 @@
       "version": "v4.20.0",
       "kind": "minor",
       "date": "2026-07-07",
-      "title": "离散轨道引擎：Lenis 全屏阻尼劫持 + 飞行标题三轨解耦",
+      "title": "轨道改成一次拨一轨",
       "summary": "架构升级为「离散轨道引擎 + Lenis 物理执行器」：@wheel.prevent 与 @touchmove.prevent 封死连续滚动，累计 deltaY 超过 40px 阈值触发一次轨道跳跃，动画期间锁死输入防止连击；飞行标题拆分为容器、文本、毛玻璃底座三条独立轨道，分别驱动 translateY、scale 与尺寸，修复嵌套缩放微缩问题并清理旧吸附逻辑。",
       "commit": null,
       "featured": false
@@ -992,7 +992,7 @@
       "version": "v4.19.0",
       "kind": "minor",
       "date": "2026-07-07",
-      "title": "编年史四大升维：引力聚焦 + 连续线生长 + 首屏交错 + View Transitions",
+      "title": "编年史有了聚焦、生长线与形变入场",
       "summary": "以 Linear、Apple、Vercel 级别的动效标准升级编年史：卡片随滚动位置中央高亮、边缘暗淡，形成引力聚焦；时间线改为按年份整组生长的连续线，滚动过程如同实时作画；首屏卡片交错入场、非首屏 inView 触发，消灭同时弹出的生硬感；View Transitions 让时光机卡片 GPU 形变膨胀为编年史页面。",
       "commit": null,
       "featured": false
@@ -1002,7 +1002,7 @@
       "version": "v4.18.3",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "编年史页面改用 motion inView + scroll GPU 驱动",
+      "title": "编年史入场改由滚动驱动",
       "summary": "编年史入场动画从 CSS 一次性触发改为 motion inView + scroll：100+ 卡片按需在进入视口时触发 GPU 合成层动画，消除长列表初始卡顿；年份标题滑入、节点弹簧弹出、卡片右侧滑入、连接线自上而下生长；头部与热力图随滚动视差消散，并修正 motion 的 easing/spring API 用法。",
       "commit": null,
       "featured": false
@@ -1012,7 +1012,7 @@
       "version": "v4.18.2",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "首页飞行标题改用 motion scroll() GPU 驱动，消灭主线程滚动计算",
+      "title": "飞行标题改由滚动直接驱动",
       "summary": "删除手写 applyFlyingStyles 与 useScrollDrivenStyle，改用 motion scroll() 将滚动进度直接绑定为 GPU 合成层动画时间轴：标题、文本与毛玻璃底座多属性同步插值，实现零主线程滚动计算；新增清理函数，config 异步加载时自动重建绑定。",
       "commit": null,
       "featured": false
@@ -1022,7 +1022,7 @@
       "version": "v4.18.1",
       "kind": "patch",
       "date": "2026-07-07",
-      "title": "BlogDetailView 视差头图改用 motion scroll() GPU 驱动",
+      "title": "详情头图视差改由滚动驱动",
       "summary": "博客详情页视差头图与阅读进度条从 rAF 轮询改由 motion scroll() 驱动：滚动 0-400px 区间直接驱动 GPU 合成层动画，Scripting 时间趋近 0；删除手写 scroll 监听与 rAF 取消逻辑，绑定时机后置到文章渲染完成后。",
       "commit": null,
       "featured": false
@@ -1032,7 +1032,7 @@
       "version": "v4.18.0",
       "kind": "minor",
       "date": "2026-07-07",
-      "title": "滚动物理引擎跃迁：Lenis 接管原生滚动",
+      "title": "滚动交给更稳的物理引擎",
       "summary": "引入 Lenis 1.3 替代手写 jellyScrollTo 与原生平滑跳转：新建 useLenis composable 统一生命周期与 rAF 循环（lerp 0.08、wheelMultiplier 1.2、syncTouch）；移除 CSS scroll-snap，改为滚动停止后 150ms 防抖吸附最近轨道；useVinylScroll 深链接恢复改用 immediate scrollTo；避开 overflow:hidden 与多余包裹层的 Lenis 陷…",
       "commit": null,
       "featured": false
@@ -1951,7 +1951,7 @@
         "source": "git"
       },
       "content": {
-        "title": "看图与翻文章",
+        "title": "多图连看与上下篇快捷键",
         "summary": "正文多图可 ←/→ 连看并计数；博客上下篇支持快捷键；相关文章带封面。指标：单图 → 同文全序列。用焦点圈对话框。",
         "detail": "长文里的截图以前只能一张张点开再关掉。现在打开任意一张后可用左右键连着看，标题旁显示「2 / 5」。\n\n博客之间翻页也对齐了编年史：按 ←/→ 或 J/K 就能走上一篇/下一篇。\n\n指标：灯箱从单图扩到同文全序列；上下篇快捷键 2 组。\n技术：对话框内焦点圈住，输入框里不抢按键。",
         "highlights": [
@@ -1977,7 +1977,7 @@
         "source": "git"
       },
       "content": {
-        "title": "筛选可分享",
+        "title": "筛选写进网址",
         "summary": "编年史筛选写进网址，返回/分享可复现；当前版本有 HEAD 标记。指标：筛选 0 条可分享 → 完整 URL。用查询参数。",
         "detail": "筛完「只看带功能的版本」再点进详情、再返回，以前筛选被清空。现在筛选条件在网址里，前进后退和分享链接都能回到同一个视图。\n\n当前在维护的版本会打上 HEAD 标记；年份标题旁的小节奏条能看出这一年大版本密不密。\n\n指标：筛选状态从无法分享变为完整 URL。\n技术：查询参数同步，与博客列表同一套约定。",
         "highlights": [
@@ -2029,7 +2029,7 @@
         "source": "git"
       },
       "content": {
-        "title": "标签与水印更好认",
+        "title": "标签更清楚、滑动更省电",
         "summary": "标签不再糊成一片，浅色水印更清晰，友链去掉常驻模糊。指标：锚点 3 套 → 1；模糊 60 → 0。用统一令牌。",
         "detail": "列表页的小标签在亮色下几乎看不清字；浅色底上的水印淡到只剩痕迹。都按可读性收了一档。\n\n友链卡片以前每张都带一层实时模糊，六十张叠在一起滑动会掉帧，改成近实底。\n\n指标：滚动锚点偏移 3 套数值 → 1 个统一值；友链常驻模糊最多 60 张 → 0。\n技术：统一偏移令牌与近不透明表面。",
         "highlights": [
@@ -2055,7 +2055,7 @@
         "source": "git"
       },
       "content": {
-        "title": "切轨与筛选更跟手",
+        "title": "切轨不再卡在半截",
         "summary": "切轨中断不再半透明，筛选卡片平滑重排，展开与分布条有过渡。指标：显隐 5/5；进详情 180→110ms。用声明式显隐。",
         "detail": "个人档案轨切到一半被打断时，有时会停在半透明。补齐和其他四轨一样的显隐约定后，中断也能回到正确状态。\n\n筛选博客时留下的卡片会平滑挪到新位置；版本详情里展开全文、类型分布条不再是硬切。\n\n指标：五轨显隐契约 5/5 对齐；进详情动画 180ms → 110ms，和后续入场叠起来不再像慢动作。\n技术：声明式显隐 + 高度过渡。",
         "highlights": [
@@ -2081,7 +2081,7 @@
         "source": "git"
       },
       "content": {
-        "title": "色点回来了",
+        "title": "类型色点回来了",
         "summary": "版本卡类型色点重新可见；详情返回列表回到原位。指标：色点 0 → 全量；返回丢滚动 100% → 0。用统一配色。",
         "detail": "版本卡上的类型色点一直画不出来，看不出这个版本是修 bug 多还是加功能多——颜色没被填上。改成和筛选标签同一套配色后全部点亮。\n\n在版本详情里翻过几个版本再返回列表，以前会弹回顶部，现在回到你点进来时的位置。\n\n指标：类型点阵从全不可见变为全量；返回丢失滚动 100% → 0。\n技术：类型配色单源。",
         "highlights": [

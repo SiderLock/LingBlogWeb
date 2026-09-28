@@ -87,6 +87,12 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 2. **量化多少** —— 有前后对比就写「指标：A 从 x → y」；没有对比就写规模（几处、几轨、几页）
 3. **用了什么** —— 技术手段一句话收尾
 
+**标题口径**（`releases[].title` / `entries[].content.title`）：
+
+- 4–14 字，说**结果或收益**，不写模块名、库名、术语（TS / validation / PrimeVue / sticky / GPU…）
+- 不用「修正 / 收口 / 定案 / 收尾 / 重构」这类过程词当主词
+- 中版本可更有画面（「五轨各有性格」）；小版本说清哪儿变好了（「类型色点回来了」）
+
 示例：
 > 打开首页少背约 350KB 历史数据。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。
 
