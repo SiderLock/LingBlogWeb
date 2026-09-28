@@ -218,11 +218,12 @@ onUnmounted(() => {
                 <span class="release-detail__more-caret" aria-hidden="true">{{ isExpanded(event.id) ? '▾' : '▸' }}</span>
                 {{ isExpanded(event.id) ? '收起全文' : '展开全文' }}
               </button>
-              <p
-                v-show="isExpanded(event.id)"
-                :id="`commit-detail-${event.id}`"
-                class="release-detail__commit-detail"
-              >{{ event.detail }}</p>
+              <div class="release-detail__detail-wrap" :class="{ 'is-open': isExpanded(event.id) }">
+                <p
+                  :id="`commit-detail-${event.id}`"
+                  class="release-detail__commit-detail"
+                >{{ event.detail }}</p>
+              </div>
             </template>
           </div>
           <div class="release-detail__commit-side">
@@ -307,7 +308,21 @@ onUnmounted(() => {
 .release-detail__summary { max-width: 68ch; margin: 0; color: var(--text-muted); font-size: .94rem; line-height: 1.75; }
 
 .release-detail__distribution { display: flex; gap: 2px; height: 6px; margin-top: 22px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--text-main) 8%, transparent); }
-.release-detail__distribution-seg { display: block; min-width: 3px; border-radius: 999px; }
+.release-detail__distribution-seg {
+  display: block;
+  min-width: 3px;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: dist-grow 0.42s var(--ease-out-expo) both;
+}
+@keyframes dist-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.release-detail__distribution-seg:nth-child(2) { animation-delay: 0.04s; }
+.release-detail__distribution-seg:nth-child(3) { animation-delay: 0.08s; }
+.release-detail__distribution-seg:nth-child(4) { animation-delay: 0.12s; }
+.release-detail__distribution-seg:nth-child(n+5) { animation-delay: 0.16s; }
 
 .release-detail__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
 .release-detail__legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font: 600 .68rem/1 var(--font-family-mono); }
@@ -371,6 +386,8 @@ onUnmounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .release-detail__commit { animation: none; }
+  .release-detail__distribution-seg { animation: none; }
+  .release-detail__detail-wrap { transition: none; }
 }
 
 .release-detail__commit-type {
@@ -434,6 +451,18 @@ onUnmounted(() => {
 .release-detail__more-caret { font-size: .8em; }
 
 /* 展开后的归档长文：左侧一道发丝线把它与摘要区分开，行高按长文调宽 */
+.release-detail__detail-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.32s var(--ease-out-expo);
+}
+.release-detail__detail-wrap.is-open {
+  grid-template-rows: 1fr;
+}
+.release-detail__detail-wrap > .release-detail__commit-detail {
+  overflow: hidden;
+  min-height: 0;
+}
 .release-detail__commit-detail {
   margin: 8px 0 0;
   padding-left: 11px;

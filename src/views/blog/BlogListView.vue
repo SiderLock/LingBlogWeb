@@ -87,10 +87,14 @@ const loading = computed(
 );
 
 const allTags = computed(() => {
-  const tags = new Set<string>();
-  store.publishedPosts.forEach((p) => p.tags.forEach((t) => tags.add(t)));
-  return Array.from(tags);
+  const counts = new Map<string, number>();
+  store.publishedPosts.forEach((p) => p.tags.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 });
+
+const maxTagCount = computed(() => Math.max(...allTags.value.map((t) => t.count), 1));
 
 const filteredPosts = computed(() => {
   let posts = store.publishedPosts;
@@ -245,13 +249,16 @@ watch(filteredPosts, () => {
       <div v-if="allTags.length" class="holo-tags">
         <button
           v-for="tag in allTags"
-          :key="tag"
+          :key="tag.name"
           class="holo-tag"
-          :class="{ 'holo-tag--active': activeTag === tag }"
-          :aria-pressed="activeTag === tag"
-          @click="toggleTag(tag)"
+          :class="{ 'holo-tag--active': activeTag === tag.name }"
+          :aria-pressed="activeTag === tag.name"
+          :style="{ '--tag-heat': String(0.55 + (tag.count / maxTagCount) * 0.45) }"
+          :title="`${tag.name} · ${tag.count} 篇`"
+          @click="toggleTag(tag.name)"
         >
-          {{ tag }}
+          {{ tag.name }}
+          <small v-if="tag.count > 1">{{ tag.count }}</small>
         </button>
       </div>
 
@@ -469,11 +476,17 @@ watch(filteredPosts, () => {
   border: 1px solid var(--surface-card-border);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--surface-card-bg-strong) 88%, transparent);
-  color: var(--text-muted);
+  color: color-mix(in srgb, var(--text-muted) calc(var(--tag-heat, 1) * 100%), var(--text-main));
   font-size: var(--font-size-sm);
   font-family: var(--font-family-mono);
   cursor: pointer;
   transition: border-color var(--transition-normal), color var(--transition-normal), background-color var(--transition-normal);
+}
+
+.holo-tag small {
+  margin-left: 5px;
+  font-size: 0.72em;
+  opacity: 0.72;
 }
 
 .holo-tag:hover {
@@ -618,11 +631,13 @@ watch(filteredPosts, () => {
 .blog-tag-pill {
   padding: 2px 10px;
   border-radius: var(--radius-full);
-  background: var(--accent-glow);
-  color: var(--accent);
+  /* 与详情页标签同一套「可读的 accent 底」：旧版 accent-glow + accent 字
+     在亮底上对比度不足，扫列表时标签几乎糊成一片。 */
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-card-bg, #fff));
+  color: color-mix(in srgb, var(--accent) 82%, var(--text-main, #3d2f28));
   font-size: var(--font-size-xs);
   font-family: var(--font-family-mono);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .blog-card__meta {
@@ -715,6 +730,11 @@ watch(filteredPosts, () => {
 .shuffle-leave-to {
   opacity: 0;
   transform: translateY(20px) scale(0.95);
+}
+
+/* 留存卡片随筛选结果平滑重排，而不是原地不动只淡入淡出 */
+.shuffle-move {
+  transition: transform 0.4s var(--ease-out-expo);
 }
 
 @media (max-width: 768px) {
