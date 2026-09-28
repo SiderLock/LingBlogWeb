@@ -58,6 +58,27 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 - **开分支前必须先征得同意。**
 - **绝不主动 `git init`**：是否纳入版本控制由用户决定。（本仓库已是 git 仓库。）
 
+## 版本规划约定
+
+**默认按「工作包」切版本，无需每次向用户确认数量。** 只有用户明确说「只发一个小版本 / 不要发版」时才覆盖。
+
+| 工作包形态 | 默认切法 | 版本号 |
+|-----------|---------|--------|
+| 单点修复 / 小优化（1–2 提交、主题单一） | 1 个小版本 | `vX.Y.Z+1` |
+| 一轮主题交付（多提交、同一目标） | **1 个中版本**作总述 + **若干小版本**按改动簇切 | 中 `vX.Y+1.0`；小 `vX.Y.Z+1` |
+| 跨子系统重构 / 破坏性变更 | 1 个大版本 + 若干小版本收尾 | 大 `vX+1.0.0` |
+| 纯文档 / 测试 / 脚本 / 编年史入册 | **不发版**，直接提交 | — |
+
+**小版本切分粒度**：能独立回滚、能独立说清「修了什么」就单独一个 patch；纠缠在一起、必须一起回退的提交合成一个。
+
+**编年史入册**（发版后）：
+- 每个 release 一条 `releases[]` + 1..n 条 `entries[]`（每提交或提交簇一条）
+- `meta.currentReleaseId` 指向最新版本
+- `commit` 字段写代表提交短 hash；summary 里列出该版本对应提交
+- git 打同名 annotated tag（`git tag -a vX.Y.Z <hash> -m "…"`）
+
+**版本号语义**（沿用 semver）：大 = 破坏性/架构换代；中 = 一轮可感知的能力或设计主题；小 = 修复与局部优化。
+
 ## Type checking
 
 TypeScript strict mode is on. Key flags that will cause build failures:
@@ -205,7 +226,7 @@ PrimeVue components respond to `.dark-theme`. Custom components should use `[dat
 | `data/config.json` | Site config, hero text, backgrounds | No |
 | `data/profile.json` | Profile, contacts, friend links | No |
 | `data/posts.json` | Blog post metadata array | No |
-| `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; static import only as build-time fallback) | No |
+| `data/timeline.json` | Timeline events (frontend reads `/api/timeline` at runtime; **not** bundled) | No |
 | `data/admin.json` | Admin credentials (scrypt-hashed) | **Yes** |
 | `data/steam.json` | Steam API key & Steam ID config | **Yes** |
 | `data/ncm-api.json` | 自托管 api-enhanced 服务配置（`baseUrl`/`cookie`/`playlistId`，音乐歌单来源）；模板见 `data/ncm-api.example.json` | **Yes** |

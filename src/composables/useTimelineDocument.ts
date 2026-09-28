@@ -1,5 +1,4 @@
 import { shallowRef, type Ref } from 'vue';
-import staticTimeline from '../../data/timeline.json';
 import { api } from '../services/api';
 import { normalizeTimelineDocument } from '../utils/timelineDocument';
 import type { TimelineDocument } from '../types/models';
@@ -7,13 +6,13 @@ import type { TimelineDocument } from '../types/models';
 /**
  * 编年史文档的单一运行时数据源。
  *
- * 背景：/timeline、MiniChangelog、HomeChroniclePreview 过去直接静态 import
- * data/timeline.json——数据在构建期被烘焙进 bundle，后台编辑或 Git 同步写入的
- * 新版本要等到下次重新构建才会出现（用户视角就是「我写的 timeline.json 前端
- * 没渲染」）。改为：静态导入提供零延迟首屏兜底，挂载后从 /api/timeline 拉取
- * 最新文档热替换；同一页面会话只发一次请求，三个消费方共享同一份响应式文档。
+ * 数据源是 `/api/timeline`（服务端读 data/timeline.json）。此前曾把整份
+ * timeline.json 静态 import 进 bundle 当「零延迟首屏兜底」——186 个版本 +
+ * 284 条 entry 约 443KB 被烤进 homeMedia chunk，而真正需要的往往只是最近
+ * 几条。改为：空文档起步 + 挂载即拉最新；同页面会话只发一次请求，多个消费
+ * 方共享同一份响应式文档。
  */
-const timelineDoc = shallowRef<TimelineDocument>(normalizeTimelineDocument(staticTimeline));
+const timelineDoc = shallowRef<TimelineDocument>(normalizeTimelineDocument([]));
 
 let inflight: Promise<void> | null = null;
 let refreshed = false;
@@ -24,8 +23,8 @@ async function fetchLatest(): Promise<void> {
     // 服务端已做 schema 校验；再 normalize 一次保持防御性一致。
     timelineDoc.value = normalizeTimelineDocument(remote);
   } catch (error) {
-    // 静态兜底已在页面上，拉取失败不打扰用户，仅留诊断线索。
-    console.warn('[timeline] 运行时文档拉取失败，使用构建期快照', error);
+    // 保持空文档即可；消费方已有空态，仅留诊断线索。
+    console.warn('[timeline] 运行时文档拉取失败，编年史暂为空', error);
   }
 }
 
@@ -39,7 +38,7 @@ export function ensureFreshTimelineDocument(): Promise<void> {
   return inflight;
 }
 
-/** 共享响应式编年史文档（先构建期快照、后运行时热替换）。 */
+/** 共享响应式编年史文档（先空档、后运行时热填）。 */
 export function useTimelineDocument(): Ref<TimelineDocument> {
   void ensureFreshTimelineDocument();
   return timelineDoc;
