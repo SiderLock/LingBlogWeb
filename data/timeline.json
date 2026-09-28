@@ -3,10 +3,70 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v7.0.3",
-    "lastGitSyncAt": "2026-09-24T08:59:29.363Z"
+    "currentReleaseId": "v7.1.0",
+    "lastGitSyncAt": "2026-09-28T07:58:21.477Z"
   },
   "releases": [
+    {
+      "id": "v7.1.0",
+      "version": "v7.1.0",
+      "kind": "minor",
+      "date": "2026-09-24",
+      "title": "轨道身份与落版节奏",
+      "summary": "对应提交 79e39d1、58056b2、5e41193、6edbc25、4599dd5、3dc304f。首页轨道把落版节奏收成 trackMotion 表，中枢闪本轨颜文字，水印落地叠轨道 accent，编年史翻面拨弦；编年史筛选写进 URL 并标 HEAD，博客灯箱支持同文多图。全量 273 单测通过。",
+      "commit": "6edbc25",
+      "featured": true
+    },
+    {
+      "id": "v7.0.8",
+      "version": "v7.0.8",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "灯箱多图与博客上下篇快捷键",
+      "summary": "对应提交 3dc304f。ArticleLightbox 收集正文 figure 序列，←/→ 切换并带计数与焦点圈；博客详情 ←/→ 与 J/K 对齐编年史的上下篇导航；相关文章带封面缩略；标签按篇数显示热度；清掉 ReadingToolbar / StatsPanel / TagCloud / CardCarousel 死组件。",
+      "commit": "3dc304f",
+      "featured": false
+    },
+    {
+      "id": "v7.0.7",
+      "version": "v7.0.7",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "编年史筛选 URL 与 HEAD 徽章",
+      "summary": "对应提交 4599dd5。筛选条件与博客列表同一契约写进 query，返回/分享可复现；用 meta.currentReleaseId 点亮 HEAD 徽章；年份标题旁按 major/minor/patch 画迷你节奏条。",
+      "commit": "4599dd5",
+      "featured": false
+    },
+    {
+      "id": "v7.0.6",
+      "version": "v7.0.6",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "sticky 偏移与视觉一致性",
+      "summary": "对应提交 5e41193。新增 --scene-sticky-offset 单源锚点偏移；博客列表标签改可读 accent 底；友链胶囊去掉常驻 blur；浅色水印提高对比并叠轨道 accent；Hero 移动端历史层的 blur 清掉。",
+      "commit": "5e41193",
+      "featured": false
+    },
+    {
+      "id": "v7.0.5",
+      "version": "v7.0.5",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "轨道显隐与动效速赢",
+      "summary": "对应提交 58056b2。Profile 轨补声明式 is-shown 与其它轨对齐；博客筛选加 shuffle-move 让留存卡片平滑重排；分布条 scaleX 入场、展开全文高度过渡；进详情 lifting 收到 110ms。",
+      "commit": "58056b2",
+      "featured": false
+    },
+    {
+      "id": "v7.0.4",
+      "version": "v7.0.4",
+      "kind": "patch",
+      "date": "2026-09-24",
+      "title": "编年史点阵色与滚动恢复",
+      "summary": "对应提交 79e39d1。版本卡 typeCounts 此前 color 写死空串导致点阵不可见，改走 commitTypeColor 唯一真源；详情内换版本不再把列表滚动记忆覆写成 0；删除与 HomeChroniclePreview 打架的 V4.5 bento 死 CSS 与零引用的 MiniChangelog。",
+      "commit": "79e39d1",
+      "featured": false
+    },
     {
       "id": "v7.0.3",
       "version": "v7.0.3",
@@ -1809,6 +1869,168 @@
     }
   ],
   "entries": [
+    {
+      "id": "289",
+      "git": {
+        "sha": "3dc304f",
+        "subject": "图片灯箱支持同文多图与焦点圈，博客补上下篇快捷键并清零引用组件",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "灯箱多图与博客快捷键",
+        "summary": "ArticleLightbox 收集正文 figure 序列，←/→ 切换并带计数；焦点陷阱圈在对话框内。博客详情 ←/→ 与 J/K 对齐编年史的上下篇导航。",
+        "detail": "编辑型博客里长图细节读不清，而第三方 lightbox 过重。本轮把灯箱扩成同文多图序列：打开时从正文 img[data-lightbox] 收集 figures，←/→ 循环切换并显示「2 / 5」，Tab 焦点圈在对话框内。\n\n同时把博客详情的键盘约定对齐编年史详情：←/→ 与 J/K 走上下篇，输入态不拦截。相关文章卡补 48px 封面缩略，标签按篇数显示热度。零引用组件 ReadingToolbar / StatsPanel / TagCloud / CardCarousel 一并删除。\n\n对应提交 3dc304f。",
+        "highlights": [
+          "灯箱同文多图 ←/→ 与计数",
+          "焦点陷阱圈在对话框内",
+          "博客 ←/→ 与 J/K 上下篇",
+          "对应提交 3dc304f"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.8",
+        "icon": "image",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "288",
+      "git": {
+        "sha": "4599dd5",
+        "subject": "编年史筛选写入 URL，版本卡标 HEAD 并加发布节奏条",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "筛选 URL 与 HEAD 徽章",
+        "summary": "筛选条件与博客列表同一契约写进 query，返回/分享可复现；用 meta.currentReleaseId 点亮 HEAD 徽章；年份标题旁画发布节奏条。",
+        "detail": "编年史筛选此前只活在组件内：点进详情再返回，筛选被清空。本轮与博客列表对齐，q/type 写进 query（replace 而非 push），浏览器前进后退也能反向同步。\n\n版本卡的「最新」不再靠数组第一位猜，改用 meta.currentReleaseId 打 HEAD 徽章。年份标题旁按 major/minor/patch 画迷你节奏条，一眼读出「这一年发了几个大版本」。\n\n对应提交 4599dd5。",
+        "highlights": [
+          "筛选 q/type 写入 URL",
+          "HEAD 徽章走 currentReleaseId",
+          "年份发布节奏条",
+          "对应提交 4599dd5"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.7",
+        "icon": "git-branch",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "287",
+      "git": {
+        "sha": "6edbc25",
+        "subject": "轨道落版节奏收成表，中枢闪颜文字，编年史翻面拨弦",
+        "date": "2026-09-24",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "落版节奏表与轨道身份",
+        "summary": "新增 trackMotion.ts 作为每轨入场性格的唯一真源；中枢落定后闪本轨 kaomoji；翻面时对档案弦播一次拨弦。",
+        "detail": "切轨时长、spring 刚度、stagger 间隔原先散落在 HomeView 与 TrackWatermark / KineticString 各自的常量里，改一轨动效要在三处对拍。收成 trackMotion.ts 后，容器级 enter/exit/spring 从表读出，五轨性格（沉降/落座/弹跳/合拢）写在表注释里。\n\n中枢在字面蜕变落定后短闪本轨颜文字（与快捷舱同源）；水印落地叠轨道 accent，五轨身份从背景微染升到字面换色；编年史翻面拨一下背面档案弦，呼应琴弦母题。\n\n对应提交 6edbc25。",
+        "highlights": [
+          "trackMotion.ts 落版节奏表",
+          "中枢闪本轨 kaomoji",
+          "水印落地叠轨道 accent",
+          "对应提交 6edbc25"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.1.0",
+        "icon": "music",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "286",
+      "git": {
+        "sha": "5e41193",
+        "subject": "统一公开页 sticky 偏移与标签对比度，收敛移动端玻璃与友链模糊成本",
+        "date": "2026-09-24",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "sticky 与视觉一致性",
+        "summary": "新增 --scene-sticky-offset 单源锚点偏移；博客列表标签改可读 accent 底；友链胶囊去掉常驻 blur；浅色水印提高对比。",
+        "detail": "年份标尺 top:76px、TOC top:80px、scroll-margin 80px 三套数值各自为政，顶栏一改就参差。收成 --scene-sticky-offset 后改一处即可。\n\n博客列表标签在亮底上几乎糊成一片，改与详情页同一套可读 accent 底。友链胶囊最多同时铺 60 张，常驻 blur(8px) 的 paint 成本可观，改为近不透明实底。浅色冷瓷底上水印 opacity 0.14 几乎只剩痕迹，提到 0.2 并在落地态叠轨道 accent。\n\n对应提交 5e41193。",
+        "highlights": [
+          "--scene-sticky-offset 单源",
+          "标签对比度对齐详情页",
+          "友链去常驻 blur",
+          "对应提交 5e41193"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.6",
+        "icon": "palette",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "285",
+      "git": {
+        "sha": "58056b2",
+        "subject": "补齐轨道显隐契约与筛选重排，收紧进详情动效节奏",
+        "date": "2026-09-24",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "动效速赢",
+        "summary": "Profile 轨补声明式 is-shown；博客筛选加 shuffle-move；分布条 scaleX 入场、展开全文高度过渡；进详情 lifting 收到 110ms。",
+        "detail": "轨 2/3/4 都有 is-shown 声明式显隐，Profile 只靠 motion stagger，被打断时可能停在半透明——补齐后五轨同一契约。\n\n博客 TransitionGroup 此前只有 enter/leave，筛选后留下卡片原地不动；补 .shuffle-move 让它们平滑重排。编年史详情的分布条从终态宽度改为 scaleX 展开，展开全文从 v-show 硬切改为 grid-template-rows 高度过渡。进详情的 card-lifting 从 180ms 收到 110ms，避免与 scene-enter / detail-enter 叠成慢动作。\n\n对应提交 58056b2。",
+        "highlights": [
+          "Profile 轨补 is-shown",
+          "shuffle-move 平滑重排",
+          "分布条 / 展开全文过渡",
+          "对应提交 58056b2"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.5",
+        "icon": "sparkles",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "284",
+      "git": {
+        "sha": "79e39d1",
+        "subject": "修复编年史类型点阵色丢失与返回滚动丢失，清理第五轨 Bento 死样式",
+        "date": "2026-09-24",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "点阵色与滚动恢复",
+        "summary": "版本卡 typeCounts color 写死空串导致点阵不可见，改走 commitTypeColor 唯一真源；详情内换版本不再把列表滚动记忆覆写成 0；清理 Bento 死 CSS。",
+        "detail": "TimelineView 构造 typeCounts 时 color 写死空串、label 写原始类型串，ClassicTimelineBoard 用 background:t.color 画点——空串等于不写 background，点阵和 title 提示全丢。改用 commitTypeColor / commitTypeLabel 后与筛选分面同色义。\n\nnavigateToRelease 把 sourceState.scrollY 覆写成 0，从 v7.0.3 翻到 v6.x 再返回会弹回列表顶部；改为只换 releaseId、保留进入详情前的滚动记忆。\n\n第五轨仍挂着 V4.5 Bento 死 CSS（.bento-matrix 网格/portal/mini-changelog），与 HomeChroniclePreview 的 V2 构图互相覆盖；连同零引用的 MiniChangelog 一并删除。\n\n对应提交 79e39d1。",
+        "highlights": [
+          "类型点阵改 commitTypeColor",
+          "换版本返回不再丢滚动",
+          "清理 Bento 死 CSS",
+          "对应提交 79e39d1"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.0.4",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "283",
       "git": {
