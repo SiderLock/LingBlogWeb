@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
+import { commitTypeColor, commitTypeLabel } from '../../utils/chronicle';
+import type { TimelineEvent } from '../../types/models';
 import { useTimelineDocument } from '../../composables/useTimelineDocument';
 
 const props = defineProps<{
@@ -20,6 +22,7 @@ const timelineDocument = useTimelineDocument();
 // 连续同向点击会像真实卡片一样持续旋转。奇数个半圈 = 背面朝上。
 const flipAngle = ref(0);
 const isFlipped = computed(() => Math.abs(flipAngle.value / 180) % 2 === 1);
+const entryStringEl = ref<HTMLElement | null>(null);
 
 function handleFlipOpen(event: Event) {
   const target = event.target as HTMLElement;
@@ -30,10 +33,29 @@ function handleFlipOpen(event: Event) {
     const el = event.currentTarget as HTMLElement;
     const rect = el.getBoundingClientRect();
     flipAngle.value += clickX - (rect.left + rect.width / 2) >= 0 ? 180 : -180;
+    pluckEntryString();
     return;
   }
   // 键盘（Enter/Space）没有坐标，默认向右翻
   flipAngle.value += 180;
+  pluckEntryString();
+}
+
+/** 翻面时拨一下背面的档案弦：与 Splash / 中枢的琴弦母题同源。 */
+function pluckEntryString() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const line = entryStringEl.value;
+  if (!line || typeof line.animate !== 'function') return;
+  try {
+    line.animate(
+      [
+        { transform: 'scaleX(1) translateY(0)' },
+        { transform: 'scaleX(1.04) translateY(-2px)', offset: 0.35 },
+        { transform: 'scaleX(1) translateY(0)' },
+      ],
+      { duration: 520, easing: 'cubic-bezier(.2, .9, .2, 1)' },
+    );
+  } catch { /* 浏览器不支持或已卸载 */ }
 }
 
 function handleBackOpen() {
@@ -80,14 +102,14 @@ const releasesCount = computed(() => timelineDocument.value.releases.length);
 const recentReleases = computed(() => timelineDocument.value.releases.slice(0, 3));
 
 const typeLabels: Record<string, string> = {
-  milestone: 'MILESTONE',
-  feature: 'FEATURE',
-  update: 'UPDATE',
-  launch: 'LAUNCH',
-  optimization: 'OPTIMIZE',
-  fix: 'FIX',
-  refactor: 'REFACTOR',
-  perf: 'PERF',
+  milestone: commitTypeLabel('milestone'),
+  feature: commitTypeLabel('feature'),
+  update: commitTypeLabel('update'),
+  launch: commitTypeLabel('launch'),
+  optimization: commitTypeLabel('optimization'),
+  fix: commitTypeLabel('fix'),
+  refactor: commitTypeLabel('refactor'),
+  perf: commitTypeLabel('perf'),
 };
 
 const kindLabels: Record<string, string> = {
@@ -112,10 +134,7 @@ const typeDistribution = computed(() => {
 });
 
 function typeColor(type: string): string {
-  if (type === 'feature' || type === 'launch') return 'var(--color-primary)';
-  if (type === 'optimization' || type === 'perf') return 'var(--color-mint)';
-  if (type === 'fix' || type === 'refactor') return 'var(--color-secondary)';
-  return 'var(--color-accent)';
+  return commitTypeColor(type as TimelineEvent['type']);
 }
 
 function formatMonth(month: (typeof months.value)[number]): string {
@@ -208,7 +227,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
             </div>
 
             <div class="home-chronicle__back-body">
-              <span class="home-chronicle__entry-string" aria-hidden="true"></span>
+              <span ref="entryStringEl" class="home-chronicle__entry-string" aria-hidden="true"></span>
               <p class="home-chronicle__panel-label">{{ props.copy.coverEyebrow }}</p>
               <h2 class="home-chronicle__back-title">{{ props.copy.coverTitle }}</h2>
 
@@ -489,6 +508,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
   margin: 2px 0 14px;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 16%, transparent), transparent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent);
+  transform-origin: left center;
 }
 
 .home-chronicle__back-title {

@@ -92,7 +92,7 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
     - `SplashScreen.vue`：开屏动画（打字 + 粒子）
     - `FloatingNavPod.vue`：悬浮导航胶囊
     - `KineticString.vue`：动态字符串特效
-    - `MiniChangelog.vue`：迷你更新日志
+    - `HomeChroniclePreview.vue`：编年史轨道预览
     - `HomeHighlights.vue`：首页高亮区域
   - `components/blog/` — 博客相关组件
     - `ReadingPod.vue`：阅读浮窗（进度环 + 移动端目录面板）
@@ -109,7 +109,7 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
     - `EditorToolbar.vue`、`EditorBubbleMenu.vue`、`SlashCommand.vue`、`LinkEditorPopover.vue`
   - `components/common/` — 通用组件
     - `AppIcon.vue`、`CustomCursor.vue`、`FeatherLogo.vue`
-    - `CardCarousel.vue`、`PageDecorations.vue`、`ThemeToggle.vue`、`FocusModeToggle.vue`
+    - `PageDecorations.vue`、`ThemeToggle.vue`、`FocusModeToggle.vue`
     - `ScrollProgress.vue`、`MobileWarningDialog.vue`
   - `components/layout/` — 布局组件
     - `SceneShell.vue`、`SceneBackground.vue`：持久场景壳与背景（页面切换的载体）

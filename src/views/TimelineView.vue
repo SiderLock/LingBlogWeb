@@ -9,6 +9,7 @@ import { useTimelineDocument } from '../composables/useTimelineDocument';
 import { primeRouteScroll } from '../router';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
+import { commitTypeColor, commitTypeLabel } from '../utils/chronicle';
 
 const route = useRoute();
 const router = useRouter();
@@ -73,13 +74,15 @@ const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
       commitCount: ordered.length,
       typeCounts: [...typeCounts.entries()]
         .sort(([, left], [, right]) => right - left)
-        .map(([type, count]) => ({ type, label: type, color: '', count })),
+        .map(([type, count]) => ({ type, label: commitTypeLabel(type), color: commitTypeColor(type), count })),
       events: ordered,
     });
   });
 
   if (loose.length > 0) {
     const ordered = [...loose].sort((a, b) => a.date.localeCompare(b.date));
+    const looseTypeCounts = new Map<TimelineEvent['type'], number>();
+    ordered.forEach(event => looseTypeCounts.set(event.type, (looseTypeCounts.get(event.type) ?? 0) + 1));
     groups.push({
       id: 'unreleased',
       version: null,
@@ -88,12 +91,20 @@ const releaseGroups = computed<ReleaseGroupWithEvents[]>(() => {
       summary: '尚未归入版本的记录。',
       date: ordered[ordered.length - 1]?.date ?? '',
       commitCount: ordered.length,
-      typeCounts: [],
+      typeCounts: [...looseTypeCounts.entries()]
+        .sort(([, left], [, right]) => right - left)
+        .map(([type, count]) => ({ type, label: commitTypeLabel(type), color: commitTypeColor(type), count })),
       events: ordered,
     });
   }
 
-  return groups.sort((left, right) => semverKey(right.version) - semverKey(left.version));
+  // 未发布改动语义上是最新工作，置顶；其余按版本号倒序。
+  return groups.sort((left, right) => {
+    if (left.version === null && right.version === null) return 0;
+    if (left.version === null) return -1;
+    if (right.version === null) return 1;
+    return semverKey(right.version) - semverKey(left.version);
+  });
 });
 
 function normalizeEntry(entry: unknown): TimelineEvent | null {
@@ -254,11 +265,18 @@ function selectRelease(group: ReleaseGroup) {
     cardLifting.value = false;
     void router.push({ name: 'Timeline', query: { release: group.id } });
     transitionTimer = undefined;
-  }, reducedMotion.value ? 0 : 180);
+    // 与 scene-enter-neutral / detail-enter 同步时，lifting 只需一点点「抬起」
+    // 提示，拖长会和后续入场叠成慢动作。
+  }, reducedMotion.value ? 0 : 110);
 }
 
 function navigateToRelease(group: ReleaseGroup) {
-  sourceState.value = { releaseId: group.id, scrollY: 0 };
+  // 换版本只换 releaseId：列表滚动记忆来自进入详情前的位置，
+  // 覆写成 0 会让「详情里翻几个版本再返回」弹回列表顶部。
+  sourceState.value = {
+    releaseId: group.id,
+    scrollY: sourceState.value?.scrollY ?? 0,
+  };
   selectedReleaseId.value = group.id;
   void router.push({ name: 'Timeline', query: { release: group.id } });
   // 换版本时直接落顶：再叠一层 smooth 滚动会和 detail-enter 的入场动画打架
@@ -354,6 +372,7 @@ onUnmounted(() => {
         :title="pageCopy.scoreTitle"
         :intro="pageCopy.coverIntro"
         :lifting-group-id="cardLifting ? selectedReleaseId : null"
+        :current-release-id="timelineDocument.meta?.currentReleaseId ?? null"
         @select="selectRelease"
         @back="closeBoard"
       />

@@ -18,6 +18,7 @@ import { useAuroraScroll } from '../composables/useAuroraScroll';
 import { resolveContactLinks } from '../utils/contactLinks';
 import { trackRealignTarget } from '../utils/trackGeometry';
 import { TRACKS } from '../data/tracks';
+import { resolveTrackMotion } from '../utils/trackMotion';
 import { GITHUB_HEATMAP_URL } from '../data/homeMedia';
 import type Lenis from 'lenis';
 
@@ -787,6 +788,31 @@ function handleComplete() {
   markSplashSeen();
 }
 
+// === 键盘切轨 ===
+// 纯键盘用户此前只有 FloatingNavPod 一个入口。方向键在首页不切轨（留给
+// 轨内横滑区与阅读），这里补 PageDown/PageUp/Home/End——轨内竖滚本就被
+// 滚轮引擎接管，这几颗键不会与内容滚动抢语义。
+function handleTrackKeydown(event: KeyboardEvent) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target as HTMLElement | null;
+  if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  if (showSplash.value || isTransitioning.value || isBouncing.value) return;
+
+  if (event.key === 'PageDown') {
+    event.preventDefault();
+    executeTrackSwitch(1);
+  } else if (event.key === 'PageUp') {
+    event.preventDefault();
+    executeTrackSwitch(-1);
+  } else if (event.key === 'Home' && currentTrackIndex.value !== 0) {
+    event.preventDefault();
+    scrollToTrack(0);
+  } else if (event.key === 'End' && currentTrackIndex.value !== 4) {
+    event.preventDefault();
+    scrollToTrack(4);
+  }
+}
+
 onMounted(() => {
   setPageMeta({
     title: store.config?.siteTitle || '翎巡の避风港',
@@ -805,6 +831,7 @@ onMounted(() => {
   // 开屏彩排：splash 揭幕（~2.8s，含逐字入场与稳定阅读）前完成，用户第一次滚动零冷启动。
   rehearseTimer = window.setTimeout(rehearseScrollPipeline, 700);
   // 离散轨道引擎：wheel 劫持 + 触摸手势引擎通过模板事件绑定（触摸为非被动监听）
+  window.addEventListener('keydown', handleTrackKeydown);
 });
 
 watch(currentTrackIndex, (index) => prepareTrack(index));
@@ -869,13 +896,19 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
 
     const direction = newIndex > oldIndex ? 1 : -1;
     const isMovingUp = direction < 0;
+    // 落版节奏从表读出：改一轨性格只动 trackMotion.ts
+    const nextMotion = resolveTrackMotion(newIndex);
+    const prevMotion = resolveTrackMotion(oldIndex);
     // 下翻内容从下方沉降进入；上翻内容从上方短行程落回。
-    const enterY = isMovingUp ? -44 : 56;
+    const enterY = isMovingUp ? -Math.abs(nextMotion.enterY) * 0.8 : nextMotion.enterY;
     // 上翻时旧内容向下坠离（与页面抬升形成对比），下翻时向上退出。
-    const exitY = isMovingUp ? 40 : -34;
-    // 上翻弹簧接近临界阻尼（28 / 2√210 ≈ 0.97）：软着陆、不回弹；
-    // 下翻稍硬一点保留"落位"感。
-    const springEnter = { type: spring, stiffness: isMovingUp ? 210 : 220, damping: 28 };
+    const exitY = isMovingUp ? Math.abs(prevMotion.exitY) * -1.2 : prevMotion.exitY;
+    // 上翻弹簧接近临界阻尼：软着陆、不回弹；下翻稍硬一点保留"落位"感。
+    const springEnter = {
+      type: spring,
+      stiffness: isMovingUp ? nextMotion.springStiffness - 10 : nextMotion.springStiffness,
+      damping: isMovingUp ? nextMotion.springDamping + 4 : nextMotion.springDamping,
+    };
     const quickExit = { duration: isMovingUp ? 0.2 : 0.24, ease: [0.4, 0, 1, 1] as const };
     const keep = (control: MotionControl) => {
       trackAnimationControls.push(control);
@@ -913,20 +946,20 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
 
     // === 进场：新轨道容器（y/scale 细节） ===
     if (newIndex === 2 && blogWrapperEl.value) {
-      keep(animate(blogWrapperEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
+      keep(animate(blogWrapperEl.value, { y: [enterY, 0], scale: [nextMotion.enterScale, 1] }, springEnter));
     } else if (newIndex === 3 && friendsWrapperEl.value) {
-      keep(animate(friendsWrapperEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
+      keep(animate(friendsWrapperEl.value, { y: [enterY, 0], scale: [nextMotion.enterScale, 1] }, springEnter));
     } else if (newIndex === 4 && bentoMatrixEl.value) {
-      keep(animate(bentoMatrixEl.value, { y: [enterY, 0], scale: [0.97, 1] }, springEnter));
+      keep(animate(bentoMatrixEl.value, { y: [enterY, 0], scale: [nextMotion.enterScale, 1] }, springEnter));
     }
 
     // === 退场：旧轨道容器（y/scale 细节） ===
     if (oldIndex === 2 && blogWrapperEl.value) {
-      keep(animate(blogWrapperEl.value, { y: exitY, scale: 0.985 }, quickExit));
+      keep(animate(blogWrapperEl.value, { y: exitY, scale: prevMotion.exitScale }, quickExit));
     } else if (oldIndex === 3 && friendsWrapperEl.value) {
-      keep(animate(friendsWrapperEl.value, { y: exitY, scale: 0.985 }, quickExit));
+      keep(animate(friendsWrapperEl.value, { y: exitY, scale: prevMotion.exitScale }, quickExit));
     } else if (oldIndex === 4 && bentoMatrixEl.value) {
-      keep(animate(bentoMatrixEl.value, { y: exitY, scale: 0.985 }, quickExit));
+      keep(animate(bentoMatrixEl.value, { y: exitY, scale: prevMotion.exitScale }, quickExit));
     }
 
     // === 分轨子元素差异化：每条轨道有自己的入场性格 ===
@@ -992,6 +1025,7 @@ function releaseHomeAnimationResources() {
 onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncFlyingRestTop);
+  window.removeEventListener('keydown', handleTrackKeydown);
   releaseHomeAnimationResources();
   motionLifecycle.stop();
 });
@@ -1077,7 +1111,13 @@ watch(heroTitle, () => {
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
         <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
-        <ProfileBanner v-else :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
+        <div
+          v-else
+          class="profile-track-shell"
+          :class="{ 'is-shown': targetTrackIndex === 1 }"
+        >
+          <ProfileBanner :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
+        </div>
       </section>
 
       <!-- 轨道 2: 博客预览 -->
@@ -1113,7 +1153,7 @@ watch(heroTitle, () => {
 
       <!-- 轨道 4: 单弦 / 乐谱式编年史入口 -->
       <section class="snap-section history-section">
-        <div ref="bentoMatrixEl" class="bento-matrix chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
+        <div ref="bentoMatrixEl" class="chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
             @open="navigateWithTransition('/timeline')"
@@ -1488,7 +1528,7 @@ watch(heroTitle, () => {
 }
 
 /* ===== 高级玻璃布局壳（整轨容器）=====
-   实际视觉面在轨内单块卡（.blog-stack-item / .capsule / .bento-card…）。
+   实际视觉面在轨内单块卡（.blog-stack-item / .capsule / …）。
    此处只负责排版与进出场 opacity；文件末尾会强制 background: transparent，
    勿依赖整壳玻璃——否则卡缝里露不出水印，字面上下无法拼接。 */
 .modern-wrapper {
@@ -1509,222 +1549,30 @@ watch(heroTitle, () => {
   transition: opacity 0.28s var(--ease-standard);
 }
 
-/* 单块 bento 卡沿边折射细环（modern-wrapper 是布局壳，不画环） */
-.bento-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  background: linear-gradient(
-    162deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.06) 28%,
-    transparent 46%,
-    rgba(255, 255, 255, 0.08) 62%,
-    rgba(255, 255, 255, 0.36) 100%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0.9;
-}
-
 /* 目标轨道内容可见：声明式兜底，永不卡死在 opacity:0 */
 .modern-wrapper.is-shown,
-.bento-matrix.is-shown {
+.chronicle-entry-wrap.is-shown,
+.profile-track-shell.is-shown {
   opacity: 1;
   transition: opacity 0.45s var(--ease-standard);
 }
 
-/* ===== 编年史 Bento Matrix ===== */
+/* ===== 编年史轨（V2 安静档案门）===== */
 .history-section {
   position: relative;
   overflow: hidden;
 }
 
-/* 便当盒排版：巨型活字为单实例固定层（TrackWatermark.vue），不占 section 流 */
-.bento-matrix {
-  position: relative;
-  z-index: 10;
-  width: 90%;
-  max-width: 1000px;
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 20px;
-  /* 初始隐藏；显隐由 is-shown 类声明式接管（同 .modern-wrapper） */
+/* 整轨壳：与 modern-wrapper 同一显隐契约，透明铺底让水印从卡缝穿出 */
+.profile-track-shell {
+  width: min(960px, calc(100% - 64px));
   opacity: 0;
   transition: opacity 0.28s var(--ease-standard);
 }
 
-/* 基础卡片样式 */
-.bento-card {
-  position: relative;
-  -webkit-backdrop-filter: var(--home-liquid-filter);
-  backdrop-filter: var(--home-liquid-filter);
-  box-shadow: var(--home-liquid-shadow);
-  border: 1px solid transparent;
-  background:
-    var(--home-liquid-surface) padding-box,
-    var(--home-liquid-rim) border-box;
-  border-radius: 24px;
-  padding: 24px;
-  transition:
-    transform 0.42s var(--ease-out-expo),
-    border-color 0.3s var(--ease-standard),
-    box-shadow 0.36s var(--ease-standard),
-    opacity 0.3s var(--ease-standard);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bento-card:hover {
-    transform: translateY(-5px) scale(1.008);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.88),
-      inset 1px 0 0 rgba(255, 255, 255, 0.35),
-      inset 0 -2px 0 rgba(31, 42, 56, 0.08),
-      0 24px 56px rgba(15, 23, 32, 0.2),
-      0 5px 18px color-mix(in srgb, var(--color-primary) 7%, transparent);
-  }
-
-  /* 同级卡片只做轻微退后，避免突然变暗造成僵硬感。 */
-  .bento-matrix:has(.bento-card:hover) .bento-card:not(:hover) {
-    opacity: 0.82;
-  }
-}
-
-/* 左侧大卡：纵跨两行 */
-.bento-terminal {
-  grid-row: 1 / 3;
-  grid-column: 1 / 2;
-  padding: 0;
-  overflow: hidden;
-}
-
-.bento-terminal :deep(.mini-changelog) {
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
-/* 右上方：活跃度雷达 */
-.bento-radar {
-  grid-row: 1 / 2;
-  grid-column: 2 / 3;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  overflow: hidden;
-}
-
-.bento-radar :deep(.heatmap-glass-card) {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-  transform: none;
-}
-
-/* 右下方：时光机跃迁引擎（轨内单块卡） */
-.bento-portal {
-  grid-row: 2 / 3;
-  grid-column: 2 / 3;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  position: relative;
-  border: 1px solid transparent;
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 58%) padding-box,
-    var(--home-liquid-surface) padding-box,
-    var(--home-liquid-rim) border-box;
-  box-shadow: var(--home-liquid-shadow);
-  overflow: hidden;
-  view-transition-name: timeline-space-expansion;
-}
-
-.bento-portal::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 60%);
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bento-portal:hover {
-    border-color: color-mix(in srgb, var(--color-primary) 32%, transparent);
-    transform: translateY(-5px) scale(1.008);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.38),
-      0 22px 50px color-mix(in srgb, var(--color-primary) 12%, transparent);
-  }
-
-  .bento-portal:hover::before {
-    opacity: 1;
-  }
-}
-
-/* 移动端用 :active 替代 hover，给按压反馈 */
-@media (hover: none) {
-  .bento-portal:active {
-    transform: scale(0.98);
-    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  }
-}
-
-.bento-portal:active {
-  transform: scale(0.98);
-}
-
-.portal-content {
-  position: relative;
-  z-index: 1;
-}
-
-.portal-content h3 {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--text-main);
-  margin: 0 0 8px;
-}
-
-.portal-content p {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  margin: 0;
-}
-
-.portal-arrow {
-  font-size: 2.5rem;
-  color: color-mix(in srgb, var(--color-primary) 55%, transparent);
-  transition: all 0.4s var(--ease-jelly);
-  position: relative;
-  z-index: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bento-portal:hover .portal-arrow {
-    color: var(--color-primary);
-    transform: translateX(12px) scaleX(1.2);
-    text-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 35%, transparent);
+@media (max-width: 768px) {
+  .profile-track-shell {
+    width: calc(100% - 36px);
   }
 }
 
@@ -1814,65 +1662,6 @@ watch(heroTitle, () => {
     backdrop-filter: none !important;
   }
 
-  /* 移动端关掉 bento 大模糊，实底与棱光保留 */
-  .bento-card {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background:
-      var(--home-liquid-surface) padding-box,
-      var(--home-liquid-rim) border-box;
-    border: 1px solid transparent;
-    box-shadow: var(--home-liquid-shadow);
-  }
-
-  /* 编年史 Bento Matrix：固定在单屏安全区内，避免最后一张卡被快捷舱遮住。 */
-  .bento-matrix {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1.65fr) minmax(0, 1fr) 82px;
-    width: 100%;
-    max-width: none;
-    height: min(
-      620px,
-      calc(100dvh - 158px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
-    );
-    gap: 12px;
-  }
-
-  .bento-terminal,
-  .bento-radar,
-  .bento-portal {
-    grid-row: auto;
-    grid-column: auto;
-    min-height: 0;
-  }
-
-  .bento-terminal {
-    min-height: 0;
-  }
-
-  .bento-radar {
-    min-height: 0;
-    padding: 14px;
-  }
-
-  .bento-portal {
-    align-items: center;
-    padding: 14px 16px;
-  }
-
-  .portal-content h3 {
-    margin-bottom: 3px;
-    font-size: 1rem;
-  }
-
-  .portal-content p {
-    font-size: 0.78rem;
-  }
-
-  .portal-arrow {
-    font-size: 1.75rem;
-  }
-
 }
 
 .global-topbar {
@@ -1905,16 +1694,6 @@ watch(heroTitle, () => {
   pointer-events: auto;
   transition-delay: 0s;
 }
-/* V2: the chronicle is a quiet archive doorway, not a second dashboard. */
-.chronicle-entry-wrap { display: flex; width: min(900px, calc(100% - 48px)); max-width: 900px; min-height: 0; opacity: 0; }
-.chronicle-entry { position: relative; width: 100%; min-height: min(350px, 48dvh); padding: clamp(26px, 5vw, 64px); border: 1px solid transparent; border-radius: 24px; text-align: left; color: var(--text-main); background: var(--home-liquid-surface) padding-box, var(--home-liquid-rim) border-box; box-shadow: var(--home-liquid-shadow); }
-.chronicle-entry .portal-content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.chronicle-entry__eyebrow { color: var(--color-primary); font: 600 .7rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
-.chronicle-entry h2 { margin: 0; font: 700 clamp(2rem, 5vw, 4.3rem)/1 var(--font-family-display-serif); letter-spacing: -.03em; }
-.chronicle-entry p { max-width: 34ch; margin: 0; color: var(--text-muted); font-size: .92rem; line-height: 1.7; }
-.chronicle-entry__meta { margin-top: 18px; color: var(--text-main); font-size: .8rem; }
-.chronicle-entry .portal-arrow { position: absolute; right: clamp(24px, 5vw, 58px); bottom: clamp(24px, 5vw, 56px); color: var(--color-primary); font-size: 2rem; }
-@media (max-width: 768px) { .chronicle-entry-wrap { width: calc(100% - 36px); }.chronicle-entry { min-height: 300px; padding: 28px 22px; }.chronicle-entry .portal-arrow { right: 22px; bottom: 24px; } }
 /* 整轨壳强制透明：水印只在单块卡缝隙穿出，勿被整层玻璃盖死 */
 .modern-wrapper { width: min(1000px, calc(100% - 64px)); max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .snap-section--profile { padding-inline: clamp(18px, 7vw, 96px); }
@@ -1923,7 +1702,7 @@ watch(heroTitle, () => {
 
 /* 首页第五轨是乐谱式入口；Timeline 的完整阅读界面留在 /timeline。 */
 .history-section { align-items: center; padding-inline: clamp(24px, 7vw, 96px); }
-.chronicle-entry-wrap { display: block; width: min(1040px, 100%); max-width: none; opacity: 0; }
+.chronicle-entry-wrap { display: block; position: relative; z-index: 10; width: min(1040px, 100%); max-width: none; min-height: 0; opacity: 0; transition: opacity 0.28s var(--ease-standard); }
 .chronicle-entry-wrap :deep(.home-chronicle) { min-height: 0; }
 .hero-track { justify-content: flex-start; padding-left: clamp(32px, 8vw, 120px); }
 
@@ -1934,6 +1713,10 @@ watch(heroTitle, () => {
   }
 
   .modern-wrapper {
+    width: min(1400px, calc(100% - clamp(48px, 5vw, 112px)));
+  }
+
+  .profile-track-shell {
     width: min(1400px, calc(100% - clamp(48px, 5vw, 112px)));
   }
 
