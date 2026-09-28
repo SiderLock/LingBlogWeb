@@ -20,6 +20,14 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
         class="related-posts__card sheen-sweep"
         @click="emit('open', item.slug)"
       >
+        <img
+          v-if="item.cover"
+          class="related-posts__thumb"
+          :src="item.cover"
+          :alt="''"
+          loading="lazy"
+          decoding="async"
+        />
         <div class="related-posts__info">
           <span class="related-posts__title">{{ item.title }}</span>
           <small class="related-posts__summary">{{ item.summary }}</small>
@@ -64,6 +72,16 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   gap: var(--spacing-xs);
   flex: 1;
   min-width: 0;
+}
+
+.related-posts__thumb {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--surface-card-border);
+  background: var(--surface-card-bg-strong);
 }
 
 .related-posts__title {
