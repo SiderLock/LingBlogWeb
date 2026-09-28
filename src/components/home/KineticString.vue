@@ -35,6 +35,7 @@ const displayTrack = computed(() => {
 });
 
 const displayIndexLabel = computed(() => `${String(displayTrack.value + 1).padStart(2, '0')}/05`);
+const displayKaomoji = computed(() => TRACKS[displayTrack.value]?.kaomoji ?? '');
 
 // 滚动强度检测
 const scrollIntensity = ref(0);
@@ -297,6 +298,15 @@ onUnmounted(() => {
         >
           {{ displayIndexLabel }}
         </span>
+
+        <!-- 本轨颜文字：与快捷舱同源，落定后短闪，不另造语气 -->
+        <span
+          v-if="isLit && !isMotionPaused"
+          class="hub__kaomoji"
+          aria-hidden="true"
+        >
+          {{ displayKaomoji }}
+        </span>
       </div>
     </div>
   </div>
@@ -496,6 +506,26 @@ onUnmounted(() => {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   opacity: 0.78;
+}
+
+.hub__kaomoji {
+  display: block;
+  margin-top: 2px;
+  font: 500 0.62rem/1.2 var(--font-family-mono);
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+  opacity: 0.85;
+  animation: hub-kaomoji-in 0.32s var(--ease-out-expo) both;
+  white-space: nowrap;
+}
+
+@keyframes hub-kaomoji-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 0.85; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub__kaomoji { animation: none; }
 }
 
 .hub__index[data-dir='down'] {
