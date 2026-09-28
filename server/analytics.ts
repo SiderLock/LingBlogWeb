@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import fs from 'fs-extra';
 import { nanoid } from 'nanoid';
 import axios from 'axios';
+import { writeJSONAtomic } from './fsAtomic.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -33,12 +34,6 @@ async function withAnalyticsLock(action: () => Promise<any>): Promise<any> {
   const run = analyticsWriteQueue.then(action, action);
   analyticsWriteQueue = run.catch(() => {});
   return run;
-}
-
-async function writeJSONAtomic(filePath: string, data: unknown): Promise<void> {
-  const tempPath = `${filePath}.${process.pid}.${nanoid(6)}.tmp`;
-  await fs.writeJSON(tempPath, data, { spaces: 2 });
-  await fs.move(tempPath, filePath, { overwrite: true });
 }
 
 function unknownGeo(): Record<string, unknown> {

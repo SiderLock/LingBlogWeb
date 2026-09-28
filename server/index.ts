@@ -10,13 +10,11 @@ import fs from 'fs-extra';
 const {
   ensureDir,
   ensureFile,
-  move,
   pathExists,
   readJSON,
   readFile,
   remove,
   writeFile,
-  writeJSON,
 } = fs;
 import { nanoid } from 'nanoid';
 import { initAnalytics, getStats, getVisitors, analyticsMiddleware } from './analytics.ts';
@@ -45,6 +43,11 @@ import {
   validateTimelineDocument,
   validateTimelinePatch,
 } from './validation/timeline.ts';
+import {
+  withFileLock,
+  writeFileAtomic,
+  writeJSONAtomic,
+} from './fsAtomic.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..');
@@ -66,7 +69,6 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
 const activeTokens = new Map();
 const loginAttempts = new Map();
-const writeLocks = new Map();
 
 const defaultConfig = {
   siteTitle: '翎巡の避风港',
@@ -114,43 +116,6 @@ const defaultPosts = [
     published: true,
   },
 ];
-
-async function withFileLock(filePath: any, action: any) {
-  const previous = writeLocks.get(filePath) ?? Promise.resolve();
-  let release;
-  const current = new Promise((resolve) => {
-    release = resolve;
-  });
-  writeLocks.set(filePath, current);
-  await previous;
-  try {
-    return await action();
-  } finally {
-    release();
-    if (writeLocks.get(filePath) === current) {
-      writeLocks.delete(filePath);
-    }
-  }
-}
-
-async function writeJSONAtomic(filePath: any, data: any, { locked = false }: { locked?: boolean } = {}) {
-  const write = async () => {
-    await ensureDir(dirname(filePath));
-    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    await writeJSON(tempPath, data, { spaces: 2 });
-    await move(tempPath, filePath, { overwrite: true });
-  };
-  return locked ? write() : withFileLock(filePath, write);
-}
-
-async function writeFileAtomic(filePath: any, data: any, encoding: any = 'utf-8') {
-  return withFileLock(filePath, async () => {
-    await ensureDir(dirname(filePath));
-    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile(tempPath, data, encoding);
-    await move(tempPath, filePath, { overwrite: true });
-  });
-}
 
 function hashPassword(password: any, salt: any = randomBytes(16).toString('hex')) {
   const hash = scryptSync(password, salt, 64).toString('hex');

@@ -7,18 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { fileTypeFromBuffer } from 'file-type';
 import fs from 'fs-extra';
 import { fetch } from 'undici';
+import { writeBufferAtomic, writeJSONAtomic } from './fsAtomic.ts';
 
 const {
   ensureDir,
-  move,
   pathExists,
   readFile,
   readJSON,
   readdir,
   remove,
   stat,
-  writeFile,
-  writeJSON,
 } = fs;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -81,20 +79,6 @@ function normalizeManifest(value: any) {
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : null,
     entries: value.entries,
   };
-}
-
-async function writeJSONAtomic(filePath: any, value: any) {
-  await ensureDir(dirname(filePath));
-  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await writeJSON(tempPath, value, { spaces: 2 });
-  await move(tempPath, filePath, { overwrite: true });
-}
-
-async function writeBufferAtomic(filePath: any, value: any) {
-  await ensureDir(dirname(filePath));
-  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tempPath, value);
-  await move(tempPath, filePath, { overwrite: true });
 }
 
 export async function initializeImageCache() {
