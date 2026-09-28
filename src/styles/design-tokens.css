@@ -78,6 +78,8 @@
   --scene-mode-admin-intensity: 0.28;
   --scene-mode-auth-intensity: 0.52;
   --scene-topbar-height: 50px;
+  /* 公开页 sticky / 锚点统一偏移：顶栏下沿 + 呼吸。改顶栏几何时只动这一处。 */
+  --scene-sticky-offset: 80px;
   --scene-topbar-offset: 12px;
   --scene-topbar-touch-target: 44px;
   --scene-island-leading-ratio: 50;

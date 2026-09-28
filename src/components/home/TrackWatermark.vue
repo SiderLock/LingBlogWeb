@@ -236,7 +236,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="track-watermark-layer" aria-hidden="true">
+  <div class="track-watermark-layer" aria-hidden="true" :style="{ '--track-accent': trackConfig.accentColor }">
     <div ref="flipEl" class="track-watermark-flip" :data-placement="placement">
       <div
         ref="rootEl"
@@ -317,6 +317,30 @@ onUnmounted(() => {
   z-index: 1;
   opacity: 0.14;
   transition: opacity 0.32s var(--ease-standard);
+}
+
+/* 浅色冷瓷底上 0.14 几乎只剩痕迹；提高到可读的「水印层」强度。
+   落地时再叠一层轨道 accent，五轨身份从背景微染升到字面换色。 */
+html[data-theme="light"] .track-watermark__body {
+  opacity: 0.2;
+}
+
+.track-watermark.is-landed .track-watermark__face {
+  -webkit-text-stroke-color: color-mix(
+    in srgb,
+    var(--track-accent, var(--text-main)) 48%,
+    color-mix(in srgb, var(--text-main) 28%, transparent)
+  );
+}
+
+html[data-theme="light"] .track-watermark__face {
+  -webkit-text-stroke:
+    1.5px
+    color-mix(in srgb, var(--text-main) 45%, transparent);
+}
+
+html[data-theme="light"] .track-watermark.is-landed .track-watermark__depth {
+  opacity: 0.48;
 }
 
 .track-watermark__type {

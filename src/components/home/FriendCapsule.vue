@@ -78,12 +78,14 @@ function getInitial(name: string): string {
     var(--surface-card-face) padding-box,
     linear-gradient(var(--home-liquid-base, #f7f9fc), var(--home-liquid-base, #f7f9fc)) padding-box,
     var(--home-liquid-rim, var(--border-glass)) border-box;
-  -webkit-backdrop-filter: blur(8px) saturate(120%);
-  backdrop-filter: blur(8px) saturate(120%);
+  /* 近不透明实底已足够托住文字；胶囊最多同时铺 60 张，
+     常驻 blur 会让桌面 paint 成本陡增。模糊只在悬停时轻开。 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--home-liquid-shadow, var(--shadow-glass));
 
   /* 果冻悬浮 */
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, backdrop-filter 0.3s ease;
   transform: translateY(0) scale(1);
   color: inherit;
   text-decoration: none;

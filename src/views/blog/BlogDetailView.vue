@@ -51,6 +51,8 @@ let disposed = false;
 // 图片放大层：正文里的图片点击/回车都走它，空点击或 Esc 关闭
 const lightboxSrc = ref('');
 const lightboxAlt = ref('');
+const lightboxImages = ref<{ src: string; alt?: string }[]>([]);
+const lightboxIndex = ref(0);
 
 // 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
@@ -310,6 +312,19 @@ async function copyCode(button: HTMLButtonElement) {
 function openLightbox(image: HTMLImageElement) {
   const src = image.getAttribute('src');
   if (!src) return;
+  // 同文多图序列：从正文 figure 收集，←/→ 可在图间游走
+  const figures = Array.from(
+    document.querySelectorAll<HTMLImageElement>('.blog-detail__body img[data-lightbox]'),
+  );
+  const list = figures
+    .map((img) => ({
+      src: img.getAttribute('src') ?? '',
+      alt: (img.getAttribute('alt') ?? '').trim(),
+    }))
+    .filter((item) => item.src);
+  const index = Math.max(0, figures.indexOf(image));
+  lightboxImages.value = list.length ? list : [{ src, alt: (image.getAttribute('alt') ?? '').trim() }];
+  lightboxIndex.value = list.length ? index : 0;
   lightboxSrc.value = src;
   lightboxAlt.value = (image.getAttribute('alt') ?? '').trim();
 }
@@ -317,6 +332,8 @@ function openLightbox(image: HTMLImageElement) {
 function closeLightbox() {
   lightboxSrc.value = '';
   lightboxAlt.value = '';
+  lightboxImages.value = [];
+  lightboxIndex.value = 0;
 }
 
 function openPost(targetSlug: string) {
@@ -387,19 +404,36 @@ onUnmounted(() => {
 });
 
 /**
- * 详情页键盘约定：Esc 关闭放大层 → 退出沉浸模式 → 返回列表。
+ * 详情页键盘约定：Esc 关闭放大层 → 退出沉浸模式 → 返回列表；
+ * ←/→ 与 J/K 在版本之间移动（与编年史详情对齐）。
  * 逐级退让，避免一次 Esc 直接把人弹出文章。
  */
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return;
-  if (lightboxSrc.value) {
-    closeLightbox();
+  const target = event.target as HTMLElement | null;
+  const inEditable = Boolean(target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)));
+
+  if (event.key === 'Escape') {
+    if (lightboxSrc.value) {
+      closeLightbox();
+      return;
+    }
+    if (isFocused.value) return; // 沉浸模式的 Esc 由 store / 顶栏接管
+    if (inEditable) return;
+    goBack();
     return;
   }
-  if (isFocused.value) return; // 沉浸模式的 Esc 由 store / 顶栏接管
-  const target = event.target as HTMLElement | null;
-  if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-  goBack();
+
+  if (inEditable || lightboxSrc.value) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  const goPrev = event.key === 'ArrowLeft' || event.key === 'j' || event.key === 'J';
+  const goNext = event.key === 'ArrowRight' || event.key === 'k' || event.key === 'K';
+  if (!goPrev && !goNext) return;
+  // 与编年史详情一致：左=上一篇，右=下一篇
+  const neighbor = goPrev ? previousPost.value : nextPost.value;
+  if (!neighbor) return;
+  event.preventDefault();
+  openPost(neighbor.slug);
 }
 
 watch(slug, () => {
@@ -518,6 +552,8 @@ watch(slug, () => {
       :open="lightboxSrc !== ''"
       :src="lightboxSrc"
       :alt="lightboxAlt"
+      :images="lightboxImages"
+      :initial-index="lightboxIndex"
       @close="closeLightbox"
     />
   </div>
@@ -1033,7 +1069,7 @@ watch(slug, () => {
   position: relative;
   /* 锚点落点偏移与 useArticleToc 的 SCROLL_ANCHOR_OFFSET(80px) 同源：
      两者必须一致，否则目录点击与 # 锚点会落在不同位置 */
-  scroll-margin-top: 80px;
+  scroll-margin-top: var(--scene-sticky-offset, 80px);
 }
 
 /* === 标题锚点：hover/focus 时才浮现，不干扰正文节奏 === */

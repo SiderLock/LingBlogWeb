@@ -54,7 +54,7 @@ const emit = defineEmits<{ (e: 'navigate', id: string): void }>();
      与正文列同步吸收详情页加宽后的空间 */
   flex: 0 0 clamp(180px, 13vw, 220px);
   position: sticky;
-  top: 80px;
+  top: var(--scene-sticky-offset, 80px);
   align-self: start;
   display: none;
 }

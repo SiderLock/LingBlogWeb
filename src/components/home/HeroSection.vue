@@ -989,8 +989,8 @@ watch(() => props.introActive, async (active) => {
     background:
       linear-gradient(150deg, rgba(255, 255, 255, 0.34), transparent 46%),
       var(--home-liquid-surface) !important;
-    backdrop-filter: blur(16px) saturate(145%) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(145%) !important;
+    /* 移动端 GPU 预算层统一关 backdrop-filter；V2 末尾也强制 none。
+       此处不再写 blur，避免与「移动端不做毛玻璃」的契约互相打架。 */
     box-shadow:
       0 18px 46px rgba(78, 51, 31, 0.11),
       inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
