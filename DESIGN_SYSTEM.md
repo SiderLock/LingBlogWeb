@@ -210,6 +210,24 @@ ease-elastic:  cubic-bezier(0.68, -0.3, 0.265, 1.3)
 - 磁吸只挂「主出口」（Hero 快捷芯片、查看全部、了解更多），JS 侧 `useMagnetic` 只写 `--mag-x/--mag-y`，桌面 fine-pointer 且非 reduced-motion 才生效。
 - 成功微反馈用一次性类 `micro-success`（0.42s 弹一下 + 轻微提亮），挂在复制成功、主题切换等完成态；不要用 transition 做成功动画。
 
+### 2.5D 倾斜 / 封面视差（D）
+主出口大卡可捏：指针靠边时卡片轻微倾斜，封面反向漂移出景深。
+
+| Token | 默认 | 用途 |
+|-------|------|------|
+| `--tilt-max` / `--tilt-soft` | 6deg / 3deg | 大卡 / 列表堆叠卡最大倾角 |
+| `--tilt-perspective` | 900px | 透视距离 |
+| `--tilt-return` | 0.45s | 离开弹回 |
+| `--parallax-max` / `--parallax-light` | 10px / 6px | 封面位移上限 |
+| `--parallax-depth` | 0.12 | 位移 = 指针偏移 × depth（反向） |
+
+约定：
+- 倾斜与 hover 抬升共用一条 `transform` 管线（`.tilt-card` 消费 `--tilt-rx/ry` + `--lift-y` + `--hover-scale`），按压 `scale`、磁吸 `translate` 仍独立。
+- 封面视差挂在封面层（`data-tilt-parallax` + `.tilt-parallax` 或 `background-position`），与卡片 transform 分离。
+- 挂点：首页 `blog-featured`（6° + 10px 视差）、`blog-stack-item`（3° 无封面）、博客列表卡（仅 6px 封面视差）。编年史卡、友链胶囊、正文不挂——易晕、易和现有悬浮打架。
+- `focus-visible` 时倾角归零（键盘不被歪卡干扰）；触屏 / reduced-motion 整段关闭。
+- 有 tilt 的卡不再挂 `sheen-sweep`（沿用悬停光效互斥）。
+
 ---
 
 ## 7. 组件设计标准

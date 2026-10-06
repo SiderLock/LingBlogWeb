@@ -9,11 +9,14 @@ import { setPageMeta } from '../../services/seo';
 import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
 import { trackSpotlightMove } from '@/composables/useSpotlight';
+import { useTilt } from '@/composables/useTilt';
 
 const route = useRoute();
 const router = useRouter();
 const store = useAppStore();
 const { startCoverTransition } = useViewTransition(router);
+/** 列表卡不做倾斜，只做轻量封面视差（景深），避免满屏都在晃 */
+const coverTilt = useTilt({ maxTilt: 0, maxParallax: 6, parallaxDepth: 0.1 });
 
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '');
@@ -301,9 +304,12 @@ watch(filteredPosts, () => {
             @click="openPost(post.slug, $event)"
             @keydown.enter="openPost(post.slug, $event)"
             @mousemove="updateSpotlight"
+            @pointermove="(e) => coverTilt.track(e, e.currentTarget as HTMLElement)"
+            @pointerleave="(e) => coverTilt.reset(e.currentTarget as HTMLElement)"
           >
             <div
               class="blog-card__cover"
+              data-tilt-parallax
               :style="
                 post.cover
                   ? { backgroundImage: `url(${post.cover})` }
@@ -566,11 +572,14 @@ watch(filteredPosts, () => {
 .blog-card__cover {
   height: 176px;
   background-image: var(--gradient-sunrise);
-  background-size: cover;
-  background-position: center;
+  /* 略放大，让反向视差不露底边 */
+  background-size: 112%;
+  background-position: calc(50% + var(--parallax-x, 0px)) calc(50% + var(--parallax-y, 0px));
   position: relative;
   overflow: hidden;
-  transition: transform 0.7s var(--ease-out-expo);
+  transition:
+    transform 0.7s var(--ease-out-expo),
+    background-position var(--tilt-return, 0.45s) var(--ease-out-expo);
   transform-origin: center;
 }
 

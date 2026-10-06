@@ -151,6 +151,13 @@
   --magnetic-strength: 0.28;
   --magnetic-max: 7px;
   --magnetic-return: 0.32s;
+  --tilt-max: 6deg;
+  --tilt-soft: 3deg;
+  --tilt-perspective: 900px;
+  --tilt-return: 0.45s;
+  --parallax-max: 10px;
+  --parallax-light: 6px;
+  --parallax-depth: 0.12;
 
   /* ============ Spotlight Hover 变量 ============ */
   --mouse-x: 50%;
@@ -1406,6 +1413,37 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
 @media (prefers-reduced-motion: reduce) {
   .micro-success {
     animation: none;
+  }
+}
+
+/* 2.5D 倾斜卡：hover 抬升（--lift-y / --hover-scale）与倾斜（--tilt-rx/ry）共用一条 transform 管线，
+   按压 scale、磁吸 translate 仍走独立属性。只接管 transform 字面量；
+   transition 由组件自己写（需包含 transform，并带上 --tilt-return）。 */
+.tilt-card {
+  transform: perspective(var(--tilt-perspective))
+    rotateX(var(--tilt-rx, 0deg))
+    rotateY(var(--tilt-ry, 0deg))
+    translateY(var(--lift-y, 0px))
+    scale(var(--hover-scale, 1));
+}
+
+/* 键盘焦点时摊平，不被歪卡片干扰 */
+.tilt-card:focus-visible {
+  transform: none;
+}
+
+/* 封面视差：与指针反向的 translate，景深感。挂在封面层上。
+   不写 transition：由封面元素自己的 transition 列表包含 translate。 */
+.tilt-parallax {
+  translate: var(--parallax-x, 0) var(--parallax-y, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-card {
+    transform: none;
+  }
+  .tilt-parallax {
+    translate: none;
   }
 }
 

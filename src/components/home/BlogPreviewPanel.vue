@@ -4,6 +4,7 @@ import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { trackSpotlightMove } from '../../composables/useSpotlight';
 import { useMagnetic } from '../../composables/useMagnetic';
+import { useTilt } from '../../composables/useTilt';
 
 interface Props {
   posts: BlogPostMeta[];
@@ -17,6 +18,8 @@ const emit = defineEmits<{
 }>();
 
 const magnetic = useMagnetic({ strength: 0.3, maxPull: 6 });
+const featuredTilt = useTilt({ maxTilt: 6, maxParallax: 10, parallaxDepth: 0.12 });
+const stackTilt = useTilt({ maxTilt: 3, maxParallax: 0 });
 
 const isMobile = ref(false);
 const featured = computed(() => props.posts[0] ?? null);
@@ -67,16 +70,19 @@ onMounted(() => {
     </header>
     <!-- 左侧巨幕 -->
     <article
-      class="blog-featured spotlight-card"
+      class="blog-featured spotlight-card tilt-card"
       data-cursor-label="阅读"
       :class="{ 'is-cover-loaded': coverLoaded, 'has-cover': featured.cover && !coverFailed }"
       @mousemove="handleSpotlightMove"
+      @pointermove="(e) => featuredTilt.track(e, e.currentTarget as HTMLElement)"
+      @pointerleave="(e) => featuredTilt.reset(e.currentTarget as HTMLElement)"
       @click="handleFeaturedClick"
     >
       <div class="blog-featured__cover-placeholder" aria-hidden="true"></div>
       <img
         v-if="featured.cover && !coverFailed"
-        class="blog-featured__cover"
+        class="blog-featured__cover tilt-parallax"
+        data-tilt-parallax
         :src="featured.cover"
         alt=""
         width="960"
@@ -105,9 +111,11 @@ onMounted(() => {
       <article
         v-for="post in stack"
         :key="post.slug"
-        class="blog-stack-item spotlight-card"
+        class="blog-stack-item spotlight-card tilt-card"
         data-cursor-label="阅读"
         @mousemove="handleSpotlightMove"
+        @pointermove="(e) => stackTilt.track(e, e.currentTarget as HTMLElement)"
+        @pointerleave="(e) => stackTilt.reset(e.currentTarget as HTMLElement)"
         @click="handleStackClick(post.slug)"
       >
         <h4 class="blog-stack-item__title">{{ post.title }}</h4>
@@ -187,7 +195,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-end;
   transition:
-    transform 0.42s var(--ease-out-expo),
+    transform var(--tilt-return, 0.45s) var(--ease-out-expo),
     scale var(--press-out) var(--ease-spring),
     box-shadow 0.36s var(--ease-standard);
 }
@@ -228,7 +236,8 @@ onMounted(() => {
 
 @media (hover: hover) and (pointer: fine) {
   .blog-featured:hover {
-    transform: translateY(-3px) scale(1.006);
+    --lift-y: -3px;
+    --hover-scale: 1.006;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.7),
       inset 0 -2px 0 rgba(31, 42, 56, 0.08),
@@ -271,7 +280,8 @@ onMounted(() => {
   transform: scale(1.025);
   transition:
     opacity 0.42s var(--ease-standard),
-    transform 0.72s var(--ease-out-expo);
+    transform 0.72s var(--ease-out-expo),
+    translate var(--tilt-return, 0.45s) var(--ease-out-expo);
 }
 
 .blog-featured.is-cover-loaded .blog-featured__cover {
@@ -398,7 +408,7 @@ onMounted(() => {
   justify-content: center;
   gap: 6px;
   transition:
-    transform 0.36s var(--ease-out-expo),
+    transform var(--tilt-return, 0.45s) var(--ease-out-expo),
     scale var(--press-out) var(--ease-spring),
     box-shadow 0.36s var(--ease-standard);
   overflow: hidden;
@@ -439,7 +449,7 @@ onMounted(() => {
 
 @media (hover: hover) and (pointer: fine) {
   .blog-stack-item:hover {
-    transform: translateY(-3px);
+    --lift-y: -3px;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.85),
       inset 1px 0 0 rgba(255, 255, 255, 0.3),
@@ -651,7 +661,7 @@ onMounted(() => {
   }
 
   .blog-stack-item:hover {
-    transform: none;
+    --lift-y: 0px;
   }
 }
 
