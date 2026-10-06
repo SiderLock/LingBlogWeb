@@ -140,6 +140,18 @@
   --ease-jelly: cubic-bezier(0.34, 1.56, 0.64, 1);      /* 果冻Q弹：与 spring 相同，语义别名 */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);        /* 滚动触发/通用过渡 */
 
+  /* ============ 按压 / 磁吸 / 成功微反馈 ============
+     按压走独立 scale 属性，与 hover 的 transform 位移、磁吸的 translate 正交叠加，
+     三者互不覆盖。大卡片用 soft，按钮芯片用默认，主 CTA 用 deep。 */
+  --press-sink-soft: 0.982;
+  --press-sink: 0.965;
+  --press-sink-deep: 0.945;
+  --press-in: 90ms;
+  --press-out: 220ms;
+  --magnetic-strength: 0.28;
+  --magnetic-max: 7px;
+  --magnetic-return: 0.32s;
+
   /* ============ Spotlight Hover 变量 ============ */
   --mouse-x: 50%;
   --mouse-y: 50%;
@@ -1367,6 +1379,33 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
 @media (prefers-reduced-motion: reduce) {
   .sheen-sweep::after {
     display: none;
+  }
+}
+
+/* 成功微反馈：复制/切换完成后短暂弹一下。单次 animation，不碰 transition。
+   reduced-motion 走全局 0.01ms 降级，这里再显式关掉以免残留 filter。 */
+.micro-success {
+  animation: micro-success-pop 0.42s var(--ease-spring);
+}
+
+@keyframes micro-success-pop {
+  0% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  32% {
+    scale: 1.07;
+    filter: brightness(1.12);
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .micro-success {
+    animation: none;
   }
 }
 

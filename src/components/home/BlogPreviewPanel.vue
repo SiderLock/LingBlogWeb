@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { trackSpotlightMove } from '../../composables/useSpotlight';
+import { useMagnetic } from '../../composables/useMagnetic';
 
 interface Props {
   posts: BlogPostMeta[];
@@ -14,6 +15,8 @@ const emit = defineEmits<{
   (event: 'open', slug: string, coverEl: HTMLElement | null): void;
   (event: 'view-all'): void;
 }>();
+
+const magnetic = useMagnetic({ strength: 0.3, maxPull: 6 });
 
 const isMobile = ref(false);
 const featured = computed(() => props.posts[0] ?? null);
@@ -115,7 +118,12 @@ onMounted(() => {
         </div>
       </article>
       <!-- 查看全部博客 -->
-      <button class="blog-view-all" @click="emit('view-all')">
+      <button
+        class="blog-view-all"
+        @click="emit('view-all')"
+        @pointermove="(e) => magnetic.track(e, e.currentTarget as HTMLElement)"
+        @pointerleave="(e) => magnetic.reset(e.currentTarget as HTMLElement)"
+      >
         <span class="blog-view-all__copy">
           <span class="blog-view-all__meta">{{ props.posts.length }} PUBLISHED</span>
           <span class="blog-view-all__label">查看全部博客</span>
@@ -180,7 +188,14 @@ onMounted(() => {
   align-items: flex-end;
   transition:
     transform 0.42s var(--ease-out-expo),
+    scale var(--press-out) var(--ease-spring),
     box-shadow 0.36s var(--ease-standard);
+}
+
+.blog-featured:active {
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* 沿边折射细环 */
@@ -384,8 +399,15 @@ onMounted(() => {
   gap: 6px;
   transition:
     transform 0.36s var(--ease-out-expo),
+    scale var(--press-out) var(--ease-spring),
     box-shadow 0.36s var(--ease-standard);
   overflow: hidden;
+}
+
+.blog-stack-item:active {
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* 沿边折射细环 */
@@ -500,7 +522,16 @@ onMounted(() => {
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1));
+  scale: 1;
+  translate: var(--mag-x, 0) var(--mag-y, 0);
+  transition:
+    transform 0.3s var(--ease-jelly, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    scale var(--press-out) var(--ease-spring),
+    translate var(--magnetic-return, 0.32s) var(--ease-spring),
+    border-color 0.3s ease,
+    color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -516,10 +547,15 @@ onMounted(() => {
   }
 }
 
-/* 移动端 active 态 */
+.blog-view-all:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* 移动端 active 额外染色，弥补无 hover 的提亮 */
 @media (hover: none) {
   .blog-view-all:active {
-    transform: scale(0.97);
     background: color-mix(in srgb, var(--color-primary) 9%, transparent);
   }
 }

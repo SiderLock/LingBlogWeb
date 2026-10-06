@@ -75,7 +75,12 @@ const handleClick = (event: MouseEvent) => {
   border: none;
   border-radius: 12px;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    scale var(--press-out) var(--ease-spring),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -96,7 +101,9 @@ const handleClick = (event: MouseEvent) => {
 }
 
 .modern-btn:active {
-  transform: scale(0.95);
+  scale: var(--press-sink-deep);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* Sizes */

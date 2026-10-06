@@ -94,13 +94,20 @@ const typeBreakdown = computed(() => {
     }));
 });
 
-async function copyText(text: string, key: string) {
+async function copyText(text: string, key: string, el?: HTMLElement | null) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
     return;
   }
   copiedId.value = key;
+  if (el) {
+    el.classList.remove('micro-success');
+    // 强制 reflow，保证连续复制时同一元素能再次播动画
+    void el.offsetWidth;
+    el.classList.add('micro-success');
+    window.setTimeout(() => el.classList.remove('micro-success'), 480);
+  }
   if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
   copyResetTimer = window.setTimeout(() => {
     copiedId.value = '';
@@ -108,15 +115,15 @@ async function copyText(text: string, key: string) {
   }, 1800);
 }
 
-function copySha(event: TimelineEvent) {
+function copySha(event: TimelineEvent, el?: HTMLElement | null) {
   if (!event.gitSha) return;
-  void copyText(event.gitSha, `sha:${event.id}`);
+  void copyText(event.gitSha, `sha:${event.id}`, el);
 }
 
-function copyLink() {
+function copyLink(el?: HTMLElement | null) {
   const url = new URL(window.location.href);
   url.searchParams.set('release', props.group.id);
-  void copyText(url.toString(), 'link');
+  void copyText(url.toString(), 'link', el);
 }
 
 /**
@@ -158,7 +165,7 @@ onUnmounted(() => {
         <span class="release-detail__kind">{{ chronicleKindLabel(group.kind) }}</span>
         <time class="release-detail__date" :datetime="group.date">{{ formatDate(group.date) }}</time>
         <span class="release-detail__count">{{ group.commitCount }} commits</span>
-        <button type="button" class="release-detail__copy" @click="copyLink">
+        <button type="button" class="release-detail__copy" @click="copyLink($event.currentTarget as HTMLElement)">
           <Check v-if="copiedId === 'link'" :size="13" aria-hidden="true" />
           <Link2 v-else :size="13" aria-hidden="true" />
           {{ copiedId === 'link' ? '链接已复制' : '复制版本链接' }}
@@ -234,7 +241,7 @@ onUnmounted(() => {
               class="release-detail__commit-sha"
               :class="{ 'is-copied': copiedId === `sha:${event.id}` }"
               :aria-label="`复制提交哈希 ${shortSha(event.gitSha)}`"
-              @click="copySha(event)"
+              @click="copySha(event, $event.currentTarget as HTMLElement)"
             >
               <Check v-if="copiedId === `sha:${event.id}`" :size="12" aria-hidden="true" />
               {{ copiedId === `sha:${event.id}` ? '已复制' : shortSha(event.gitSha) }}
@@ -301,9 +308,15 @@ onUnmounted(() => {
   border: 1px solid var(--surface-card-border, var(--border-glass)); border-radius: 999px;
   background: transparent; color: var(--text-muted); cursor: pointer;
   font: 600 .7rem/1 var(--font-family-mono);
-  transition: color .2s ease, border-color .2s ease;
+  scale: 1;
+  transition: color .2s ease, border-color .2s ease, scale var(--press-out) var(--ease-spring);
 }
 .release-detail__copy:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.release-detail__copy:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
+}
 .release-detail__title { margin: 0 0 14px; font: 600 clamp(1.5rem, 3.4vw, 2.5rem)/1.2 var(--font-family-display-serif); letter-spacing: -.02em; }
 .release-detail__summary { max-width: 68ch; margin: 0; color: var(--text-muted); font-size: .94rem; line-height: 1.75; }
 
@@ -480,9 +493,15 @@ onUnmounted(() => {
   padding: 2px 7px; border: 1px solid transparent; border-radius: 5px;
   background: transparent; color: var(--text-muted);
   cursor: pointer; font: 600 .68rem/1 var(--font-family-mono); letter-spacing: .04em;
-  transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+  scale: 1;
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease, scale var(--press-out) var(--ease-spring);
 }
 .release-detail__commit-sha:hover { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 45%, transparent); }
+.release-detail__commit-sha:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
+}
 .release-detail__commit-sha.is-copied { color: var(--color-mint); border-color: color-mix(in srgb, var(--color-mint) 45%, transparent); }
 .release-detail__commit-sha--empty { cursor: default; }
 
@@ -494,10 +513,16 @@ onUnmounted(() => {
   border-radius: 12px;
   background: transparent; cursor: pointer;
   color: var(--text-main); text-align: left;
-  transition: border-color .22s ease, transform .2s var(--ease-spring);
+  scale: 1;
+  transition: border-color .22s ease, transform .2s var(--ease-spring), scale var(--press-out) var(--ease-spring);
 }
 .release-detail__nav-btn--next { margin-left: auto; text-align: right; }
 .release-detail__nav-btn:not(:disabled):hover { border-color: color-mix(in srgb, var(--color-primary) 55%, transparent); transform: translateY(-2px); }
+.release-detail__nav-btn:not(:disabled):active {
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
+}
 .release-detail__nav-btn:disabled { opacity: .38; cursor: default; }
 .release-detail__nav-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, white); outline-offset: 3px; }
 .release-detail__nav-label { display: flex; flex-direction: column; gap: 2px; font-size: .86rem; font-weight: 600; }

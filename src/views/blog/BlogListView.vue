@@ -831,7 +831,9 @@ watch(filteredPosts, () => {
 
 /* 按压反馈：独立 scale 属性，不与悬停 transform 打架；触屏按下同样生效 */
 .blog-card:active {
-  scale: 0.982;
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {

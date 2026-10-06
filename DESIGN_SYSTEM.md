@@ -194,6 +194,22 @@ ease-elastic:  cubic-bezier(0.68, -0.3, 0.265, 1.3)
 - **上升淡入**: translateY(20-30px) + opacity 0→1
 - **缩放淡入**: scale(0.95→1) + opacity 0→1
 
+### 按压 / 磁吸 / 成功微反馈
+三拍触感：**抬起（hover）→ 按下（active）→ 弹回（release）**。按压走独立 `scale` 属性，与 hover 的 `transform` 位移、磁吸的 `translate` 正交叠加，互不覆盖。
+
+| Token | 用途 | 典型挂点 |
+|-------|------|---------|
+| `--press-sink-soft` (0.982) | 大卡片轻压 | 博客卡、友链胶囊、编年史版本卡 |
+| `--press-sink` (0.965) | 按钮/芯片 | 快捷导航、顶栏、复制按钮 |
+| `--press-sink-deep` (0.945) | 主 CTA 硬按 | ModernButton |
+| `--press-in` / `--press-out` | 按下 90ms / 弹回 220ms | 全站统一 |
+| `--magnetic-strength` / `--magnetic-max` | 磁吸强度与位移上限 | 主 CTA（`useMagnetic`） |
+
+约定：
+- transition 列表需显式包含 `scale`（磁吸再加 `translate`），`:active` 里写 `scale: var(--press-sink*)` 并把 `transition-duration` 压到 `--press-in`。
+- 磁吸只挂「主出口」（Hero 快捷芯片、查看全部、了解更多），JS 侧 `useMagnetic` 只写 `--mag-x/--mag-y`，桌面 fine-pointer 且非 reduced-motion 才生效。
+- 成功微反馈用一次性类 `micro-success`（0.42s 弹一下 + 轻微提亮），挂在复制成功、主题切换等完成态；不要用 transition 做成功动画。
+
 ---
 
 ## 7. 组件设计标准

@@ -5,6 +5,7 @@ import type { BlogPostMeta, ProfileInfo } from '../../types/models';
 import { highlightText, type ResolvedPageCopy } from '../../utils/pageCopy';
 import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
 import { trackSpotlightMove } from '../../composables/useSpotlight';
+import { useMagnetic } from '../../composables/useMagnetic';
 
 interface Props {
   profile: ProfileInfo | null;
@@ -15,6 +16,7 @@ interface Props {
 
 const props = defineProps<Props>();
 const emit = defineEmits<{ (e: 'open-about-post', slug: string, coverEl: HTMLElement | null): void }>();
+const magnetic = useMagnetic({ strength: 0.28, maxPull: 5 });
 const contacts = computed(() => resolveContactLinks(props.profile));
 const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
 
@@ -108,6 +110,8 @@ function handleTagSpotlight(e: MouseEvent) {
           class="profile-about-more"
           :title="props.aboutPost.title"
           @click="handleAboutMoreClick"
+          @pointermove="(e) => magnetic.track(e, e.currentTarget as HTMLElement)"
+          @pointerleave="(e) => magnetic.reset(e.currentTarget as HTMLElement)"
         >
           <span>{{ props.copy.aboutMoreLabel }}</span>
           <AppIcon name="arrow-right" :size="15" aria-hidden="true" />
@@ -718,13 +722,25 @@ function handleTagSpotlight(e: MouseEvent) {
   font: 600 0.84rem/1.4 var(--font-family-mono);
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: color 0.25s ease, border-color 0.25s ease;
+  scale: 1;
+  translate: var(--mag-x, 0) var(--mag-y, 0);
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease,
+    scale var(--press-out) var(--ease-spring),
+    translate var(--magnetic-return, 0.32s) var(--ease-spring);
 }
 
 .profile-about-more:hover,
 .profile-about-more:focus-visible {
   color: var(--color-primary);
   border-bottom-color: var(--color-primary);
+}
+
+.profile-about-more:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 .profile-about-more :deep(svg) {

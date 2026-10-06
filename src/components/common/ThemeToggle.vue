@@ -20,6 +20,13 @@ const handleToggle = () => {
     x: rect.left + rect.width / 2,
     y: rect.top + rect.height / 2,
   } : undefined);
+  const el = switchRef.value;
+  if (el) {
+    el.classList.remove('micro-success');
+    void el.offsetWidth;
+    el.classList.add('micro-success');
+    window.setTimeout(() => el.classList.remove('micro-success'), 480);
+  }
 };
 </script>
 
@@ -65,7 +72,11 @@ const handleToggle = () => {
   border-radius: 999px;
   cursor: pointer;
   isolation: isolate;
-  transition: transform 0.24s var(--ease-spring), filter 0.32s ease;
+  scale: 1;
+  transition:
+    transform 0.24s var(--ease-spring),
+    scale var(--press-out) var(--ease-spring),
+    filter 0.32s ease;
 }
 
 .theme-switch:hover {
@@ -73,7 +84,9 @@ const handleToggle = () => {
 }
 
 .theme-switch:active {
-  transform: scale(0.965);
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 .theme-switch--busy {

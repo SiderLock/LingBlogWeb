@@ -85,7 +85,11 @@ function getInitial(name: string): string {
   box-shadow: var(--home-liquid-shadow, var(--shadow-glass));
 
   /* 果冻悬浮 */
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, backdrop-filter 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    scale var(--press-out) var(--ease-spring),
+    box-shadow 0.3s ease,
+    backdrop-filter 0.3s ease;
   transform: translateY(0) scale(1);
   color: inherit;
   text-decoration: none;
@@ -124,6 +128,12 @@ function getInitial(name: string): string {
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     inset 0 -2px 0 rgba(31, 42, 56, 0.06),
     var(--shadow-glass);
+}
+
+.capsule:active {
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 .capsule:focus-visible {

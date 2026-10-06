@@ -107,7 +107,7 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
   margin-top: 2px;
 }
 
-.related-posts__card:active { scale: 0.982; }
+.related-posts__card:active { scale: var(--press-sink-soft); transition-duration: var(--press-in); transition-timing-function: var(--ease-standard); }
 
 .related-posts__card:hover {
   border-color: var(--surface-card-border-hover);

@@ -293,10 +293,14 @@ async function copyCode(button: HTMLButtonElement) {
     });
     button.textContent = '已复制';
     button.dataset.copied = 'true';
+    button.classList.remove('micro-success');
+    void button.offsetWidth;
+    button.classList.add('micro-success');
     const timer = window.setTimeout(() => {
       copyResetTimers.delete(timer);
       button.textContent = '复制';
       delete button.dataset.copied;
+      button.classList.remove('micro-success');
     }, 2000);
     copyResetTimers.add(timer);
   } catch {
@@ -1399,10 +1403,17 @@ watch(slug, () => {
   cursor: pointer;
   color: var(--text-dim);
   font-size: 12px;
-  transition: color var(--transition-fast);
+  scale: 1;
+  transition: color var(--transition-fast), scale var(--press-out) var(--ease-spring);
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.blog-detail__body .code-block-header .copy-code-btn:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 .blog-detail__body .code-block-header .copy-code-btn:hover {

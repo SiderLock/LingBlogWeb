@@ -6,6 +6,7 @@ import AppIcon from '../common/AppIcon.vue';
 import { useThemeStore } from '../../stores/theme';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 import { useViewTransition } from '../../composables/useViewTransition';
+import { useMagnetic } from '../../composables/useMagnetic';
 import { getExternalLinkAttrs } from '../../utils/contactLinks';
 import type { ContactLink } from '../../types/models';
 
@@ -14,6 +15,7 @@ const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 const router = useRouter();
 const { navigateWithTransition } = useViewTransition(router);
+const magnetic = useMagnetic({ strength: 0.32, maxPull: 6 });
 
 interface Props {
   title: string;
@@ -382,11 +384,23 @@ watch(() => props.introActive, async (active) => {
           <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
 
           <nav class="hero__quicknav" data-stagger aria-label="快捷入口">
-            <a href="/blog" class="hero__quicknav-chip" @click.prevent="goTo('/blog')">
+            <a
+              href="/blog"
+              class="hero__quicknav-chip"
+              @click.prevent="goTo('/blog')"
+              @pointermove="(e) => magnetic.track(e, e.currentTarget as HTMLElement)"
+              @pointerleave="(e) => magnetic.reset(e.currentTarget as HTMLElement)"
+            >
               <span class="hero__quicknav-arrow" aria-hidden="true">→</span>
               <span>读博客</span>
             </a>
-            <a href="/timeline" class="hero__quicknav-chip" @click.prevent="goTo('/timeline')">
+            <a
+              href="/timeline"
+              class="hero__quicknav-chip"
+              @click.prevent="goTo('/timeline')"
+              @pointermove="(e) => magnetic.track(e, e.currentTarget as HTMLElement)"
+              @pointerleave="(e) => magnetic.reset(e.currentTarget as HTMLElement)"
+            >
               <span class="hero__quicknav-arrow" aria-hidden="true">→</span>
               <span>逛编年史</span>
             </a>
@@ -805,7 +819,14 @@ watch(() => props.introActive, async (active) => {
   font-weight: 500;
   text-decoration: none;
   background: transparent;
-  transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.18s var(--ease-spring);
+  scale: 1;
+  translate: var(--mag-x, 0) var(--mag-y, 0);
+  transition:
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.18s var(--ease-spring),
+    scale var(--press-out) var(--ease-spring),
+    translate var(--magnetic-return, 0.32s) var(--ease-spring);
 }
 
 .hero__quicknav-arrow {
@@ -822,6 +843,12 @@ watch(() => props.introActive, async (active) => {
 
 .hero__quicknav-chip:hover .hero__quicknav-arrow {
   transform: translateX(3px);
+}
+
+.hero__quicknav-chip:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* 社交链接圆钮：签名卡下方一排 */
@@ -841,7 +868,13 @@ watch(() => props.introActive, async (active) => {
   border-radius: 50%;
   border: 1px solid var(--home-liquid-border, var(--border-glass));
   color: var(--text-muted);
-  transition: color 0.2s ease, border-color 0.2s ease, transform 0.18s var(--ease-spring), background-color 0.2s ease;
+  scale: 1;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--ease-spring),
+    scale var(--press-out) var(--ease-spring),
+    background-color 0.2s ease;
 }
 
 .hero__contact:hover {
@@ -849,6 +882,12 @@ watch(() => props.introActive, async (active) => {
   border-color: color-mix(in srgb, var(--color-primary) 55%, var(--home-liquid-border, var(--border-glass)));
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
   transform: translateY(-2px);
+}
+
+.hero__contact:active {
+  scale: var(--press-sink);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 .hero__signature-mark {

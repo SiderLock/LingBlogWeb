@@ -663,7 +663,9 @@ const stats = computed(() => {
 
 /* 按压反馈：独立 scale 属性，不与悬停 translateX 打架；触屏按下同样生效 */
 .classic-timeline__card:active {
-  scale: 0.982;
+  scale: var(--press-sink-soft);
+  transition-duration: var(--press-in);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* 触摸设备没有悬停语义：复位悬停位移/发光，避免点按后状态残留。
