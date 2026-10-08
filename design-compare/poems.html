@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>弦迹 · 诗行导语与意象动效</title>
+  <link rel="stylesheet" href="poems.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <p class="eyebrow">StringTrace · Poetic Leads</p>
+      <h1>诗行导语 · 意象动效</h1>
+      <p class="lead">
+        仿「巡尽沧海一轻翎」句式自创，融合避风港的软与终端的皮。
+        每句按意象配一套入场动效——点卡片或「重播」可反复看。
+      </p>
+      <div class="hero-actions">
+        <a class="btn" href="index.html">← 返回对照台</a>
+        <button class="btn btn--primary" id="playAll" type="button">全部重播</button>
+      </div>
+    </header>
+
+    <section class="pack" data-pack="main">
+      <div class="pack__head">
+        <h2>主推套句 · 可成套落地</h2>
+        <p>五句一体：站题收束身份，分轨各表一意。动效互不重复，却共用「拨弦」起拍。</p>
+      </div>
+
+      <!-- 1 站题 -->
+      <article class="poem-card" data-poem="hero" data-id="p-hero">
+        <div class="poem-card__meta">
+          <span class="slot">站题 / 欢迎轨</span>
+          <span class="imagery">意象：沧海 · 轻翎 · 痕</span>
+        </div>
+        <div class="stage">
+          <div class="sea-line" aria-hidden="true"></div>
+          <p class="poem poem--hero" aria-label="巡尽沧海一轻翎">
+            <span class="ch">巡</span><span class="ch">尽</span><span class="ch">沧</span><span class="ch">海</span><span class="ch">一</span><span class="ch">轻</span><span class="ch">翎</span>
+          </p>
+          <div class="wake" aria-hidden="true"></div>
+        </div>
+        <p class="gloss">B：沧海辽阔、个人轻盈；C：「巡」暗合巡检/巡游，收束站名「翎巡」。</p>
+        <div class="motion-note">
+          <strong>动效</strong>
+          <span>字自波光中上浮（涟漪扩散）→ 末字「翎」羽毛状轻落回弹，水纹余韵 2 拍。</span>
+        </div>
+        <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+      </article>
+
+      <!-- 2 档案 -->
+      <article class="poem-card" data-poem="about" data-id="p-about">
+        <div class="poem-card__meta">
+          <span class="slot">档案轨</span>
+          <span class="imagery">意象：窗 · 星码 · 云</span>
+        </div>
+        <div class="stage">
+          <p class="poem poem--about">
+            <span class="half half--code"><span class="ch">半</span><span class="ch">窗</span><span class="ch">星</span><span class="ch">码</span></span>
+            <span class="half half--cloud"><span class="ch">半</span><span class="ch">窗</span><span class="ch">云</span></span>
+          </p>
+          <div class="window-split" aria-hidden="true"></div>
+        </div>
+        <p class="gloss">左「星码」是终端与星空，右「云」是闲云与云端——一窗两景，人设即工位。</p>
+        <div class="motion-note">
+          <strong>动效</strong>
+          <span>左半：字如光标逐字点亮、微星闪烁；右半：自右侧云雾 blur 淡入漂移。中缝「窗棂」细线先划开。</span>
+        </div>
+        <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+      </article>
+
+      <!-- 3 博客 -->
+      <article class="poem-card" data-poem="blog" data-id="p-blog">
+        <div class="poem-card__meta">
+          <span class="slot">博客轨 / 列表 intro</span>
+          <span class="imagery">意象：错痕 · 墨 · 章</span>
+        </div>
+        <div class="stage">
+          <p class="poem poem--blog">
+            <span class="ch">拾</span><span class="ch">得</span><span class="ch strike-host">错</span><span class="ch strike-host">痕</span><span class="ch">亦</span><span class="ch seal">成</span><span class="ch seal">章</span>
+          </p>
+          <div class="ink-bleed" aria-hidden="true"></div>
+        </div>
+        <p class="gloss">B：把失败写成文章；C：报错红线被擦掉落成墨——博客本就是「踩坑手记」。</p>
+        <div class="motion-note">
+          <strong>动效</strong>
+          <span>「错痕」先以警示红划过 → 红线擦除溶为墨色；末二字「成章」如印章轻叩落下（scale 微弹）。</span>
+        </div>
+        <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+      </article>
+
+      <!-- 4 友链 -->
+      <article class="poem-card" data-poem="friends" data-id="p-friends">
+        <div class="poem-card__meta">
+          <span class="slot">友链轨</span>
+          <span class="imagery">意象：屏 · 灯火 · 亲</span>
+        </div>
+        <div class="stage">
+          <p class="poem poem--friends">
+            <span class="ch from-l">隔</span><span class="ch from-l">屏</span><span class="ch glow">灯</span><span class="ch glow">火</span><span class="ch from-r">可</span><span class="ch from-r">相</span><span class="ch from-r">亲</span>
+          </p>
+          <div class="lamp-pair" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <p class="gloss">B：灯火可亲的温度；C：「隔屏」是网络邻居，不是客套的「友情链接」。</p>
+        <div class="motion-note">
+          <strong>动效</strong>
+          <span>左右字列向中线靠拢（如两端屏幕）→「灯火」暖光呼吸两次 → 全句轻轻合拢定格。</span>
+        </div>
+        <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+      </article>
+
+      <!-- 5 编年史 -->
+      <article class="poem-card" data-poem="chronicle" data-id="p-chronicle">
+        <div class="poem-card__meta">
+          <span class="slot">编年史轨</span>
+          <span class="imagery">意象：弦痕 · 叠 · 书</span>
+        </div>
+        <div class="stage">
+          <div class="string" aria-hidden="true"></div>
+          <p class="poem poem--chronicle">
+            <span class="ch stack">弦</span><span class="ch stack">痕</span><span class="ch stack">叠</span><span class="ch stack">作</span><span class="ch stack">旧</span><span class="ch stack">年</span><span class="ch book">书</span>
+          </p>
+          <div class="book-flap" aria-hidden="true"></div>
+        </div>
+        <p class="gloss">B：年轮与旧书的抒情；C：叠层像 commit 沿分支落库，「弦痕」扣站名弦迹。</p>
+        <div class="motion-note">
+          <strong>动效</strong>
+          <span>弦线先一振 → 字自上而下层叠压入（如历史提交）→「书」最后合盖轻弹，弦振衰减。</span>
+        </div>
+        <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+      </article>
+    </section>
+
+    <section class="pack" data-pack="alt">
+      <div class="pack__head">
+        <h2>备选句 · 单句替换</h2>
+        <p>主推若不合口味，可单句换这些；动效同样按意象定制。</p>
+      </div>
+
+      <div class="alt-grid">
+        <article class="poem-card poem-card--alt" data-poem="alt-night" data-id="p-alt-night">
+          <div class="poem-card__meta">
+            <span class="slot">备选 · 博客夜读</span>
+            <span class="imagery">意象：夜航 · 灯 · 未完</span>
+          </div>
+          <div class="stage stage--compact">
+            <p class="poem poem--night">
+              <span class="ch">夜</span><span class="ch">航</span><span class="ch">船</span><span class="ch">里</span><span class="ch">读</span><span class="ch">未</span><span class="ch">完</span>
+            </p>
+            <div class="night-glow" aria-hidden="true"></div>
+          </div>
+          <div class="motion-note">
+            <strong>动效</strong>
+            <span>整句自暗处提灯式亮起，「未完」后三点涟漪，如读到末尾留白。</span>
+          </div>
+          <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+        </article>
+
+        <article class="poem-card poem-card--alt" data-poem="alt-ink" data-id="p-alt-ink">
+          <div class="poem-card__meta">
+            <span class="slot">备选 · 博客墨香</span>
+            <span class="imagery">意象：墨 · 云笺 · 香</span>
+          </div>
+          <div class="stage stage--compact">
+            <p class="poem poem--ink">
+              <span class="ch">墨</span><span class="ch">点</span><span class="ch">云</span><span class="ch">笺</span><span class="ch">报</span><span class="ch">错</span><span class="ch">香</span>
+            </p>
+            <div class="ink-bleed ink-bleed--soft" aria-hidden="true"></div>
+          </div>
+          <div class="motion-note">
+            <strong>动效</strong>
+            <span>「墨」滴落晕开 →「报错」红闪一下被香气暖光洗掉 → 末字余香缓慢缩放。</span>
+          </div>
+          <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+        </article>
+
+        <article class="poem-card poem-card--alt" data-poem="alt-star" data-id="p-alt-star">
+          <div class="poem-card__meta">
+            <span class="slot">备选 · 编年史</span>
+            <span class="imagery">意象：星子 · 敲击 · 年轮</span>
+          </div>
+          <div class="stage stage--compact">
+            <p class="poem poem--star">
+              <span class="ch">敲</span><span class="ch">落</span><span class="ch">星</span><span class="ch">子</span><span class="ch">记</span><span class="ch">年</span><span class="ch">轮</span>
+            </p>
+            <div class="starfall" aria-hidden="true"></div>
+          </div>
+          <div class="motion-note">
+            <strong>动效</strong>
+            <span>「敲」按键感按下 →「星子」火花四溅上飘 →「年轮」圆环自内向外晕开。</span>
+          </div>
+          <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+        </article>
+
+        <article class="poem-card poem-card--alt" data-poem="alt-ping" data-id="p-alt-ping">
+          <div class="poem-card__meta">
+            <span class="slot">备选 · 友链皮一点</span>
+            <span class="imagery">意象：灯窗 · 驿 · ping</span>
+          </div>
+          <div class="stage stage--compact">
+            <p class="poem poem--ping">
+              <span class="ch">云</span><span class="ch">驿</span><span class="ch">灯</span><span class="ch">窗</span><span class="ch">三</span><span class="ch">两</span><span class="ch">明</span>
+            </p>
+            <div class="lamp-pair lamp-pair--three" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+          <div class="motion-note">
+            <strong>动效</strong>
+            <span>三盏灯窗次第点亮（错峰），字随灯光逐段显影，如驿站连成串。</span>
+          </div>
+          <button class="btn btn--play" type="button" data-replay>↻ 重播</button>
+        </article>
+      </div>
+    </section>
+
+    <section class="pack pack--note">
+      <div class="pack__head">
+        <h2>怎么落地（定稿后）</h2>
+      </div>
+      <ol class="steps">
+        <li>字阶：诗行作「导语层」（1.15–1.35rem 衬线或雅致无衬线），压在标题下、meta 上。</li>
+        <li>动效：每轨一套独立 keyframes，共用 70ms 起拍与 <code>--ease-spring</code>，reduced-motion 全灭。</li>
+        <li>文案：写入 <code>pageCopy</code> 对应 intro 字段（后台可改），空态句单独字段。</li>
+        <li>你选定哪几句 → 我直接改进站点并跑测试。</li>
+      </ol>
+    </section>
+
+    <footer class="foot">
+      决策预览 · 不改动站点源码 · 弦迹 / StringTrace
+    </footer>
+  </div>
+  <script src="poems.js"></script>
+</body>
+</html>

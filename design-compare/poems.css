@@ -1,0 +1,619 @@
+/* 诗行导语 · 意象动效 */
+:root {
+  --primary: #f59e42;
+  --primary-dark: #e67e22;
+  --secondary: #ff8a80;
+  --accent: #ce93d8;
+  --mint: #81d4fa;
+  --ink: #3d2f28;
+  --ink-2: #6b5447;
+  --ink-3: #8a6752;
+  --bg: #fffcf8;
+  --bg-2: #fff8f0;
+  --border: rgba(245, 158, 66, 0.22);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --font: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", Georgia, "Palatino Linotype", serif;
+  --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background:
+    radial-gradient(1000px 520px at 12% -8%, rgba(245, 158, 66, 0.14), transparent 55%),
+    radial-gradient(800px 480px at 88% 0%, rgba(206, 147, 216, 0.12), transparent 50%),
+    radial-gradient(700px 400px at 50% 100%, rgba(129, 212, 250, 0.1), transparent 55%),
+    var(--bg);
+  line-height: 1.65;
+  min-height: 100vh;
+}
+
+.wrap {
+  width: min(980px, calc(100% - 36px));
+  margin: 0 auto;
+  padding: 40px 0 72px;
+}
+
+.hero { margin-bottom: 36px; }
+.eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+.hero h1 {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4vw, 2.7rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.lead {
+  margin: 0 0 18px;
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 1.02rem;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font: 600 0.88rem/1 var(--font);
+  padding: 11px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s ease, background 0.2s ease;
+}
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(245, 158, 66, 0.18);
+}
+.btn:active { transform: scale(0.97); transition-duration: 0.09s; }
+.btn--primary {
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  border-color: transparent;
+  color: #fff;
+}
+.btn--play {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.pack { margin-bottom: 40px; }
+.pack__head { margin-bottom: 18px; max-width: 640px; }
+.pack__head h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.55rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.pack__head p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.poem-card {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.82);
+  padding: 18px 20px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 18px rgba(245, 158, 66, 0.1);
+}
+.poem-card--alt { margin-bottom: 14px; }
+
+.poem-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.slot {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-dark);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 66, 0.14);
+}
+.imagery {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+
+.stage {
+  position: relative;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  padding: 22px 12px 16px;
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 240, 0.9), rgba(255, 252, 248, 0.65));
+  border: 1px solid rgba(245, 158, 66, 0.12);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.stage--compact { min-height: 96px; padding: 16px 10px 12px; }
+
+.poem {
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  font-family: var(--serif);
+  font-size: clamp(1.55rem, 3.6vw, 2.15rem);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.poem .ch {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(12px);
+}
+.poem.is-playing .ch {
+  animation: charBase 0.55s var(--ease-out) both;
+}
+
+.gloss {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.motion-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+.motion-note strong {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-dark);
+}
+
+/* ===== 主推：沧海轻翎 ===== */
+.poem--hero .ch { animation-name: riseFromSea; }
+.poem--hero.is-playing .ch:nth-child(1) { animation-delay: 0.05s; }
+.poem--hero.is-playing .ch:nth-child(2) { animation-delay: 0.12s; }
+.poem--hero.is-playing .ch:nth-child(3) { animation-delay: 0.19s; }
+.poem--hero.is-playing .ch:nth-child(4) { animation-delay: 0.26s; }
+.poem--hero.is-playing .ch:nth-child(5) { animation-delay: 0.36s; }
+.poem--hero.is-playing .ch:nth-child(6) { animation-delay: 0.48s; }
+.poem--hero.is-playing .ch:nth-child(7) { animation-name: featherLand; animation-delay: 0.62s; }
+
+@keyframes charBase {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes riseFromSea {
+  0% { opacity: 0; transform: translateY(28px); filter: blur(6px); }
+  55% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes featherLand {
+  0% { opacity: 0; transform: translateY(-36px) rotate(-12deg) scale(1.15); }
+  55% { opacity: 1; transform: translateY(4px) rotate(3deg) scale(1.02); }
+  75% { transform: translateY(-3px) rotate(-1deg) scale(1); }
+  100% { opacity: 1; transform: none; }
+}
+
+.sea-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 58%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(129, 212, 250, 0.7), transparent);
+  opacity: 0;
+}
+.poem-card[data-poem="hero"] .stage.is-playing .sea-line {
+  animation: seaFade 1.2s var(--ease-out) both;
+}
+.wake {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  border: 1px solid rgba(129, 212, 250, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+.poem-card[data-poem="hero"] .stage.is-playing .wake {
+  animation: ripple 1.4s var(--ease-out) 0.55s both;
+}
+@keyframes seaFade {
+  from { opacity: 0; transform: scaleX(0.3); }
+  to { opacity: 0.85; transform: scaleX(1); }
+}
+@keyframes ripple {
+  0% { opacity: 0.7; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(7); }
+}
+
+/* ===== 档案：星码 / 云 ===== */
+.poem--about .half { display: inline-flex; }
+.poem--about .half--code .ch { animation-name: starType; }
+.poem--about .half--cloud .ch { animation-name: cloudIn; filter: blur(0); }
+.poem--about.is-playing .half--code .ch:nth-child(1) { animation-delay: 0.08s; }
+.poem--about.is-playing .half--code .ch:nth-child(2) { animation-delay: 0.18s; }
+.poem--about.is-playing .half--code .ch:nth-child(3) { animation-delay: 0.28s; }
+.poem--about.is-playing .half--code .ch:nth-child(4) { animation-delay: 0.38s; }
+.poem--about.is-playing .half--cloud .ch:nth-child(1) { animation-delay: 0.5s; }
+.poem--about.is-playing .half--cloud .ch:nth-child(2) { animation-delay: 0.62s; }
+.poem--about.is-playing .half--cloud .ch:nth-child(3) { animation-delay: 0.74s; }
+
+@keyframes starType {
+  0% { opacity: 0; transform: translateY(4px); text-shadow: none; }
+  60% { opacity: 1; text-shadow: 0 0 10px rgba(245, 158, 66, 0.75); }
+  100% { opacity: 1; transform: none; text-shadow: 0 0 0 rgba(245, 158, 66, 0); }
+}
+@keyframes cloudIn {
+  0% { opacity: 0; transform: translateX(16px); filter: blur(8px); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+
+.window-split {
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(245, 158, 66, 0.45), transparent);
+  transform: scaleY(0);
+  opacity: 0;
+}
+.poem-card[data-poem="about"] .stage.is-playing .window-split {
+  animation: splitOpen 0.45s var(--ease-out) both;
+}
+@keyframes splitOpen {
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+/* ===== 博客：错痕成章 ===== */
+.poem--blog .ch { animation-name: charBase; }
+.poem--blog.is-playing .ch:nth-child(1) { animation-delay: 0.05s; }
+.poem--blog.is-playing .ch:nth-child(2) { animation-delay: 0.12s; }
+.poem--blog.is-playing .ch:nth-child(3) { animation-name: strikeRed; animation-delay: 0.22s; }
+.poem--blog.is-playing .ch:nth-child(4) { animation-name: strikeRed; animation-delay: 0.32s; }
+.poem--blog.is-playing .ch:nth-child(5) { animation-delay: 0.55s; }
+.poem--blog.is-playing .ch:nth-child(6) { animation-name: sealPress; animation-delay: 0.72s; }
+.poem--blog.is-playing .ch:nth-child(7) { animation-name: sealPress; animation-delay: 0.86s; }
+
+@keyframes strikeRed {
+  0% { opacity: 0; transform: translateY(8px); color: #dc2626; text-decoration: none; }
+  40% { opacity: 1; color: #dc2626; text-decoration: line-through 1px; text-decoration-color: #dc2626; }
+  100% { opacity: 1; color: var(--ink); transform: none; text-decoration: none; }
+}
+@keyframes sealPress {
+  0% { opacity: 0; transform: scale(1.35); }
+  55% { opacity: 1; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.ink-bleed {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(61, 47, 40, 0.12), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.poem-card[data-poem="blog"] .stage.is-playing .ink-bleed {
+  animation: bleed 1s var(--ease-out) 0.28s both;
+}
+.poem-card[data-poem="alt-ink"] .stage.is-playing .ink-bleed {
+  animation: bleed 1.1s var(--ease-out) 0.1s both;
+}
+@keyframes bleed {
+  0% { opacity: 0; transform: scale(0.2); }
+  50% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+/* ===== 友链：灯火相亲 ===== */
+.poem--friends .from-l { animation-name: meetLeft; }
+.poem--friends .from-r { animation-name: meetRight; }
+.poem--friends .glow { animation-name: lampGlow; }
+.poem--friends.is-playing .from-l:nth-child(1) { animation-delay: 0.05s; }
+.poem--friends.is-playing .from-l:nth-child(2) { animation-delay: 0.15s; }
+.poem--friends.is-playing .glow:nth-child(3) { animation-delay: 0.35s; }
+.poem--friends.is-playing .glow:nth-child(4) { animation-delay: 0.45s; }
+.poem--friends.is-playing .from-r:nth-child(5) { animation-delay: 0.25s; }
+.poem--friends.is-playing .from-r:nth-child(6) { animation-delay: 0.35s; }
+.poem--friends.is-playing .from-r:nth-child(7) { animation-delay: 0.45s; }
+
+@keyframes meetLeft {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes meetRight {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lampGlow {
+  0% { opacity: 0; transform: scale(0.85); text-shadow: none; }
+  45% { opacity: 1; transform: scale(1.06); text-shadow: 0 0 18px rgba(245, 158, 66, 0.85); }
+  100% { opacity: 1; transform: scale(1); text-shadow: 0 0 8px rgba(245, 158, 66, 0.35); }
+}
+
+.lamp-pair {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lamp-pair i {
+  position: absolute;
+  top: 18%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0;
+  box-shadow: 0 0 16px rgba(245, 158, 66, 0.7);
+}
+.lamp-pair i:nth-child(1) { left: 18%; }
+.lamp-pair i:nth-child(2) { right: 18%; }
+.lamp-pair--three i:nth-child(1) { left: 16%; }
+.lamp-pair--three i:nth-child(2) { left: 50%; margin-left: -5px; }
+.lamp-pair--three i:nth-child(3) { right: 16%; left: auto; }
+
+.poem-card[data-poem="friends"] .stage.is-playing .lamp-pair i,
+.poem-card[data-poem="alt-ping"] .stage.is-playing .lamp-pair i {
+  animation: lampOn 0.7s var(--ease-spring) both;
+}
+.poem-card[data-poem="friends"] .stage.is-playing .lamp-pair i:nth-child(1) { animation-delay: 0.3s; }
+.poem-card[data-poem="friends"] .stage.is-playing .lamp-pair i:nth-child(2) { animation-delay: 0.45s; }
+.poem-card[data-poem="alt-ping"] .stage.is-playing .lamp-pair i:nth-child(1) { animation-delay: 0.15s; }
+.poem-card[data-poem="alt-ping"] .stage.is-playing .lamp-pair i:nth-child(2) { animation-delay: 0.32s; }
+.poem-card[data-poem="alt-ping"] .stage.is-playing .lamp-pair i:nth-child(3) { animation-delay: 0.5s; }
+@keyframes lampOn {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0.95; transform: scale(1); }
+}
+
+/* ===== 编年史：弦痕叠书 ===== */
+.poem--chronicle .stack { animation-name: stackDrop; }
+.poem--chronicle .book { animation-name: bookClose; }
+.poem--chronicle.is-playing .ch:nth-child(1) { animation-delay: 0.12s; }
+.poem--chronicle.is-playing .ch:nth-child(2) { animation-delay: 0.2s; }
+.poem--chronicle.is-playing .ch:nth-child(3) { animation-delay: 0.28s; }
+.poem--chronicle.is-playing .ch:nth-child(4) { animation-delay: 0.36s; }
+.poem--chronicle.is-playing .ch:nth-child(5) { animation-delay: 0.44s; }
+.poem--chronicle.is-playing .ch:nth-child(6) { animation-delay: 0.52s; }
+.poem--chronicle.is-playing .ch:nth-child(7) { animation-delay: 0.68s; }
+
+@keyframes stackDrop {
+  0% { opacity: 0; transform: translateY(-22px); }
+  70% { opacity: 1; transform: translateY(3px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes bookClose {
+  0% { opacity: 0; transform: rotateX(-50deg) scale(1.1); }
+  60% { opacity: 1; transform: rotateX(8deg) scale(0.98); }
+  100% { opacity: 1; transform: none; }
+}
+
+.string {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 28%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  transform-origin: left center;
+  opacity: 0;
+}
+.poem-card[data-poem="chronicle"] .stage.is-playing .string {
+  animation: pluck 0.9s var(--ease-spring) both;
+}
+@keyframes pluck {
+  0% { opacity: 0; transform: scaleX(0.2) translateY(0); }
+  35% { opacity: 1; transform: scaleX(1) translateY(0); }
+  55% { transform: scaleX(1) translateY(-4px); }
+  75% { transform: scaleX(1) translateY(3px); }
+  100% { opacity: 0.55; transform: scaleX(1) translateY(0); }
+}
+.book-flap {
+  position: absolute;
+  right: 12%;
+  bottom: 18%;
+  width: 36px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(245, 158, 66, 0.35);
+  opacity: 0;
+  transform: rotate(-12deg);
+}
+.poem-card[data-poem="chronicle"] .stage.is-playing .book-flap {
+  animation: flap 0.55s var(--ease-spring) 0.75s both;
+}
+@keyframes flap {
+  0% { opacity: 0; transform: rotate(-12deg) translateY(-6px); }
+  60% { opacity: 1; transform: rotate(2deg) translateY(0); }
+  100% { opacity: 0.8; transform: none; }
+}
+
+/* ===== 备选：夜航 ===== */
+.poem--night .ch { animation-name: lanternRise; }
+.poem--night.is-playing .ch:nth-child(1) { animation-delay: 0.08s; }
+.poem--night.is-playing .ch:nth-child(2) { animation-delay: 0.16s; }
+.poem--night.is-playing .ch:nth-child(3) { animation-delay: 0.24s; }
+.poem--night.is-playing .ch:nth-child(4) { animation-delay: 0.32s; }
+.poem--night.is-playing .ch:nth-child(5) { animation-delay: 0.42s; }
+.poem--night.is-playing .ch:nth-child(6) { animation-delay: 0.55s; }
+.poem--night.is-playing .ch:nth-child(7) { animation-name: unfinished; animation-delay: 0.7s; }
+@keyframes lanternRise {
+  0% { opacity: 0; transform: translateY(16px); text-shadow: none; }
+  50% { opacity: 1; text-shadow: 0 0 16px rgba(245, 158, 66, 0.55); }
+  100% { opacity: 1; transform: none; text-shadow: 0 0 6px rgba(245, 158, 66, 0.2); }
+}
+@keyframes unfinished {
+  0% { opacity: 0; transform: translateY(10px); }
+  60% { opacity: 1; }
+  100% { opacity: 0.85; transform: none; filter: blur(0.2px); }
+}
+.night-glow {
+  position: absolute;
+  inset: 20% 25%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 66, 0.16), transparent 70%);
+  opacity: 0;
+}
+.poem-card[data-poem="alt-night"] .stage.is-playing .night-glow {
+  animation: glowPulse 1.3s ease-in-out 0.2s both;
+}
+@keyframes glowPulse {
+  0% { opacity: 0; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.45; transform: scale(1.08); }
+}
+
+/* ===== 备选：墨点云笺 ===== */
+.poem--ink .ch { animation-name: charBase; }
+.poem--ink.is-playing .ch:nth-child(1) { animation-name: inkDrop; animation-delay: 0.05s; }
+.poem--ink.is-playing .ch:nth-child(2) { animation-delay: 0.18s; }
+.poem--ink.is-playing .ch:nth-child(3) { animation-delay: 0.28s; }
+.poem--ink.is-playing .ch:nth-child(4) { animation-delay: 0.38s; }
+.poem--ink.is-playing .ch:nth-child(5) { animation-name: errFlash; animation-delay: 0.55s; }
+.poem--ink.is-playing .ch:nth-child(6) { animation-name: errFlash; animation-delay: 0.65s; }
+.poem--ink.is-playing .ch:nth-child(7) { animation-name: scentSoft; animation-delay: 0.85s; }
+@keyframes inkDrop {
+  0% { opacity: 0; transform: scale(1.6); filter: blur(6px); }
+  50% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes errFlash {
+  0% { opacity: 0; color: #dc2626; }
+  40% { opacity: 1; color: #dc2626; text-shadow: 0 0 8px rgba(220, 38, 38, 0.35); }
+  100% { opacity: 1; color: var(--ink); text-shadow: none; }
+}
+@keyframes scentSoft {
+  0% { opacity: 0; transform: scale(0.85); }
+  60% { opacity: 1; transform: scale(1.08); color: var(--primary-dark); }
+  100% { opacity: 1; transform: scale(1); color: var(--ink); }
+}
+.ink-bleed--soft {
+  background: radial-gradient(circle, rgba(245, 158, 66, 0.16), transparent 70%);
+}
+
+/* ===== 备选：敲落星子 ===== */
+.poem--star .ch { animation-name: charBase; }
+.poem--star.is-playing .ch:nth-child(1) { animation-name: keyTap; animation-delay: 0.06s; }
+.poem--star.is-playing .ch:nth-child(2) { animation-delay: 0.18s; }
+.poem--star.is-playing .ch:nth-child(3) { animation-name: starSpark; animation-delay: 0.32s; }
+.poem--star.is-playing .ch:nth-child(4) { animation-name: starSpark; animation-delay: 0.42s; }
+.poem--star.is-playing .ch:nth-child(5) { animation-delay: 0.55s; }
+.poem--star.is-playing .ch:nth-child(6) { animation-name: ringGrow; animation-delay: 0.68s; }
+.poem--star.is-playing .ch:nth-child(7) { animation-name: ringGrow; animation-delay: 0.8s; }
+@keyframes keyTap {
+  0% { opacity: 0; transform: translateY(-8px) scale(1.1); }
+  50% { opacity: 1; transform: translateY(2px) scale(0.96); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes starSpark {
+  0% { opacity: 0; transform: scale(0.5); text-shadow: none; }
+  45% { opacity: 1; transform: scale(1.15); text-shadow: 0 0 12px rgba(129, 212, 250, 0.9), 0 0 20px rgba(245, 158, 66, 0.5); }
+  100% { opacity: 1; transform: none; text-shadow: 0 0 4px rgba(129, 212, 250, 0.25); }
+}
+@keyframes ringGrow {
+  0% { opacity: 0; transform: scale(0.7); }
+  60% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 1; transform: none; }
+}
+.starfall {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(2px 2px at 30% 30%, rgba(129, 212, 250, 0.8), transparent),
+    radial-gradient(2px 2px at 70% 40%, rgba(245, 158, 66, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 55% 60%, rgba(206, 147, 216, 0.7), transparent);
+  opacity: 0;
+}
+.poem-card[data-poem="alt-star"] .stage.is-playing .starfall {
+  animation: sparks 0.9s ease-out 0.3s both;
+}
+@keyframes sparks {
+  0% { opacity: 0; transform: translateY(8px); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-18px); }
+}
+
+/* ===== 备选：云驿灯窗 ===== */
+.poem--ping .ch { animation-name: lampWord; }
+.poem--ping.is-playing .ch:nth-child(1) { animation-delay: 0.08s; }
+.poem--ping.is-playing .ch:nth-child(2) { animation-delay: 0.18s; }
+.poem--ping.is-playing .ch:nth-child(3) { animation-delay: 0.3s; }
+.poem--ping.is-playing .ch:nth-child(4) { animation-delay: 0.4s; }
+.poem--ping.is-playing .ch:nth-child(5) { animation-delay: 0.52s; }
+.poem--ping.is-playing .ch:nth-child(6) { animation-delay: 0.62s; }
+.poem--ping.is-playing .ch:nth-child(7) { animation-delay: 0.74s; }
+@keyframes lampWord {
+  0% { opacity: 0; filter: brightness(0.4); transform: translateY(6px); }
+  50% { opacity: 1; filter: brightness(1.2); }
+  100% { opacity: 1; filter: none; transform: none; }
+}
+
+/* 汇总 */
+.steps {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--ink-2);
+}
+.steps li { margin: 8px 0; }
+.steps code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: rgba(245, 158, 66, 0.12);
+  color: var(--primary-dark);
+}
+.foot {
+  margin-top: 28px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .poem .ch {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
