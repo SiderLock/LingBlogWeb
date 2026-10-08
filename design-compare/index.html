@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>弦迹 · 设计精进对照台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="atlas">
+    <header class="atlas__header">
+      <div class="atlas__brand">
+        <span class="atlas__mark" aria-hidden="true"></span>
+        <div>
+          <p class="atlas__eyebrow">StringTrace · Design Atlas</p>
+          <h1>设计精进对照台</h1>
+          <p class="atlas__lead">左为现状，右为提案。点「播放」看动效差异，勾选你想落地的项。勾选结果可一键复制。</p>
+        </div>
+      </div>
+      <div class="atlas__meta">
+        <div class="meta-pill"><span>证据</span><strong>15 张截图 + 代码扫描</strong></div>
+        <div class="meta-pill"><span>范围</span><strong>美学 · 动效 · 空态</strong></div>
+      </div>
+    </header>
+
+    <div class="sticky-bar" id="stickyBar">
+      <div class="sticky-bar__left">
+        <strong id="selectedCount">0</strong>
+        <span>项已选</span>
+      </div>
+      <div class="sticky-bar__actions">
+        <button type="button" class="btn btn--ghost" id="btnSelectP0">只选 P0 阻断</button>
+        <button type="button" class="btn btn--ghost" id="btnSelectMotion">只选动效</button>
+        <button type="button" class="btn btn--ghost" id="btnClear">清空</button>
+        <button type="button" class="btn btn--primary" id="btnCopy">复制选中清单</button>
+      </div>
+    </div>
+
+    <nav class="jump" aria-label="分区跳转">
+      <a href="#sec-block">阻断修复</a>
+      <a href="#sec-type">字阶与空态</a>
+      <a href="#sec-shell">壳与密度</a>
+      <a href="#sec-motion">动效升级</a>
+    </nav>
+
+    <!-- ========== P0 ========== -->
+    <section class="section" id="sec-block">
+      <div class="section__head">
+        <span class="tag tag--p0">P0 · 阻断</span>
+        <h2>先让页面「看起来是对的」</h2>
+        <p>不是审美偏好，是数据/文案把设计打空了。修完立刻观感回血。</p>
+      </div>
+
+      <article class="compare" data-id="fix-timeline-icon" data-priority="P0" data-cat="block">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p0">P0</span>
+            <h3>编年史被图标校验打空</h3>
+            <p class="compare__why">timeline.json 有 286 条记录，但 <code>music</code> 不在 <code>ICON_NAMES</code>，整站编年史落在空态。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--empty">
+              <div class="demo-chrome">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                <em>/timeline</em>
+              </div>
+              <div class="empty-stage">
+                <p class="empty-kicker">REPOSITORY / CHANGELOG</p>
+                <p class="empty-big">0 ENTRIES</p>
+                <p class="empty-body">暂无公开编年史记录。</p>
+                <p class="empty-code">$ end of history -- 0 commits logged</p>
+              </div>
+            </div>
+            <ul class="note">
+              <li>数据在库里，接口 500</li>
+              <li>空态像产品坏了</li>
+            </ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--list">
+              <div class="demo-chrome">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                <em>/timeline</em>
+              </div>
+              <div class="rel-list">
+                <div class="rel-card">
+                  <span class="ver">v5.13.0</span>
+                  <strong>五轨各有性格</strong>
+                  <span class="rel-meta">12 commits · 2026-09</span>
+                </div>
+                <div class="rel-card">
+                  <span class="ver">v5.12.1</span>
+                  <strong>类型色点回来了</strong>
+                  <span class="rel-meta">5 commits · 2026-08</span>
+                </div>
+                <div class="rel-card">
+                  <span class="ver">v5.11.0</span>
+                  <strong>打开首页少背历史包袱</strong>
+                  <span class="rel-meta">8 commits · 2026-07</span>
+                </div>
+              </div>
+            </div>
+            <ul class="note">
+              <li>白名单补 <code>music</code> 等缺失 icon</li>
+              <li>或改数据用已支持 icon</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="fix-friends-copy" data-priority="P0" data-cat="block">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p0">P0</span>
+            <h3>友链文案自相矛盾</h3>
+            <p class="compare__why">有 1 条友链时副标题仍写「这里还没有友链」。空态文案被当成了常驻 intro。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--friends">
+              <p class="fr-eyebrow">network</p>
+              <h4>友链</h4>
+              <p class="fr-intro fr-intro--bad">这里还没有友链，欢迎来交换链接。</p>
+              <div class="fr-term">&gt; cd ~/friends_network</div>
+              <div class="fr-node">
+                <span class="fr-ava">鹤</span>
+                <div>
+                  <strong>鹤川</strong>
+                  <small>据说这里藏着鹤川的小秘密！</small>
+                </div>
+              </div>
+            </div>
+            <ul class="note">
+              <li>空态句 + 真实友链同时出现</li>
+            </ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--friends">
+              <p class="fr-eyebrow">network</p>
+              <h4>友链</h4>
+              <p class="fr-intro fr-intro--good">已连通 1 个节点 · 欢迎交换链接。</p>
+              <div class="fr-term">&gt; cd ~/friends_network</div>
+              <div class="fr-node">
+                <span class="fr-ava">鹤</span>
+                <div>
+                  <strong>鹤川</strong>
+                  <small>据说这里藏着鹤川的小秘密！</small>
+                </div>
+              </div>
+            </div>
+            <ul class="note">
+              <li>按数量切换 intro</li>
+              <li>0 条才显示空态句</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== 字阶与空态 ========== -->
+    <section class="section" id="sec-type">
+      <div class="section__head">
+        <span class="tag">美学</span>
+        <h2>字阶与空态</h2>
+        <p>标题有脸了，中间层和「等待中」还要再站稳一点。</p>
+      </div>
+
+      <article class="compare" data-id="type-mid-scale" data-priority="P1" data-cat="type">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p1">P1</span>
+            <h3>补一档「导语层」字阶</h3>
+            <p class="compare__why">Hero 衬线已到 8.5rem，meta 常在 0.6–0.8rem，中段缺过渡，标题与细节对不上。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--type">
+              <p class="t-display">档案</p>
+              <p class="t-meta">SIDERLOCK · 10/28/2025 · 1 min</p>
+              <p class="t-body">关于我、技能栈与联系方式。这里是正文，字重正常，但夹在巨大标题和极小 meta 之间，层级是断的。</p>
+            </div>
+            <ul class="note"><li>大标题 ↔ 小 meta，中间塌陷</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--type">
+              <p class="t-display">档案</p>
+              <p class="t-lead">关于我、技能栈与联系方式</p>
+              <p class="t-meta t-meta--up">SIDERLOCK · 10/28/2025 · 1 min</p>
+              <p class="t-body">关于我、技能栈与联系方式。导语层托住标题，meta 再抬半档，阅读路径更顺。</p>
+            </div>
+            <ul class="note"><li>增加 1.05–1.25rem 导语层</li><li>meta 不低于 0.82rem</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="empty-living" data-priority="P1" data-cat="type">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p1">P1</span>
+            <h3>空态：活的等待，不是死屏</h3>
+            <p class="compare__why">「等待下一次记录」目前是静文案；错误态与真空态也该分开。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--empty demo--static">
+              <p class="empty-kicker">SINCE — · 0 ENTRIES</p>
+              <p class="empty-body">这里还没有记录。<br/>当第一段经历抵达，它会从这根琴弦开始。</p>
+              <p class="empty-code">等待下一次记录</p>
+            </div>
+            <ul class="note"><li>静态、无呼吸</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--empty demo--living">
+              <p class="empty-kicker">SINCE — · 0 ENTRIES</p>
+              <p class="empty-body">这里还没有记录。<br/>当第一段经历抵达，它会从这根琴弦开始。</p>
+              <div class="live-line" aria-hidden="true">
+                <span class="live-dot"></span>
+                <span class="live-wave"></span>
+              </div>
+              <p class="empty-code">等待下一次记录 · <em>listening…</em></p>
+            </div>
+            <ul class="note"><li>弦振 + 呼吸光点</li><li>错误态单独文案</li></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== 壳与密度 ========== -->
+    <section class="section" id="sec-shell">
+      <div class="section__head">
+        <span class="tag">美学</span>
+        <h2>壳几何与留白构图</h2>
+        <p>色温分歧保留，几何壳收敛；空带变成有意的呼吸，不是没做完。</p>
+      </div>
+
+      <article class="compare" data-id="topbar-geometry" data-priority="P1" data-cat="shell">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p1">P1</span>
+            <h3>顶栏几何壳统一</h3>
+            <p class="compare__why">首页冷瓷长条 vs 公共页暖调胶囊——色温有理由不同，高度/锚点/圆角可以共用 token。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--bars">
+              <div class="bar bar--home-old">
+                <span class="bar-logo">✦</span>
+                <span class="bar-title">欢迎来到翎巡的避风港</span>
+                <span class="bar-links">首页 · 博客 · 编年史</span>
+              </div>
+              <div class="bar bar--pub-old">
+                <span class="bar-pill">首页</span>
+                <span class="bar-pill">博客</span>
+                <span class="bar-pill">编年史</span>
+              </div>
+              <p class="bar-note">高度 / 圆角 / 左右锚点不一致</p>
+            </div>
+            <ul class="note"><li>两套壳几何</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--bars">
+              <div class="bar bar--shared">
+                <span class="bar-logo">✦</span>
+                <span class="bar-title">欢迎来到翎巡的避风港</span>
+                <span class="bar-links">首页 · 博客 · 编年史</span>
+              </div>
+              <div class="bar bar--shared bar--warm">
+                <span class="bar-logo">✦</span>
+                <span class="bar-title">博客</span>
+                <span class="bar-links">列表 · 阅读 · 专题</span>
+              </div>
+              <p class="bar-note">同一高度与胶囊圆角，仅色温不同</p>
+            </div>
+            <ul class="note"><li>共用 <code>--topbar-shell-*</code> token</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="track-breathing" data-priority="P2" data-cat="shell">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p2">P2</span>
+            <h3>轨道空带 → 留白构图</h3>
+            <p class="compare__why">轨 2–5 中段边缘能量偏低，大片冷瓷像没排完。可加极弱刻度/弦纹水印。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--track demo--flat">
+              <div class="track-head">档案</div>
+              <div class="track-body">
+                <div class="track-card">内容块</div>
+              </div>
+              <div class="track-void"></div>
+            </div>
+            <ul class="note"><li>中段纯色空带</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--track demo--ruled">
+              <div class="track-head">档案</div>
+              <div class="track-body">
+                <div class="track-card">内容块</div>
+              </div>
+              <div class="track-void">
+                <div class="tick-row" aria-hidden="true"></div>
+                <div class="watermark">02 / 05</div>
+              </div>
+            </div>
+            <ul class="note"><li>微弱刻度 + 轨序水印</li></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== 动效 ========== -->
+    <section class="section" id="sec-motion">
+      <div class="section__head">
+        <span class="tag">动效</span>
+        <h2>把「拨弦」弹成同一首曲子</h2>
+        <p>不是堆新效果，是让节奏、缓动、母题贯穿全站。每项都可点「播放」对比。</p>
+      </div>
+
+      <article class="compare" data-id="motion-pluck-motif" data-priority="P1" data-cat="motion">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p1">P1</span>
+            <h3>拨弦母题：统一 stagger 节奏</h3>
+            <p class="compare__why">首页有字符交错与弹簧；博客/编年史多是同向 fade-up。统一 60–80ms + ease-spring。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--motion">
+              <div class="motion-stage" data-demo="fade">
+                <div class="m-card">版本卡</div>
+                <div class="m-card">版本卡</div>
+                <div class="m-card">版本卡</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="fade">▶ 播放</button>
+            </div>
+            <ul class="note"><li>同向 fade-up，无节奏差</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--motion">
+              <div class="motion-stage" data-demo="pluck">
+                <div class="m-card">版本卡</div>
+                <div class="m-card">版本卡</div>
+                <div class="m-card">版本卡</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="pluck">▶ 播放</button>
+            </div>
+            <ul class="note"><li>弹簧 + 70ms 错峰</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="motion-track-switch" data-priority="P1" data-cat="motion">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p1">P1</span>
+            <h3>切轨「过门」</h3>
+            <p class="compare__why">现在是整块 y+scale 弹入。加一层极轻色场擦除或弦线扫过，换轨像换曲。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--motion">
+              <div class="switch-stage" data-demo="switch-old">
+                <div class="switch-panel">轨道 A</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="switch-old">▶ 播放</button>
+            </div>
+            <ul class="note"><li>整块位移缩放</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--motion">
+              <div class="switch-stage" data-demo="switch-new">
+                <div class="switch-panel">轨道 B</div>
+                <div class="switch-sweep"></div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="switch-new">▶ 播放</button>
+            </div>
+            <ul class="note"><li>弹入 + 280ms 色场擦除</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="motion-scroll-driven" data-priority="P2" data-cat="motion">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p2">P2</span>
+            <h3>Scroll-driven 动画</h3>
+            <p class="compare__why"><code>animation-timeline</code> 全仓未用。适合顶栏溶解、阅读进度弦、热力图点亮——零 JS 帧循环。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--motion">
+              <div class="scroll-stage">
+                <div class="scroll-bar"><i style="width:40%"></i></div>
+                <p>滚动进度靠 JS 写 style</p>
+              </div>
+              <button type="button" class="btn btn--play" data-play="scroll-old">▶ 播放</button>
+            </div>
+            <ul class="note"><li>JS 驱动，视口外仍可能跑</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--motion">
+              <div class="scroll-stage scroll-stage--css">
+                <div class="scroll-bar"><i></i></div>
+                <p>CSS scroll-driven · 合成器</p>
+              </div>
+              <button type="button" class="btn btn--play" data-play="scroll-new">▶ 播放</button>
+            </div>
+            <ul class="note"><li>声明式 timeline，性能友好</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="motion-blog-spatial" data-priority="P2" data-cat="motion">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p2">P2</span>
+            <h3>博客列表空间交错</h3>
+            <p class="compare__why">卡片已有 reveal-delay，但是同向的。左右列反相 x 向交错，呼应首页 tilt 语言。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--motion">
+              <div class="blog-stage" data-demo="blog-old">
+                <div class="b-card">A</div>
+                <div class="b-card">B</div>
+                <div class="b-card">C</div>
+                <div class="b-card">D</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="blog-old">▶ 播放</button>
+            </div>
+            <ul class="note"><li>全体向上淡入</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--motion">
+              <div class="blog-stage blog-stage--spatial" data-demo="blog-new">
+                <div class="b-card">A</div>
+                <div class="b-card">B</div>
+                <div class="b-card">C</div>
+                <div class="b-card">D</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="blog-new">▶ 播放</button>
+            </div>
+            <ul class="note"><li>左右反相 + 轻视差</li></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="compare" data-id="motion-chronicle-grow" data-priority="P2" data-cat="motion">
+        <header class="compare__head">
+          <div>
+            <span class="tag tag--p2">P2</span>
+            <h3>编年史分支生长</h3>
+            <p class="compare__why">数据修好后，版本卡沿分支滑入、commits 逐行点亮，把列表变成时间叙事。</p>
+          </div>
+          <label class="pick">
+            <input type="checkbox" data-pick />
+            <span>采纳</span>
+          </label>
+        </header>
+        <div class="compare__grid">
+          <div class="pane pane--old">
+            <div class="pane__label">现状</div>
+            <div class="demo demo--motion">
+              <div class="git-stage" data-demo="git-old">
+                <div class="git-line"></div>
+                <div class="git-node">v5.13</div>
+                <div class="git-node">v5.12</div>
+                <div class="git-node">v5.11</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="git-old">▶ 播放</button>
+            </div>
+            <ul class="note"><li>一次性淡入</li></ul>
+          </div>
+          <div class="pane pane--new">
+            <div class="pane__label">提案</div>
+            <div class="demo demo--motion">
+              <div class="git-stage git-stage--grow" data-demo="git-new">
+                <div class="git-line"></div>
+                <div class="git-node">v5.13</div>
+                <div class="git-node">v5.12</div>
+                <div class="git-node">v5.11</div>
+              </div>
+              <button type="button" class="btn btn--play" data-play="git-new">▶ 播放</button>
+            </div>
+            <ul class="note"><li>分支生长 + 逐卡落位</li></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section section--summary" id="sec-summary">
+      <div class="section__head">
+        <span class="tag">汇总</span>
+        <h2>你的选择</h2>
+        <p>勾选后这里会生成清单，可直接贴回对话让我落地。</p>
+      </div>
+      <div class="summary-box">
+        <pre id="summaryText">（尚未勾选）</pre>
+        <button type="button" class="btn btn--primary" id="btnCopy2">复制清单</button>
+      </div>
+      <p class="foot">对照页仅供决策预览 · 不改动项目源码 · 弦迹 / StringTrace</p>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" hidden>已复制到剪贴板</div>
+  <script src="app.js"></script>
+</body>
+</html>
