@@ -7,6 +7,14 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ (e: 'open', slug: string): void }>();
+
+function onThumbLoad(event: Event) {
+  (event.currentTarget as HTMLElement).classList.add('is-loaded');
+}
+
+function onThumbError(event: Event) {
+  (event.currentTarget as HTMLElement).classList.add('is-failed');
+}
 </script>
 
 <template>
@@ -20,14 +28,22 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
         class="related-posts__card sheen-sweep"
         @click="emit('open', item.slug)"
       >
-        <img
-          v-if="item.cover"
-          class="related-posts__thumb"
-          :src="item.cover"
-          :alt="''"
-          loading="lazy"
-          decoding="async"
-        />
+        <div class="related-posts__thumb" aria-hidden="true">
+          <span class="related-posts__thumb-fallback">{{ item.title.slice(0, 1) }}</span>
+          <img
+            v-if="item.cover"
+            class="related-posts__thumb-img"
+            :src="item.cover"
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            @load="onThumbLoad"
+            @error="onThumbError"
+          />
+        </div>
         <div class="related-posts__info">
           <span class="related-posts__title">{{ item.title }}</span>
           <small class="related-posts__summary">{{ item.summary }}</small>
@@ -75,13 +91,41 @@ const emit = defineEmits<{ (e: 'open', slug: string): void }>();
 }
 
 .related-posts__thumb {
+  position: relative;
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  object-fit: cover;
+  overflow: hidden;
   border-radius: 10px;
   border: 1px solid var(--surface-card-border);
   background: var(--surface-card-bg-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.related-posts__thumb-fallback {
+  font: 600 0.95rem/1 var(--font-family-display-serif, serif);
+  color: var(--text-muted);
+}
+
+.related-posts__thumb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-standard);
+}
+
+.related-posts__thumb-img.is-loaded {
+  opacity: 1;
+}
+
+.related-posts__thumb-img.is-failed {
+  display: none;
 }
 
 .related-posts__title {

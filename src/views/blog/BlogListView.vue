@@ -18,6 +18,15 @@ const { startCoverTransition } = useViewTransition(router);
 /** 列表卡不做倾斜，只做轻量封面视差（景深），避免满屏都在晃 */
 const coverTilt = useTilt({ maxTilt: 0, maxParallax: 6, parallaxDepth: 0.1 });
 
+function onCoverLoad(event: Event) {
+  (event.currentTarget as HTMLElement).classList.add('is-loaded');
+}
+
+function onCoverError(event: Event) {
+  // 失败时藏掉 img，露出底下的渐变占位，不需要响应式状态
+  (event.currentTarget as HTMLElement).classList.add('is-failed');
+}
+
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '');
 const debouncedSearch = ref(searchText.value);
@@ -307,15 +316,21 @@ watch(filteredPosts, () => {
             @pointermove="(e) => coverTilt.track(e, e.currentTarget as HTMLElement)"
             @pointerleave="(e) => coverTilt.reset(e.currentTarget as HTMLElement)"
           >
-            <div
-              class="blog-card__cover"
-              data-tilt-parallax
-              :style="
-                post.cover
-                  ? { backgroundImage: `url(${post.cover})` }
-                  : undefined
-              "
-            >
+            <div class="blog-card__cover">
+              <img
+                v-if="post.cover"
+                class="blog-card__cover-img"
+                data-tilt-parallax
+                :src="post.cover"
+                alt=""
+                width="640"
+                height="360"
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                @load="onCoverLoad"
+                @error="onCoverError"
+              />
               <div class="blog-card__cover-overlay"></div>
             </div>
 
@@ -571,16 +586,62 @@ watch(filteredPosts, () => {
 
 .blog-card__cover {
   height: 176px;
+  /* 无图 / 加载失败时的渐变占位，也是加载中的底色 */
   background-image: var(--gradient-sunrise);
-  /* 略放大，让反向视差不露底边 */
-  background-size: 112%;
-  background-position: calc(50% + var(--parallax-x, 0px)) calc(50% + var(--parallax-y, 0px));
+  background-size: cover;
+  background-position: center;
   position: relative;
   overflow: hidden;
-  transition:
-    transform 0.7s var(--ease-out-expo),
-    background-position var(--tilt-return, 0.45s) var(--ease-out-expo);
   transform-origin: center;
+  transition: transform 0.7s var(--ease-out-expo);
+}
+
+/* 真实封面：淡入 + 轻微落定，裁切偏上三分之一（人像/风景主体更常落在上半） */
+.blog-card__cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  opacity: 0;
+  transform: scale(1.04);
+  translate: var(--parallax-x, 0) var(--parallax-y, 0);
+  transition:
+    opacity 0.45s var(--ease-standard),
+    transform 0.72s var(--ease-out-expo),
+    translate var(--tilt-return, 0.45s) var(--ease-out-expo);
+}
+
+.blog-card__cover-img.is-loaded {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.blog-card__cover-img.is-failed {
+  display: none;
+}
+
+/* 有图但尚未就绪：封面区打一层微光，避免「空一块」 */
+.blog-card__cover:has(.blog-card__cover-img:not(.is-loaded):not(.is-failed))::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    color-mix(in srgb, var(--surface-card-highlight) 55%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: blog-cover-pending 1.5s ease-in-out infinite;
+}
+
+@keyframes blog-cover-pending {
+  0% { background-position: 120% 0; opacity: 0.55; }
+  100% { background-position: -20% 0; opacity: 0.55; }
 }
 
 .blog-card__cover-overlay {
@@ -848,9 +909,21 @@ watch(filteredPosts, () => {
 @media (prefers-reduced-motion: reduce) {
   .blog-card,
   .blog-card__cover,
+  .blog-card__cover-img,
   .shuffle-enter-active,
   .shuffle-leave-active {
     transition: none;
+  }
+
+  .blog-card__cover-img {
+    transform: none;
+    opacity: 1;
+  }
+
+  .blog-card__cover:has(.blog-card__cover-img:not(.is-loaded):not(.is-failed))::before {
+    animation: none;
+    opacity: 0.28;
+    background: color-mix(in srgb, var(--surface-card-highlight) 40%, transparent);
   }
 }
 </style>

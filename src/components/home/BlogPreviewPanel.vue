@@ -274,6 +274,8 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* 裁切偏上三分之一：封面插画的主体通常不在几何中心 */
+  object-position: center 32%;
   border-radius: inherit;
   z-index: 0;
   opacity: 0;

@@ -224,6 +224,7 @@ function handleTagSpotlight(e: MouseEvent) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 28%;
   display: block;
   position: relative;
   z-index: 1;
