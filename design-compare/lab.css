@@ -1,0 +1,541 @@
+/* 诗行动效实验室 · 覆盖与增强 */
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* 自定义光标 */
+.cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.cursor.is-on { opacity: 1; }
+.cursor.is-hidden { opacity: 0; }
+.cursor__core {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--primary-dark);
+}
+.cursor__ring {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  border: 1px solid rgba(230, 126, 34, 0.55);
+  transition: width 0.28s var(--ease-spring), height 0.28s var(--ease-spring), margin 0.28s var(--ease-spring), border-color 0.2s ease;
+}
+.cursor.is-hover .cursor__ring {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-color: rgba(245, 158, 66, 0.85);
+}
+.cursor__label {
+  position: absolute;
+  left: 22px;
+  top: 14px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--primary-dark);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.25s var(--ease-out);
+  white-space: nowrap;
+}
+.cursor.is-hover .cursor__label {
+  opacity: 1;
+  transform: none;
+}
+body.cursor-custom,
+body.cursor-custom * { cursor: none !important; }
+
+/* 全局光场 */
+.light-field {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      520px circle at var(--mx, 50%) var(--my, 40%),
+      rgba(245, 158, 66, 0.12),
+      transparent 55%
+    );
+  opacity: 0.85;
+  transition: opacity 0.3s ease;
+}
+
+.wrap { position: relative; z-index: 1; }
+
+.hint {
+  margin: 10px 0 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+
+/* Lab cards */
+.lab-card {
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.84);
+  padding: 18px 20px 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 30px rgba(245, 158, 66, 0.1);
+  backdrop-filter: blur(10px);
+}
+.lab-card--feature {
+  border-color: rgba(245, 158, 66, 0.4);
+  background:
+    linear-gradient(135deg, rgba(255, 248, 240, 0.95), rgba(255, 252, 248, 0.88));
+}
+.lab-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.lab-card__top h2 {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.lab-card__why {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  max-width: 56ch;
+}
+
+.stage--lab {
+  min-height: 150px;
+  padding: 28px 16px 22px;
+}
+
+.lab-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+.lab-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+.lab-meta strong {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-dark);
+}
+@media (max-width: 720px) {
+  .lab-meta { grid-template-columns: 1fr; }
+  .lab-card__top { flex-direction: column; }
+}
+
+/* 诗句基础：可变字重由 JS 写 --w */
+.poem--lab {
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  letter-spacing: 0.14em;
+}
+.poem--lab .ch {
+  opacity: 0;
+  font-variation-settings: "wght" var(--w, 350);
+  font-weight: var(--w, 350);
+  will-change: transform, opacity, filter;
+}
+.poem--lab.is-static .ch {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  font-weight: 500 !important;
+}
+
+/* 装饰层 */
+.sea-line {
+  left: 6%;
+  right: 6%;
+  top: 62%;
+}
+.wake {
+  top: 62%;
+}
+.stage--ink {
+  overflow: hidden;
+}
+.ink-field {
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  filter: url(#ink-turb-soft);
+  opacity: 0.9;
+}
+.ink-blob {
+  position: absolute;
+  left: 18%;
+  top: 30%;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(61, 47, 40, 0.18), transparent 68%);
+  transform: scale(0.3);
+  opacity: 0;
+}
+.ink-blob--2 {
+  left: 52%;
+  top: 22%;
+  width: 160px;
+  height: 160px;
+  background: radial-gradient(circle, rgba(245, 158, 66, 0.16), transparent 70%);
+}
+.stage--ink.is-playing .ink-blob {
+  animation: inkSpread 1.4s var(--ease-out) both;
+}
+.stage--ink.is-playing .ink-blob--2 {
+  animation-delay: 0.15s;
+}
+@keyframes inkSpread {
+  0% { opacity: 0; transform: scale(0.25); }
+  45% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.55; transform: scale(1.35); }
+}
+
+/* 报错 / 香 */
+.poem--blog-final .ch--err {
+  color: var(--ink);
+}
+.poem--blog-final .ch--err.is-err {
+  color: #dc2626;
+  text-shadow: 0 0 12px rgba(220, 38, 38, 0.45);
+}
+.poem--blog-final .ch--scent {
+  color: var(--primary-dark);
+}
+
+/* 档案光标光晕 */
+.cursor-glow {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 66, 0.22), transparent 70%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.stage--lab:hover .cursor-glow { opacity: 1; }
+
+.window-split {
+  top: 14%;
+  bottom: 14%;
+  left: 50%;
+}
+.stage.is-playing .window-split {
+  animation: splitOpen 0.5s var(--ease-out) both;
+}
+
+/* 友链拓扑 */
+.topo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.topo .node {
+  position: absolute;
+  left: var(--nx);
+  top: var(--ny);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0;
+  box-shadow: 0 0 18px rgba(245, 158, 66, 0.75);
+}
+.topo-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.topo-links line {
+  stroke: rgba(245, 158, 66, 0.35);
+  stroke-width: 0.4;
+  stroke-dasharray: 2 1.2;
+  opacity: 0;
+}
+.stage.is-playing .topo .node {
+  animation: nodePop 0.7s var(--ease-spring) both;
+}
+.stage.is-playing .topo .node:nth-child(1) { animation-delay: 0.12s; }
+.stage.is-playing .topo .node:nth-child(2) { animation-delay: 0.28s; }
+.stage.is-playing .topo .node:nth-child(3) { animation-delay: 0.44s; }
+.stage.is-playing .topo-links line {
+  animation: linkDraw 0.8s var(--ease-out) both;
+}
+.stage.is-playing .topo-links line:nth-child(1) { animation-delay: 0.35s; }
+.stage.is-playing .topo-links line:nth-child(2) { animation-delay: 0.5s; }
+.stage.is-playing .topo-links line:nth-child(3) { animation-delay: 0.65s; }
+@keyframes nodePop {
+  0% { opacity: 0; transform: scale(0.3); }
+  60% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0.95; transform: scale(1); }
+}
+@keyframes linkDraw {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 编年史滚动驱动 */
+.stage--scroll {
+  min-height: 170px;
+}
+.stage--scroll .string {
+  top: 32%;
+}
+.scroll-cue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+/* 架构说明 */
+.arch {
+  margin-top: 28px;
+}
+.arch h2 {
+  font-family: var(--serif);
+  font-size: 1.55rem;
+  font-weight: 500;
+  margin: 0 0 14px;
+}
+.arch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 860px) {
+  .arch-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .arch-grid { grid-template-columns: 1fr; }
+}
+.arch-card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.arch-card h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.arch-card p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+}
+.arch-card code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  padding: 0.08em 0.32em;
+  border-radius: 5px;
+  background: rgba(245, 158, 66, 0.12);
+  color: var(--primary-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light-field { display: none; }
+  .cursor { display: none !important; }
+  body.cursor-custom,
+  body.cursor-custom * { cursor: auto !important; }
+}
+
+/* ===== 档案 · 铸星入轨泊云舱 ===== */
+.stage--forge {
+  min-height: 170px;
+  background:
+    linear-gradient(180deg, rgba(16, 24, 36, 0.94), rgba(22, 32, 46, 0.9));
+  border-color: rgba(129, 212, 250, 0.22);
+  perspective: 900px;
+}
+.stage--forge .poem {
+  color: #e8f3ff;
+  text-shadow: 0 0 22px rgba(129, 212, 250, 0.18);
+}
+.terminal-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: rgba(180, 210, 235, 0.7);
+}
+.term-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(129, 212, 250, 0.35);
+}
+.term-dot:nth-child(1) { background: rgba(255, 138, 128, 0.55); }
+.term-dot:nth-child(2) { background: rgba(245, 158, 66, 0.55); }
+.term-dot:nth-child(3) { background: rgba(129, 212, 250, 0.55); }
+.terminal-bar em {
+  margin-left: 8px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.poem--forge {
+  margin-top: 18px;
+  transform-style: preserve-3d;
+}
+.poem--forge .ch {
+  opacity: 0;
+  transform: rotateY(90deg) translateZ(-20px);
+  transform-origin: center center;
+  color: #dff3ff;
+  text-shadow:
+    0 0 10px rgba(129, 212, 250, 0.55),
+    0 0 28px rgba(129, 212, 250, 0.25);
+  will-change: transform, opacity, filter;
+}
+.poem--forge .ch.is-folded {
+  opacity: 1;
+  transform: rotateY(0deg) translateZ(0);
+}
+.poem--forge .ch.is-glow {
+  text-shadow:
+    0 0 12px rgba(129, 212, 250, 0.95),
+    0 0 32px rgba(129, 212, 250, 0.55),
+    0 0 48px rgba(206, 147, 216, 0.25);
+}
+
+.term-caret {
+  display: inline-block;
+  margin-left: 4px;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: #8ee6ff;
+  vertical-align: baseline;
+  animation: caretBlink 0.9s steps(1) infinite;
+  opacity: 0;
+}
+.term-caret.is-on { opacity: 1; }
+.term-caret.is-off {
+  opacity: 0;
+  animation: none;
+}
+@keyframes caretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* 金属流光 */
+.sheen-sweep {
+  position: absolute;
+  left: -20%;
+  top: 42%;
+  width: 40%;
+  height: 28%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(200, 235, 255, 0.0) 20%,
+    rgba(200, 235, 255, 0.55) 50%,
+    rgba(200, 235, 255, 0.0) 80%,
+    transparent 100%
+  );
+  filter: blur(2px);
+  transform: skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.sheen-sweep.is-run {
+  animation: sheenPass 0.85s var(--ease-out) both;
+}
+@keyframes sheenPass {
+  0% { opacity: 0; transform: translateX(0) skewX(-18deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(220%) skewX(-18deg); }
+}
+
+/* 水平数据粒子 */
+.data-wind {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.data-wind i {
+  position: absolute;
+  left: -12%;
+  height: 1.5px;
+  width: 48px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(129, 212, 250, 0.85), transparent);
+  opacity: 0;
+}
+.data-wind i:nth-child(1) { top: 22%; width: 64px; }
+.data-wind i:nth-child(2) { top: 34%; width: 40px; }
+.data-wind i:nth-child(3) { top: 48%; width: 88px; }
+.data-wind i:nth-child(4) { top: 58%; width: 52px; }
+.data-wind i:nth-child(5) { top: 70%; width: 72px; }
+.data-wind i:nth-child(6) { top: 80%; width: 36px; }
+.data-wind.is-run i {
+  animation: dataFly 0.95s linear both;
+}
+.data-wind.is-run i:nth-child(1) { animation-delay: 0.00s; }
+.data-wind.is-run i:nth-child(2) { animation-delay: 0.08s; }
+.data-wind.is-run i:nth-child(3) { animation-delay: 0.05s; }
+.data-wind.is-run i:nth-child(4) { animation-delay: 0.12s; }
+.data-wind.is-run i:nth-child(5) { animation-delay: 0.03s; }
+.data-wind.is-run i:nth-child(6) { animation-delay: 0.15s; }
+@keyframes dataFly {
+  0% { opacity: 0; transform: translateX(0); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(120vw); }
+}
+
+.cursor-glow--cool {
+  background: radial-gradient(circle, rgba(129, 212, 250, 0.28), transparent 70%);
+}
+
+/* 3D 翻折缓动类（由 JS 切换） */
+.poem--forge .ch.fold-anim {
+  transition:
+    transform 0.52s cubic-bezier(0.2, 0.9, 0.25, 1.05),
+    opacity 0.34s ease,
+    text-shadow 0.4s ease;
+}
