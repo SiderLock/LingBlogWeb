@@ -84,10 +84,10 @@
           }
         });
 
-        // 报错红闪
+        // 报错：一笔淡红划过即溶回墨色（280ms，不发光）
         if (isErr) {
           ch.classList.add("is-err");
-          setTimeout(() => ch.classList.remove("is-err"), 520);
+          setTimeout(() => ch.classList.remove("is-err"), 280);
         }
       }, delay);
     });
@@ -126,13 +126,13 @@
     chars.forEach((ch, i) => {
       ch.classList.remove("is-folded", "is-glow", "fold-anim");
       ch.style.opacity = "0";
-      ch.style.transform = "rotateY(90deg) translateZ(-20px)";
+      ch.style.transform = "rotateY(48deg) translateZ(-8px)";
       const typeDelay = 90 * i;
       setTimeout(() => {
         // 打字：先以平面字出现（像敲进终端），再立刻进入 3D 翻折
         ch.classList.add("fold-anim");
         ch.style.opacity = "1";
-        ch.style.transform = "rotateY(90deg) translateZ(-12px)";
+        ch.style.transform = "rotateY(48deg) translateZ(-8px)";
         // ② 高维入硅：紧接翻折展开 + 冷蓝霓虹
         requestAnimationFrame(() => {
           ch.classList.add("is-folded", "is-glow");
@@ -143,7 +143,7 @@
             ch.style.fontWeight = String(Math.round(w));
           });
           // 霓虹衰减
-          setTimeout(() => ch.classList.remove("is-glow"), 420);
+          setTimeout(() => ch.classList.remove("is-glow"), 360);
         });
       }, typeDelay);
     });
@@ -199,10 +199,10 @@
       const scent = card.querySelector(".ch--scent");
       if (scent && !reduceMotion) {
         setTimeout(() => {
-          animateSpring(1, 1.08, scentSpring, (s) => {
+          animateSpring(1, 1.035, scentSpring, (s) => {
             scent.style.scale = String(s);
           }, () => {
-            animateSpring(1.08, 1, scentSpring, (s) => {
+            animateSpring(1.035, 1, scentSpring, (s) => {
               scent.style.scale = String(s);
             });
           });
