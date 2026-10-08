@@ -182,10 +182,13 @@ body.cursor-custom * { cursor: none !important; }
     linear-gradient(180deg, #fbf7f1 0%, #f7f0e6 100%);
 }
 .poem--blog-final {
-  font-weight: 520;
+  font-weight: 500;
+  letter-spacing: 0.18em;
 }
 .poem--blog-final .ch {
-  filter: url(#ink-turb-soft);
+  /* 不做字面位移滤镜，避免笔画被拧歪；笔墨感交给纸面墨点 */
+  filter: none;
+  color: var(--ink);
 }
 .ink-field {
   position: absolute;
@@ -393,7 +396,7 @@ body.cursor-custom * { cursor: none !important; }
 .stage--forge {
   min-height: 170px;
   background:
-    linear-gradient(180deg, #eef2f5 0%, #e6ebf0 55%, #dfe6ec 100%);
+    linear-gradient(180deg, #fffcf8 0%, #fff8f0 55%, #ffebdc 100%);
   border-color: rgba(61, 47, 40, 0.1);
   perspective: 1000px;
 }
