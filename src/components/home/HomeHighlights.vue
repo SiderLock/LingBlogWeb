@@ -16,6 +16,13 @@ const props = defineProps<Props>();
 const MAX_RENDERED_FRIENDS = 60;
 const friendSpotlight = computed(() => (props.profile?.friendLinks ?? []).slice(0, MAX_RENDERED_FRIENDS));
 
+/** 副标题随友链数量切换：0 条才是空态句，有节点时说「已连通 N 个节点」。 */
+const friendsLead = computed(() => {
+  const n = friendSpotlight.value.length;
+  if (n <= 0) return props.copy.intro;
+  return `已连通 ${n} 个节点 · 欢迎交换链接。`;
+});
+
 /* === 横向轨道：胶囊多到一屏放不下时接管 ===
    为什么是横向而不是纵向：首页的轨道引擎（HomeView 的 handleDiscreteWheel →
    scrollWithinTrack）会拦截竖向滚轮，并在轨道内滚到边界后直接切轨；轨道内部的
@@ -97,7 +104,7 @@ watch([friendSpotlight, railActive], () => {
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
-          <p>{{ props.copy.intro }}</p>
+          <p class="friend-section__lead">{{ friendsLead }}</p>
         </div>
         <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
