@@ -189,10 +189,12 @@ function setupReveal() {
 
   cards.forEach((el) => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(20px)';
+    // 空间交错：左右列反相 x 向错开，呼应首页 tilt 语言
+    const revealX = el.style.getPropertyValue('--reveal-x') || '0px';
+    el.style.transform = `translate(${revealX}, 20px)`;
     el.style.transition =
       'opacity 0.5s var(--ease-out-expo) var(--reveal-delay, 0ms), ' +
-      'transform 0.5s var(--ease-out-expo) var(--reveal-delay, 0ms)';
+      'transform 0.55s var(--ease-out-expo) var(--reveal-delay, 0ms)';
   });
 
   revealObserver = new IntersectionObserver(
@@ -201,7 +203,7 @@ function setupReveal() {
         if (entry.isIntersecting) {
           const el = entry.target as HTMLElement;
           el.style.opacity = '1';
-          el.style.transform = 'translateY(0)';
+          el.style.transform = 'translate(0, 0)';
           el.classList.add('blog-card--revealed');
           revealObserver?.unobserve(el);
           window.setTimeout(() => {
@@ -309,7 +311,7 @@ watch(filteredPosts, () => {
             role="article"
             :aria-label="post.title"
             data-cursor-label="阅读"
-            :style="{ '--reveal-delay': `${Math.min(index * 50, 300)}ms` }"
+            :style="{ '--reveal-delay': `${Math.min(index * 70, 350)}ms` }"
             @click="openPost(post.slug, $event)"
             @keydown.enter="openPost(post.slug, $event)"
             @mousemove="updateSpotlight"

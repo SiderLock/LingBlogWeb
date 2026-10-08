@@ -883,8 +883,11 @@ motionLifecycle.registerCleanup(() => {
  * motion 只负责 y/scale 位移细节。任何中断（快翻、切后台、reduced-motion）
  * 都不可能再把内容卡在不可见状态。
  */
+const washKey = ref(0);
+
 function playTrackTransition(newIndex: number, oldIndex: number) {
   if (newIndex === oldIndex) return;
+  washKey.value += 1;
   void (async () => {
     const generation = ++trackAnimationGeneration;
     stopTrackAnimations();
@@ -970,7 +973,7 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
       const cards = blogWrapperEl.value.querySelectorAll('.blog-featured, .blog-stack-item');
       if (heading) keep(animate(heading, { opacity: [0, 1], y: [22, 0] }, { duration: 0.38, ease: [0.22, 1, 0.36, 1] }));
       if (cards.length) {
-        keep(animate(cards, { opacity: [0, 1], y: [34, 0] }, { delay: stagger(0.08, { startDelay: 0.08 }), type: spring, stiffness: 190, damping: 24 }));
+        keep(animate(cards, { opacity: [0, 1], y: [34, 0] }, { delay: stagger(0.07, { startDelay: 0.07 }), type: spring, stiffness: 190, damping: 24 }));
       }
     } else if (newIndex === 3 && friendsWrapperEl.value) {
       // 友链轨：胶囊弹跳 pop（高刚度低阻尼，活泼）
@@ -978,7 +981,7 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
       const items = friendsWrapperEl.value.querySelectorAll('.friend-grid__item');
       if (heading) keep(animate(heading, { opacity: [0, 1], y: [18, 0] }, { duration: 0.34, ease: [0.22, 1, 0.36, 1] }));
       if (items.length) {
-        keep(animate(items, { opacity: [0, 1], scale: [0.88, 1], y: [12, 0] }, { delay: stagger(0.05, { startDelay: 0.06 }), type: spring, stiffness: 320, damping: 17 }));
+        keep(animate(items, { opacity: [0, 1], scale: [0.88, 1], y: [12, 0] }, { delay: stagger(0.07, { startDelay: 0.07 }), type: spring, stiffness: 320, damping: 17 }));
       }
     } else if (newIndex === 4 && bentoMatrixEl.value) {
       // 编年史轨：档案门左右合拢（终端卡自左、右栏自右，精准弹簧）
@@ -988,7 +991,7 @@ function playTrackTransition(newIndex: number, oldIndex: number) {
       if (masthead) keep(animate(masthead, { opacity: [0, 1], y: [16, 0] }, { duration: 0.4, ease: [0.22, 1, 0.36, 1] }));
       if (terminal) keep(animate(terminal, { opacity: [0, 1], x: [-42, 0] }, { delay: 0.05, type: spring, stiffness: 200, damping: 26 }));
       if (rightColumn.length) {
-        keep(animate(rightColumn, { opacity: [0, 1], x: [42, 0] }, { delay: stagger(0.07, { startDelay: 0.1 }), type: spring, stiffness: 200, damping: 26 }));
+        keep(animate(rightColumn, { opacity: [0, 1], x: [42, 0] }, { delay: stagger(0.07, { startDelay: 0.07 }), type: spring, stiffness: 200, damping: 26 }));
       }
     }
   })();
@@ -1045,6 +1048,7 @@ watch(heroTitle, () => {
       'home-layout--motion-paused': motionPaused,
     }"
   >
+    <div class="track-wash" :class="{ 'track-wash--run': washKey }" :key="washKey" aria-hidden="true"></div>
     <div class="aurora-bg" :class="{ 'aurora-bg--alive': currentTrackIndex === 0 }">
       <!-- 滚动联动分区光场：位置由 useAuroraScroll 追赶写入；
            欢迎轨时光球附加缓慢呼吸（::before 承载，不与定位 transform 冲突） -->
@@ -1330,6 +1334,32 @@ watch(heroTitle, () => {
 }
 
 /* ===== 日照金山 深度色彩优化 ===== */
+.track-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 18%,
+    color-mix(in srgb, var(--color-primary) 16%, transparent) 42%,
+    color-mix(in srgb, var(--color-mint) 12%, transparent) 58%,
+    transparent 82%
+  );
+  mix-blend-mode: soft-light;
+}
+.track-wash--run {
+  animation: track-wash-pass 280ms var(--ease-out-expo) both;
+}
+@keyframes track-wash-pass {
+  0% { opacity: 0; transform: translateX(-12%); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(12%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-wash { display: none; }
+}
 .aurora-bg {
   position: fixed;
   inset: -10%;

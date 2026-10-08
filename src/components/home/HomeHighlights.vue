@@ -160,9 +160,11 @@ watch([friendSpotlight, railActive], () => {
           />
         </div>
       </div>
-      <p v-else class="friend-empty">
-        {{ props.copy.intro }}
-      </p>
+      <div v-else class="friend-empty empty-living">
+        <span class="empty-living__dot" aria-hidden="true"></span>
+        <p>{{ props.copy.intro }}</p>
+        <span class="empty-living__line" aria-hidden="true"></span>
+      </div>
     </article>
   </section>
 </template>
@@ -231,6 +233,10 @@ watch([friendSpotlight, railActive], () => {
   text-align: center;
   color: var(--color-text-secondary);
   font-size: 0.95rem;
+}
+.friend-empty p {
+  margin: 0;
+  animation: empty-breathe 3.2s ease-in-out infinite;
 }
 
 @media (max-width: 768px) {

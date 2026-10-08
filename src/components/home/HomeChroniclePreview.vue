@@ -201,7 +201,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
                   {{ event.title }}
                 </span>
               </div>
-              <p v-if="latestEvents.length === 0" class="home-chronicle__empty">等待下一次记录</p>
+              <p v-if="latestEvents.length === 0" class="home-chronicle__empty empty-living"><span class="empty-living__dot" aria-hidden="true"></span>等待下一次记录</p>
             </div>
 
             <div v-if="typeDistribution.length > 0" class="home-chronicle__type-share" aria-label="提交类型分布">
@@ -292,7 +292,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
                 <span>{{ props.copy.openLabel }}</span>
                 <span class="home-chronicle__back-open-icon" aria-hidden="true"><AppIcon name="arrow-right" :size="15" /></span>
               </button>
-              <p v-else class="home-chronicle__empty">这里还没有记录。<br />当第一段经历抵达，它会从这根琴弦开始。</p>
+              <div v-else class="home-chronicle__empty empty-living"><p>这里还没有记录。<br />当第一段经历抵达，它会从这根琴弦开始。</p><span class="empty-living__line" aria-hidden="true"></span></div>
             </div>
           </div>
         </div>
@@ -325,7 +325,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
             :style="{ '--bar-height': `${Math.max(18, Math.round((month.eventCount / maxScoreCount) * 100))}%` }"
           ></span>
         </div>
-        <p v-else class="home-chronicle__empty">等待更多记录</p>
+        <p v-else class="home-chronicle__empty empty-living"><span class="empty-living__dot" aria-hidden="true"></span>等待更多记录</p>
       </article>
 
       <article class="home-chronicle__latest">

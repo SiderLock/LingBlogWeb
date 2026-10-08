@@ -176,7 +176,7 @@ onMounted(() => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const element = entry.target as HTMLElement;
-        element.style.setProperty('--reveal-delay', `${Math.min(batchIndex * 60, 360)}ms`);
+        element.style.setProperty('--reveal-delay', `${Math.min(batchIndex * 70, 420)}ms`);
         element.classList.add('is-revealed');
         revealObserver?.unobserve(element);
         batchIndex += 1;
@@ -354,7 +354,7 @@ const stats = computed(() => {
       <button type="button" class="classic-timeline__reset classic-timeline__reset--block" @click="clearFilters">清除筛选</button>
     </div>
 
-    <p v-else class="classic-timeline__empty">暂无公开编年史记录。</p>
+    <div v-else class="classic-timeline__empty empty-living"><p><span class="empty-living__dot" aria-hidden="true"></span>暂无公开编年史记录。</p><span class="empty-living__line" aria-hidden="true"></span></div>
 
     <footer class="classic-timeline__footer">
       <span class="classic-timeline__cursor">$</span>
@@ -497,7 +497,8 @@ const stats = computed(() => {
 .classic-timeline__event.is-revealed,
 .classic-timeline__footer.is-revealed { animation: card-reveal .55s var(--ease-out-expo) var(--reveal-delay, 0ms) backwards; }
 @keyframes card-reveal {
-  from { opacity: 0; transform: translateY(18px); }
+  /* 分支生长：自左侧弦位滑入，比纯 fade-up 更像沿 git 时间线落位 */
+  from { opacity: 0; transform: translate(-14px, 18px); }
   to { opacity: 1; transform: none; }
 }
 .classic-timeline__event--lifting { opacity: .45; transform: translateY(-6px) scale(.985); }
