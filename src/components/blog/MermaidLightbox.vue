@@ -32,9 +32,16 @@ const viewport = ref<ViewportState>(resetViewport());
 const highlightId = ref<string | null>(null);
 let restoreFocusTo: HTMLElement | null = null;
 let previousOverflow = '';
+/** 单指拖拽平移 */
 let dragging = false;
 let lastX = 0;
 let lastY = 0;
+/** 多指捏合缩放：最多跟踪两根指针 */
+const activePointers = new Map<number, { x: number; y: number }>();
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+/** 捏合/拖拽后抑制误触节点点选 */
+let movedSincePointerDown = false;
 
 const scaleLabel = computed(() => `${Math.round(viewport.value.scale * 100)}%`);
 const transformStyle = computed(() => formatViewportTransform(viewport.value));
@@ -74,25 +81,78 @@ function onWheel(event: WheelEvent) {
   );
 }
 
+function pointerDistance(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
 function onPointerDown(event: PointerEvent) {
-  if (event.button !== 0) return;
-  dragging = true;
-  lastX = event.clientX;
-  lastY = event.clientY;
-  (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  if (event.button !== 0 && event.pointerType === 'mouse') return;
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  movedSincePointerDown = false;
+
+  if (activePointers.size === 1) {
+    dragging = true;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    return;
+  }
+
+  if (activePointers.size === 2) {
+    dragging = false;
+    const [a, b] = [...activePointers.values()];
+    pinchStartDist = pointerDistance(a, b);
+    pinchStartScale = viewport.value.scale;
+  }
 }
 
 function onPointerMove(event: PointerEvent) {
+  if (!activePointers.has(event.pointerId)) return;
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+  if (activePointers.size >= 2) {
+    const [a, b] = [...activePointers.values()];
+    const dist = pointerDistance(a, b);
+    if (pinchStartDist > 8) {
+      movedSincePointerDown = true;
+      const next = pinchStartScale * (dist / pinchStartDist);
+      const rect = stageEl.value?.getBoundingClientRect();
+      const midX = (a.x + b.x) / 2 - (rect?.left ?? 0);
+      const midY = (a.y + b.y) / 2 - (rect?.top ?? 0);
+      viewport.value = zoomAtPointer(
+        viewport.value,
+        next,
+        midX,
+        midY,
+        rect?.width ?? 0,
+        rect?.height ?? 0,
+      );
+    }
+    return;
+  }
+
   if (!dragging) return;
   const dx = event.clientX - lastX;
   const dy = event.clientY - lastY;
+  if (Math.abs(dx) + Math.abs(dy) > 2) movedSincePointerDown = true;
   lastX = event.clientX;
   lastY = event.clientY;
   viewport.value = panBy(viewport.value, dx, dy);
 }
 
 function onPointerUp(event: PointerEvent) {
-  dragging = false;
+  activePointers.delete(event.pointerId);
+  if (activePointers.size === 0) {
+    dragging = false;
+    pinchStartDist = 0;
+  } else if (activePointers.size === 1) {
+    // 捏合松开一指后，剩余指针继续当拖拽
+    const [rest] = [...activePointers.values()];
+    dragging = true;
+    lastX = rest.x;
+    lastY = rest.y;
+    pinchStartDist = 0;
+  }
   (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
 }
 
@@ -103,8 +163,12 @@ function clearNodeHighlight() {
   root.querySelectorAll('.is-node-dim').forEach((el) => el.classList.remove('is-node-dim'));
 }
 
-/** 点选 mermaid 节点：再点一次取消。只做视觉强调，不改布局。 */
+/** 点选 mermaid 节点：再点一次取消。只做视觉强调，不改布局。拖拽/捏合后的抬起不算点击。 */
 function onStageClick(event: MouseEvent) {
+  if (movedSincePointerDown) {
+    movedSincePointerDown = false;
+    return;
+  }
   const target = event.target as Element | null;
   const node = target?.closest<SVGElement>('.node, [class*="node"]') ?? null;
   if (!node || !stageEl.value?.contains(node)) return;
@@ -169,6 +233,10 @@ watch(
     if (open) {
       viewport.value = resetViewport();
       highlightId.value = null;
+      activePointers.clear();
+      dragging = false;
+      pinchStartDist = 0;
+      movedSincePointerDown = false;
       restoreFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -181,6 +249,9 @@ watch(
     restoreFocusTo?.focus?.();
     restoreFocusTo = null;
     dragging = false;
+    activePointers.clear();
+    pinchStartDist = 0;
+    movedSincePointerDown = false;
   },
   { immediate: true },
 );
@@ -249,7 +320,7 @@ onUnmounted(() => {
 
       <p class="mermaid-lightbox__hint">
         <Hand :size="13" aria-hidden="true" />
-        拖拽平移 · 滚轮/按钮缩放 · 点击节点高亮 · 0 重置 · Esc 关闭
+        拖拽平移 · 双指/滚轮/按钮缩放 · 点击节点高亮 · 0 重置 · Esc 关闭
       </p>
     </div>
   </Teleport>
@@ -391,14 +462,27 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  .mermaid-lightbox__tool {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
   .mermaid-lightbox__tool span {
     display: none;
   }
   .mermaid-lightbox__tools {
-    gap: 6px;
+    gap: 8px;
+  }
+  .mermaid-lightbox__bar {
+    padding: 12px;
   }
   .mermaid-lightbox__hint {
     font-size: 0.7rem;
+    padding: 8px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .mermaid-lightbox__canvas {
+    padding: 12px;
   }
 }
 

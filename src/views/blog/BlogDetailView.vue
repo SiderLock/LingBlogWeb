@@ -241,6 +241,26 @@ function prepareArticleContent() {
  * 三件事共用同一个 <article> 根节点，v-html 重渲染不会解绑。
  */
 function setupArticleInteractions(article: HTMLElement) {
+  // 触屏横滑 .mermaid__scroll 时浏览器可能仍派发 click：用按下位移过滤，滑过就不开预览
+  let pressX = 0;
+  let pressY = 0;
+  let pressMoved = false;
+
+  const handlePointerDown = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    if (!target?.closest('.mermaid[data-processed]')) return;
+    pressX = event.clientX;
+    pressY = event.clientY;
+    pressMoved = false;
+  };
+
+  const handlePointerMove = (event: PointerEvent) => {
+    if (!pressX && !pressY) return;
+    if (Math.hypot(event.clientX - pressX, event.clientY - pressY) > 8) {
+      pressMoved = true;
+    }
+  };
+
   const handleClick = (event: Event) => {
     const target = event.target as Element | null;
     if (!target || !article.contains(target)) return;
@@ -269,9 +289,13 @@ function setupArticleInteractions(article: HTMLElement) {
     // Mermaid 图表：点击卡片打开可缩放预览（拖拽平移 / 滚轮缩放 / 点选节点）
     const mermaid = target.closest<HTMLElement>('.mermaid[data-processed]');
     if (mermaid) {
-      // 正在框选文字时不抢点击
+      // 正在框选文字时不抢点击；触屏横滑后的 click 也不开
       const selection = window.getSelection();
       if (selection && selection.toString().length > 0) return;
+      if (pressMoved) {
+        pressMoved = false;
+        return;
+      }
       openMermaidLightbox(mermaid);
     }
   };
@@ -292,9 +316,13 @@ function setupArticleInteractions(article: HTMLElement) {
     }
   };
 
+  article.addEventListener('pointerdown', handlePointerDown);
+  article.addEventListener('pointermove', handlePointerMove);
   article.addEventListener('click', handleClick);
   article.addEventListener('keydown', handleKeydown);
   articleCleanup = () => {
+    article.removeEventListener('pointerdown', handlePointerDown);
+    article.removeEventListener('pointermove', handlePointerMove);
     article.removeEventListener('click', handleClick);
     article.removeEventListener('keydown', handleKeydown);
   };
@@ -1526,6 +1554,24 @@ watch(slug, () => {
   scale: 0.995;
   transition-duration: var(--press-in, 90ms);
   transition-timing-function: var(--ease-standard);
+}
+
+/* 触屏没有 hover 提示：角落常驻「缩放」徽标，否则用户不知道图能点开 */
+@media (hover: none) {
+  .blog-detail__body .mermaid[data-processed]::after {
+    content: '缩放';
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-surface-2) 88%, transparent);
+    border: 1px solid var(--color-border-medium);
+    color: var(--text-muted);
+    font: 600 0.68rem/1 var(--font-family-mono);
+    pointer-events: none;
+  }
 }
 
 /* 图表卡片的横向滚动层（由 useMermaidRenderer 在渲染后包上）：
