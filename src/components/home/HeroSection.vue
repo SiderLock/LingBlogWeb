@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PoemLead from '../common/PoemLead.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Feather, Sparkles } from '@lucide/vue';
 import { useRouter } from 'vue-router';
@@ -35,7 +36,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 
 /** 站题诗行导语（自创句式，收束「翎巡」身份） */
-const heroPoemChars = '巡尽沧海一轻翎'.split('');
 
 function goTo(path: string) {
   void navigateWithTransition(path);
@@ -386,9 +386,9 @@ watch(() => props.introActive, async (active) => {
           </div>
 
           <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
-          <p class="hero__poem poem-lead" data-stagger aria-label="巡尽沧海一轻翎">
-            <span class="poem-lead__ch" v-for="(ch, i) in heroPoemChars" :key="i" :style="{ '--char-delay': `${i * 70}ms` }">{{ ch }}</span>
-          </p>
+          <div class="hero__poem" data-stagger>
+            <PoemLead text="巡尽沧海一轻翎" variant="hero" />
+          </div>
 
           <nav class="hero__quicknav" data-stagger aria-label="快捷入口">
             <a

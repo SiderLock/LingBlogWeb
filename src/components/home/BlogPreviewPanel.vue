@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PoemLead from '../common/PoemLead.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -66,7 +67,7 @@ onMounted(() => {
     <header class="blog-bento__heading">
       <span>{{ props.copy.eyebrow }}</span>
       <h2>{{ props.copy.title }}</h2>
-      <p class="poem-lead">{{ props.copy.intro }}</p>
+      <PoemLead :text="props.copy.intro" variant="blog" />
     </header>
     <!-- 左侧巨幕 -->
     <article

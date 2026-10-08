@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import PoemLead from '../common/PoemLead.vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -105,7 +106,7 @@ watch([friendSpotlight, railActive], () => {
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
-          <p class="friend-section__lead poem-lead" :class="{ 'poem-lead--live': friendSpotlight.length > 0 }">{{ friendsLead }}</p>
+          <PoemLead :text="friendsLead" variant="friends" />
         </div>
         <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PoemLead from '../common/PoemLead.vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { TimelineEvent } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -26,7 +27,7 @@ const emit = defineEmits<{ open: [] }>();
       <span class="archive-cover__entry-string" aria-hidden="true"></span>
       <p class="archive-cover__eyebrow">{{ copy.coverEyebrow }}</p>
       <h1 id="archive-cover-title">{{ copy.coverTitle }}</h1>
-      <p class="archive-cover__intro">{{ copy.coverIntro }}</p>
+      <PoemLead :text="copy.coverIntro" variant="chronicle" class="archive-cover__intro" />
 
       <div v-if="eventCount" class="archive-cover__stats" aria-label="编年史统计">
         <div class="archive-cover__stat">

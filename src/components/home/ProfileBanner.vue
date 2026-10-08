@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PoemLead from '../common/PoemLead.vue';
 import { computed, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { BlogPostMeta, ProfileInfo } from '../../types/models';
@@ -93,12 +94,14 @@ function handleTagSpotlight(e: MouseEvent) {
     <div class="profile-story" data-stagger>
       <div class="profile-story__copy">
         <span class="profile-story__label">PROFILE / 个人叙事</span>
-        <p v-if="props.profile.bio" class="profile-panel__bio poem-lead">{{ props.profile.bio }}</p>
-        <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio poem-lead">
-          <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
-            <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
-          </template>
-        </p>
+        <!-- 诗行导语固定展示 supportingText；bio 仍是叙事正文 -->
+        <PoemLead
+          v-if="props.copy.supportingText"
+          :text="props.copy.supportingText"
+          variant="about"
+          class="profile-panel__poem"
+        />
+        <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
         <p v-if="showSupporting" class="profile-supporting">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
             <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
@@ -359,6 +362,11 @@ function handleTagSpotlight(e: MouseEvent) {
 }
 
 /* 个人简介 */
+.profile-panel__poem {
+  display: block;
+  margin: 0 0 10px;
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+}
 .profile-panel__bio {
   padding: 16px 20px;
   border-left: 3px solid rgba(255, 180, 50, 0.35);
