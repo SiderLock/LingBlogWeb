@@ -24,6 +24,7 @@ import { useArticleToc } from '../../composables/useArticleToc';
 import { useMermaidRenderer } from '../../composables/useMermaidRenderer';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
 import ArticleLightbox from '../../components/blog/ArticleLightbox.vue';
+import MermaidLightbox from '../../components/blog/MermaidLightbox.vue';
 
 /** 相关文章展示上限 */
 const RELATED_POSTS_LIMIT = 3;
@@ -53,6 +54,10 @@ const lightboxSrc = ref('');
 const lightboxAlt = ref('');
 const lightboxImages = ref<{ src: string; alt?: string }[]>([]);
 const lightboxIndex = ref(0);
+
+// Mermaid 图表放大层：点击图表打开，支持缩放/平移/节点高亮
+const mermaidLightboxOpen = ref(false);
+const mermaidSvgHtml = ref('');
 
 // 阅读进度：单一被动 scroll 管线，滚动时才申请一帧。
 const scrollProgress = ref(0);
@@ -256,16 +261,35 @@ function setupArticleInteractions(article: HTMLElement) {
     }
 
     const image = target.closest<HTMLImageElement>('img[data-lightbox]');
-    if (image) openLightbox(image);
+    if (image) {
+      openLightbox(image);
+      return;
+    }
+
+    // Mermaid 图表：点击卡片打开可缩放预览（拖拽平移 / 滚轮缩放 / 点选节点）
+    const mermaid = target.closest<HTMLElement>('.mermaid[data-processed]');
+    if (mermaid) {
+      // 正在框选文字时不抢点击
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) return;
+      openMermaidLightbox(mermaid);
+    }
   };
 
   const handleKeydown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const target = event.target as Element | null;
     const image = target?.closest<HTMLImageElement>('img[data-lightbox]');
-    if (!image) return;
-    event.preventDefault();
-    openLightbox(image);
+    if (image) {
+      event.preventDefault();
+      openLightbox(image);
+      return;
+    }
+    const mermaid = target?.closest<HTMLElement>('.mermaid[data-processed]');
+    if (mermaid) {
+      event.preventDefault();
+      openMermaidLightbox(mermaid);
+    }
   };
 
   article.addEventListener('click', handleClick);
@@ -338,6 +362,19 @@ function closeLightbox() {
   lightboxAlt.value = '';
   lightboxImages.value = [];
   lightboxIndex.value = 0;
+}
+
+function openMermaidLightbox(container: HTMLElement) {
+  const svg = container.querySelector('svg');
+  if (!svg) return;
+  // 克隆一份进放大层，正文里的原图保持不动（滚动度量、主题重绘都不受影响）
+  mermaidSvgHtml.value = svg.outerHTML;
+  mermaidLightboxOpen.value = true;
+}
+
+function closeMermaidLightbox() {
+  mermaidLightboxOpen.value = false;
+  mermaidSvgHtml.value = '';
 }
 
 function openPost(targetSlug: string) {
@@ -559,6 +596,13 @@ watch(slug, () => {
       :images="lightboxImages"
       :initial-index="lightboxIndex"
       @close="closeLightbox"
+    />
+
+    <MermaidLightbox
+      :open="mermaidLightboxOpen"
+      :svg-html="mermaidSvgHtml"
+      label="Mermaid 图表预览"
+      @close="closeMermaidLightbox"
     />
   </div>
 </template>
@@ -1460,10 +1504,28 @@ watch(slug, () => {
   border-radius: var(--radius-lg);
   min-height: 80px;
   box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-sm);
+  cursor: zoom-in;
   transition:
     background-color 0.35s var(--ease-standard),
     border-color 0.35s var(--ease-standard),
-    box-shadow 0.35s var(--ease-standard);
+    box-shadow 0.35s var(--ease-standard),
+    transform 0.28s var(--ease-out-expo);
+}
+
+.blog-detail__body .mermaid:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border-medium));
+  box-shadow: inset 0 1px 0 var(--surface-card-highlight), var(--shadow-hover-sm);
+}
+
+.blog-detail__body .mermaid:focus-visible {
+  outline: 2px solid var(--public-focus-ring, var(--color-primary));
+  outline-offset: 3px;
+}
+
+.blog-detail__body .mermaid:active {
+  scale: 0.995;
+  transition-duration: var(--press-in, 90ms);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* 图表卡片的横向滚动层（由 useMermaidRenderer 在渲染后包上）：

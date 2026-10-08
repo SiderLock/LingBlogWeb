@@ -168,6 +168,12 @@ export function useMermaidRenderer(options: MermaidRendererOptions) {
         if (isStale(generation)) return;
         applyNaturalSvgSize(element);
         element.setAttribute('data-processed', 'true');
+        element.setAttribute('data-cursor-label', '缩放');
+        element.setAttribute('tabindex', '0');
+        element.setAttribute('role', 'img');
+        if (!element.getAttribute('aria-label')) {
+          element.setAttribute('aria-label', 'Mermaid 图表，点击打开缩放预览');
+        }
       } catch (err) {
         if (isStale(generation)) return;
         console.error('[blog] mermaid render failed', err);
@@ -213,6 +219,12 @@ export function useMermaidRenderer(options: MermaidRendererOptions) {
       if (isStale(generation)) return;
       applyNaturalSvgSize(element);
       element.setAttribute('data-processed', 'true');
+      element.setAttribute('data-cursor-label', '缩放');
+      element.setAttribute('tabindex', '0');
+      element.setAttribute('role', 'img');
+      if (!element.getAttribute('aria-label')) {
+        element.setAttribute('aria-label', 'Mermaid 图表，点击打开缩放预览');
+      }
       onRendered?.();
     } catch (err) {
       if (isStale(generation)) return;

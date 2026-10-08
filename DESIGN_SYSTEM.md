@@ -242,6 +242,11 @@ ease-elastic:  cubic-bezier(0.68, -0.3, 0.265, 1.3)
 - **悬停光效互斥**: 同一元素的 hover 只保留 `spotlight-card`（鼠标跟随聚光）或 `sheen-sweep`（扫光）之一，禁止双挂。列表类、需要鼠标跟踪位置的卡片优先 spotlight；纯扫光反馈（上下篇、相关文章等固定热区）用 sheen。
 - **卡片封面图**: 一律 `<img object-fit:cover>`（不用 `background-image`），`object-position: center 32%`（主体偏上）；加载淡入 `opacity 0→1` + 轻微 `scale 1.04→1`，失败退回渐变占位；加载中用微光扫过而非空洞。头像类用 `center 28%`。
 
+### Mermaid 图表交互
+- 正文图表点击/回车打开 `MermaidLightbox`：滚轮/按钮缩放（指针锚定）、拖拽平移、点选节点高亮（再点取消）、`0` 重置、`Esc` 关闭。
+- **不做节点物理拖拽**：mermaid 布局时连线路径已写死，挪节点会立刻扯断边。
+- 克隆 SVG 进放大层，正文原图不动；图表卡 `data-cursor-label="缩放"` + `cursor: zoom-in`。
+
 ### 按钮（PrimeVue Button）
 - **圆角**: 通过全局覆写统一为胶囊形（`border-radius: 9999px`）
 - **悬停**: 向上移动 2px + 阴影增强
