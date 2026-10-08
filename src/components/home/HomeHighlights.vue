@@ -20,7 +20,8 @@ const friendSpotlight = computed(() => (props.profile?.friendLinks ?? []).slice(
 const friendsLead = computed(() => {
   const n = friendSpotlight.value.length;
   if (n <= 0) return props.copy.intro;
-  return `已连通 ${n} 个节点 · 欢迎交换链接。`;
+  // 诗行导语（B+C：云驿灯窗 / 节点拓扑）
+  return '云驿灯窗三两明';
 });
 
 /* === 横向轨道：胶囊多到一屏放不下时接管 ===
@@ -104,7 +105,7 @@ watch([friendSpotlight, railActive], () => {
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
-          <p class="friend-section__lead">{{ friendsLead }}</p>
+          <p class="friend-section__lead poem-lead" :class="{ 'poem-lead--live': friendSpotlight.length > 0 }">{{ friendsLead }}</p>
         </div>
         <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>

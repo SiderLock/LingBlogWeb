@@ -32,7 +32,7 @@ export interface ResolvedPageCopy {
 export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   about: {
     eyebrow: '档案',
-    supportingText: '在代码与创意之间寻找平衡，用交互讲述故事。',
+    supportingText: '铸星入轨泊云舱',
     statusText: '',
     highlightText: '交互',
     aboutMoreLabel: '阅读完整介绍',
@@ -40,7 +40,7 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   blog: {
     eyebrow: 'LATEST POST',
     title: '博客',
-    intro: '翎巡的博客文章列表',
+    intro: '墨点云笺报错香',
   },
   friends: {
     title: '友链',
@@ -51,7 +51,7 @@ export const DEFAULT_PAGE_COPY: ResolvedPageCopy = {
   chronicle: {
     coverEyebrow: 'repository / changelog',
     coverTitle: '网站编年史',
-    coverIntro: '记录这个空间的每一次迭代与进化',
+    coverIntro: '弦痕叠作旧年书',
     openLabel: '启动时光机',
     scoreTitle: 'Life & Code Commits_',
     scoreHighlightText: 'Code',

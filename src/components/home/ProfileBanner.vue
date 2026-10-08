@@ -93,8 +93,8 @@ function handleTagSpotlight(e: MouseEvent) {
     <div class="profile-story" data-stagger>
       <div class="profile-story__copy">
         <span class="profile-story__label">PROFILE / 个人叙事</span>
-        <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
-        <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio">
+        <p v-if="props.profile.bio" class="profile-panel__bio poem-lead">{{ props.profile.bio }}</p>
+        <p v-else-if="props.copy.supportingText !== ''" class="profile-panel__bio poem-lead">
           <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
             <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
           </template>

@@ -33,6 +33,10 @@ const props = withDefaults(defineProps<Props>(), {
   contacts: () => [],
 });
 
+
+/** 站题诗行导语（自创句式，收束「翎巡」身份） */
+const heroPoemChars = '巡尽沧海一轻翎'.split('');
+
 function goTo(path: string) {
   void navigateWithTransition(path);
 }
@@ -382,6 +386,9 @@ watch(() => props.introActive, async (active) => {
           </div>
 
           <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
+          <p class="hero__poem poem-lead" data-stagger aria-label="巡尽沧海一轻翎">
+            <span class="poem-lead__ch" v-for="(ch, i) in heroPoemChars" :key="i" :style="{ '--char-delay': `${i * 70}ms` }">{{ ch }}</span>
+          </p>
 
           <nav class="hero__quicknav" data-stagger aria-label="快捷入口">
             <a
@@ -700,6 +707,14 @@ watch(() => props.introActive, async (active) => {
   50% { opacity: 0; }
 }
 
+.hero__poem {
+  margin: 10px 0 0;
+  font-family: var(--font-family-display-serif);
+  font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+  letter-spacing: 0.28em;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
 .hero__subtitle {
   font-family: var(--font-family-subtitle);
   margin: 0.35rem 0 0;

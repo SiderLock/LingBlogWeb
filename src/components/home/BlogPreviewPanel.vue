@@ -66,7 +66,7 @@ onMounted(() => {
     <header class="blog-bento__heading">
       <span>{{ props.copy.eyebrow }}</span>
       <h2>{{ props.copy.title }}</h2>
-      <p>{{ props.copy.intro }}</p>
+      <p class="poem-lead">{{ props.copy.intro }}</p>
     </header>
     <!-- 左侧巨幕 -->
     <article
