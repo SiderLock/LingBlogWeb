@@ -92,7 +92,8 @@ const months = computed(() => groupTimelineByMonth(timelineDocument.value));
 const scoreMonths = computed(() => [...months.value].slice(0, 5).reverse());
 const maxScoreCount = computed(() => Math.max(1, ...scoreMonths.value.map((month) => month.eventCount)));
 const latestMonth = computed(() => months.value[0] ?? null);
-const latestEvents = computed(() => latestMonth.value?.events.slice(0, 8) ?? []);
+// 最近提交跨月连续展示，避免新月份刚有一条记录时整张终端留白。
+const latestEvents = computed(() => months.value.flatMap(month => month.events).slice(0, 8));
 const totalEvents = computed(() => months.value.reduce((total, month) => total + month.eventCount, 0));
 const years = computed(() => Array.from(new Set(months.value.map((month) => month.year))));
 const latestEvent = computed(() => latestMonth.value?.events[0] ?? null);
@@ -383,10 +384,10 @@ function formatMonth(month: (typeof months.value)[number]): string {
 .home-chronicle__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(240px, .85fr);
-  grid-template-rows: minmax(0, 1fr) minmax(120px, .72fr);
-  gap: 14px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--spacing-lg);
   min-height: min(460px, calc(100dvh - 250px));
-  margin-top: 18px;
+  margin-top: var(--spacing-lg);
 }
 
 .home-chronicle__terminal,
@@ -890,7 +891,7 @@ function formatMonth(month: (typeof months.value)[number]): string {
   max-width: 12ch;
   margin: 9px 0 8px;
   font: 500 clamp(1.55rem, 5cqw, 2.65rem)/.98 var(--font-family-display-serif);
-  letter-spacing: -.055em;
+  letter-spacing: -.025em;
 }
 .home-chronicle__terminal-copy p {
   max-width: 34ch;
@@ -1090,15 +1091,16 @@ function formatMonth(month: (typeof months.value)[number]): string {
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 18px;
+  justify-content: flex-start;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-lg);
   overflow: hidden;
 }
 
 .home-chronicle__latest strong {
   color: var(--text-main);
-  font: 500 clamp(1rem, 1.6vw, 1.3rem)/1.3 var(--font-family-display-serif);
+  font: 600 clamp(1.15rem, 1.8vw, 1.5rem)/1.4 var(--font-family-display-serif);
+  text-wrap: balance;
 }
 
 .home-chronicle__latest time {
@@ -1109,8 +1111,8 @@ function formatMonth(month: (typeof months.value)[number]): string {
 .home-chronicle__latest-desc {
   margin: 0;
   color: var(--text-muted);
-  font-size: .78rem;
-  line-height: 1.55;
+  font-size: .875rem;
+  line-height: 1.7;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -1161,8 +1163,15 @@ function formatMonth(month: (typeof months.value)[number]): string {
 
 @media (min-width: 769px) {
   .home-chronicle__grid {
-    min-height: clamp(460px, calc(100dvh - 250px), 620px);
+    min-height: clamp(460px, 62dvh, 560px);
   }
+}
+
+@media (min-width: 769px) {
+  .home-chronicle__activity { display: flex; flex-direction: column; padding: var(--spacing-lg); }
+  .home-chronicle__bars { flex: 1; min-height: 80px; max-height: 176px; margin-top: var(--spacing-lg); }
+  .home-chronicle__latest { gap: var(--spacing-sm); }
+  .home-chronicle__terminal-copy h2 { line-height: 1.08; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1172,5 +1181,11 @@ function formatMonth(month: (typeof months.value)[number]): string {
   .home-chronicle__back-open { transition: none; }
   .chronicle-drawer-enter-active,
   .chronicle-drawer-leave-active { transition: none; }
+}
+@media (max-width: 768px) and (max-height: 800px) {
+  .home-chronicle__terminal { min-height: 400px; }
+  .home-chronicle__latest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .home-chronicle__latest .home-chronicle__panel-label { grid-column: 1 / -1; }
+  .home-chronicle__latest-desc { display: none; }
 }
 </style>
