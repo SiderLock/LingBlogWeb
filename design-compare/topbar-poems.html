@@ -166,7 +166,9 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
     let message = 'poem';
     let autoplay = false;
     let cycleTimer;
+    let replayTimer;
     const holdMs = { poem: 8000, welcome: 5000 };
+    const poemReplayMs = 15000;
     let observer;
     let animationFrame = 0;
     let renderedKey = '';
@@ -210,7 +212,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
 
     function loadPage(url) {
       awaitingDocument = true;
-      clearTimeout(cycleTimer);
+      clearMessageTimers();
       preview.src = url;
     }
 
@@ -283,13 +285,43 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       return clone;
     }
 
-    function armCycle() {
+    function clearMessageTimers() {
       clearTimeout(cycleTimer);
       cycleTimer = undefined;
+      clearTimeout(replayTimer);
+      replayTimer = undefined;
+    }
+
+    function idleMessageContext() {
       const doc = preview.contentDocument;
       const brand = doc?.querySelector('.site-topbar__brand');
-      if (!autoplay || !proposal || awaitingDocument || !loading.hidden || document.hidden || doc?.hidden || !brand || !brand.querySelector('.poem-context')) return;
-      if (brand.matches(':hover') || (doc.hasFocus() && brand.contains(doc.activeElement))) return;
+      if (!proposal || awaitingDocument || !loading.hidden || document.hidden || doc?.hidden || !brand || !brand.querySelector('.poem-context')) return null;
+      if (brand.matches(':hover') || (doc.hasFocus() && brand.contains(doc.activeElement))) return null;
+      return { doc, brand };
+    }
+
+    function replayPoem() {
+      const doc = preview.contentDocument;
+      const pane = doc?.querySelector('.poem-context__poem');
+      if (currentPage?.root && pane) pane.replaceChildren(clonePoem(currentPage.root, doc));
+    }
+
+    function armPoemReplay() {
+      clearTimeout(replayTimer);
+      replayTimer = undefined;
+      const context = idleMessageContext();
+      if (message !== 'poem' || !context || context.doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      replayTimer = setTimeout(() => {
+        if (message === 'poem' && idleMessageContext()) replayPoem();
+        armPoemReplay();
+      }, poemReplayMs);
+    }
+
+    function armTimers() {
+      clearTimeout(cycleTimer);
+      cycleTimer = undefined;
+      armPoemReplay();
+      if (!autoplay || !idleMessageContext()) return;
       cycleTimer = setTimeout(() => setMessage(message === 'poem' ? 'welcome' : 'poem', false), holdMs[message]);
     }
 
@@ -319,14 +351,9 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
     function setMessage(nextMessage, manual = true) {
       if (manual) autoplay = false;
       message = nextMessage;
-      if (message === 'poem') {
-        const doc = preview.contentDocument;
-        const root = currentPage?.root;
-        const pane = doc?.querySelector('.poem-context__poem');
-        if (root && pane) pane.replaceChildren(clonePoem(root, doc));
-      }
+      if (message === 'poem') replayPoem();
       syncMessage(manual);
-      armCycle();
+      armTimers();
     }
 
     function flipMessage() {
@@ -380,7 +407,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       place.append(name, count);
       context.replaceChildren(main, place);
       syncMessage(true);
-      armCycle();
+      armTimers();
     }
 
     function applyMode() {
@@ -391,7 +418,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       compare.setAttribute('aria-pressed', String(!proposal));
       if (proposal) renderPoem(true);
       syncMessage();
-      armCycle();
+      armTimers();
     }
 
     async function navigate(nextIndex) {
@@ -406,7 +433,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
           releaseToOpen = undefined;
           pendingPageKey = 'home';
           loading.hidden = false;
-          clearTimeout(cycleTimer);
+          clearMessageTimers();
           renderedKey = '';
           loadPage(pageUrl(index));
           return;
@@ -460,7 +487,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       entryTarget = undefined;
       entryPending = false;
       loading.hidden = false;
-      clearTimeout(cycleTimer);
+      clearMessageTimers();
       // 版本列表需先收到运行时数据，再使用它的原生入口打开版本详情。
       loadPage(key === 'release' ? '/timeline' : path);
     }
@@ -471,7 +498,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       const wasLoading = !loading.hidden;
       loading.hidden = true;
       clearTimeout(loadTimer);
-      if (wasLoading) armCycle();
+      if (wasLoading) armTimers();
     }
 
     function keyboard(event) {
@@ -486,7 +513,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       awaitingDocument = false;
       observer?.disconnect();
       cancelAnimationFrame(animationFrame);
-      clearTimeout(cycleTimer);
+      clearMessageTimers();
       renderedKey = '';
       const doc = preview.contentDocument;
       if (!doc) return;
@@ -496,7 +523,11 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       doc.head.append(style);
       doc.documentElement.dataset.poemProposal = String(proposal);
       doc.addEventListener('keydown', keyboard);
-      doc.addEventListener('visibilitychange', armCycle);
+      doc.addEventListener('visibilitychange', armTimers);
+      doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+        replayPoem();
+        armTimers();
+      });
       doc.addEventListener('click', event => {
         if (!proposal || !event.target.closest('.site-topbar__brand') || !currentPage) return;
         event.preventDefault();
@@ -504,17 +535,17 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
         flipMessage();
       }, true);
       doc.addEventListener('pointerover', event => {
-        if (event.target.closest('.site-topbar__brand')) clearTimeout(cycleTimer);
+        if (event.target.closest('.site-topbar__brand')) clearMessageTimers();
       });
       doc.addEventListener('pointerout', event => {
         const brand = event.target.closest('.site-topbar__brand');
-        if (brand && !brand.contains(event.relatedTarget)) armCycle();
+        if (brand && !brand.contains(event.relatedTarget)) armTimers();
       });
       doc.addEventListener('focusin', event => {
-        if (event.target.closest('.site-topbar__brand')) clearTimeout(cycleTimer);
+        if (event.target.closest('.site-topbar__brand')) clearMessageTimers();
       });
-      doc.addEventListener('focusout', () => requestAnimationFrame(armCycle));
-      doc.defaultView.addEventListener('blur', () => requestAnimationFrame(armCycle));
+      doc.addEventListener('focusout', () => requestAnimationFrame(armTimers));
+      doc.defaultView.addEventListener('blur', () => requestAnimationFrame(armTimers));
       let skipped = false;
       function sync() {
         animationFrame = 0;
@@ -561,18 +592,18 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       autoplay = !autoplay;
       if (!proposal) { proposal = true; applyMode(); }
       syncMessage();
-      armCycle();
+      armTimers();
     });
     document.getElementById('replay').addEventListener('click', () => {
       if (!proposal) { proposal = true; applyMode(); }
       setMessage('poem');
     });
     document.addEventListener('keydown', keyboard);
-    document.addEventListener('visibilitychange', armCycle);
+    document.addEventListener('visibilitychange', armTimers);
     window.addEventListener('pagehide', () => {
       observer?.disconnect();
       cancelAnimationFrame(animationFrame);
-      clearTimeout(cycleTimer);
+      clearMessageTimers();
       clearTimeout(loadTimer);
     });
     syncButtons();
