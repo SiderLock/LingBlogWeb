@@ -11,6 +11,7 @@ import { useMagnetic } from '../../composables/useMagnetic';
 interface Props {
   profile: ProfileInfo | null;
   copy: ResolvedPageCopy['about'];
+  motionActive?: boolean;
   /** 从已发布文章列表解析出的详细介绍文章；null（未配置/被删/下架）时不渲染跳转按钮 */
   aboutPost: BlogPostMeta | null;
 }
@@ -99,6 +100,7 @@ function handleTagSpotlight(e: MouseEvent) {
           v-if="props.copy.supportingText"
           :text="props.copy.supportingText"
           variant="about"
+          :active="props.motionActive !== false"
           class="profile-panel__poem"
         />
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>

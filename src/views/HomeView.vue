@@ -323,6 +323,13 @@ const isTransitioning = ref(false); // 响应式：传递给 FloatingNavPod 驱�
 // 目标轨道：用户动作的意图落点。内容显隐（is-shown）由它声明式驱动——
 // 跨多轨跳转途中扫过的中间轨道不会被误点亮，动画被打断也不会卡住内容。
 const targetTrackIndex = ref(currentTrackIndex.value);
+// 诗行分镜等目标轨落定、开屏撤下再起拍；跨轨途中不播放途经轨道。
+const activePoemTrack = computed(() =>
+  showSplash.value || isTransitioning.value || isRestoring.value
+    || targetTrackIndex.value !== currentTrackIndex.value
+    ? -1
+    : targetTrackIndex.value,
+);
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 let transitionSettleTimer: number | undefined;
@@ -1108,6 +1115,7 @@ watch(heroTitle, () => {
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"
           :intro-active="showSplash && !splashRevealing"
+          :motion-active="activePoemTrack === 0"
           :contacts="resolveContactLinks(store.profile)"
         />
       </section>
@@ -1120,7 +1128,7 @@ watch(heroTitle, () => {
           class="profile-track-shell"
           :class="{ 'is-shown': targetTrackIndex === 1 }"
         >
-          <ProfileBanner :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
+          <ProfileBanner :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" :motion-active="activePoemTrack === 1" @open-about-post="handleOpenPost" />
         </div>
       </section>
 
@@ -1132,6 +1140,7 @@ watch(heroTitle, () => {
             <BlogPreviewPanel
               :posts="store.publishedPosts"
               :copy="pageCopy.blog"
+              :motion-active="activePoemTrack === 2"
               @open="handleOpenPost"
               @view-all="navigateWithTransition('/blog')"
             />
@@ -1147,7 +1156,7 @@ watch(heroTitle, () => {
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
-            <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
+            <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" :motion-active="activePoemTrack === 3" />
             <template #fallback>
               <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
             </template>
@@ -1160,6 +1169,7 @@ watch(heroTitle, () => {
         <div ref="bentoMatrixEl" class="chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
+            :motion-active="activePoemTrack === 4"
             @open="navigateWithTransition('/timeline')"
           />
         </div>

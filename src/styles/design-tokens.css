@@ -1563,48 +1563,6 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   opacity: 0.6;
 }
 
-/* 诗行导语：字阶中档 + 逐字轻落（拨弦母题，70ms 起拍） */
-.poem-lead {
-  font-family: var(--font-family-display-serif);
-  letter-spacing: 0.22em;
-  font-weight: 500;
-  line-height: 1.45;
-}
-/* 整行诗导语（无逐字 span 时）：轻落淡入，节奏与拨弦一致 */
-.poem-lead:not(:has(.poem-lead__ch)) {
-  animation: poem-line-in 0.7s var(--ease-out-expo) both;
-}
-@keyframes poem-line-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-.poem-lead__ch {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(8px);
-  animation: poem-ch-in 0.55s var(--ease-out-expo) var(--char-delay, 0ms) both;
-}
-.poem-lead--live .poem-lead__ch,
-.poem-lead.is-on .poem-lead__ch {
-  animation-name: poem-ch-in;
-}
-@keyframes poem-ch-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-.poem-lead--static .poem-lead__ch {
-  opacity: 1;
-  transform: none;
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .poem-lead__ch {
-    opacity: 1 !important;
-    transform: none !important;
-    animation: none !important;
-  }
-}
-
 /* 空态「活的等待」：弦振/呼吸，真空态用；错误态不要挂这套 */
 @keyframes empty-breathe {
   0%, 100% { opacity: 0.55; transform: translateY(0); }

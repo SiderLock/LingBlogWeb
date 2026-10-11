@@ -9,6 +9,7 @@ import type { ResolvedPageCopy } from '../../utils/pageCopy';
 interface Props {
   profile: ProfileInfo | null;
   copy: ResolvedPageCopy['friends'];
+  motionActive?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -106,7 +107,7 @@ watch([friendSpotlight, railActive], () => {
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
-          <PoemLead :text="friendsLead" variant="friends" />
+          <PoemLead :text="friendsLead" variant="friends" :active="props.motionActive !== false" />
         </div>
         <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>

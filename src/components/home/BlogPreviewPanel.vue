@@ -10,6 +10,7 @@ import { useTilt } from '../../composables/useTilt';
 interface Props {
   posts: BlogPostMeta[];
   copy: ResolvedPageCopy['blog'];
+  motionActive?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -67,7 +68,7 @@ onMounted(() => {
     <header class="blog-bento__heading">
       <span>{{ props.copy.eyebrow }}</span>
       <h2>{{ props.copy.title }}</h2>
-      <PoemLead :text="props.copy.intro" variant="blog" />
+      <PoemLead :text="props.copy.intro" variant="blog" :active="props.motionActive !== false" />
     </header>
     <!-- 左侧巨幕 -->
     <article
