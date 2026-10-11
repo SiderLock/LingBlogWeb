@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+THESIS: 五轨导语进入常驻顶栏，与当前位置共同承担首页的导览。
+OWN-WORLD: 沿用首页的冷瓷与钢青、弦线、活字和诗行动效；深色沿用暖金。
+STORY: 在真实首页中切换五轨，比较合并前后，查看诗句与位置如何同拍变化。
+FIRST VIEWPORT: 完整首页为画面，左上顶栏承载诗句与位置，底部窄条提供五轨切换与原版对照。
+FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概念抽选。
+-->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>弦迹 · 导语与顶栏融合 Demo</title>
+  <style>
+    :root { color-scheme: light; --surface: #f8fafc; --ink: #263b4b; --muted: #566b7c; --accent: #41647e; --line: #d7e0e7; }
+    :root[data-theme="dark"] { color-scheme: dark; --surface: #211b17; --ink: #f5e7d9; --muted: #c7b5a6; --accent: #efbd83; --line: #544338; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: var(--surface); color: var(--ink); font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .preview { display: block; width: 100%; height: 100dvh; border: 0; }
+    .loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--surface); }
+    .loading[hidden] { display: none; }
+    .loading strong { font-size: 20px; font-weight: 500; }
+    .loading p { margin: 0; color: var(--muted); font-size: 14px; }
+    .loading a { color: var(--accent); }
+    .demo-dock { position: fixed; z-index: 10; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); padding: 7px 10px; border-radius: 16px; background: var(--surface); box-shadow: 0 8px 26px rgb(23 40 54 / 16%); }
+    .demo-dock__label { display: grid; gap: 3px; padding: 0 12px 0 6px; border-right: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+    .demo-dock__label small { color: var(--muted); font-size: 10px; }
+    .demo-tracks { display: flex; gap: 2px; }
+    .demo-track { min-width: 48px; min-height: 44px; padding: 6px 9px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; transition: color .2s ease, background-color .2s ease; }
+    .demo-track:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .demo-track[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+    .demo-tools { display: flex; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line); }
+    .demo-tool { min-height: 44px; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; font-size: 12px; white-space: nowrap; }
+    .demo-tool:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+    .demo-tool[aria-pressed="true"] { color: var(--accent); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 768px) {
+      .demo-dock { gap: 3px; padding: 5px; border-radius: 14px; bottom: max(10px, env(safe-area-inset-bottom)); }
+      .demo-dock__label { display: none; }
+      .demo-track { min-width: 43px; padding-inline: 6px; font-size: 12px; }
+      .demo-tools { padding-left: 3px; gap: 0; }
+      .demo-tool { padding-inline: 7px; font-size: 11px; }
+      #replay { width: 36px; padding-inline: 0; }
+      #replay .replay-label { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { .demo-track { transition: none; } }
+  </style>
+</head>
+<body>
+  <iframe id="preview" class="preview" title="首页导语与顶栏融合效果" allow="autoplay"></iframe>
+  <div class="loading" id="loading" role="status">
+    <strong>导语，在顶栏与你同行</strong>
+    <p id="loading-copy">正在载入首页预览…</p>
+  </div>
+  <nav class="demo-dock" aria-label="Demo 预览控制">
+    <div class="demo-dock__label"><span>导语 × 顶栏</span><small>效果预览 · ← → 切换</small></div>
+    <div class="demo-tracks" aria-label="切换主页轨道">
+      <button class="demo-track" data-track="0" type="button" aria-pressed="false">欢迎</button>
+      <button class="demo-track" data-track="1" type="button" aria-pressed="false">档案</button>
+      <button class="demo-track" data-track="2" type="button" aria-pressed="false">博客</button>
+      <button class="demo-track" data-track="3" type="button" aria-pressed="false">友链</button>
+      <button class="demo-track" data-track="4" type="button" aria-pressed="true">编年史</button>
+    </div>
+    <div class="demo-tools">
+      <button class="demo-tool" id="compare" type="button" aria-pressed="false">查看原版</button>
+      <button class="demo-tool" id="replay" type="button" aria-label="重播顶栏诗行动效">↻ <span class="replay-label">重播</span></button>
+    </div>
+  </nav>
+  <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+
+  <!-- 只在预览框架内应用；复用真实页面、真实切轨入口和 PoemLead 的字面与动效。 -->
+  <template id="scene-style">
+    html[data-poem-proposal="true"] .snap-section .poem-lead { display: none !important; }
+    html[data-poem-proposal="true"] .site-topbar__brand > span:not(.site-topbar__brand-mark):not(.poem-context) { display: none !important; }
+    html:not([data-poem-proposal="true"]) .poem-context { display: none !important; }
+    .nav-pod { visibility: hidden !important; pointer-events: none !important; }
+    .site-topbar__brand .poem-context { display: grid !important; align-content: center; gap: 4px; min-width: 0; max-width: none !important; overflow: visible !important; text-align: left; white-space: normal; }
+    .site-topbar__brand .poem-context__main { display: block !important; min-width: 0; max-width: none !important; overflow: visible !important; }
+    .site-topbar__brand .poem-context .poem-lead { display: block !important; margin: 0 !important; max-width: 100% !important; font-size: 19px !important; font-weight: 500 !important; letter-spacing: .12em !important; line-height: 1.25 !important; text-align: left !important; }
+    .site-topbar__brand .poem-context .poem-scene { max-width: 100%; }
+    .site-topbar__brand .poem-context .poem-text { white-space: nowrap; }
+    .site-topbar__brand .poem-context .poem-char { max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
+    .site-topbar__brand .poem-context .poem-string { bottom: -2px; opacity: .45; }
+    .site-topbar__brand .poem-context .poem-sea { bottom: -2px; }
+    .site-topbar__brand .poem-context__location { display: flex !important; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; max-width: none !important; overflow: visible !important; color: var(--text-muted); font-family: var(--font-family-ui); font-size: 10px; font-weight: 400; line-height: 1.2; letter-spacing: .04em; white-space: nowrap; }
+    .site-topbar__brand .poem-context__location span { display: inline !important; max-width: none !important; overflow: visible !important; }
+    .poem-context__count { font-variant-numeric: tabular-nums; opacity: .85; }
+    .poem-context__location.is-changing { animation: poem-location-arrive .42s var(--ease-out-expo); }
+    @keyframes poem-location-arrive { from { opacity: .3; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+    @media (max-width: 768px) {
+      html[data-poem-proposal="true"] .site-topbar__frame { height: 54px; }
+      html[data-poem-proposal="true"] .site-topbar__home { min-height: 54px; }
+      html[data-poem-proposal="true"] .site-topbar__brand { gap: 7px; padding-left: 6px; }
+      .site-topbar__brand .poem-context { gap: 3px; width: max-content; }
+      .site-topbar__brand .poem-context .poem-lead { font-size: 15px !important; letter-spacing: .05em !important; }
+      .site-topbar__brand .poem-context__location { font-size: 9px; gap: 12px; }
+      html[data-poem-proposal="true"] .site-topbar__island--trailing .focus-mode-toggle { display: none; }
+    }
+    @media (max-width: 360px) { .site-topbar__brand .poem-context .poem-lead { font-size: 14px !important; } }
+    @media (prefers-reduced-motion: reduce) { .poem-context__location.is-changing { animation: none; } }
+  </template>
+
+  <script type="module">
+    const tracks = [
+      { slug: 'welcome', label: '欢迎', poem: '巡尽沧海一轻翎' },
+      { slug: 'profile', label: '档案', poem: '铸星入轨泊云舱' },
+      { slug: 'blog', label: '博客', poem: '墨点云笺报错香' },
+      { slug: 'friends', label: '友链', poem: '云驿灯窗三两明' },
+      { slug: 'chronicle', label: '编年史', poem: '弦痕叠作旧年书' },
+    ];
+    const preview = document.getElementById('preview');
+    const loading = document.getElementById('loading');
+    const compare = document.getElementById('compare');
+    const announcement = document.getElementById('announcement');
+    const trackButtons = [...document.querySelectorAll('[data-track]')];
+    let index = Math.max(0, tracks.findIndex(track => '#' + track.slug === location.hash));
+    if (!location.hash) index = 4;
+    let proposal = true;
+    let observer;
+    let animationFrame = 0;
+    let renderedKey = '';
+    let busy = false;
+    let queuedTrack;
+    let loadTimer;
+
+    function pageUrl(nextIndex) {
+      return '/?topbar-demo=' + Date.now() + '#' + tracks[nextIndex].slug;
+    }
+
+    function syncButtons() {
+      trackButtons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.track) === index)));
+      history.replaceState(null, '', '#' + tracks[index].slug);
+    }
+
+    function activeTrack(doc) {
+      const value = doc.querySelector('.hub__index')?.textContent?.match(/(\d+)\s*\/\s*05/);
+      if (value) return Math.min(4, Math.max(0, Number(value[1]) - 1));
+      const panels = ['.profile-track-shell.is-shown', '.blog-section .is-shown', '.links-section .is-shown', '.chronicle-entry-wrap.is-shown'];
+      const panelIndex = panels.findIndex(selector => doc.querySelector(selector));
+      return panelIndex < 0 ? 0 : panelIndex + 1;
+    }
+
+    function renderPoem(force = false) {
+      const doc = preview.contentDocument;
+      const brand = doc?.querySelector('.site-topbar__brand');
+      if (!doc || !brand || !doc.querySelector('.home-layout')) return;
+      index = activeTrack(doc);
+      syncButtons();
+      const root = doc.querySelectorAll('.snap-section')[index]?.querySelector('.poem-lead');
+      const poem = root?.querySelector('.poem-readable')?.textContent || tracks[index].poem;
+      const key = index + ':' + poem + ':' + Boolean(root);
+      if (!force && renderedKey === key && brand.querySelector('.poem-context')) return;
+      if (!root) return;
+      renderedKey = key;
+      let context = brand.querySelector('.poem-context');
+      if (!context) {
+        context = doc.createElement('span');
+        context.className = 'poem-context';
+        brand.append(context);
+      }
+      const main = doc.createElement('span');
+      main.className = 'poem-context__main';
+      const clone = root.cloneNode(true);
+      clone.classList.remove('is-pending', 'is-paused');
+      clone.classList.toggle('is-playing', !preview.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      clone.classList.toggle('is-reduced', preview.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      main.append(clone);
+      const place = doc.createElement('span');
+      place.className = 'poem-context__location is-changing';
+      const name = doc.createElement('span');
+      name.textContent = '首页 / ' + tracks[index].label;
+      const count = doc.createElement('span');
+      count.className = 'poem-context__count';
+      count.textContent = String(index + 1).padStart(2, '0') + ' / 05';
+      place.append(name, count);
+      context.replaceChildren(main, place);
+      announcement.textContent = '当前位置：首页 / ' + tracks[index].label + '。' + poem;
+    }
+
+    function applyMode() {
+      const doc = preview.contentDocument;
+      if (!doc) return;
+      doc.documentElement.dataset.poemProposal = String(proposal);
+      compare.textContent = proposal ? '查看原版' : '查看提案';
+      compare.setAttribute('aria-pressed', String(!proposal));
+      if (proposal) renderPoem(true);
+    }
+
+    async function navigate(nextIndex) {
+      if (busy) { queuedTrack = nextIndex; return; }
+      busy = true;
+      try {
+        const doc = preview.contentDocument;
+        if (!doc?.querySelector('.home-layout')) {
+          index = nextIndex;
+          renderedKey = '';
+          preview.src = pageUrl(index);
+          return;
+        }
+        const pod = doc.querySelector('.nav-pod');
+        if (preview.contentWindow.matchMedia('(max-width: 768px)').matches) {
+          if (!doc.querySelector('.nav-pod__item')) doc.querySelector('.nav-pod__collapsed')?.click();
+        } else {
+          pod?.dispatchEvent(new preview.contentWindow.MouseEvent('mouseenter'));
+        }
+        await new Promise(resolve => preview.contentWindow.requestAnimationFrame(resolve));
+        const button = doc.querySelectorAll('.nav-pod__item')[nextIndex];
+        if (button) button.click();
+        else {
+          index = nextIndex;
+          preview.src = pageUrl(index);
+        }
+        pod?.dispatchEvent(new preview.contentWindow.MouseEvent('mouseleave'));
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } finally {
+        busy = false;
+        if (queuedTrack !== undefined) {
+          const pending = queuedTrack;
+          queuedTrack = undefined;
+          void navigate(pending);
+        }
+      }
+    }
+
+    function keyboard(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      void navigate((index + (event.key === 'ArrowRight' ? 1 : 4)) % 5);
+    }
+
+    preview.addEventListener('load', () => {
+      observer?.disconnect();
+      cancelAnimationFrame(animationFrame);
+      renderedKey = '';
+      const doc = preview.contentDocument;
+      if (!doc) return;
+      const style = doc.createElement('style');
+      style.id = 'topbar-poems-demo-style';
+      style.textContent = document.getElementById('scene-style').content.textContent;
+      doc.head.append(style);
+      doc.documentElement.dataset.poemProposal = String(proposal);
+      doc.addEventListener('keydown', keyboard);
+      let skipped = false;
+      function sync() {
+        animationFrame = 0;
+        document.documentElement.dataset.theme = doc.documentElement.dataset.theme || 'light';
+        if (!skipped && doc.querySelector('.splash-skip-btn')) {
+          skipped = true;
+          doc.querySelector('.splash-skip-btn').click();
+        }
+        renderPoem();
+        if (doc.querySelector('.poem-context') && !doc.querySelector('.home-layout--splash')) {
+          loading.hidden = true;
+          clearTimeout(loadTimer);
+        }
+      }
+      observer = new MutationObserver(() => {
+        if (!animationFrame) animationFrame = requestAnimationFrame(sync);
+      });
+      observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-theme'] });
+      sync();
+    });
+
+    trackButtons.forEach(button => button.addEventListener('click', () => void navigate(Number(button.dataset.track))));
+    compare.addEventListener('click', () => { proposal = !proposal; applyMode(); });
+    document.getElementById('replay').addEventListener('click', () => {
+      if (!proposal) { proposal = true; applyMode(); }
+      else renderPoem(true);
+    });
+    document.addEventListener('keydown', keyboard);
+    syncButtons();
+    loadTimer = setTimeout(() => {
+      if (loading.hidden) return;
+      const copy = document.getElementById('loading-copy');
+      copy.replaceChildren(document.createTextNode('预览暂未载入，请确认本地首页服务已启动。 '));
+      const retry = document.createElement('a');
+      retry.href = location.href;
+      retry.textContent = '重新载入';
+      copy.append(retry);
+    }, 18000);
+    preview.src = pageUrl(index);
+  </script>
+</body>
+</html>
