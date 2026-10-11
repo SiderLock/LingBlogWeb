@@ -128,15 +128,15 @@ const scrimTier = computed(() => (route.name === 'BlogDetail' ? 'deep' : 'defaul
   right: var(--blog-column-inset-right, 0px);
 }
 
-/* 小屏顶栏 8px + 44px = 52px，溶解层收到 76px 即可（仍是顶栏下沿 +24px） */
+/* 小屏双行顶栏 8px + 54px = 62px，下沿再保留 24px 溶解空间。 */
 @media (max-width: 768px) {
   .scene-shell__scrim {
-    height: calc(var(--public-scrim-height, 100px) * 0.76);
+    height: calc(var(--public-scrim-height, 100px) * 0.76 + 10px);
   }
 
   /* deep 档同步收窄：移动端顶栏外过渡带 82 - 52 ≈ 30px，与桌面同量级 */
   .scene-shell__scrim[data-scrim-tier='deep'] {
-    height: calc((var(--public-scrim-height, 100px) + 8px) * 0.76);
+    height: calc((var(--public-scrim-height, 100px) + 8px) * 0.76 + 10px);
   }
 }
 </style>

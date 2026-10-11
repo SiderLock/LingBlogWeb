@@ -5,10 +5,11 @@ import ClassicTimelineBoard, { type ReleaseGroup } from '../components/chronicle
 import ReleaseDetail from '../components/chronicle/ReleaseDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
-import { useTimelineDocument } from '../composables/useTimelineDocument';
+import { ensureFreshTimelineDocument, useTimelineDocument } from '../composables/useTimelineDocument';
 import { primeRouteScroll } from '../router';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
+import { useTopbarStore } from '../stores/topbar';
 import { commitTypeColor, commitTypeLabel } from '../utils/chronicle';
 
 const route = useRoute();
@@ -19,6 +20,8 @@ motionLifecycle.start();
 
 // 编年史文档：构建期快照先行渲染，挂载后由 /api/timeline 运行时热替换。
 const timelineDocument = useTimelineDocument();
+const timelineReady = ref(false);
+void ensureFreshTimelineDocument().then(() => { if (!disposed) timelineReady.value = true; });
 const pageCopy = computed(() => appStore.resolvedPageCopy.chronicle);
 
 // === 版本分组：一卡 = 一个 release，组内提交按时间升序 ===
@@ -165,6 +168,18 @@ const selectedIndex = computed(() => selectedReleaseId.value
   : -1);
 const previousGroup = computed(() => selectedIndex.value >= 0 ? releaseGroups.value[selectedIndex.value + 1] ?? null : null);
 const nextGroup = computed(() => selectedIndex.value > 0 ? releaseGroups.value[selectedIndex.value - 1] ?? null : null);
+const topbarStore = useTopbarStore();
+watch([stage, selectedGroup, timelineReady, () => route.query.release], () => {
+  const group = stage.value === 'detail' ? selectedGroup.value : null;
+  const pending = Boolean(route.query.release) && !timelineReady.value;
+  topbarStore.setDetail({
+    path: '/timeline',
+    identity: group ? 'release:' + group.id : 'timeline',
+    label: group ? group.version ?? '未发布改动' : pending ? '版本加载中' : '版本记录',
+    marker: group || pending ? '详情' : '总览',
+    ready: timelineReady.value,
+  });
+}, { immediate: true });
 
 function queryReleaseValue() {
   const candidate = Array.isArray(route.query.release) ? route.query.release[0] : route.query.release;
@@ -304,6 +319,7 @@ async function backToBoard() {
 const sourceState = ref<{ releaseId: string; scrollY: number } | null>(null);
 
 function syncQuery() {
+  if (!timelineReady.value) return;
   const rid = queryReleaseValue();
   if (!rid) {
     if (stage.value === 'detail') backToBoard();
@@ -328,7 +344,7 @@ function handleKeydown(event: KeyboardEvent) {
   else if (stage.value === 'score') closeBoard();
 }
 
-watch(() => route.query.release, syncQuery, { immediate: true });
+watch([() => route.query.release, timelineReady], syncQuery, { immediate: true });
 
 // 版本列表（含热替换后的完整数据）每次变化都重试一次待恢复的滚动位置
 watch(releaseGroups, () => {
@@ -347,6 +363,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  topbarStore.clearDetail('/timeline');
   disposed = true;
   pendingScrollRestore = null;
   clearRestoreTimers();
@@ -370,7 +387,6 @@ onUnmounted(() => {
         v-if="stage === 'score'"
         :groups="releaseGroups"
         :title="pageCopy.scoreTitle"
-        :intro="pageCopy.coverIntro"
         :lifting-group-id="cardLifting ? selectedReleaseId : null"
         :current-release-id="timelineDocument.meta?.currentReleaseId ?? null"
         @select="selectRelease"
@@ -416,6 +432,6 @@ onUnmounted(() => {
 .timeline-view[data-stage='detail'] .release-detail { animation: detail-enter .42s var(--ease-out-expo) both; }
 .timeline-view__status { width: min(680px, 100%); margin: 22px auto; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface-card-border)); border-radius: 12px; color: var(--text-muted); background: var(--surface-card-bg); text-align: center; font-size: .8rem; }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-@media (max-width: 768px) { .timeline-view { padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(56px + env(safe-area-inset-bottom, 0px)); } .timeline-view__kinetic-string { display: none; } .timeline-view__status { margin: 16px auto; font-size: .76rem; } }
+@media (max-width: 768px) { .timeline-view { padding: calc(74px + env(safe-area-inset-top, 0px)) 14px calc(56px + env(safe-area-inset-bottom, 0px)); } .timeline-view__kinetic-string { display: none; } .timeline-view__status { margin: 16px auto; font-size: .76rem; } }
 @media (prefers-reduced-motion: reduce) { .timeline-view__kinetic-string { transition: none; transform: none; } .timeline-view[data-stage='detail'] .release-detail { animation: none; } }
 </style>

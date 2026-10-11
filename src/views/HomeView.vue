@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { useViewTransition } from '@/composables/useViewTransition';
 import { useAppStore } from '../stores/app';
+import { useTopbarStore } from '../stores/topbar';
 import HeroSection from '../components/home/HeroSection.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeChroniclePreview from '../components/home/HomeChroniclePreview.vue';
@@ -337,6 +338,11 @@ const activePoemTrack = computed(() =>
     ? -1
     : targetTrackIndex.value,
 );
+const topbarStore = useTopbarStore();
+watch([currentTrackIndex, activePoemTrack], ([index, active]) => {
+  topbarStore.setHomeTrack(index, active === index);
+}, { immediate: true });
+onBeforeUnmount(() => { topbarStore.homeReady = false; });
 let wheelAccumulator = 0; // 累计滚轮偏移量，防误触
 let lastWheelTime = 0; // 最后一次有效滚动的时间戳，用于硬性冷却
 let transitionSettleTimer: number | undefined;
@@ -1129,7 +1135,6 @@ watch(heroTitle, () => {
           :is-transitioning="isTransitioning"
           :is-on-first-track="currentTrackIndex === 0"
           :intro-active="showSplash && !splashRevealing"
-          :motion-active="activePoemTrack === 0"
           :contacts="resolveContactLinks(store.profile)"
         />
       </section>
@@ -1142,7 +1147,7 @@ watch(heroTitle, () => {
           class="profile-track-shell"
           :class="{ 'is-shown': targetTrackIndex === 1 }"
         >
-          <ProfileBanner :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" :motion-active="activePoemTrack === 1" @open-about-post="handleOpenPost" />
+          <ProfileBanner :profile="store.profile" :copy="pageCopy.about" :about-post="aboutPost" @open-about-post="handleOpenPost" />
         </div>
       </section>
 
@@ -1154,7 +1159,6 @@ watch(heroTitle, () => {
             <BlogPreviewPanel
               :posts="store.publishedPosts"
               :copy="pageCopy.blog"
-              :motion-active="activePoemTrack === 2"
               @open="handleOpenPost"
               @view-all="navigateWithTransition('/blog')"
             />
@@ -1170,7 +1174,7 @@ watch(heroTitle, () => {
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
           <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
           <Suspense v-else>
-            <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" :motion-active="activePoemTrack === 3" />
+            <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
             <template #fallback>
               <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
             </template>
@@ -1183,7 +1187,6 @@ watch(heroTitle, () => {
         <div ref="bentoMatrixEl" class="chronicle-entry-wrap" :class="{ 'is-shown': targetTrackIndex === 4 }">
           <HomeChroniclePreview
             :copy="pageCopy.chronicle"
-            :motion-active="activePoemTrack === 4"
             @open="navigateWithTransition('/timeline')"
           />
         </div>
@@ -1662,7 +1665,7 @@ watch(heroTitle, () => {
        而固定的 60px 不会跟着走——差多少就被盖多少。与内容轨的 86px / 72px 同源，
        只是 Hero 轨道更贴顶。 */
     padding:
-      calc(64px + env(safe-area-inset-top, 0px))
+      calc(74px + env(safe-area-inset-top, 0px))
       16px
       calc(40px + env(safe-area-inset-bottom, 0px));
   }

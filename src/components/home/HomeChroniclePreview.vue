@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PoemLead from '../common/PoemLead.vue';
 import { computed, ref } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -10,7 +9,6 @@ import { useTimelineDocument } from '../../composables/useTimelineDocument';
 
 const props = defineProps<{
   copy: ResolvedPageCopy['chronicle'];
-  motionActive?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -179,7 +177,6 @@ function formatMonth(month: (typeof months.value)[number]): string {
             <div class="home-chronicle__terminal-copy">
               <span class="home-chronicle__panel-label">GIT CHRONICLE</span>
               <h2>{{ props.copy.scoreTitle }}</h2>
-              <PoemLead :text="props.copy.coverIntro" variant="chronicle" :active="props.motionActive !== false && !isFlipped" />
             </div>
 
             <div v-if="latestRelease" class="home-chronicle__head-line">

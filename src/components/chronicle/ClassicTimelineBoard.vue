@@ -33,7 +33,6 @@ export interface ReleaseGroup {
 const props = defineProps<{
   groups: ReleaseGroup[];
   title: string;
-  intro: string;
   liftingGroupId?: string | null;
   /** meta.currentReleaseId：官方 HEAD 语义，比「数组第一位」稳 */
   currentReleaseId?: string | null;
@@ -214,7 +213,6 @@ const stats = computed(() => {
       <div class="classic-timeline__heading-row">
         <div>
           <h1 id="classic-timeline-title">{{ title }}</h1>
-          <p>{{ intro }}</p>
         </div>
         <button
           type="button"

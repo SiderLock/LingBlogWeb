@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useTopbarStore } from '../../stores/topbar';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { storeToRefs } from 'pinia';
@@ -45,6 +46,21 @@ const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
+const topbarStore = useTopbarStore();
+let articleContextPath = route.path;
+watch([slug, post, loading, error], () => {
+  if (!route.path.startsWith('/blog/')) return;
+  articleContextPath = route.path;
+  const currentPost = !loading.value && !error.value && post.value?.slug === slug.value ? post.value : null;
+  topbarStore.setDetail({
+    path: route.path,
+    identity: 'article:' + slug.value,
+    label: currentPost?.title ?? (error.value ? '文章未找到' : '文章加载中'),
+    marker: '阅读',
+    ready: !loading.value,
+  });
+}, { immediate: true });
+onUnmounted(() => topbarStore.clearDetail(articleContextPath));
 let articleCleanup: (() => void) | undefined;
 const copyResetTimers = new Set<number>();
 let disposed = false;
@@ -1004,7 +1020,7 @@ watch(slug, () => {
 
   .blog-detail__layout {
     /* 顶：让过移动端固定顶栏（8px + 44px）与刘海安全区 */
-    padding: calc(64px + env(safe-area-inset-top, 0px)) 14px calc(96px + env(safe-area-inset-bottom, 0px));
+    padding: calc(74px + env(safe-area-inset-top, 0px)) 14px calc(96px + env(safe-area-inset-bottom, 0px));
     gap: 16px;
   }
 

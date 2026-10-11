@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { HOME_TRACK_LAYOUT } from '../src/utils/homeLayout.ts';
 import { clampTrackIndex, resolveTrackIndex } from '../src/composables/useKineticScroll.ts';
 import { TRACKS } from '../src/data/tracks.ts';
+import { DEFAULT_PAGE_COPY } from '../src/data/pageCopy.ts';
+import { resolveTopbarMessage } from '../src/utils/topbarMessage.ts';
 
 const homeViewSource = readFileSync(fileURLToPath(new URL('../src/views/HomeView.vue', import.meta.url)), 'utf8');
 const profileBannerSource = readFileSync(fileURLToPath(new URL('../src/components/home/ProfileBanner.vue', import.meta.url)), 'utf8');
@@ -39,8 +41,12 @@ test('home renders the hero title through the flying title only once', () => {
 });
 
 test('about copy contract keeps exact empty values and highlights supporting text', () => {
-  assert.match(profileBannerSource, /:text="props\.copy\.supportingText"/);
-  assert.match(profileBannerSource, /:highlight="props\.copy\.highlightText"/);
+  const copy = structuredClone(DEFAULT_PAGE_COPY);
+  copy.about.supportingText = '';
+  copy.about.highlightText = '交互';
+  const context = resolveTopbarMessage({ path: '/', copy, homeTrackIndex: 1, homeReady: true, friendsCount: 0, detail: null });
+  assert.equal(context?.poem, '');
+  assert.equal(context?.highlight, '交互');
   assert.doesNotMatch(profileBannerSource, /class="profile-supporting"/);
   assert.match(profileBannerSource, /v-if="props\.copy\.statusText !== ''"/);
   assert.match(profileBannerSource, /class="profile-panel__email"/);

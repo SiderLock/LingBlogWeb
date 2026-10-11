@@ -256,22 +256,23 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
 
     function resolvePage(doc) {
       const url = new URL(doc.defaultView.location.href);
+      const nativePoem = doc.querySelector('.topbar-message .poem-lead');
       if (url.pathname === '/' && doc.querySelector('.home-layout')) {
         const trackIndex = activeTrack(doc);
-        return { key: 'home', identity: 'home:' + trackIndex, location: '首页 / ' + tracks[trackIndex].label, count: String(trackIndex + 1).padStart(2, '0') + ' / 05', trackIndex, root: doc.querySelectorAll('.snap-section')[trackIndex]?.querySelector('.poem-lead') };
+        return { key: 'home', identity: 'home:' + trackIndex, location: '首页 / ' + tracks[trackIndex].label, count: String(trackIndex + 1).padStart(2, '0') + ' / 05', trackIndex, root: nativePoem || doc.querySelectorAll('.snap-section')[trackIndex]?.querySelector('.poem-lead') };
       }
       if (url.pathname === '/blog' && doc.querySelector('.blog-list-view')) {
-        return { key: 'blog-list', identity: 'blog-list', location: '博客 / 文章列表', count: '列表', root: poemCache.get(2) };
+        return { key: 'blog-list', identity: 'blog-list', location: '博客 / 文章列表', count: '列表', root: nativePoem || poemCache.get(2) };
       }
       if (url.pathname.startsWith('/blog/') && doc.querySelector('.blog-detail')) {
         const title = doc.querySelector('.blog-hero__title')?.textContent?.trim();
         const location = '博客 / ' + (title || (doc.querySelector('.blog-detail__error') ? '文章未找到' : '文章加载中'));
-        return { key: 'article', identity: 'article:' + url.pathname, location, count: '阅读', root: poemCache.get(2) };
+        return { key: 'article', identity: 'article:' + url.pathname, location, count: '阅读', root: nativePoem || poemCache.get(2) };
       }
       if (url.pathname === '/timeline' && doc.querySelector('.timeline-view')) {
         const version = doc.querySelector('.release-detail__version')?.textContent?.trim();
-        if (version) return { key: 'release', identity: 'release:' + url.searchParams.get('release'), location: '编年史 / ' + version, count: '详情', root: poemCache.get(4) };
-        return { key: 'timeline', identity: 'timeline', location: '编年史 / 版本记录', count: '总览', root: poemCache.get(4) };
+        if (version) return { key: 'release', identity: 'release:' + url.searchParams.get('release'), location: '编年史 / ' + version, count: '详情', root: nativePoem || poemCache.get(4) };
+        return { key: 'timeline', identity: 'timeline', location: '编年史 / 版本记录', count: '总览', root: nativePoem || poemCache.get(4) };
       }
       return null;
     }
@@ -302,6 +303,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
 
     function replayPoem() {
       const doc = preview.contentDocument;
+      if (doc?.querySelector('.topbar-message')) return;
       const pane = doc?.querySelector('.poem-context__poem');
       if (currentPage?.root && pane) pane.replaceChildren(clonePoem(currentPage.root, doc));
     }
@@ -318,6 +320,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
     }
 
     function armTimers() {
+      if (preview.contentDocument?.querySelector('.topbar-message')) { clearMessageTimers(); return; }
       clearTimeout(cycleTimer);
       cycleTimer = undefined;
       armPoemReplay();
@@ -329,6 +332,16 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       const doc = preview.contentDocument;
       const brand = doc?.querySelector('.site-topbar__brand');
       const main = brand?.querySelector('.poem-context__main');
+      if (doc?.querySelector('.topbar-message')) {
+        message = main?.dataset.message || 'poem';
+        autoplay = doc.querySelector('.topbar-message__cycle')?.getAttribute('aria-pressed') === 'true';
+        flip.textContent = message === 'poem' ? '切标语' : '切导语';
+        auto.textContent = autoplay ? '暂停轮播' : '自动轮播';
+        auto.setAttribute('aria-pressed', String(autoplay));
+        compare.hidden = true;
+        document.querySelector('.demo-dock__label small').textContent = '效果已上线 · 点击顶栏切换';
+        return;
+      }
       if (main) main.dataset.message = message;
       if (brand && proposal) {
         brand.setAttribute('aria-label', '当前位置：' + currentPage?.location + '。' + (message === 'poem' ? '点击显示欢迎标语' : '点击显示当前导语'));
@@ -349,6 +362,14 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
     }
 
     function setMessage(nextMessage, manual = true) {
+      const doc = preview.contentDocument;
+      if (doc?.querySelector('.topbar-message')) {
+        const brand = doc.querySelector('.site-topbar__brand');
+        const current = brand.querySelector('.poem-context__main').dataset.message;
+        if (current !== nextMessage) brand.click();
+        else if (nextMessage === 'poem') { brand.click(); brand.click(); }
+        return;
+      }
       if (manual) autoplay = false;
       message = nextMessage;
       if (message === 'poem') replayPoem();
@@ -372,6 +393,11 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       currentPage = nextPage;
       if (currentPage.key === 'home') index = currentPage.trackIndex;
       syncButtons();
+      if (doc.querySelector('.topbar-message')) {
+        if (currentPage.key === 'home') poemCache.set(index, document.importNode(currentPage.root, true));
+        syncMessage();
+        return;
+      }
       const root = currentPage.root;
       const poem = root.querySelector('.poem-readable')?.textContent;
       const welcomeText = [...brand.children].find(child => child.tagName === 'SPAN' && !child.classList.contains('site-topbar__brand-mark') && !child.classList.contains('poem-context'))?.textContent || '欢迎来到翎巡的避风港';
@@ -471,8 +497,9 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       if (generation !== pageGeneration) return;
       const path = publicPaths[key];
       if (!path) return;
+      const native = Boolean(preview.contentDocument?.querySelector('.topbar-message'));
       const sourceIndex = ['timeline', 'release'].includes(key) ? 4 : 2;
-      if (!poemCache.has(sourceIndex)) {
+      if (!native && !poemCache.has(sourceIndex)) {
         await navigate(sourceIndex);
         const started = Date.now();
         while (!poemCache.has(sourceIndex) && Date.now() - started < 8000) {
@@ -480,16 +507,16 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
           await new Promise(resolve => setTimeout(resolve, 50));
         }
       }
-      if (generation !== pageGeneration || !poemCache.has(sourceIndex)) return;
+      if (generation !== pageGeneration || (!native && !poemCache.has(sourceIndex))) return;
       message = 'poem';
       pendingPageKey = key;
-      releaseToOpen = key === 'release' ? new URL(path, location.origin).searchParams.get('release') : undefined;
+      releaseToOpen = !native && key === 'release' ? new URL(path, location.origin).searchParams.get('release') : undefined;
       entryTarget = undefined;
       entryPending = false;
       loading.hidden = false;
       clearMessageTimers();
       // 版本列表需先收到运行时数据，再使用它的原生入口打开版本详情。
-      loadPage(key === 'release' ? '/timeline' : path);
+      loadPage(!native && key === 'release' ? '/timeline' : path);
     }
 
     function finishLoading() {
@@ -529,6 +556,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
         armTimers();
       });
       doc.addEventListener('click', event => {
+        if (doc.querySelector('.topbar-message')) return;
         if (!proposal || !event.target.closest('.site-topbar__brand') || !currentPage) return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -580,7 +608,7 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
       observer = new MutationObserver(() => {
         if (!animationFrame) animationFrame = requestAnimationFrame(sync);
       });
-      observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-theme', 'data-stage'] });
+      observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-theme', 'data-stage', 'data-message', 'aria-pressed'] });
       sync();
     });
 
@@ -589,6 +617,8 @@ FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉�
     compare.addEventListener('click', () => { proposal = !proposal; applyMode(); });
     flip.addEventListener('click', flipMessage);
     auto.addEventListener('click', () => {
+      const nativeToggle = preview.contentDocument?.querySelector('.topbar-message__cycle');
+      if (nativeToggle) { nativeToggle.click(); return; }
       autoplay = !autoplay;
       if (!proposal) { proposal = true; applyMode(); }
       syncMessage();

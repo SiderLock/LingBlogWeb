@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
-import PoemLead from '../common/PoemLead.vue';
 import FriendCapsule from './FriendCapsule.vue';
 import type { ProfileInfo } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -9,7 +8,6 @@ import type { ResolvedPageCopy } from '../../utils/pageCopy';
 interface Props {
   profile: ProfileInfo | null;
   copy: ResolvedPageCopy['friends'];
-  motionActive?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -18,13 +16,6 @@ const props = defineProps<Props>();
 const MAX_RENDERED_FRIENDS = 60;
 const friendSpotlight = computed(() => (props.profile?.friendLinks ?? []).slice(0, MAX_RENDERED_FRIENDS));
 
-/** 副标题随友链数量切换：0 条才是空态句，有节点时说「已连通 N 个节点」。 */
-const friendsLead = computed(() => {
-  const n = friendSpotlight.value.length;
-  if (n <= 0) return props.copy.intro;
-  // 诗行导语（B+C：云驿灯窗 / 节点拓扑）
-  return '云驿灯窗三两明';
-});
 
 /* === 横向轨道：胶囊多到一屏放不下时接管 ===
    为什么是横向而不是纵向：首页的轨道引擎（HomeView 的 handleDiscreteWheel →
@@ -107,7 +98,6 @@ watch([friendSpotlight, railActive], () => {
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
-          <PoemLead :text="friendsLead" variant="friends" :active="props.motionActive !== false" />
         </div>
       </div>
 

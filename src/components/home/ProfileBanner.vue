@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PoemLead from '../common/PoemLead.vue';
 import { computed, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { BlogPostMeta, ProfileInfo } from '../../types/models';
@@ -11,7 +10,6 @@ import { useMagnetic } from '../../composables/useMagnetic';
 interface Props {
   profile: ProfileInfo | null;
   copy: ResolvedPageCopy['about'];
-  motionActive?: boolean;
   /** 从已发布文章列表解析出的详细介绍文章；null（未配置/被删/下架）时不渲染跳转按钮 */
   aboutPost: BlogPostMeta | null;
 }
@@ -82,14 +80,6 @@ function handleTagSpotlight(e: MouseEvent) {
       <div class="profile-story__copy">
         <span class="profile-story__label">PROFILE / 个人叙事</span>
         <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
-        <PoemLead
-          v-if="props.copy.supportingText"
-          :text="props.copy.supportingText"
-          :highlight="props.copy.highlightText"
-          variant="about"
-          :active="props.motionActive !== false"
-          class="profile-panel__poem"
-        />
         <button
           v-if="props.aboutPost"
           type="button"

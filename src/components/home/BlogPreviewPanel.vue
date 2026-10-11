@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PoemLead from '../common/PoemLead.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
@@ -10,7 +9,6 @@ import { useTilt } from '../../composables/useTilt';
 interface Props {
   posts: BlogPostMeta[];
   copy: ResolvedPageCopy['blog'];
-  motionActive?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -72,7 +70,6 @@ onUnmounted(() => mobileQuery?.removeEventListener('change', syncViewport));
     <header class="blog-bento__heading">
       <span>{{ props.copy.eyebrow }}</span>
       <h2>{{ props.copy.title }}</h2>
-      <PoemLead :text="props.copy.intro" variant="blog" :active="props.motionActive !== false" />
     </header>
     <template v-if="featured">
     <!-- 封面与正文分开，图片完整展示，文字落在清晰表面。 -->

@@ -811,8 +811,8 @@ watch(filteredPosts, () => {
 
 @media (max-width: 768px) {
   .blog-list-view {
-    /* 顶栏在移动端是 8px + 44px，内容顶到 64px 起才不会被压住 */
-    padding: 68px 14px 48px;
+    /* 为 54px 双行顶栏与刘海安全区预留阅读间距。 */
+    padding: calc(78px + env(safe-area-inset-top, 0px)) 14px 48px;
   }
 
   .blog-list-container {

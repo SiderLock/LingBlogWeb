@@ -7,6 +7,7 @@ import FocusModeToggle from '../common/FocusModeToggle.vue';
 import SteamBento from '../home/SteamBento.vue';
 import AdminTopBar from './AdminTopBar.vue';
 import MusicDailyPill from './MusicDailyPill.vue';
+import TopbarMessage from './TopbarMessage.vue';
 import { useAppStore } from '../../stores/app';
 import { useThemeStore } from '../../stores/theme';
 import { useFocusModeStore } from '../../stores/focusMode';
@@ -14,6 +15,8 @@ import { useViewTransition } from '../../composables/useViewTransition';
 import { resolveTopBarLayout, resolveTopBarMode } from '../../utils/topBar';
 import type { SceneMode } from '../../types/models';
 import { useSceneStore } from '../../stores/scene';
+import { useTopbarStore } from '../../stores/topbar';
+import { resolveTopbarMessage } from '../../utils/topbarMessage';
 
 const props = withDefaults(defineProps<{
   mode?: SceneMode;
@@ -31,6 +34,7 @@ const route = useRoute();
 const router = useRouter();
 const appStore = useAppStore();
 const sceneStore = useSceneStore();
+const topbarStore = useTopbarStore();
 const themeStore = useThemeStore();
 const focusModeStore = useFocusModeStore();
 const { navigateWithTransition, goBackOrPush } = useViewTransition(router);
@@ -47,6 +51,15 @@ const isDark = computed(() => themeStore.isDark);
 const showBack = computed(() => props.showBack || route.name === 'BlogDetail' || route.name === 'Timeline');
 const showMermaidHint = computed(() => isDark.value && route.name === 'BlogDetail');
 const isScrolled = ref(false);
+const messageContext = computed(() => resolveTopbarMessage({
+  path: route.path,
+  copy: appStore.resolvedPageCopy,
+  homeTrackIndex: topbarStore.homeTrackIndex,
+  homeReady: topbarStore.homeReady,
+  friendsCount: appStore.profile?.friendLinks.length ?? 0,
+  detail: topbarStore.detail,
+}));
+const messageActive = computed(() => !isManualFocusMode.value && scenePhase.value === 'idle');
 
 const activeRoute = computed(() => {
   if (route.path === '/') return 'home';
@@ -111,13 +124,10 @@ onUnmounted(() => {
     :data-scene-mode="sceneMode"
     :data-scene-phase="scenePhase"
   >
-    <div class="site-topbar__frame" :class="{ 'site-topbar__frame--scrolled': isScrolled }">
+    <div class="site-topbar__frame" :class="{ 'site-topbar__frame--scrolled': isScrolled }" :inert="isManualFocusMode">
       <nav v-if="layout.kind === 'double-island'" class="site-topbar__home site-topbar__nav" aria-label="首页导航">
         <div class="site-topbar__island site-topbar__island--leading">
-          <button type="button" class="site-topbar__brand" aria-label="返回首页" @click="navigateTo('/')">
-            <span class="site-topbar__brand-mark" aria-hidden="true">✦</span>
-            <span>{{ appStore.config?.siteTitle ?? '翎巡' }}</span>
-          </button>
+          <TopbarMessage v-if="messageContext" :context="messageContext" :welcome="appStore.config?.siteTitle ?? '翎巡'" :active="messageActive" />
           <span class="site-topbar__rule" aria-hidden="true"></span>
           <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
           <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
@@ -135,8 +145,8 @@ onUnmounted(() => {
       </nav>
 
       <nav v-else class="site-topbar__public site-topbar__nav" aria-label="主导航">
-        <button v-if="showBack" type="button" class="site-topbar__back" aria-label="返回上一页" @click="handleBack"><ArrowLeft :size="17" aria-hidden="true" /><span>返回</span></button>
-        <button type="button" class="site-topbar__brand" aria-label="返回首页" @click="navigateTo('/')"><span class="site-topbar__brand-mark" aria-hidden="true">✦</span><span>{{ appStore.config?.siteTitle ?? '翎巡' }}</span></button>
+        <button v-if="showBack || activeRoute === 'blog'" type="button" class="site-topbar__back" :class="{ 'site-topbar__back--narrow-only': !showBack }" aria-label="返回上一页" @click="handleBack"><ArrowLeft :size="17" aria-hidden="true" /><span>返回</span></button>
+        <TopbarMessage v-if="messageContext" :context="messageContext" :welcome="appStore.config?.siteTitle ?? '翎巡'" :active="messageActive" />
         <span class="site-topbar__rule" aria-hidden="true"></span>
         <a href="/" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'home' }" :aria-current="activeRoute === 'home' ? 'page' : undefined" @click.prevent="navigateTo('/')">首页</a>
         <a href="/blog" class="site-topbar__link" :class="{ 'is-active': activeRoute === 'blog' }" :aria-current="activeRoute === 'blog' ? 'page' : undefined" @click.prevent="navigateTo('/blog')">博客</a>
@@ -198,6 +208,7 @@ onUnmounted(() => {
 .site-topbar__brand { gap: 7px; padding: 0 4px; font-family: var(--font-family-display-serif); font-weight: 700; white-space: nowrap; }
 .site-topbar__brand-mark { color: var(--accent); font-family: Georgia, serif; }
 .site-topbar__back { gap: 5px; padding-inline: 8px; border-radius: var(--radius-full); color: var(--text-muted); font-size: .84rem; }
+.site-topbar__back--narrow-only { display: none; }
 .site-topbar__rule { width: 1px; height: 26px; background: var(--border-glass); flex: 0 0 auto; }
 .site-topbar__link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; padding: 0 8px; color: var(--text-muted); text-decoration: none; font-size: .85rem; white-space: nowrap; scale: 1; transition: color .2s ease, scale var(--press-out) var(--ease-spring); }
 .site-topbar__link:active { scale: var(--press-sink); transition-duration: var(--press-in); transition-timing-function: var(--ease-standard); }
@@ -219,8 +230,8 @@ onUnmounted(() => {
 :where(.site-topbar button, .site-topbar a):focus-visible { outline: 2px solid var(--public-focus-ring); outline-offset: 2px; }
 @media (max-width: 900px) { .site-topbar__steam { display: none; } .site-topbar__bridge { display: none; } .site-topbar__music--mobile { display: inline-flex; } .site-topbar__island--leading { gap: 6px; } }
 @media (max-width: 768px) {
-  .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; width: auto; height: 44px; }
-  .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 44px; overflow: hidden; }
+  .site-topbar__frame { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px auto; width: auto; height: 54px; }
+  .site-topbar__home, .site-topbar__public { width: 100%; min-width: 0; min-height: 54px; overflow: hidden; }
   .site-topbar__music--mobile { min-width: 0; max-width: 100%; overflow: hidden; }
   .site-topbar__home { display: flex; gap: 0; padding: 3px 4px; border: 1px solid var(--scene-shell-border, var(--border-glass)); border-radius: 16px; background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 88%, transparent); box-shadow: var(--scene-shell-shadow, var(--shadow-glass)); }
   .site-topbar__home .site-topbar__bridge { display: none; }
@@ -233,20 +244,21 @@ onUnmounted(() => {
   .site-topbar__island--trailing { flex: 0 1 auto; min-width: 0; gap: 1px; border-radius: 0; }
   .site-topbar__rule, .site-topbar__home .site-topbar__link { display: none; }
   .site-topbar__brand { flex: 1 1 auto; min-width: 44px; justify-content: flex-start; overflow: hidden; }
-  .site-topbar__brand span:last-child { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
-  .site-topbar__island--trailing .focus-mode-toggle__label { display: none; }
+  .site-topbar__island--trailing :deep(.focus-mode-toggle) { display: none; }
   .site-topbar__island--trailing .site-topbar__theme-wrap { flex: 0 0 62px; }
   /* 44px 条内按钮收进 36px，避免上下溢出胶囊弧线；间距放宽消除贴边 */
   .site-topbar__public { padding: 3px 6px; gap: 4px; }
   .site-topbar__public .site-topbar__link, .site-topbar__public .site-topbar__rule { display: none; }
   .site-topbar__public .site-topbar__brand { margin-right: auto; justify-content: flex-start; }
-  .site-topbar__public .site-topbar__back { min-width: 40px; min-height: 36px; }
+  .site-topbar__public .site-topbar__back { min-width: 44px; min-height: 44px; padding-inline: 0; }
+  .site-topbar__back--narrow-only { display: inline-flex; }
+  .site-topbar__public .site-topbar__back span { display: none; }
   .site-topbar__music--public { flex: 0 0 44px; margin-left: 0; }
   .site-topbar__public-tools { flex: 0 0 auto; margin-left: 2px; padding-left: 0; border-left: 0; gap: 2px; }
+  .site-topbar__public-tools :deep(.focus-mode-toggle) { display: none; }
   .site-topbar__public-tools .site-topbar__icon-button { width: 36px; height: 36px; }
 }
 @media (max-width: 360px) {
-  .site-topbar__brand span:last-child { display: none; }
   .site-topbar__island--trailing .site-topbar__icon-button, .site-topbar__public-tools .site-topbar__icon-button { display: none; }
 }
 @media (min-width: 1101px) {

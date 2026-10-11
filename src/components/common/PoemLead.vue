@@ -11,6 +11,8 @@ interface Props {
   active?: boolean;
   /** 关闭自动播放时保持可读，可通过暴露的 play() 重播。 */
   auto?: boolean;
+  /** 顶栏按钮内使用行内语义，避免在按钮中嵌套块级元素。 */
+  inline?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -87,7 +89,8 @@ function charStyle(index: number) {
 </script>
 
 <template>
-  <div
+  <component
+    :is="inline ? 'span' : 'div'"
     ref="rootRef"
     class="poem-lead"
     :class="[
@@ -128,7 +131,7 @@ function charStyle(index: number) {
         <span class="poem-book-mark"></span>
       </template>
     </span>
-  </div>
+  </component>
 </template>
 
 <style scoped>

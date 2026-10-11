@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PoemLead from '../common/PoemLead.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Feather, Sparkles } from '@lucide/vue';
 import { useRouter } from 'vue-router';
@@ -25,7 +24,6 @@ interface Props {
   isTransitioning?: boolean;
   isOnFirstTrack?: boolean;
   introActive?: boolean;
-  motionActive?: boolean;
   /** 社交链接（来自 profile.contacts），展示在右侧签名卡下方 */
   contacts?: ContactLink[];
 }
@@ -387,9 +385,6 @@ watch(() => props.introActive, async (active) => {
           </div>
 
           <p class="hero__subtitle" data-stagger>{{ props.subtitle }}</p>
-          <div class="hero__poem" data-stagger>
-            <PoemLead text="巡尽沧海一轻翎" variant="hero" :active="props.motionActive !== false" />
-          </div>
 
           <nav class="hero__quicknav" data-stagger aria-label="快捷入口">
             <a
