@@ -3,8 +3,8 @@
 <!--
 THESIS: 五轨导语进入常驻顶栏，与当前位置共同承担首页的导览。
 OWN-WORLD: 沿用首页的冷瓷与钢青、弦线、活字和诗行动效；深色沿用暖金。
-STORY: 在真实首页中切换五轨，比较合并前后，查看诗句与位置如何同拍变化。
-FIRST VIEWPORT: 完整首页为画面，左上顶栏承载诗句与位置，底部窄条提供五轨切换与原版对照。
+STORY: 在真实首页中切换五轨；点击顶栏在欢迎标语与诗句间切换，也可开启停留轮播。
+FIRST VIEWPORT: 完整首页为画面，左上标语与导语共享固定位置，位置小字常驻；底部提供切轨、对照、轮播与重播。
 FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概念抽选。
 -->
 <head>
@@ -37,12 +37,15 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     .demo-tool:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
     .demo-tool[aria-pressed="true"] { color: var(--accent); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 1000px) { .demo-dock__label { display: none; } }
     @media (max-width: 768px) {
-      .demo-dock { gap: 3px; padding: 5px; border-radius: 14px; bottom: max(10px, env(safe-area-inset-bottom)); }
+      .preview { height: calc(100dvh - 120px - env(safe-area-inset-bottom, 0px)); }
+      .demo-dock { display: grid; gap: 3px; padding: 5px 10px; border-radius: 14px; bottom: max(10px, env(safe-area-inset-bottom)); }
       .demo-dock__label { display: none; }
+      .demo-tracks { justify-content: center; }
       .demo-track { min-width: 43px; padding-inline: 6px; font-size: 12px; }
-      .demo-tools { padding-left: 3px; gap: 0; }
-      .demo-tool { padding-inline: 7px; font-size: 11px; }
+      .demo-tools { justify-content: center; padding: 4px 0 0; gap: 3px; border-left: 0; border-top: 1px solid var(--line); }
+      .demo-tool { padding-inline: 9px; font-size: 12px; }
       #replay { width: 36px; padding-inline: 0; }
       #replay .replay-label { display: none; }
     }
@@ -56,7 +59,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     <p id="loading-copy">正在载入首页预览…</p>
   </div>
   <nav class="demo-dock" aria-label="Demo 预览控制">
-    <div class="demo-dock__label"><span>导语 × 顶栏</span><small>效果预览 · ← → 切换</small></div>
+    <div class="demo-dock__label"><span>导语 × 顶栏</span><small>点击顶栏切换 · ← → 切轨</small></div>
     <div class="demo-tracks" aria-label="切换主页轨道">
       <button class="demo-track" data-track="0" type="button" aria-pressed="false">欢迎</button>
       <button class="demo-track" data-track="1" type="button" aria-pressed="false">档案</button>
@@ -65,6 +68,8 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       <button class="demo-track" data-track="4" type="button" aria-pressed="true">编年史</button>
     </div>
     <div class="demo-tools">
+      <button class="demo-tool" id="flip" type="button">切标语</button>
+      <button class="demo-tool" id="auto" type="button" aria-pressed="false" title="导语停留 8 秒，欢迎标语停留 5 秒；点击文字会停止轮播">自动轮播</button>
       <button class="demo-tool" id="compare" type="button" aria-pressed="false">查看原版</button>
       <button class="demo-tool" id="replay" type="button" aria-label="重播顶栏诗行动效">↻ <span class="replay-label">重播</span></button>
     </div>
@@ -78,7 +83,11 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     html:not([data-poem-proposal="true"]) .poem-context { display: none !important; }
     .nav-pod { visibility: hidden !important; pointer-events: none !important; }
     .site-topbar__brand .poem-context { display: grid !important; align-content: center; gap: 4px; min-width: 0; max-width: none !important; overflow: visible !important; text-align: left; white-space: normal; }
-    .site-topbar__brand .poem-context__main { display: block !important; min-width: 0; max-width: none !important; overflow: visible !important; }
+    .site-topbar__brand .poem-context__main { display: grid !important; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; max-width: 240px !important; overflow: visible !important; }
+    .site-topbar__brand .poem-context__pane { display: block !important; grid-area: 1 / 1; min-width: 0; max-width: none !important; overflow: visible !important; opacity: 0; visibility: hidden; translate: 0 4px; transition: opacity .24s ease, translate .3s var(--ease-out-expo), visibility 0s .24s; }
+    .site-topbar__brand .poem-context__welcome { font-size: 16px; font-weight: 500; line-height: 1.45; white-space: nowrap; overflow: hidden !important; text-overflow: ellipsis; }
+    .site-topbar__brand .poem-context__main[data-message="poem"] .poem-context__poem,
+    .site-topbar__brand .poem-context__main[data-message="welcome"] .poem-context__welcome { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
     .site-topbar__brand .poem-context .poem-lead { display: block !important; margin: 0 !important; max-width: 100% !important; font-size: 19px !important; font-weight: 500 !important; letter-spacing: .12em !important; line-height: 1.25 !important; text-align: left !important; }
     .site-topbar__brand .poem-context .poem-scene { max-width: 100%; }
     .site-topbar__brand .poem-context .poem-text { white-space: nowrap; }
@@ -96,11 +105,13 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       html[data-poem-proposal="true"] .site-topbar__brand { gap: 7px; padding-left: 6px; }
       .site-topbar__brand .poem-context { gap: 3px; width: max-content; }
       .site-topbar__brand .poem-context .poem-lead { font-size: 15px !important; letter-spacing: .05em !important; }
+      .site-topbar__brand .poem-context__welcome { font-size: 13px; }
+      .site-topbar__brand .poem-context__main { max-width: 165px !important; }
       .site-topbar__brand .poem-context__location { font-size: 9px; gap: 12px; }
       html[data-poem-proposal="true"] .site-topbar__island--trailing .focus-mode-toggle { display: none; }
     }
     @media (max-width: 360px) { .site-topbar__brand .poem-context .poem-lead { font-size: 14px !important; } }
-    @media (prefers-reduced-motion: reduce) { .poem-context__location.is-changing { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .poem-context__location.is-changing { animation: none; } .site-topbar__brand .poem-context__pane { transition: none; translate: none; } }
   </template>
 
   <script type="module">
@@ -114,20 +125,31 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     const preview = document.getElementById('preview');
     const loading = document.getElementById('loading');
     const compare = document.getElementById('compare');
+    const flip = document.getElementById('flip');
+    const auto = document.getElementById('auto');
     const announcement = document.getElementById('announcement');
     const trackButtons = [...document.querySelectorAll('[data-track]')];
     let index = Math.max(0, tracks.findIndex(track => '#' + track.slug === location.hash));
     if (!location.hash) index = 4;
     let proposal = true;
+    let message = 'poem';
+    let autoplay = false;
+    let cycleTimer;
+    const holdMs = { poem: 8000, welcome: 5000 };
     let observer;
     let animationFrame = 0;
     let renderedKey = '';
     let busy = false;
     let queuedTrack;
     let loadTimer;
+    let entryTarget;
+    let entryPending = false;
 
     function pageUrl(nextIndex) {
-      return '/?topbar-demo=' + Date.now() + '#' + tracks[nextIndex].slug;
+      // 开屏跳过会把首页彩排归零；先从欢迎轨启动，再通过原导航进入目标轨。
+      entryTarget = nextIndex;
+      entryPending = false;
+      return '/?topbar-demo=' + Date.now() + '#welcome';
     }
 
     function syncButtons() {
@@ -143,15 +165,78 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       return panelIndex < 0 ? 0 : panelIndex + 1;
     }
 
+    function clonePoem(root, doc) {
+      const clone = root.cloneNode(true);
+      const reduced = doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      clone.classList.remove('is-pending', 'is-paused');
+      clone.classList.toggle('is-playing', !reduced);
+      clone.classList.toggle('is-reduced', reduced);
+      return clone;
+    }
+
+    function armCycle() {
+      clearTimeout(cycleTimer);
+      cycleTimer = undefined;
+      const doc = preview.contentDocument;
+      const brand = doc?.querySelector('.site-topbar__brand');
+      if (!autoplay || !proposal || !loading.hidden || document.hidden || doc?.hidden || !brand || !doc.querySelector('.home-layout')) return;
+      if (brand.matches(':hover') || (doc.hasFocus() && brand.contains(doc.activeElement))) return;
+      cycleTimer = setTimeout(() => setMessage(message === 'poem' ? 'welcome' : 'poem', false), holdMs[message]);
+    }
+
+    function syncMessage(announce = false) {
+      const doc = preview.contentDocument;
+      const brand = doc?.querySelector('.site-topbar__brand');
+      const main = brand?.querySelector('.poem-context__main');
+      if (main) main.dataset.message = message;
+      if (brand && proposal) {
+        brand.setAttribute('aria-label', '当前位置：首页 / ' + tracks[index].label + '。' + (message === 'poem' ? '点击显示欢迎标语' : '点击显示当前导语'));
+        brand.title = '点击切换欢迎标语与当前导语';
+        brand.dataset.cursorLabel = '切换';
+      } else if (brand) {
+        brand.setAttribute('aria-label', '返回首页');
+        brand.removeAttribute('title');
+        delete brand.dataset.cursorLabel;
+      }
+      flip.textContent = message === 'poem' ? '切标语' : '切导语';
+      auto.textContent = autoplay ? '暂停轮播' : '自动轮播';
+      auto.setAttribute('aria-pressed', String(autoplay));
+      if (announce && main) {
+        const text = message === 'poem' ? main.querySelector('.poem-readable')?.textContent : main.querySelector('.poem-context__welcome')?.textContent;
+        announcement.textContent = '当前位置：首页 / ' + tracks[index].label + '。' + text;
+      }
+    }
+
+    function setMessage(nextMessage, manual = true) {
+      if (manual) autoplay = false;
+      message = nextMessage;
+      if (message === 'poem') {
+        const doc = preview.contentDocument;
+        const root = doc?.querySelectorAll('.snap-section')[index]?.querySelector('.poem-lead');
+        const pane = doc?.querySelector('.poem-context__poem');
+        if (root && pane) pane.replaceChildren(clonePoem(root, doc));
+      }
+      syncMessage(manual);
+      armCycle();
+    }
+
+    function flipMessage() {
+      if (!proposal) { proposal = true; applyMode(); }
+      setMessage(message === 'poem' ? 'welcome' : 'poem');
+    }
+
     function renderPoem(force = false) {
       const doc = preview.contentDocument;
       const brand = doc?.querySelector('.site-topbar__brand');
       if (!doc || !brand || !doc.querySelector('.home-layout')) return;
-      index = activeTrack(doc);
+      const nextIndex = activeTrack(doc);
+      if (nextIndex !== index) message = 'poem';
+      index = nextIndex;
       syncButtons();
       const root = doc.querySelectorAll('.snap-section')[index]?.querySelector('.poem-lead');
       const poem = root?.querySelector('.poem-readable')?.textContent || tracks[index].poem;
-      const key = index + ':' + poem + ':' + Boolean(root);
+      const welcomeText = [...brand.children].find(child => child.tagName === 'SPAN' && !child.classList.contains('site-topbar__brand-mark') && !child.classList.contains('poem-context'))?.textContent || '欢迎来到翎巡的避风港';
+      const key = index + ':' + poem + ':' + Boolean(root) + ':' + welcomeText;
       if (!force && renderedKey === key && brand.querySelector('.poem-context')) return;
       if (!root) return;
       renderedKey = key;
@@ -163,11 +248,14 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       }
       const main = doc.createElement('span');
       main.className = 'poem-context__main';
-      const clone = root.cloneNode(true);
-      clone.classList.remove('is-pending', 'is-paused');
-      clone.classList.toggle('is-playing', !preview.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      clone.classList.toggle('is-reduced', preview.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      main.append(clone);
+      main.dataset.message = message;
+      const poemPane = doc.createElement('span');
+      poemPane.className = 'poem-context__pane poem-context__poem';
+      poemPane.append(clonePoem(root, doc));
+      const welcome = doc.createElement('span');
+      welcome.className = 'poem-context__pane poem-context__welcome';
+      welcome.textContent = welcomeText;
+      main.append(poemPane, welcome);
       const place = doc.createElement('span');
       place.className = 'poem-context__location is-changing';
       const name = doc.createElement('span');
@@ -177,7 +265,8 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       count.textContent = String(index + 1).padStart(2, '0') + ' / 05';
       place.append(name, count);
       context.replaceChildren(main, place);
-      announcement.textContent = '当前位置：首页 / ' + tracks[index].label + '。' + poem;
+      syncMessage(true);
+      armCycle();
     }
 
     function applyMode() {
@@ -187,6 +276,8 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       compare.textContent = proposal ? '查看原版' : '查看提案';
       compare.setAttribute('aria-pressed', String(!proposal));
       if (proposal) renderPoem(true);
+      syncMessage();
+      armCycle();
     }
 
     async function navigate(nextIndex) {
@@ -235,6 +326,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     preview.addEventListener('load', () => {
       observer?.disconnect();
       cancelAnimationFrame(animationFrame);
+      clearTimeout(cycleTimer);
       renderedKey = '';
       const doc = preview.contentDocument;
       if (!doc) return;
@@ -244,6 +336,25 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       doc.head.append(style);
       doc.documentElement.dataset.poemProposal = String(proposal);
       doc.addEventListener('keydown', keyboard);
+      doc.addEventListener('visibilitychange', armCycle);
+      doc.addEventListener('click', event => {
+        if (!proposal || !event.target.closest('.site-topbar__brand') || !doc.querySelector('.home-layout')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        flipMessage();
+      }, true);
+      doc.addEventListener('pointerover', event => {
+        if (event.target.closest('.site-topbar__brand')) clearTimeout(cycleTimer);
+      });
+      doc.addEventListener('pointerout', event => {
+        const brand = event.target.closest('.site-topbar__brand');
+        if (brand && !brand.contains(event.relatedTarget)) armCycle();
+      });
+      doc.addEventListener('focusin', event => {
+        if (event.target.closest('.site-topbar__brand')) clearTimeout(cycleTimer);
+      });
+      doc.addEventListener('focusout', () => requestAnimationFrame(armCycle));
+      doc.defaultView.addEventListener('blur', () => requestAnimationFrame(armCycle));
       let skipped = false;
       function sync() {
         animationFrame = 0;
@@ -254,8 +365,23 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
         }
         renderPoem();
         if (doc.querySelector('.poem-context') && !doc.querySelector('.home-layout--splash')) {
+          if (entryTarget !== undefined && !entryPending) {
+            const nextIndex = entryTarget;
+            entryTarget = undefined;
+            entryPending = true;
+            void navigate(nextIndex).finally(() => {
+              entryPending = false;
+              loading.hidden = true;
+              clearTimeout(loadTimer);
+              armCycle();
+            });
+            return;
+          }
+          if (entryPending) return;
+          const wasLoading = !loading.hidden;
           loading.hidden = true;
           clearTimeout(loadTimer);
+          if (wasLoading) armCycle();
         }
       }
       observer = new MutationObserver(() => {
@@ -267,11 +393,25 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
 
     trackButtons.forEach(button => button.addEventListener('click', () => void navigate(Number(button.dataset.track))));
     compare.addEventListener('click', () => { proposal = !proposal; applyMode(); });
+    flip.addEventListener('click', flipMessage);
+    auto.addEventListener('click', () => {
+      autoplay = !autoplay;
+      if (!proposal) { proposal = true; applyMode(); }
+      syncMessage();
+      armCycle();
+    });
     document.getElementById('replay').addEventListener('click', () => {
       if (!proposal) { proposal = true; applyMode(); }
-      else renderPoem(true);
+      setMessage('poem');
     });
     document.addEventListener('keydown', keyboard);
+    document.addEventListener('visibilitychange', armCycle);
+    window.addEventListener('pagehide', () => {
+      observer?.disconnect();
+      cancelAnimationFrame(animationFrame);
+      clearTimeout(cycleTimer);
+      clearTimeout(loadTimer);
+    });
     syncButtons();
     loadTimer = setTimeout(() => {
       if (loading.hidden) return;
