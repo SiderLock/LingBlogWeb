@@ -102,14 +102,13 @@ watch([friendSpotlight, railActive], () => {
 <template>
   <section class="highlights">
     <!-- 友链区域：胶囊矩阵 + 数量增长时的横向轨道 -->
-    <article class="friend-section">
+    <article class="friend-section" :class="{ 'friend-section--compact': friendSpotlight.length > 0 && friendSpotlight.length <= 2 }">
       <div class="friend-section__heading">
         <div>
           <span class="friend-section__eyebrow">network</span>
           <h2>{{ props.copy.title }}</h2>
           <PoemLead :text="friendsLead" variant="friends" :active="props.motionActive !== false" />
         </div>
-        <span class="friend-section__node" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
 
       <!-- 胶囊矩阵 -->
@@ -399,7 +398,7 @@ watch([friendSpotlight, railActive], () => {
 .friend-grid :deep(.capsule__avatar) { width: 44px; height: 44px; }
 .friend-grid :deep(.capsule__desc) {
   white-space: normal;
-  overflow: visible;
+  overflow: hidden;
   text-overflow: clip;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -443,4 +442,59 @@ watch([friendSpotlight, railActive], () => {
   }
 }
 
+/* 少量友链用题签与胶囊对读；数量增加后仍由原有横向轨道承接。 */
+.highlights { margin: 0; }
+.friend-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: var(--spacing-2xl);
+  min-height: 400px;
+  padding: var(--spacing-lg) 0;
+}
+.friend-section__heading { display: block; min-width: 0; padding: 0; border: 0; }
+.friend-section__heading h2 { margin-block: var(--spacing-md); font-size: clamp(2.5rem, 4vw, 3.5rem); font-weight: 600; }
+.friend-section__heading .poem-lead { color: var(--text-muted); }
+.friend-matrix.friend-network {
+  min-width: 0;
+  padding: var(--spacing-lg) 0 0;
+  border: 0;
+  border-top: 1px solid var(--home-liquid-border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.friend-matrix.friend-network::before { display: none; }
+.friend-network__terminal { border: 0; padding: 0; flex-wrap: wrap; align-items: center; gap: var(--spacing-sm); font-size: .75rem; letter-spacing: .04em; }
+.friend-network__status { margin-left: auto; }
+.friend-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; margin-top: var(--spacing-lg); gap: var(--spacing-md); }
+.friend-grid--rail { grid-template-columns: none; }
+.friend-grid :deep(.capsule) { box-shadow: none; background: var(--surface-card-bg); }
+.friend-section--compact .friend-grid { grid-template-columns: minmax(0, 1fr); max-width: 560px; margin-inline: 0; }
+.friend-section--compact .friend-grid :deep(.capsule) { min-height: 156px; padding: var(--spacing-xl); gap: var(--spacing-lg); }
+.friend-section--compact :deep(.capsule__avatar-ring) { width: 60px; height: 60px; }
+.friend-section--compact :deep(.capsule__avatar) { width: 56px; height: 56px; }
+.friend-section--compact :deep(.capsule__name) { font: 600 1.5rem/1.35 var(--font-family-display-serif); }
+.friend-section--compact :deep(.capsule__desc) { margin-top: var(--spacing-sm); font-size: .9rem; line-height: 1.65; }
+.friend-section--compact :deep(.capsule__arrow) { color: var(--text-muted); opacity: .7; transform: none; }
+.friend-rail__btn { width: 40px; height: 40px; }
+@media (max-width: 1024px) {
+  .friend-section { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-xl); min-height: 0; }
+  .friend-section--compact .friend-grid { max-width: none; }
+}
+@media (max-width: 768px) {
+  .friend-section { padding: 0; gap: var(--spacing-lg); }
+  .friend-section__heading h2 { font-size: 2.25rem; margin-block: var(--spacing-sm); }
+  .friend-network__terminal { display: flex; }
+  .friend-network__terminal > span:first-child { display: none; }
+  .friend-network__status { margin-left: 0; }
+  .friend-matrix.friend-network { padding: var(--spacing-md) 0 0; }
+  .friend-grid { grid-template-columns: minmax(0, 1fr); margin-top: var(--spacing-md); gap: var(--spacing-sm); }
+  .friend-grid--rail { grid-template-columns: none; margin-inline: 0; padding-inline: 0; }
+  .friend-grid :deep(.capsule) { min-height: 104px; }
+  .friend-section--compact .friend-grid :deep(.capsule) { min-height: 132px; padding: var(--spacing-lg); gap: var(--spacing-md); }
+  .friend-section--compact :deep(.capsule__avatar-ring) { width: 52px; height: 52px; }
+  .friend-section--compact :deep(.capsule__avatar) { width: 48px; height: 48px; }
+  .friend-section--compact :deep(.capsule__name) { font-size: 1.3rem; }
+}
 </style>

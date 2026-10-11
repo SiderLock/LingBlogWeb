@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PoemLead from '../common/PoemLead.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { BlogPostMeta } from '../../types/models';
 import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { trackSpotlightMove } from '../../composables/useSpotlight';
@@ -38,7 +38,7 @@ watch(
 );
 
 /** 精选卡片点击：提取封面元素后 emit */
-function handleFeaturedClick(e: MouseEvent) {
+function handleFeaturedClick(e: Event) {
   const article = e.currentTarget as HTMLElement;
   const cover = article.querySelector('.blog-featured__cover') as HTMLElement | null;
   emit('open', featured.value!.slug, cover);
@@ -54,14 +54,18 @@ function handleSpotlightMove(e: MouseEvent) {
   trackSpotlightMove(e, e.currentTarget as HTMLElement);
 }
 
+let mobileQuery: MediaQueryList | undefined;
+function syncViewport() { isMobile.value = mobileQuery?.matches ?? false; }
 onMounted(() => {
-  isMobile.value = window.matchMedia('(max-width: 768px)').matches;
+  mobileQuery = window.matchMedia('(max-width: 768px)');
+  syncViewport();
+  mobileQuery.addEventListener('change', syncViewport);
 });
+onUnmounted(() => mobileQuery?.removeEventListener('change', syncViewport));
 </script>
 
 <template>
   <div
-    v-if="featured"
     class="blog-bento"
     :class="{ 'blog-bento--single': stack.length === 0 }"
   >
@@ -70,16 +74,22 @@ onMounted(() => {
       <h2>{{ props.copy.title }}</h2>
       <PoemLead :text="props.copy.intro" variant="blog" :active="props.motionActive !== false" />
     </header>
-    <!-- 左侧巨幕 -->
+    <template v-if="featured">
+    <!-- 封面与正文分开，图片完整展示，文字落在清晰表面。 -->
     <article
       class="blog-featured spotlight-card tilt-card"
+      role="link"
+      tabindex="0"
+      :aria-label="featured.title"
       data-cursor-label="阅读"
-      :class="{ 'is-cover-loaded': coverLoaded, 'has-cover': featured.cover && !coverFailed }"
+      :class="{ 'is-cover-loaded': coverLoaded || coverFailed || !featured.cover, 'has-cover': featured.cover && !coverFailed }"
       @mousemove="handleSpotlightMove"
       @pointermove="(e) => featuredTilt.track(e, e.currentTarget as HTMLElement)"
       @pointerleave="(e) => featuredTilt.reset(e.currentTarget as HTMLElement)"
       @click="handleFeaturedClick"
+      @keydown.enter.prevent="handleFeaturedClick"
     >
+      <div class="blog-featured__media">
       <div class="blog-featured__cover-placeholder" aria-hidden="true"></div>
       <img
         v-if="featured.cover && !coverFailed"
@@ -97,14 +107,14 @@ onMounted(() => {
         @error="coverFailed = true"
       />
       <div class="blog-featured__overlay"></div>
+      </div>
       <div class="blog-featured__content">
-        <span class="blog-featured__badge">{{ props.copy.eyebrow }}</span>
+        <span class="blog-featured__date">{{ new Date(featured.createdAt).toLocaleDateString() }}</span>
         <h3 class="blog-featured__title">{{ featured.title }}</h3>
         <p class="blog-featured__summary">{{ featured.summary }}</p>
         <div class="blog-featured__tags">
           <span v-for="tag in featured.tags" :key="tag" class="blog-tag">{{ tag }}</span>
         </div>
-        <span class="blog-featured__date">{{ new Date(featured.createdAt).toLocaleDateString() }}</span>
       </div>
     </article>
 
@@ -114,11 +124,15 @@ onMounted(() => {
         v-for="post in stack"
         :key="post.slug"
         class="blog-stack-item spotlight-card tilt-card"
+        role="link"
+        tabindex="0"
+        :aria-label="post.title"
         data-cursor-label="阅读"
         @mousemove="handleSpotlightMove"
         @pointermove="(e) => stackTilt.track(e, e.currentTarget as HTMLElement)"
         @pointerleave="(e) => stackTilt.reset(e.currentTarget as HTMLElement)"
         @click="handleStackClick(post.slug)"
+        @keydown.enter.prevent="handleStackClick(post.slug)"
       >
         <h4 class="blog-stack-item__title">{{ post.title }}</h4>
         <p class="blog-stack-item__summary">{{ post.summary }}</p>
@@ -141,10 +155,10 @@ onMounted(() => {
         <span class="blog-view-all__arrow">➔</span>
       </button>
     </div>
-  </div>
-
-  <div v-else class="blog-empty">
-    <p>暂时还没有文章，快去管理后台发布第一篇内容吧。</p>
+    </template>
+    <div v-else class="blog-empty">
+      <p>暂时还没有文章，快去管理后台发布第一篇内容吧。</p>
+    </div>
   </div>
 </template>
 
@@ -157,27 +171,6 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   min-height: 400px;
-}
-
-.blog-bento--single {
-  grid-template-columns: 1fr;
-}
-
-.blog-bento--single .blog-stack {
-  position: absolute;
-  z-index: 4;
-  top: 18px;
-  right: 18px;
-  width: min(220px, calc(100% - 36px));
-}
-
-.blog-bento--single .blog-view-all {
-  background: var(--public-on-image-surface);
-  border-color: var(--public-on-image-border);
-  color: var(--public-on-image-text);
-  box-shadow: 0 10px 24px var(--public-on-image-shadow);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
 }
 
 /* ===== 左侧巨幕（轨内单块卡）=====
@@ -369,24 +362,6 @@ onMounted(() => {
   font-family: var(--font-family-display-serif);
 }
 
-/* 封面图上的文字始终保持高对比度，不受页面明暗主题影响。 */
-.blog-featured.has-cover .blog-featured__title {
-  color: var(--public-on-image-text);
-  text-shadow: 0 2px 12px var(--public-on-image-shadow);
-}
-
-.blog-featured.has-cover .blog-featured__summary,
-.blog-featured.has-cover .blog-featured__date {
-  color: var(--public-on-image-muted);
-  text-shadow: 0 1px 8px var(--public-on-image-shadow);
-}
-
-.blog-featured.has-cover .blog-tag {
-  color: var(--public-on-image-text);
-  background: var(--public-on-image-surface);
-  border-color: var(--public-on-image-border);
-}
-
 /* ===== 右侧堆叠（轨内单块卡）=====
    卡间 12px 缝让水印穿出并上下拼接；每张卡自身实底成空档。 */
 .blog-stack {
@@ -488,6 +463,7 @@ onMounted(() => {
 .blog-stack-item__meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 2px;
 }
@@ -501,6 +477,10 @@ onMounted(() => {
 /* ===== 通用标签 ===== */
 .blog-tag {
   display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 0.8rem;
@@ -512,13 +492,14 @@ onMounted(() => {
 
 /* ===== 空状态 ===== */
 .blog-empty {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
   min-height: 200px;
   color: var(--text-muted);
-  border: 2px dashed var(--border-glass);
+  border: 1px dashed var(--border-glass);
   border-radius: 20px;
   font-size: 0.9rem;
 }
@@ -669,47 +650,76 @@ onMounted(() => {
   }
 }
 
-.blog-bento { grid-template-columns: 65fr 35fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px 18px; }
-.blog-bento__heading { grid-column: 1; grid-row: 1; padding: 4px 2px 0; }
+.blog-bento { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--spacing-lg); height: auto; min-height: 0; }
+.blog-bento__heading { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--spacing-sm) var(--spacing-lg); padding-bottom: var(--spacing-lg); border-bottom: 1px solid var(--home-liquid-border); }
 .blog-bento__heading > span { color: var(--color-primary); font: 600 .74rem/1.2 var(--font-family-mono); letter-spacing: .14em; text-transform: uppercase; }
-.blog-bento__heading h2 { margin: 6px 0 3px; color: var(--text-main); font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.05 var(--font-family-display-serif); }
-.blog-bento__heading p { margin: 0; color: var(--text-muted); font-size: .88rem; }
-.blog-featured { grid-column: 1; grid-row: 2; }
-.blog-stack { grid-column: 2; grid-row: 1 / 3; }
+.blog-bento__heading h2 { grid-column: 1; margin: 0; color: var(--text-main); font: 600 clamp(2.5rem, 4vw, 3.5rem)/1.1 var(--font-family-display-serif); }
+.blog-bento__heading > .poem-lead { grid-column: 2; grid-row: 1 / 3; padding-bottom: var(--spacing-xs); color: var(--text-muted); }
+.blog-featured { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: minmax(180px, 1fr) auto; align-items: stretch; border-radius: 16px; border: 1px solid var(--surface-card-border); background: var(--surface-card-bg); box-shadow: none; }
+.blog-featured::before { display: none; }
+.blog-featured__media { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.blog-featured__overlay { background: none; border-radius: 0; box-shadow: none; }
+.blog-featured__cover { border-radius: 0; }
+.blog-featured__content { min-width: 0; justify-content: center; padding: var(--spacing-lg); gap: var(--spacing-md); }
+.blog-featured__title { font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+.blog-featured__summary { line-height: 1.75; }
+.blog-featured__date { font: 500 .8rem/1.4 var(--font-family-mono); color: var(--text-muted); }
+.blog-featured__tags { margin-top: var(--spacing-sm); }
+.blog-stack { grid-column: 2; grid-row: 2; min-width: 0; }
+.blog-featured:focus-visible, .blog-stack-item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.blog-bento--single .blog-featured {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: clamp(320px, 42dvh, 448px);
+}
+.blog-bento--single .blog-featured__content { padding: clamp(24px, 3vw, 40px); }
+.blog-bento--single .blog-featured__title { font-size: clamp(1.6rem, 2.3vw, 2.15rem); line-height: 1.4; }
 .blog-bento--single .blog-stack {
   position: static;
+  grid-column: 1 / -1;
+  grid-row: 3;
   width: auto;
-  min-height: 100%;
+  min-height: 0;
 }
 .blog-bento--single .blog-view-all {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  min-height: 100%;
-  padding: 22px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--public-surface) 52%, transparent);
-  border-color: var(--home-liquid-border, var(--border-glass));
-  box-shadow: inset 0 1px 0 var(--surface-card-highlight);
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: var(--spacing-sm) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-main);
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.blog-bento--single .blog-view-all__arrow {
-  margin-top: 16px;
+.blog-bento--single .blog-view-all__copy {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
 }
+.blog-bento--single .blog-view-all__label { font-size: 1rem; }
+.blog-bento--single .blog-view-all__arrow { margin: 0 0 0 var(--spacing-md); }
 @media (max-width: 768px) {
-  .blog-bento { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
+  .blog-bento { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: var(--spacing-md); }
   .blog-bento__heading, .blog-featured, .blog-stack { grid-column: 1; }
-  .blog-bento__heading { grid-row: 1; }
-  .blog-featured { grid-row: 2; }
+  .blog-bento__heading { grid-row: 1; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-sm); padding-bottom: var(--spacing-md); }
+  .blog-bento__heading h2 { font-size: 2.25rem; }
+  .blog-bento__heading > .poem-lead { grid-column: 1; grid-row: auto; }
+  .blog-featured, .blog-bento--single .blog-featured { grid-row: 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(168px, 48vw, 240px) auto; min-height: 0; }
+  .blog-featured__content, .blog-bento--single .blog-featured__content { padding: var(--spacing-lg); gap: var(--spacing-sm); }
+  .blog-bento--single .blog-featured__title { font-size: 1.5rem; line-height: 1.4; }
+  .blog-featured__summary { font-size: .9rem; }
+  .blog-featured__tags { margin-top: var(--spacing-xs); }
   .blog-stack { grid-row: 3; }
-  .blog-bento--single .blog-stack { min-height: 118px; }
-  .blog-bento--single .blog-view-all { min-height: 118px; }
-}
-
-@media (min-width: 769px) {
-  .blog-bento {
-    min-height: clamp(420px, 58dvh, 620px);
-  }
+  .blog-bento--single .blog-stack { min-height: 0; }
+  .blog-bento--single .blog-view-all { min-height: 44px; }
 }
 </style>
