@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useMotionLifecycle } from '../../composables/useMotionLifecycle';
+import { highlightText } from '../../utils/pageCopy';
 
 interface Props {
   text: string;
+  highlight?: string;
   variant?: 'hero' | 'about' | 'blog' | 'friends' | 'chronicle';
   /** 首页在目标轨落定后激活；独立使用时由视口控制。 */
   active?: boolean;
@@ -24,6 +26,11 @@ const inView = ref(false);
 const manualPlay = ref(false);
 const replay = ref(0);
 const chars = computed(() => Array.from(props.text));
+const highlightedChars = computed(() =>
+  highlightText(props.text, props.highlight ?? '').flatMap(segment =>
+    Array.from(segment.text, () => segment.highlighted),
+  ),
+);
 const requested = computed(() => props.auto || manualPlay.value);
 const playing = computed(() =>
   requested.value && props.active && inView.value && !lifecycle.reducedMotion.value,
@@ -63,6 +70,7 @@ onUnmounted(() => observer?.disconnect());
 function charClass(index: number) {
   const char = chars.value[index];
   return {
+    'poem-char--highlight': highlightedChars.value[index],
     'poem-char--feather': props.variant === 'hero' && char === '翎',
     'poem-char--err': props.variant === 'blog' && (char === '报' || char === '错'),
     'poem-char--scent': props.variant === 'blog' && char === '香',
@@ -169,6 +177,12 @@ function charStyle(index: number) {
 }
 
 .is-pending .poem-char { opacity: 0; }
+.poem-char--highlight {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-primary) 58%, transparent);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
 .is-playing .poem-char {
   animation: poem-rise var(--poem-duration) linear var(--char-delay) both;
 }

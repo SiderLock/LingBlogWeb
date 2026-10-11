@@ -39,7 +39,9 @@ test('home renders the hero title through the flying title only once', () => {
 });
 
 test('about copy contract keeps exact empty values and highlights supporting text', () => {
-  assert.match(profileBannerSource, /highlightText\(props\.copy\.supportingText, props\.copy\.highlightText\)/);
+  assert.match(profileBannerSource, /:text="props\.copy\.supportingText"/);
+  assert.match(profileBannerSource, /:highlight="props\.copy\.highlightText"/);
+  assert.doesNotMatch(profileBannerSource, /class="profile-supporting"/);
   assert.match(profileBannerSource, /v-if="props\.copy\.statusText !== ''"/);
   assert.match(profileBannerSource, /class="profile-panel__email"/);
   assert.match(profileBannerSource, /props\.profile\.email/);

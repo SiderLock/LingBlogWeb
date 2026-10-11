@@ -3,7 +3,7 @@ import PoemLead from '../common/PoemLead.vue';
 import { computed, ref, watch } from 'vue';
 import AppIcon from '../common/AppIcon.vue';
 import type { BlogPostMeta, ProfileInfo } from '../../types/models';
-import { highlightText, type ResolvedPageCopy } from '../../utils/pageCopy';
+import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { getExternalLinkAttrs, resolveContactLinks } from '../../utils/contactLinks';
 import { trackSpotlightMove } from '../../composables/useSpotlight';
 import { useMagnetic } from '../../composables/useMagnetic';
@@ -20,20 +20,6 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ (e: 'open-about-post', slug: string, coverEl: HTMLElement | null): void }>();
 const magnetic = useMagnetic({ strength: 0.28, maxPull: 5 });
 const contacts = computed(() => resolveContactLinks(props.profile));
-const supportingSegments = computed(() => highlightText(props.copy.supportingText, props.copy.highlightText));
-
-/**
- * 副行只在它确实带来新信息时才渲染。
- * 站点默认文案（data/pageCopy.ts 的 about.supportingText）与 profile.bio 是同一句话，
- * 而上面 v-if 已经渲染过 bio——两处同时出现会让"档案"轨道把同一段文字显示两遍。
- * 用包含关系判断而不是相等：管理员把 bio 写长、把 supportingText 留成其中一句时同样收敛。
- */
-const showSupporting = computed(() => {
-  const supporting = props.copy.supportingText?.trim() ?? '';
-  const bio = props.profile?.bio?.trim() ?? '';
-  if (!supporting || !bio) return false;
-  return !bio.includes(supporting);
-});
 const avatarLoaded = ref(false);
 const avatarFailed = ref(false);
 // 头像作为封面转场源元素：跳转文章详情时 morph 到详情页头图
@@ -95,20 +81,15 @@ function handleTagSpotlight(e: MouseEvent) {
     <div class="profile-story" data-stagger>
       <div class="profile-story__copy">
         <span class="profile-story__label">PROFILE / 个人叙事</span>
-        <!-- 诗行导语固定展示 supportingText；bio 仍是叙事正文 -->
+        <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
         <PoemLead
           v-if="props.copy.supportingText"
           :text="props.copy.supportingText"
+          :highlight="props.copy.highlightText"
           variant="about"
           :active="props.motionActive !== false"
           class="profile-panel__poem"
         />
-        <p v-if="props.profile.bio" class="profile-panel__bio">{{ props.profile.bio }}</p>
-        <p v-if="showSupporting" class="profile-supporting">
-          <template v-for="segment in supportingSegments" :key="`${segment.text}-${segment.highlighted}`">
-            <mark v-if="segment.highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
-          </template>
-        </p>
         <button
           v-if="props.aboutPost"
           type="button"
@@ -771,4 +752,48 @@ function handleTagSpotlight(e: MouseEvent) {
   }
 }
 
+/* 档案按身份 → 主叙事 → 诗句 → 能力目录阅读，诗句只保留一份。 */
+.profile-panel { max-width: none; }
+.profile-panel::after { display: none; }
+.profile-story { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.85fr); gap: var(--spacing-2xl); }
+.profile-story__copy { padding-top: 0; min-width: 0; }
+.profile-story .profile-panel__bio {
+  margin: 0;
+  max-width: 22em;
+  font-size: clamp(1.75rem, 2.8vw, 2.6rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.profile-panel__poem { margin: var(--spacing-lg) 0 0; }
+.profile-story .profile-panel__tags { grid-template-columns: minmax(0, 1fr); }
+.profile-story .tag-card { grid-template-columns: 32px minmax(0, 1fr); padding-block: var(--spacing-sm); min-height: 56px; }
+.profile-story .tag-card__title { white-space: normal; overflow-wrap: anywhere; }
+.profile-panel__tech, .profile-panel__tech .tech-tags { min-width: 0; }
+.profile-panel__tech .tech-tags { gap: var(--spacing-md); }
+@media (min-width: 769px) {
+  .profile-panel { min-height: clamp(440px, 56dvh, 560px); }
+  .profile-identity { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--spacing-lg); padding-bottom: var(--spacing-lg); }
+  .profile-status { grid-column: 2 / -1; }
+  .profile-identity .profile-panel__username { font-size: clamp(1.5rem, 2.2vw, 2rem); }
+  .profile-links { justify-content: flex-end; gap: var(--spacing-sm) var(--spacing-md); }
+  .profile-story { padding-block: var(--spacing-xl); }
+}
+@media (max-width: 1024px) {
+  .profile-story { gap: var(--spacing-lg); }
+  .profile-story .profile-panel__bio { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+}
+@media (max-width: 768px) {
+  .profile-panel { padding: 0; }
+  .profile-identity .profile-panel__avatar { grid-row: 1; }
+  .profile-story { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-md); padding-block: var(--spacing-md); }
+  .profile-story .profile-panel__tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--spacing-md); }
+  .profile-story .tag-card { grid-template-columns: 24px minmax(0, 1fr); gap: var(--spacing-sm); }
+  .profile-panel__poem { margin-top: var(--spacing-md); }
+  .profile-links { padding-left: 0; }
+  .profile-panel__tech { flex-direction: row; align-items: center; gap: var(--spacing-md); }
+  .profile-panel__tech .tech-label { flex: 0 0 auto; }
+  .profile-panel__tech .tech-tags { flex: 1; width: 0; }
+  .profile-about-more { min-height: 40px; margin-top: var(--spacing-sm); }
+}
 </style>

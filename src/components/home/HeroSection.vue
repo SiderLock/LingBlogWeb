@@ -1032,30 +1032,14 @@ watch(() => props.introActive, async (active) => {
   }
 
 
-  /* 移动端 Hero：用一块轻量玻璃面承载信息，和标题形成稳定的视觉分组。 */
+  /* 开放式首屏由轨道统一留边，避免旧卡片内边距再缩窄一层。 */
   .hero {
-    width: min(100%, 390px) !important;
-    min-height: clamp(400px, 50dvh, 460px) !important;
-    max-height: calc(100dvh - 128px) !important;
-    margin: 0 auto !important;
-    padding: 1.75rem 1.25rem !important;
-    border-radius: 28px !important;
-    border: 1px solid rgba(255, 255, 255, 0.44) !important;
-    background:
-      linear-gradient(150deg, rgba(255, 255, 255, 0.34), transparent 46%),
-      var(--home-liquid-surface) !important;
-    /* 移动端 GPU 预算层统一关 backdrop-filter；V2 末尾也强制 none。
-       此处不再写 blur，避免与「移动端不做毛玻璃」的契约互相打架。 */
-    box-shadow:
-      0 18px 46px rgba(78, 51, 31, 0.11),
-      inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    overflow: hidden !important;
-    gap: 0 !important;
-    flex-shrink: 0 !important;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
   }
 
   .hero::before,
@@ -1448,11 +1432,11 @@ watch(() => props.introActive, async (active) => {
 /* 首页首轨：标题与签名形成左右两段叙事，内容直接落在环境光里。 */
 .hero__content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.42fr);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.36fr);
   align-items: end;
   width: 100%;
-  max-width: 980px;
-  gap: clamp(28px, 7vw, 84px);
+  max-width: none;
+  gap: clamp(32px, 5vw, 64px);
   padding: 0;
   text-align: left;
 }
@@ -1473,8 +1457,9 @@ watch(() => props.introActive, async (active) => {
 }
 
 .hero__welcome {
-  max-width: 680px;
-  margin-top: clamp(1.25rem, 3vw, 2rem);
+  width: 100%;
+  max-width: none;
+  margin-block: var(--spacing-lg);
   font-size: clamp(3.25rem, 4.55vw, 4.5rem);
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -1483,7 +1468,7 @@ watch(() => props.introActive, async (active) => {
 
 .hero__subtitle {
   max-width: 42ch;
-  margin-top: clamp(3.4rem, 6.5vh, 4.75rem);
+  margin-top: 0;
   font-size: clamp(1.05rem, 1.4vw, 1.3rem);
   font-weight: 400;
   line-height: 1.7;
@@ -1492,7 +1477,7 @@ watch(() => props.introActive, async (active) => {
 .hero-side {
   align-self: end;
   min-height: 176px;
-  padding: 18px 0 10px 24px;
+  padding: 0 0 0 var(--spacing-lg);
   border-left: 1px solid var(--home-liquid-border, var(--border-glass));
 }
 
@@ -1547,13 +1532,13 @@ watch(() => props.introActive, async (active) => {
 @media (max-width: 768px) {
   .hero__content {
     grid-template-columns: 1fr;
-    gap: 26px;
+    gap: var(--spacing-2xl);
   }
 
-  .hero-main { align-items: center; width: 100%; }
-  .hero__badge { align-self: center; }
-  .hero__welcome { margin-top: 0; font-size: 2rem; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
-  .hero__subtitle { margin-top: 0; font-size: .9rem; font-weight: 400; line-height: 1.5; }
+  .hero-main { align-items: flex-start; width: 100%; }
+  .hero__badge { align-self: flex-start; }
+  .hero__welcome { margin-block: var(--spacing-md); font-weight: 500; letter-spacing: 0; line-height: 1.3; }
+  .hero__subtitle { margin-top: 0; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: left; }
 
   .hero-side {
     min-height: 0;
@@ -1567,4 +1552,33 @@ watch(() => props.introActive, async (active) => {
   }
 }
 
+.hero {
+  width: var(--home-content-width);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.hero-main { gap: 0; }
+.hero__poem { margin-block: var(--spacing-sm) var(--spacing-lg); }
+.hero__quicknav { margin-top: 0; gap: var(--spacing-sm); }
+.hero__quicknav-chip { min-height: 44px; padding: 10px 18px; }
+.hero__signature { margin-top: var(--spacing-md); }
+.hero__signature-text { min-height: 2.8em; text-wrap: balance; }
+.hero__contacts { display: grid; grid-template-columns: repeat(3, 40px); gap: var(--spacing-sm); margin-top: var(--spacing-md); }
+.hero__contact { width: 40px; height: 40px; }
+/* 空标题槽只参与测量，位移动画由真正的飞行标题承担。 */
+.hero--revealed .hero__welcome { animation: none; transform: none; opacity: 1; }
+@media (max-width: 768px) {
+  .hero { width: 100%; }
+  .hero__greeting { margin-top: 0; font-size: 0.8rem; line-height: 1.6; flex-wrap: wrap; gap: var(--spacing-xs); }
+  .hero__poem { margin-block: var(--spacing-sm) var(--spacing-md); }
+  .hero-side { padding-top: var(--spacing-lg); }
+  .hero__contact { width: 44px; height: 44px; }
+  .hero__contacts { grid-template-columns: repeat(6, 44px); }
+}
+@media (max-width: 350px) {
+  .hero__contacts { grid-template-columns: repeat(3, 44px); }
+}
 </style>

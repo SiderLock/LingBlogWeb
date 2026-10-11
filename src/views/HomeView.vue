@@ -202,6 +202,7 @@ useAnimationObserver(scrollContainer);
 const flyingTitleEl = ref<HTMLElement>();
 const flyingTextEl = ref<HTMLElement>();
 const flyingBgEl = ref<HTMLElement>();
+let heroGeometryObserver: ResizeObserver | undefined;
 
 // WAAPI 引擎：轨道容器进场动画目标元素
 const blogWrapperEl = ref<HTMLElement>();    // 轨道 2: 博客预览
@@ -242,7 +243,13 @@ function syncFlyingRestTop() {
   if (!title || !slot) return;
   const rect = slot.getBoundingClientRect();
   if (rect.height <= 0) return; // 槽还没参与布局，别写入 0
-  const center = rect.top + rect.height / 2 + (scrollContainer.value?.scrollTop ?? 0);
+  // 横向也跟随真实版心，长标题换行后把实际高度留回文档流。
+  title.style.setProperty('--flying-rest-left', (rect.left + rect.width / 2) + 'px');
+  title.style.setProperty('--flying-rest-width', rect.width + 'px');
+  const textHeight = flyingTextEl.value?.offsetHeight;
+  if (textHeight) slot.style.minHeight = textHeight + 'px';
+  const alignedRect = slot.getBoundingClientRect();
+  const center = alignedRect.top + alignedRect.height / 2 + (scrollContainer.value?.scrollTop ?? 0);
   title.style.setProperty('--flying-rest-top', `${Math.round(center)}px`);
 }
 
@@ -831,6 +838,12 @@ onMounted(() => {
   requestAnimationFrame(() => restoreFromHash());
   // 首屏建立飞行标题滚动驱动动画（config 异步加载后通过 watch 重建）
   nextTick(() => setupFlyingScroll());
+  void document.fonts.ready.then(() => syncFlyingRestTop());
+  const heroContent = scrollContainer.value?.querySelector('.hero__content');
+  if (heroContent && typeof ResizeObserver !== 'undefined') {
+    heroGeometryObserver = new ResizeObserver(syncFlyingRestTop);
+    heroGeometryObserver.observe(heroContent);
+  }
   // 槽的位置随视口/字号/问候语长度变化，尺寸一变就重新对齐飞行标题的静止位。
   window.addEventListener('resize', syncFlyingRestTop);
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
@@ -1034,6 +1047,7 @@ function releaseHomeAnimationResources() {
 
 onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
+  heroGeometryObserver?.disconnect();
   window.removeEventListener('resize', syncFlyingRestTop);
   window.removeEventListener('keydown', handleTrackKeydown);
   releaseHomeAnimationResources();
@@ -1200,6 +1214,7 @@ watch(heroTitle, () => {
 
 <style scoped>
 .home-layout {
+  --home-content-width: min(1240px, calc(100% - clamp(48px, 5vw, 96px)));
   width: 100vw;
   height: 100vh; /* 旧设备兜底 */
   height: 100dvh; /* 现代移动端完美适配地址栏 */
@@ -1483,8 +1498,8 @@ watch(heroTitle, () => {
   position: absolute;
   /* 静止位优先取 syncFlyingRestTop() 实测的标题槽中心；下面这串只是量不到时的兜底。 */
   top: var(--flying-rest-top, calc(50% + clamp(1.75rem, 4vh, 2.75rem)));
-  left: calc(41.8vw + 9.5px);
-  width: min(680px, calc(86vw - 160px));
+  left: var(--flying-rest-left, calc(41.8vw + 9.5px));
+  width: var(--flying-rest-width, min(680px, calc(86vw - 160px)));
   transform: translate(-50%, -50%);
   will-change: transform, opacity;
   display: flex;
@@ -1517,8 +1532,10 @@ watch(heroTitle, () => {
   width: 100%;
   line-height: 1.08;
   letter-spacing: -0.025em;
-  text-align: center;
-  white-space: nowrap;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   text-shadow: 0 10px 30px var(--border-glass);
   position: relative;
   z-index: 1;
@@ -1627,8 +1644,8 @@ watch(heroTitle, () => {
 
   .flying-hero-title {
     top: var(--flying-rest-top, calc(50% - 1.65rem));
-    left: 50%;
-    width: calc(100vw - 48px);
+    left: var(--flying-rest-left, 50%);
+    width: var(--flying-rest-width, calc(100vw - 48px));
   }
 
   .hero-text {
@@ -1776,7 +1793,7 @@ watch(heroTitle, () => {
 @media (min-width: 1210px) {
   .flying-hero-title {
     /* 980px 编辑画布在大屏上停止增长后，标题继续跟随主叙事列。 */
-    left: calc(57vw - 175px);
+    left: var(--flying-rest-left, calc(57vw - 175px));
   }
 }
 
@@ -1789,11 +1806,21 @@ watch(heroTitle, () => {
        现在由 syncFlyingRestTop() 量 [data-flip-target] 的真实中心写入，
        34% 仅作量不到时的兜底。 */
     top: var(--flying-rest-top, 34%);
-    width: min(360px, calc(100vw - 32px));
+    width: var(--flying-rest-width, min(360px, calc(100vw - 32px)));
   }
   .hero-text {
-    font-size: clamp(1.75rem, 7.2vw, 2.2rem);
-    letter-spacing: -0.04em;
+    font-size: clamp(2rem, 8.8vw, 2.8rem);
+    letter-spacing: -0.025em;
+  }
+}
+
+/* 五轨共用版心：标题、内容与页脚沿同一条阅读边线展开。 */
+.hero-track, .snap-section--profile, .history-section { padding-inline: 0; }
+.modern-wrapper, .profile-track-shell, .chronicle-entry-wrap { width: var(--home-content-width); }
+@media (max-width: 768px) {
+  .home-layout { --home-content-width: 100%; }
+  .snap-section, .snap-section:not(:first-child), .hero-track, .snap-section--profile, .history-section {
+    padding-inline: clamp(20px, 5vw, 32px);
   }
 }
 </style>
