@@ -226,8 +226,9 @@ npm run image-cache:refresh -- --force # 强制检查全部远程图片
 时间线页面采用 Git 风格可视化设计，把站点迭代史呈现为版本卡列表（一卡 = 一个 release）：
 
 **核心特性**：
-- **双层叙事**：每张卡的机器行（类型徽章 · commit hash · 分支 · 版本 · 日期）+ 人话层（标题/摘要），范式见 `docs/TIMELINE_PARADIGM.md`
-- **类型色板**：feature 绿 / fix 红 / perf 青 / optimization 黄 / update 蓝 / launch 紫 / milestone 橙，颜色只出现在轴节点、卡片左缘条、类型徽章与 hash 四处
+- **年份卷首与版本题名**：年份配原创卷首题诗，新版本优先采用贴合实际变化的诗意短题；版本号、日期与提交事实保留。编写规范见 [编年史编写与展示规范](docs/TIMELINE_PARADIGM.md)
+- **阅读层次**：版本卡先显示版本号、发布层级、日期与提交数，再显示题名与摘要；详情展开真实提交、亮点与增量正文
+- **类型色板**：feature 绿 / fix 红 / perf 青 / optimization 黄 / update 蓝 / launch 紫 / milestone 橙，统一用于类型标记、节点、色点与详情分布图
 - **版本分组**：数据按 release 归组、semver 倒序；MINOR/MAJOR 卡带主题色渐变底，最新版本卡为实心焦点锚
 - **滚动级联**：卡片进入视口才浮现，同批按 60ms 错峰；点击卡片有 lifting 离场，详情页提交行按 50ms 错峰浮现
 - **GitHub 热力图**：每 12 小时同步 GitHub 贡献数据（ghchart.rshah.org）
