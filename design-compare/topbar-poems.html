@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <!--
-THESIS: 五轨导语进入常驻顶栏，与当前位置共同承担首页的导览。
-OWN-WORLD: 沿用首页的冷瓷与钢青、弦线、活字和诗行动效；深色沿用暖金。
-STORY: 在真实首页中切换五轨；点击顶栏在欢迎标语与诗句间切换，也可开启停留轮播。
-FIRST VIEWPORT: 完整首页为画面，左上标语与导语共享固定位置，位置小字常驻；底部提供切轨、对照、轮播与重播。
-FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概念抽选。
+THESIS: 主页五轨与独立公开页共用诗句与位置组成的常驻导览。
+OWN-WORLD: 沿用首页冷瓷钢青与公开页暖瓷表面；字体和诗行动效共用，深色沿用暖金。
+STORY: 在真实首页、博客和编年史中切换；文章名与版本号跟随阅读对象，点击切标语或开启轮播。
+FIRST VIEWPORT: 完整页面为画面，左上标语与导语共享固定位置，位置小字常驻；底部提供页面选择、切轨、对照、轮播与重播。
+FORM: 既有公开站点的局部扩展；沿用各页原构图，无新视觉世界或概念抽选。
 -->
 <head>
   <meta charset="UTF-8" />
@@ -17,8 +17,8 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body { background: var(--surface); color: var(--ink); font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
-    button { font: inherit; color: inherit; cursor: pointer; }
-    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    button, select { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .preview { display: block; width: 100%; height: 100dvh; border: 0; }
     .loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--surface); }
     .loading[hidden] { display: none; }
@@ -29,6 +29,10 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     .demo-dock__label { display: grid; gap: 3px; padding: 0 12px 0 6px; border-right: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
     .demo-dock__label small { color: var(--muted); font-size: 10px; }
     .demo-tracks { display: flex; gap: 2px; }
+    .demo-tracks[hidden] { display: none; }
+    .demo-navline { display: flex; align-items: center; gap: 8px; }
+    .demo-page { display: flex; align-items: center; }
+    .demo-page select { min-height: 44px; max-width: 140px; padding: 6px 8px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font-size: 12px; }
     .demo-track { min-width: 48px; min-height: 44px; padding: 6px 9px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; transition: color .2s ease, background-color .2s ease; }
     .demo-track:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 8%, transparent); }
     .demo-track[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
@@ -37,13 +41,19 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     .demo-tool:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
     .demo-tool[aria-pressed="true"] { color: var(--accent); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (min-width: 769px) { :root[data-preview-page="public"] .preview { height: calc(100dvh - 84px - env(safe-area-inset-bottom, 0px)); } }
     @media (max-width: 1000px) { .demo-dock__label { display: none; } }
     @media (max-width: 768px) {
       .preview { height: calc(100dvh - 120px - env(safe-area-inset-bottom, 0px)); }
       .demo-dock { display: grid; gap: 3px; padding: 5px 10px; border-radius: 14px; bottom: max(10px, env(safe-area-inset-bottom)); }
       .demo-dock__label { display: none; }
       .demo-tracks { justify-content: center; }
-      .demo-track { min-width: 43px; padding-inline: 6px; font-size: 12px; }
+      .demo-navline { gap: 6px; }
+      .demo-page select { width: 84px; padding-inline: 4px; font-size: 11px; }
+      .demo-dock[data-page="public"] .demo-page { flex: 1; }
+      .demo-dock[data-page="public"] .demo-page select { width: 100%; max-width: none; font-size: 12px; }
+      .demo-tracks { gap: 0; }
+      .demo-track { min-width: 44px; padding-inline: 6px; font-size: 12px; }
       .demo-tools { justify-content: center; padding: 4px 0 0; gap: 3px; border-left: 0; border-top: 1px solid var(--line); }
       .demo-tool { padding-inline: 9px; font-size: 12px; }
       #replay { width: 36px; padding-inline: 0; }
@@ -53,19 +63,30 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
   </style>
 </head>
 <body>
-  <iframe id="preview" class="preview" title="首页导语与顶栏融合效果" allow="autoplay"></iframe>
+  <iframe id="preview" class="preview" title="各公开页面的导语与顶栏融合效果" allow="autoplay"></iframe>
   <div class="loading" id="loading" role="status">
     <strong>导语，在顶栏与你同行</strong>
     <p id="loading-copy">正在载入首页预览…</p>
   </div>
   <nav class="demo-dock" aria-label="Demo 预览控制">
     <div class="demo-dock__label"><span>导语 × 顶栏</span><small>点击顶栏切换 · ← → 切轨</small></div>
+    <div class="demo-navline">
+      <label class="demo-page"><span class="sr-only">选择预览页面</span>
+        <select id="page-picker">
+          <option value="home">首页五轨</option>
+          <option value="blog-list">博客列表</option>
+          <option value="article" disabled>文章详情</option>
+          <option value="timeline">编年史总览</option>
+          <option value="release" disabled>版本详情</option>
+        </select>
+      </label>
     <div class="demo-tracks" aria-label="切换主页轨道">
       <button class="demo-track" data-track="0" type="button" aria-pressed="false">欢迎</button>
       <button class="demo-track" data-track="1" type="button" aria-pressed="false">档案</button>
       <button class="demo-track" data-track="2" type="button" aria-pressed="false">博客</button>
       <button class="demo-track" data-track="3" type="button" aria-pressed="false">友链</button>
       <button class="demo-track" data-track="4" type="button" aria-pressed="true">编年史</button>
+    </div>
     </div>
     <div class="demo-tools">
       <button class="demo-tool" id="flip" type="button">切标语</button>
@@ -79,6 +100,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
   <!-- 只在预览框架内应用；复用真实页面、真实切轨入口和 PoemLead 的字面与动效。 -->
   <template id="scene-style">
     html[data-poem-proposal="true"] .snap-section .poem-lead { display: none !important; }
+    html[data-poem-proposal="true"] .classic-timeline__heading-row > div > p { display: none !important; }
     html[data-poem-proposal="true"] .site-topbar__brand > span:not(.site-topbar__brand-mark):not(.poem-context) { display: none !important; }
     html:not([data-poem-proposal="true"]) .poem-context { display: none !important; }
     .nav-pod { visibility: hidden !important; pointer-events: none !important; }
@@ -96,12 +118,15 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     .site-topbar__brand .poem-context .poem-sea { bottom: -2px; }
     .site-topbar__brand .poem-context__location { display: flex !important; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; max-width: none !important; overflow: visible !important; color: var(--text-muted); font-family: var(--font-family-ui); font-size: 10px; font-weight: 400; line-height: 1.2; letter-spacing: .04em; white-space: nowrap; }
     .site-topbar__brand .poem-context__location span { display: inline !important; max-width: none !important; overflow: visible !important; }
+    .site-topbar__brand .poem-context__location .poem-context__breadcrumb { display: block !important; flex: 1; min-width: 0; width: 0; overflow: hidden !important; text-overflow: ellipsis; white-space: nowrap; }
+    .site-topbar__brand .poem-context__location .poem-context__count { flex: 0 0 auto; }
     .poem-context__count { font-variant-numeric: tabular-nums; opacity: .85; }
     .poem-context__location.is-changing { animation: poem-location-arrive .42s var(--ease-out-expo); }
     @keyframes poem-location-arrive { from { opacity: .3; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
     @media (max-width: 768px) {
       html[data-poem-proposal="true"] .site-topbar__frame { height: 54px; }
       html[data-poem-proposal="true"] .site-topbar__home { min-height: 54px; }
+      html[data-poem-proposal="true"] .site-topbar__public { min-height: 54px; }
       html[data-poem-proposal="true"] .site-topbar__brand { gap: 7px; padding-left: 6px; }
       .site-topbar__brand .poem-context { gap: 3px; width: max-content; }
       .site-topbar__brand .poem-context .poem-lead { font-size: 15px !important; letter-spacing: .05em !important; }
@@ -109,6 +134,9 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       .site-topbar__brand .poem-context__main { max-width: 165px !important; }
       .site-topbar__brand .poem-context__location { font-size: 9px; gap: 12px; }
       html[data-poem-proposal="true"] .site-topbar__island--trailing .focus-mode-toggle { display: none; }
+      html[data-poem-proposal="true"] .site-topbar__public .focus-mode-toggle { display: none; }
+      html[data-poem-proposal="true"] .site-topbar__public .site-topbar__back { min-width: 44px; min-height: 44px; }
+      html[data-poem-proposal="true"] .site-topbar__public .site-topbar__back span { display: none; }
     }
     @media (max-width: 360px) { .site-topbar__brand .poem-context .poem-lead { font-size: 14px !important; } }
     @media (prefers-reduced-motion: reduce) { .poem-context__location.is-changing { animation: none; } .site-topbar__brand .poem-context__pane { transition: none; translate: none; } }
@@ -127,6 +155,9 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     const compare = document.getElementById('compare');
     const flip = document.getElementById('flip');
     const auto = document.getElementById('auto');
+    const pagePicker = document.getElementById('page-picker');
+    const dock = document.querySelector('.demo-dock');
+    const trackNav = document.querySelector('.demo-tracks');
     const announcement = document.getElementById('announcement');
     const trackButtons = [...document.querySelectorAll('[data-track]')];
     let index = Math.max(0, tracks.findIndex(track => '#' + track.slug === location.hash));
@@ -144,6 +175,31 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     let loadTimer;
     let entryTarget;
     let entryPending = false;
+    const pageKeys = ['home', 'blog-list', 'article', 'timeline', 'release'];
+    const requestedPage = new URL(location.href).searchParams.get('page');
+    let initialPublicPage = pageKeys.includes(requestedPage) && requestedPage !== 'home' ? requestedPage : null;
+    if (initialPublicPage) index = ['timeline', 'release'].includes(initialPublicPage) ? 4 : 2;
+    let currentPage;
+    let pendingPageKey;
+    let releaseToOpen;
+    let awaitingDocument = false;
+    let pageGeneration = 0;
+    const poemCache = new Map();
+    let poemCss = '';
+    const publicPaths = { 'blog-list': '/blog', timeline: '/timeline' };
+    const publicData = Promise.allSettled([
+      fetch('/api/posts').then(response => { if (!response.ok) throw new Error('文章列表不可用'); return response.json(); }),
+      fetch('/api/timeline').then(response => { if (!response.ok) throw new Error('编年史不可用'); return response.json(); }),
+    ]).then(([posts, timeline]) => {
+      const firstPost = posts.status === 'fulfilled' ? posts.value.find(post => post.published) : null;
+      const releaseId = timeline.status === 'fulfilled' ? timeline.value.meta?.currentReleaseId || timeline.value.releases?.[0]?.id : null;
+      if (firstPost) publicPaths.article = '/blog/' + encodeURIComponent(firstPost.slug);
+      if (releaseId) publicPaths.release = '/timeline?release=' + encodeURIComponent(releaseId);
+      pagePicker.querySelector('[value="article"]').disabled = !firstPost;
+      pagePicker.querySelector('[value="release"]').disabled = !releaseId;
+      if (!firstPost) pagePicker.querySelector('[value="article"]').textContent = '暂无文章可预览';
+      if (!releaseId) pagePicker.querySelector('[value="release"]').textContent = '暂无版本可预览';
+    });
 
     function pageUrl(nextIndex) {
       // 开屏跳过会把首页彩排归零；先从欢迎轨启动，再通过原导航进入目标轨。
@@ -152,9 +208,23 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       return '/?topbar-demo=' + Date.now() + '#welcome';
     }
 
+    function loadPage(url) {
+      awaitingDocument = true;
+      clearTimeout(cycleTimer);
+      preview.src = url;
+    }
+
     function syncButtons() {
       trackButtons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.track) === index)));
-      history.replaceState(null, '', '#' + tracks[index].slug);
+      const key = initialPublicPage || pendingPageKey || currentPage?.key || 'home';
+      pagePicker.value = key;
+      dock.dataset.page = key === 'home' ? 'home' : 'public';
+      document.documentElement.dataset.previewPage = dock.dataset.page;
+      trackNav.hidden = key !== 'home';
+      const url = new URL(location.href);
+      if (key === 'home') { url.searchParams.delete('page'); url.hash = tracks[index].slug; }
+      else { url.searchParams.set('page', key); url.hash = ''; }
+      history.replaceState(null, '', url);
     }
 
     function activeTrack(doc) {
@@ -163,6 +233,45 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       const panels = ['.profile-track-shell.is-shown', '.blog-section .is-shown', '.links-section .is-shown', '.chronicle-entry-wrap.is-shown'];
       const panelIndex = panels.findIndex(selector => doc.querySelector(selector));
       return panelIndex < 0 ? 0 : panelIndex + 1;
+    }
+
+    function rememberPoems(doc) {
+      [...doc.querySelectorAll('.snap-section')].slice(0, 5).forEach((section, trackIndex) => {
+        const root = section.querySelector('.poem-lead');
+        if (root && poemCache.get(trackIndex)?.querySelector('.poem-readable')?.textContent !== root.querySelector('.poem-readable')?.textContent) poemCache.set(trackIndex, document.importNode(root, true));
+      });
+      const sourceCss = [...doc.querySelectorAll('style')]
+        .filter(style => style.id !== 'cached-poem-style' && style.textContent.includes('.poem-readable') && style.textContent.includes('.poem-char'))
+        .map(style => style.textContent).join('\n');
+      if (sourceCss) poemCss = sourceCss;
+      if (!doc.querySelector('.home-layout') && poemCss && !doc.getElementById('cached-poem-style')) {
+        const style = doc.createElement('style');
+        style.id = 'cached-poem-style';
+        style.textContent = poemCss;
+        doc.head.append(style);
+      }
+    }
+
+    function resolvePage(doc) {
+      const url = new URL(doc.defaultView.location.href);
+      if (url.pathname === '/' && doc.querySelector('.home-layout')) {
+        const trackIndex = activeTrack(doc);
+        return { key: 'home', identity: 'home:' + trackIndex, location: '首页 / ' + tracks[trackIndex].label, count: String(trackIndex + 1).padStart(2, '0') + ' / 05', trackIndex, root: doc.querySelectorAll('.snap-section')[trackIndex]?.querySelector('.poem-lead') };
+      }
+      if (url.pathname === '/blog' && doc.querySelector('.blog-list-view')) {
+        return { key: 'blog-list', identity: 'blog-list', location: '博客 / 文章列表', count: '列表', root: poemCache.get(2) };
+      }
+      if (url.pathname.startsWith('/blog/') && doc.querySelector('.blog-detail')) {
+        const title = doc.querySelector('.blog-hero__title')?.textContent?.trim();
+        const location = '博客 / ' + (title || (doc.querySelector('.blog-detail__error') ? '文章未找到' : '文章加载中'));
+        return { key: 'article', identity: 'article:' + url.pathname, location, count: '阅读', root: poemCache.get(2) };
+      }
+      if (url.pathname === '/timeline' && doc.querySelector('.timeline-view')) {
+        const version = doc.querySelector('.release-detail__version')?.textContent?.trim();
+        if (version) return { key: 'release', identity: 'release:' + url.searchParams.get('release'), location: '编年史 / ' + version, count: '详情', root: poemCache.get(4) };
+        return { key: 'timeline', identity: 'timeline', location: '编年史 / 版本记录', count: '总览', root: poemCache.get(4) };
+      }
+      return null;
     }
 
     function clonePoem(root, doc) {
@@ -179,7 +288,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       cycleTimer = undefined;
       const doc = preview.contentDocument;
       const brand = doc?.querySelector('.site-topbar__brand');
-      if (!autoplay || !proposal || !loading.hidden || document.hidden || doc?.hidden || !brand || !doc.querySelector('.home-layout')) return;
+      if (!autoplay || !proposal || awaitingDocument || !loading.hidden || document.hidden || doc?.hidden || !brand || !brand.querySelector('.poem-context')) return;
       if (brand.matches(':hover') || (doc.hasFocus() && brand.contains(doc.activeElement))) return;
       cycleTimer = setTimeout(() => setMessage(message === 'poem' ? 'welcome' : 'poem', false), holdMs[message]);
     }
@@ -190,7 +299,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       const main = brand?.querySelector('.poem-context__main');
       if (main) main.dataset.message = message;
       if (brand && proposal) {
-        brand.setAttribute('aria-label', '当前位置：首页 / ' + tracks[index].label + '。' + (message === 'poem' ? '点击显示欢迎标语' : '点击显示当前导语'));
+        brand.setAttribute('aria-label', '当前位置：' + currentPage?.location + '。' + (message === 'poem' ? '点击显示欢迎标语' : '点击显示当前导语'));
         brand.title = '点击切换欢迎标语与当前导语';
         brand.dataset.cursorLabel = '切换';
       } else if (brand) {
@@ -203,7 +312,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       auto.setAttribute('aria-pressed', String(autoplay));
       if (announce && main) {
         const text = message === 'poem' ? main.querySelector('.poem-readable')?.textContent : main.querySelector('.poem-context__welcome')?.textContent;
-        announcement.textContent = '当前位置：首页 / ' + tracks[index].label + '。' + text;
+        announcement.textContent = '当前位置：' + currentPage?.location + '。' + text;
       }
     }
 
@@ -212,7 +321,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       message = nextMessage;
       if (message === 'poem') {
         const doc = preview.contentDocument;
-        const root = doc?.querySelectorAll('.snap-section')[index]?.querySelector('.poem-lead');
+        const root = currentPage?.root;
         const pane = doc?.querySelector('.poem-context__poem');
         if (root && pane) pane.replaceChildren(clonePoem(root, doc));
       }
@@ -228,15 +337,18 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     function renderPoem(force = false) {
       const doc = preview.contentDocument;
       const brand = doc?.querySelector('.site-topbar__brand');
-      if (!doc || !brand || !doc.querySelector('.home-layout')) return;
-      const nextIndex = activeTrack(doc);
-      if (nextIndex !== index) message = 'poem';
-      index = nextIndex;
+      if (!doc || !brand || awaitingDocument) return;
+      rememberPoems(doc);
+      const nextPage = resolvePage(doc);
+      if (!nextPage?.root) return;
+      if (currentPage?.identity !== nextPage.identity) message = 'poem';
+      currentPage = nextPage;
+      if (currentPage.key === 'home') index = currentPage.trackIndex;
       syncButtons();
-      const root = doc.querySelectorAll('.snap-section')[index]?.querySelector('.poem-lead');
-      const poem = root?.querySelector('.poem-readable')?.textContent || tracks[index].poem;
+      const root = currentPage.root;
+      const poem = root.querySelector('.poem-readable')?.textContent;
       const welcomeText = [...brand.children].find(child => child.tagName === 'SPAN' && !child.classList.contains('site-topbar__brand-mark') && !child.classList.contains('poem-context'))?.textContent || '欢迎来到翎巡的避风港';
-      const key = index + ':' + poem + ':' + Boolean(root) + ':' + welcomeText;
+      const key = currentPage.identity + ':' + currentPage.location + ':' + poem + ':' + welcomeText;
       if (!force && renderedKey === key && brand.querySelector('.poem-context')) return;
       if (!root) return;
       renderedKey = key;
@@ -259,10 +371,12 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       const place = doc.createElement('span');
       place.className = 'poem-context__location is-changing';
       const name = doc.createElement('span');
-      name.textContent = '首页 / ' + tracks[index].label;
+      name.className = 'poem-context__breadcrumb';
+      name.textContent = currentPage.location;
+      name.title = currentPage.location;
       const count = doc.createElement('span');
       count.className = 'poem-context__count';
-      count.textContent = String(index + 1).padStart(2, '0') + ' / 05';
+      count.textContent = currentPage.count;
       place.append(name, count);
       context.replaceChildren(main, place);
       syncMessage(true);
@@ -287,8 +401,14 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
         const doc = preview.contentDocument;
         if (!doc?.querySelector('.home-layout')) {
           index = nextIndex;
+          currentPage = null;
+          initialPublicPage = null;
+          releaseToOpen = undefined;
+          pendingPageKey = 'home';
+          loading.hidden = false;
+          clearTimeout(cycleTimer);
           renderedKey = '';
-          preview.src = pageUrl(index);
+          loadPage(pageUrl(index));
           return;
         }
         const pod = doc.querySelector('.nav-pod');
@@ -302,7 +422,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
         if (button) button.click();
         else {
           index = nextIndex;
-          preview.src = pageUrl(index);
+          loadPage(pageUrl(index));
         }
         pod?.dispatchEvent(new preview.contentWindow.MouseEvent('mouseleave'));
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -316,7 +436,46 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       }
     }
 
+    async function openPage(key) {
+      const generation = ++pageGeneration;
+      initialPublicPage = null;
+      if (key === 'home') { await navigate(index); return; }
+      await publicData;
+      if (generation !== pageGeneration) return;
+      const path = publicPaths[key];
+      if (!path) return;
+      const sourceIndex = ['timeline', 'release'].includes(key) ? 4 : 2;
+      if (!poemCache.has(sourceIndex)) {
+        await navigate(sourceIndex);
+        const started = Date.now();
+        while (!poemCache.has(sourceIndex) && Date.now() - started < 8000) {
+          rememberPoems(preview.contentDocument);
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+      }
+      if (generation !== pageGeneration || !poemCache.has(sourceIndex)) return;
+      message = 'poem';
+      pendingPageKey = key;
+      releaseToOpen = key === 'release' ? new URL(path, location.origin).searchParams.get('release') : undefined;
+      entryTarget = undefined;
+      entryPending = false;
+      loading.hidden = false;
+      clearTimeout(cycleTimer);
+      // 版本列表需先收到运行时数据，再使用它的原生入口打开版本详情。
+      loadPage(key === 'release' ? '/timeline' : path);
+    }
+
+    function finishLoading() {
+      if (pendingPageKey && currentPage?.key !== pendingPageKey) return;
+      pendingPageKey = undefined;
+      const wasLoading = !loading.hidden;
+      loading.hidden = true;
+      clearTimeout(loadTimer);
+      if (wasLoading) armCycle();
+    }
+
     function keyboard(event) {
+      if (currentPage?.key !== 'home') return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       event.preventDefault();
@@ -324,6 +483,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
     }
 
     preview.addEventListener('load', () => {
+      awaitingDocument = false;
       observer?.disconnect();
       cancelAnimationFrame(animationFrame);
       clearTimeout(cycleTimer);
@@ -338,7 +498,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       doc.addEventListener('keydown', keyboard);
       doc.addEventListener('visibilitychange', armCycle);
       doc.addEventListener('click', event => {
-        if (!proposal || !event.target.closest('.site-topbar__brand') || !doc.querySelector('.home-layout')) return;
+        if (!proposal || !event.target.closest('.site-topbar__brand') || !currentPage) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         flipMessage();
@@ -358,12 +518,17 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       let skipped = false;
       function sync() {
         animationFrame = 0;
+        if (awaitingDocument || doc !== preview.contentDocument) return;
         document.documentElement.dataset.theme = doc.documentElement.dataset.theme || 'light';
         if (!skipped && doc.querySelector('.splash-skip-btn')) {
           skipped = true;
           doc.querySelector('.splash-skip-btn').click();
         }
         renderPoem();
+        if (releaseToOpen && doc.querySelector('.classic-timeline')) {
+          const button = [...doc.querySelectorAll('button[aria-label]')].find(button => button.getAttribute('aria-label') === '查看版本详情：' + releaseToOpen);
+          if (button) { releaseToOpen = undefined; button.click(); return; }
+        }
         if (doc.querySelector('.poem-context') && !doc.querySelector('.home-layout--splash')) {
           if (entryTarget !== undefined && !entryPending) {
             const nextIndex = entryTarget;
@@ -371,27 +536,25 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
             entryPending = true;
             void navigate(nextIndex).finally(() => {
               entryPending = false;
-              loading.hidden = true;
-              clearTimeout(loadTimer);
-              armCycle();
+              rememberPoems(doc);
+              if (initialPublicPage) { const key = initialPublicPage; initialPublicPage = null; void openPage(key); }
+              else finishLoading();
             });
             return;
           }
           if (entryPending) return;
-          const wasLoading = !loading.hidden;
-          loading.hidden = true;
-          clearTimeout(loadTimer);
-          if (wasLoading) armCycle();
+          finishLoading();
         }
       }
       observer = new MutationObserver(() => {
         if (!animationFrame) animationFrame = requestAnimationFrame(sync);
       });
-      observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-theme'] });
+      observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-theme', 'data-stage'] });
       sync();
     });
 
     trackButtons.forEach(button => button.addEventListener('click', () => void navigate(Number(button.dataset.track))));
+    pagePicker.addEventListener('change', () => void openPage(pagePicker.value));
     compare.addEventListener('click', () => { proposal = !proposal; applyMode(); });
     flip.addEventListener('click', flipMessage);
     auto.addEventListener('click', () => {
@@ -422,7 +585,7 @@ FORM: 既有首页的局部扩展；沿用原构图，无新视觉世界或概�
       retry.textContent = '重新载入';
       copy.append(retry);
     }, 18000);
-    preview.src = pageUrl(index);
+    loadPage(pageUrl(index));
   </script>
 </body>
 </html>
