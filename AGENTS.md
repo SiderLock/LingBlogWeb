@@ -10,7 +10,7 @@ npm run dev          # Vite dev server only
 npm run server       # Express API only（经 scripts/dev-server.mjs 启动，见下方 Linux/WSL 一节）
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
-npm test             # 全部单测：node --test "tests/*.test.ts"（35 文件 / 288 用例）
+npm test             # 全部单测：node --test "tests/*.test.ts"（37 文件 / 297 用例）
 npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
 npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
 npm run music:capability       # 网易云能力门禁校验（校验 data/music-capability.json 快照）
@@ -18,7 +18,7 @@ npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 35 个文件（288 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 37 个文件（297 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
 
 > **代理变量的坑**：`musicCapability` / `musicScopeGuard` 里有 4 个用例断言子进程 `stderr` 必须为空。若 shell 里设了 `HTTP_PROXY` / `HTTPS_PROXY`（或 `NODE_USE_ENV_PROXY=1`），Node 会打印 `UNDICI-EHPA` 实验性警告，这 4 个用例会**误红**。那是环境噪音而非代码缺陷——清掉代理变量即全绿。
 
@@ -27,7 +27,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 
 以下操作在本仓库**已知安全**：全本地执行、无生产访问、无外部副作用。直接跑，失败时修掉由本次改动引起的问题并重跑，**不要每步请求批准**。
 
-- `npm test` —— 288 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
+- `npm test` —— 297 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
 - `npx vue-tsc -b` —— 类型检查。
 - `npm run build` —— 只写本地产物 `dist/`。约 1 分钟，按需跑。
 - `npm run music:guard` / `npm run music:capability` —— 离线校验快照。
@@ -40,7 +40,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 任务要同时满足下列条件才算完成。**不要做出第一版实现就停下来等评审**——把下面几步做完再交付。
 
 1. 实现完整，不留未完成的占位或注释掉的半成品。
-2. `npm test` 全绿（288 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
+2. `npm test` 全绿（297 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
 3. `npx vue-tsc -b` 通过。
 4. 触及构建链、依赖或资源处理时，`npm run build` 通过。
 5. 按 `## Git 提交约定` 提交。
@@ -92,6 +92,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 - 4–14 字，说**结果或收益**，不写模块名、库名、术语（TS / validation / PrimeVue / sticky / GPU…）
 - 不用「修正 / 收口 / 定案 / 收尾 / 重构」这类过程词当主词
 - 中版本可更有画面（「五轨各有性格」）；小版本说清哪儿变好了（「类型色点回来了」）
+- 新版本可用与实际改动或收益相连的短诗意主题（如「岁页有诗」）。semver 版本号、日期与提交事实照常保留；summary 仍按「改了什么 → 量化多少 → 用了什么」组织，不自动改写已入册的历史标题。
 
 示例：
 > 打开首页少背约 350KB 历史数据。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。
