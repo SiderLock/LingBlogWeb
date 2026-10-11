@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../common/AppIcon.vue';
+import PoemLead from '../common/PoemLead.vue';
 import GithubHeatmap from '../home/GithubHeatmap.vue';
+import { chronicleYearPrelude } from '../../utils/chroniclePoetry';
 import type { TimelineEvent } from '../../types/models';
 import {
   CHRONICLE_INITIAL_WINDOW,
@@ -130,7 +132,10 @@ const facets = computed(() => releaseTypeFacets(props.groups));
 const filteredGroups = computed(() => filterReleases(props.groups, filter.value));
 const visibleGroups = computed(() => filteredGroups.value.slice(0, visibleCount.value));
 const hiddenCount = computed(() => Math.max(0, filteredGroups.value.length - visibleGroups.value.length));
-const yearGroups = computed(() => groupReleasesByYear(visibleGroups.value));
+const yearGroups = computed(() => groupReleasesByYear(visibleGroups.value).map(group => ({
+  ...group,
+  prelude: chronicleYearPrelude(group.year),
+})));
 const isFiltering = computed(() => (
   filter.value.query.trim().length > 0 || filter.value.types.length > 0
 ));
@@ -287,6 +292,15 @@ const stats = computed(() => {
             ></i>
           </span>
         </h2>
+        <div v-if="yearGroup.prelude" class="classic-timeline__year-prelude">
+          <p class="classic-timeline__year-inscription">{{ yearGroup.prelude.inscription }}</p>
+          <PoemLead
+            class="classic-timeline__year-poem"
+            :text="yearGroup.prelude.poem"
+            :highlight="yearGroup.prelude.highlight"
+            variant="chronicle"
+          />
+        </div>
         <div class="classic-timeline__release-list">
           <span class="classic-timeline__year-line" aria-hidden="true"></span>
           <article
@@ -472,7 +486,32 @@ const stats = computed(() => {
 .classic-timeline__year-rhythm i[data-kind='major'] { height: 14px; width: 5px; }
 .classic-timeline__year-rhythm i[data-kind='minor'] { height: 10px; }
 .classic-timeline__year-rhythm i[data-kind='patch'] { height: 6px; width: 2px; }
-.classic-timeline__year + .classic-timeline__year { margin-top: 30px; }
+.classic-timeline__year + .classic-timeline__year { margin-top: 48px; }
+
+/* 卷首与版本列表同轴。题诗随正文流动，年份标尺继续独立吸附。 */
+.classic-timeline__year-prelude {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0 0 26px 44px;
+  padding: 14px 0 24px;
+  border-bottom: 1px solid var(--timeline-line);
+}
+.classic-timeline__year-inscription {
+  margin: 0;
+  color: var(--text-muted);
+  font: 500 .8rem/1.6 var(--font-family-display-serif);
+  letter-spacing: .12em;
+}
+.classic-timeline__year-poem {
+  justify-self: start;
+  min-width: 0;
+  font-size: clamp(1.25rem, 2.1vw, 1.8rem);
+  letter-spacing: .12em;
+  line-height: 1.8;
+  text-wrap: balance;
+}
 
 .classic-timeline__head-badge {
   padding: 2px 7px;
@@ -644,6 +683,10 @@ const stats = computed(() => {
     padding-block: 5px;
   }
   .classic-timeline__year-label { font-size: .92rem; }
+  .classic-timeline__year-prelude { margin-left: 26px; margin-bottom: 20px; padding: 8px 0 18px; gap: 9px; }
+  .classic-timeline__year-inscription { font-size: .75rem; }
+  .classic-timeline__year-poem { font-size: 1.15rem; letter-spacing: .06em; }
+  .classic-timeline__year + .classic-timeline__year { margin-top: 36px; }
   .classic-timeline__release-list .classic-timeline__year-line { left: 7px; }
   .classic-timeline__event { gap: 10px; margin-bottom: 14px; }
   .classic-timeline__axis { flex-basis: 16px; }
