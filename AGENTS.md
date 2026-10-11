@@ -134,7 +134,7 @@ Run `npx vue-tsc -b` to verify types before committing.
 - **grid/flex 子项默认 `min-width: auto`**：内含横向滚动轨道时会被内容宽度顶穿容器。容器要显式写 `grid-template-columns: minmax(0, 1fr)` 或给子项 `min-width: 0`。
 - **横向轨道的列宽不能用 `1fr`**：`1fr` 会随列数把每列摊薄，列数再多也永远填得满，"装不下"根本不会发生。用固定宽度（如 `grid-auto-columns: 320px`）才会真正溢出。
 - **叠加动画的 `animation-fill-mode` 别用 `both`**：同一元素上两条都动 `transform` 的动画，后一条用 `both` 时会在延迟到达前就把它的 0% 关键帧填上去，把前一条的动画吃掉。后一条只给 `forwards`。
-- 移动端内容顶距按 **64px + `env(safe-area-inset-top)`** 让位固定顶栏（公开页 8px + 44px，后台同几何）。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
+- 移动端公开顶栏是 **54px 双行框**，位于 `8px + env(safe-area-inset-top)`；内容顶距同步让位：首页 Hero、博客详情、编年史为 **74px + `env(safe-area-inset-top)`**，博客列表为 **78px + `env(safe-area-inset-top)`**，其余首页轨保持 **86px + `env(safe-area-inset-top)`**。后台维持既有 44px 顶栏与 64px 内容顶距。改了顶栏几何就要同步改各 View 的移动端 padding，否则首屏标题会被顶栏压住。
 - Mobile safe-area: `padding-bottom: calc(80px + env(safe-area-inset-bottom))`
 - Homepage uses `v-show` + CSS class transitions (not `<Transition>`) for track switching
 - **`server/index.ts` 约 1350 行**，单文件承载全部路由、鉴权与文件读写
@@ -217,6 +217,7 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 
 ### Features
 
+- **共享导语顶栏**：公开首页五轨、博客和编年史共用 `TopbarMessage.vue`。默认显示当前导语；点击主句切到原 `config.siteTitle` 欢迎标语，并停止可选轮播；星号按钮开启轮播后按导语 8 秒 / 欢迎 5 秒切换。诗句分镜独立每 15 秒重播，位置小字不重播，定时动作不触发重复朗读播报。鼠标悬停、两个按钮任一获键盘焦点、标签页后台、切页中、页面内容未就绪、轨道未到位与手动沉浸时暂停定时调度；减少动态效果禁用定时重播。空导语显示欢迎标语并禁用切换与轮播。视图经 `stores/topbar.ts` 发布当前轨道、实际文章标题或版本号及加载/错误/到位状态，`utils/topbarMessage.ts` 复用现有文案和数据，顶栏不另请求内容。主题与音乐保留，手机隐藏原顶栏专注按钮；手动沉浸时顶栏 frame 为 `inert`。后台/登录沿用既有导航。`design-compare/topbar-poems.html` 的切换/轮播操作复用正式控件，识别正式顶栏后隐藏原版对照按钮。完整外观与几何规则见 `DESIGN_SYSTEM.md` 的「共享导语顶栏」与「共享顶栏诗行分镜」。
 - **Steam 集成**：`SteamBento` 组件展示实时 Steam 状态，`/api/steam-status` 后端接口
 - **音乐系统**：顶栏每日推荐胶囊（网易云音乐，北京时间 06:00 定时快照）+ 常驻迷你黑胶甲板播放器（队列抽屉），网易主声源 + B 站回退声源；歌单元数据来自自托管的 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 服务（默认每日推荐 `/recommend/songs`，配置 `playlistId` 后改为固定歌单 `/playlist/track/all`），适配器/能力门禁/每日快照由 `server/music/` 提供
 - **Tiptap 富文本编辑器**：管理后台使用 Tiptap 3 编辑博客内容，支持所见即所得 + Slash 命令菜单 + Callout 自定义节点
