@@ -1,0 +1,447 @@
+{
+  "checks": [
+    {
+      "name": "切换页签与保存另一分组不会覆盖草稿，保存途中输入仍保留",
+      "passed": true
+    },
+    {
+      "name": "文章仅编辑元数据后立即离开，恢复空摘要与未发布状态",
+      "passed": true
+    },
+    {
+      "name": "连续保存只创建一次，完成后清理草稿并返回列表",
+      "passed": true
+    },
+    {
+      "name": "文章载入失败不能保存，重试成功后恢复编辑",
+      "passed": true
+    },
+    {
+      "name": "后台工作台载入失败时不暴露可覆盖数据的默认表单",
+      "passed": true
+    },
+    {
+      "name": "文案分组保存保留未提交分组和请求期间的新输入",
+      "passed": true
+    },
+    {
+      "name": "编年史保存后保留其他版本、总述与继续输入的草稿",
+      "passed": true
+    },
+    {
+      "name": "访客翻页显示第二页，快速搜索不会被旧响应覆盖",
+      "passed": true
+    },
+    {
+      "name": "保存失败保留编辑和本机草稿，重试只落成一篇文章",
+      "passed": true
+    },
+    {
+      "name": "文章筛选组合标题标签和发布状态",
+      "passed": true
+    },
+    {
+      "name": "保存期间离开已有文章不会误清除新文章的草稿",
+      "passed": true
+    }
+  ],
+  "geometry": [
+    {
+      "route": "",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 234.75
+    },
+    {
+      "route": "?tab=profile",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 234.75
+    },
+    {
+      "route": "?tab=blog",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 234.75
+    },
+    {
+      "route": "/page-copy",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 104.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/timeline",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 124.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/analytics",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "/blog/new",
+      "width": 320,
+      "height": 568,
+      "passed": true,
+      "documentWidth": 320,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 212.59375
+    },
+    {
+      "route": "?tab=profile",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 212.59375
+    },
+    {
+      "route": "?tab=blog",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 212.59375
+    },
+    {
+      "route": "/page-copy",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 104.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/timeline",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 124.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/analytics",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "/blog/new",
+      "width": 390,
+      "height": 844,
+      "passed": true,
+      "documentWidth": 390,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 218.6875
+    },
+    {
+      "route": "?tab=profile",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 218.6875
+    },
+    {
+      "route": "?tab=blog",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 81,
+      "topbar": 52,
+      "dashboardHeader": 218.6875
+    },
+    {
+      "route": "/page-copy",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 134.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/timeline",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 134.609375,
+      "topbar": 52
+    },
+    {
+      "route": "/analytics",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "/blog/new",
+      "width": 768,
+      "height": 1024,
+      "passed": true,
+      "documentWidth": 768,
+      "h1": 64,
+      "topbar": 52
+    },
+    {
+      "route": "",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 98.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=profile",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 98.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=blog",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 98.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "/page-copy",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/timeline",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/analytics",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 82,
+      "topbar": 62
+    },
+    {
+      "route": "/blog/new",
+      "width": 1024,
+      "height": 768,
+      "passed": true,
+      "documentWidth": 1024,
+      "h1": 82,
+      "topbar": 62
+    },
+    {
+      "route": "",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=profile",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=blog",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "/page-copy",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/timeline",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/analytics",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 82,
+      "topbar": 62
+    },
+    {
+      "route": "/blog/new",
+      "width": 1366,
+      "height": 800,
+      "passed": true,
+      "documentWidth": 1366,
+      "h1": 82,
+      "topbar": 62
+    },
+    {
+      "route": "",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=profile",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "?tab=blog",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 111.75,
+      "topbar": 62,
+      "dashboardHeader": 199
+    },
+    {
+      "route": "/page-copy",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/timeline",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 145,
+      "topbar": 62
+    },
+    {
+      "route": "/analytics",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 82,
+      "topbar": 62
+    },
+    {
+      "route": "/blog/new",
+      "width": 1920,
+      "height": 1080,
+      "passed": true,
+      "documentWidth": 1920,
+      "h1": 82,
+      "topbar": 62
+    }
+  ],
+  "errors": []
+}
