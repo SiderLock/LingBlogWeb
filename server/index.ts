@@ -33,6 +33,7 @@ import {
   startImageCacheScheduler,
 } from './image-cache.ts';
 import { validatePageCopy, validateProfilePayload } from './validation/page-copy.ts';
+import { validatePostPayload, withoutPostContent } from './validation/posts.ts';
 import { createBilibiliSourceResolver } from './music/bilibiliSource.ts';
 import { createMusicMetadataRouter } from './music/router.ts';
 import { createMusicMetadataService } from './music/service.ts';
@@ -281,11 +282,11 @@ async function writeProfile(data: any) {
 }
 
 async function readPosts() {
-  return readJSON(POSTS_PATH);
+  return (await readJSON(POSTS_PATH)).map(withoutPostContent);
 }
 
-async function writePosts(data: any) {
-  return writeJSONAtomic(POSTS_PATH, data);
+async function writePosts(data: any, locked = false) {
+  return writeJSONAtomic(POSTS_PATH, data, { locked });
 }
 
 async function readTimeline() {
@@ -759,91 +760,96 @@ app.get('/robots.txt', (_req, res) => {
 });
 
 app.post('/api/posts', requireAuth, async (req, res) => {
-  const payload = restorePostImageSource(req.body);
-  if (!payload?.title) {
-    return res.status(400).json({ message: '标题不能为空' });
-  }
-  const posts = await readPosts();
-  
-  // 优化文件命名：使用时间戳+随机ID，避免暴露标题敏感信息
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); // YYYY-MM-DDTHH-MM-SS
-  const randomId = nanoid(8); // 8位随机ID
-  const slug = payload.slug ? slugify(payload.slug) : `${timestamp}_${randomId}`;
-  if (!slug) {
-    return res.status(400).json({ message: 'slug 不能为空' });
-  }
-  
-  if (posts.some((post) => post.slug === slug)) {
-    return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
-  }
-  const now = new Date().toISOString();
-  const content = payload.content ?? '';
-  const wordCount = countWords(content);
-  const readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
-  const meta = {
-    slug,
-    title: payload.title,
-    summary: payload.summary ?? '',
-    tags: payload.tags ?? [],
-    cover: payload.cover ?? '',
-    createdAt: now,
-    updatedAt: now,
-    published: payload.published ?? true,
-    wordCount,
-    readingMinutes,
-  };
-  posts.push(meta);
-  await writePosts(posts);
-  await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), content, 'utf-8');
-  queueImageCacheRefresh('博客创建后', true);
-  res.status(201).json(rewritePostImage(meta));
+  await withFileLock(POSTS_PATH, async () => {
+    const validation = validatePostPayload(req.body, true);
+    if (!validation.ok) return res.status(400).json({ message: validation.message });
+    const payload = restorePostImageSource(validation.value);
+    const posts = await readPosts();
+
+    // 优化文件命名：使用时间戳+随机ID，避免暴露标题敏感信息
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); // YYYY-MM-DDTHH-MM-SS
+    const randomId = nanoid(8); // 8位随机ID
+    const slug = payload.slug ? slugify(payload.slug) : `${timestamp}_${randomId}`;
+    if (!slug) {
+      return res.status(400).json({ message: 'slug 不能为空' });
+    }
+
+    if (posts.some((post) => post.slug === slug)) {
+      return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
+    }
+    const now = new Date().toISOString();
+    const content = payload.content ?? '';
+    const wordCount = countWords(content);
+    const readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
+    const meta = {
+      slug,
+      title: payload.title,
+      summary: payload.summary ?? '',
+      tags: payload.tags ?? [],
+      cover: payload.cover ?? '',
+      createdAt: now,
+      updatedAt: now,
+      published: payload.published ?? true,
+      wordCount,
+      readingMinutes,
+    };
+    posts.push(meta);
+    await writeFileAtomic(join(CONTENT_DIR, `${slug}.md`), content, 'utf-8');
+    await writePosts(posts, true);
+    queueImageCacheRefresh('博客创建后', true);
+    res.status(201).json(rewritePostImage(meta));
+  });
 });
 
 app.put('/api/posts/:slug', requireAuth, async (req, res) => {
-  const { slug } = req.params;
-  const payload = restorePostImageSource(req.body);
-  const posts = await readPosts();
-  const index = posts.findIndex((post) => post.slug === slug);
-  if (index === -1) {
-    return res.status(404).json({ message: '文章不存在' });
-  }
-  const current = posts[index];
-  const newSlug = payload.slug ? slugify(payload.slug) : slug;
-  if (!newSlug) {
-    return res.status(400).json({ message: 'slug 不能为空' });
-  }
-  if (newSlug !== slug && posts.some((post) => post.slug === newSlug)) {
-    return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
-  }
-  const updated = {
-    ...current,
-    ...payload,
-    slug: newSlug,
-    updatedAt: new Date().toISOString(),
-  };
+  await withFileLock(POSTS_PATH, async () => {
+    const { slug } = req.params;
+    const validation = validatePostPayload(req.body, false);
+    if (!validation.ok) return res.status(400).json({ message: validation.message });
+    const payload = restorePostImageSource(validation.value);
+    const posts = await readPosts();
+    const index = posts.findIndex((post) => post.slug === slug);
+    if (index === -1) {
+      return res.status(404).json({ message: '文章不存在' });
+    }
+    const current = posts[index];
+    const newSlug = payload.slug ? slugify(payload.slug) : slug;
+    if (!newSlug) {
+      return res.status(400).json({ message: 'slug 不能为空' });
+    }
+    if (newSlug !== slug && posts.some((post) => post.slug === newSlug)) {
+      return res.status(409).json({ message: 'slug 已存在，请更换标题或自定义 slug' });
+    }
+    const updated = {
+      ...current,
+      ...withoutPostContent(payload),
+      slug: newSlug,
+      updatedAt: new Date().toISOString(),
+    };
 
-  // 如果内容有变化，重新计算字数
-  if (payload.content !== undefined) {
-    const wordCount = countWords(payload.content);
-    updated.wordCount = wordCount;
-    updated.readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
-  }
+    // 如果内容有变化，重新计算字数
+    if (payload.content !== undefined) {
+      const wordCount = countWords(payload.content);
+      updated.wordCount = wordCount;
+      updated.readingMinutes = Math.max(1, Math.ceil(wordCount / 450));
+    }
 
-  posts[index] = updated;
-  await writePosts(posts);
-  const oldPath = join(CONTENT_DIR, `${slug}.md`);
-  const newPath = join(CONTENT_DIR, `${newSlug}.md`);
-  if (payload.content !== undefined) {
-    await writeFileAtomic(newPath, payload.content, 'utf-8');
-  } else if (newSlug !== slug) {
-    const existingContent = await readFile(oldPath, 'utf-8').catch(() => '');
-    await writeFileAtomic(newPath, existingContent, 'utf-8');
-  }
-  if (newSlug !== slug && (await pathExists(oldPath))) {
-    await remove(oldPath);
-  }
-  queueImageCacheRefresh('博客更新后', true);
-  res.json(rewritePostImage(updated));
+    posts[index] = updated;
+    const oldPath = join(CONTENT_DIR, `${slug}.md`);
+    const newPath = join(CONTENT_DIR, `${newSlug}.md`);
+    if (payload.content !== undefined) {
+      await writeFileAtomic(newPath, payload.content, 'utf-8');
+    } else if (newSlug !== slug) {
+      const existingContent = await readFile(oldPath, 'utf-8').catch(() => '');
+      await writeFileAtomic(newPath, existingContent, 'utf-8');
+    }
+    await writePosts(posts, true);
+    if (newSlug !== slug && (await pathExists(oldPath))) {
+      await remove(oldPath);
+    }
+    queueImageCacheRefresh('博客更新后', true);
+    res.json(rewritePostImage(updated));
+  });
 });
 
 // ========== 图片上传 API（Magic Number 检测） ==========
@@ -883,48 +889,52 @@ app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) =>
 });
 
 app.delete('/api/posts/:slug', requireAuth, async (req, res) => {
-  const { slug } = req.params;
-  const posts = await readPosts();
-  const filtered = posts.filter((post) => post.slug !== slug);
-  if (filtered.length === posts.length) {
-    return res.status(404).json({ message: '文章不存在' });
-  }
+  await withFileLock(POSTS_PATH, async () => {
+    const { slug } = req.params;
+    const posts = await readPosts();
+    const filtered = posts.filter((post) => post.slug !== slug);
+    if (filtered.length === posts.length) {
+      return res.status(404).json({ message: '文章不存在' });
+    }
 
-  // 级联清理：提取文章中引用的图片并删除
-  const filePath = join(CONTENT_DIR, `${slug}.md`);
-  try {
-    if (await pathExists(filePath)) {
-      const content = await readFile(filePath, 'utf-8');
-      const imageUrls = content.match(/\/uploads\/[\w/.-]+\.\w+/g) || [];
-      for (const url of imageUrls) {
-        const imgPath = join(ROOT_DIR, 'public', url);
-        if (await pathExists(imgPath)) {
-          await remove(imgPath).catch(() => {});
+    // 级联清理：提取文章中引用的图片并删除
+    const filePath = join(CONTENT_DIR, `${slug}.md`);
+    try {
+      if (await pathExists(filePath)) {
+        const content = await readFile(filePath, 'utf-8');
+        const imageUrls = content.match(/\/uploads\/[\w/.-]+\.\w+/g) || [];
+        for (const url of imageUrls) {
+          const imgPath = join(ROOT_DIR, 'public', url);
+          if (await pathExists(imgPath)) {
+            await remove(imgPath).catch(() => {});
+          }
         }
       }
+    } catch (e) {
+      console.warn('[server] 级联清理图片失败:', (e as any).message);
     }
-  } catch (e) {
-    console.warn('[server] 级联清理图片失败:', (e as any).message);
-  }
 
-  await writePosts(filtered);
+    await writePosts(filtered, true);
 
-  // 级联清理：个人资料的"详细介绍文章"指向被删文章时解除引用，
-  // 避免悬空 slug 长期留在 profile.json（首页按钮另有 publishedPosts 解析兜底）
-  try {
-    const profile = await readProfile();
-    if (profile && profile.aboutPostSlug === slug) {
-      profile.aboutPostSlug = '';
-      await writeProfile(profile);
+    // 级联清理：个人资料的"详细介绍文章"指向被删文章时解除引用，
+    // 避免悬空 slug 长期留在 profile.json（首页按钮另有 publishedPosts 解析兜底）
+    try {
+      await withFileLock(PROFILE_PATH, async () => {
+        const profile = await readProfile();
+        if (profile && profile.aboutPostSlug === slug) {
+          profile.aboutPostSlug = '';
+          await writeJSONAtomic(PROFILE_PATH, profile, { locked: true });
+        }
+      });
+    } catch (e) {
+      console.warn('[server] 清理个人资料文章引用失败:', (e as any).message);
     }
-  } catch (e) {
-    console.warn('[server] 清理个人资料文章引用失败:', (e as any).message);
-  }
 
-  if (await pathExists(filePath)) {
-    await remove(filePath);
-  }
-  res.json({ ok: true });
+    if (await pathExists(filePath)) {
+      await remove(filePath);
+    }
+    res.json({ ok: true });
+  });
 });
 
 // ========== 孤儿图片检测 API ==========
