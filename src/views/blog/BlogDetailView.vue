@@ -494,6 +494,8 @@ onUnmounted(() => {
  * 逐级退让，避免一次 Esc 直接把人弹出文章。
  */
 function handleKeydown(event: KeyboardEvent) {
+  // 顶栏已经用本次 Esc 退出沉浸时，不再同时触发文章返回。
+  if (event.defaultPrevented) return;
   const target = event.target as HTMLElement | null;
   const inEditable = Boolean(target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)));
 
@@ -1160,9 +1162,8 @@ watch(slug, () => {
   font-family: var(--font-family-display-serif);
   transition: all var(--transition-normal);
   position: relative;
-  /* 锚点落点偏移与 useArticleToc 的 SCROLL_ANCHOR_OFFSET(80px) 同源：
-     两者必须一致，否则目录点击与 # 锚点会落在不同位置 */
-  scroll-margin-top: var(--scene-sticky-offset, 80px);
+  /* 目录与原生锚点复用同一让位距离，落在顶栏渐隐之外。 */
+  scroll-margin-top: var(--article-topbar-clearance, 88px);
 }
 
 /* === 标题锚点：hover/focus 时才浮现，不干扰正文节奏 === */
@@ -1652,13 +1653,13 @@ watch(slug, () => {
   .blog-detail__body h2 {
     font-size: var(--font-size-lg);
     margin-top: var(--spacing-2xl);
-    scroll-margin-top: 64px;
+    scroll-margin-top: var(--article-topbar-clearance, 74px);
   }
 
   .blog-detail__body h3 {
     font-size: var(--font-size-base);
     margin-top: var(--spacing-xl);
-    scroll-margin-top: 64px;
+    scroll-margin-top: var(--article-topbar-clearance, 74px);
   }
 
   .blog-detail__body pre {

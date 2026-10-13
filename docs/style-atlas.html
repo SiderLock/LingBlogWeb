@@ -34,8 +34,8 @@
 
   /* —— 被演示的真实令牌（镜像 design-tokens.css）—— */
   --scrim-rgb: 13, 9, 7;             /* 深色页面顶端底色 */
-  --scrim-h: 100px;                  /* 总高；deep 档 +18px */
-  --scrim-blur: 10px;                /* deep 档 14px */
+  --scrim-h: 100px;                  /* 默认档总高；文章档 84px */
+  --scrim-blur: 10px;                /* 文章档 4px */
   --scrim-tint: 0.82;
   --scrim-solid: 58%;                /* mask 实心截止点 */
   --scrim-mobile-factor: 0.6;
@@ -527,15 +527,15 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
         <!-- 底部标注 -->
         <text x="30" y="230" fill="var(--fg-3)" font-size="8.5" font-family="ui-monospace">0.97 → 0.93 → 0.62 → 0</text>
       </svg>
-      <p class="note">顶栏区间（12–76px）内 alpha 保持 ≥0.93，内容一进这条带就化开；越过下沿再用约 60px 交还页面，避免出现色带硬边。</p>
+      <p class="note">上图保留旧平铺色罩的 136px 形态示意。当前默认档为 100px；文章档为 84px，导航自身保持清晰表面，顶栏外只保留 8px 过渡。</p>
     </div>
   </div>
 </section>
 
 <!-- ══════════════ 1 · 顶部溶解层 ══════════════ -->
 <section>
-  <div class="sec-head"><span class="sec-idx">01</span><h2>顶部溶解层 · <code>--public-scrim-top</code></h2></div>
-  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会在<strong>磨砂里化开</strong>，而不是被一条水平线硬切或盖上一片色罩。点上方「溶解层」开关可以直接对比关掉后的样子。线上博客详情的 deep 档还会按正文列收窄左右边界（<code>--blog-column-inset-*</code>），侧栏不进磨砂。</p>
+  <div class="sec-head"><span class="sec-idx">01</span><h2>顶部溶解层 · <code>--public-scrim-*</code></h2></div>
+  <p class="sec-lead">滚动这个演示盒：卡片滚进顶栏区间会在<strong>磨砂里化开</strong>，而不是被一条水平线硬切或盖上一片色罩。点上方「溶解层」开关可以直接对比关掉后的样子。演示盒使用默认档；线上博客详情只保留顶栏下沿 8px 的轻薄过渡，并按正文列收窄左右边界（<code>--blog-column-inset-*</code>），侧栏不进磨砂。</p>
 
   <div class="two">
     <div class="card">
@@ -568,10 +568,10 @@ footer { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line);
 
       <table style="margin-top:16px">
         <tbody>
-          <tr><td class="k">--public-scrim-height</td><td>100px（default） / <b>118px</b>（deep）</td></tr>
-          <tr><td class="k">--public-scrim-blur</td><td>10px（default） / <b>14px</b>（deep）</td></tr>
+          <tr><td class="k">--public-scrim-height</td><td>100px（default） / <b>84px</b>（文章 deep）</td></tr>
+          <tr><td class="k">--public-scrim-blur</td><td>10px（default） / <b>4px</b>（文章 deep）</td></tr>
           <tr><td class="k">移动端（≤768px）</td><td>× 0.76 = <b>76px / 90px</b>，且 blur → none</td></tr>
-          <tr><td class="k">分档依据</td><td><code>data-scrim-tier</code>：博客详情 <b>deep</b>（108px / blur 12px，横向只盖正文列）／其余 <b>default</b>（100px / blur 10px，全宽）</td></tr>
+          <tr><td class="k">分档依据</td><td><code>data-scrim-tier</code>：博客详情 <b>deep</b>（84px / blur 4px / tint 0.28；手机 70px + 安全区，横向只盖正文列）／其余 <b>default</b>（100px / blur 10px，全宽）</td></tr>
           <tr><td class="k">--public-scrim-rgb（暖浅）</td><td>255, 252, 248</td></tr>
           <tr><td class="k">（冷瓷主页）</td><td>250, 251, 252</td></tr>
           <tr><td class="k">（深色）</td><td>13, 9, 7</td></tr>

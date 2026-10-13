@@ -16,8 +16,8 @@ export interface TocItem {
   level: number;
 }
 
-/** 锚点跳转的顶部偏移：给吸附顶栏让位（与 CSS 侧 .blog-detail__sidebar 的 top:80px 同源） */
-const SCROLL_ANCHOR_OFFSET = 80; // 与 --scene-sticky-offset / scroll-margin-top 同源
+/** CSS 或顶栏尚不可测时的回退；正常落点复用标题的 scroll-margin-top。 */
+const SCROLL_ANCHOR_OFFSET = 80;
 /** 视口贴顶/贴底判定的容差（px） */
 const SCROLL_EDGE_TOLERANCE = 4;
 /** 活跃章节判定带：顶部让过 80px，底部让出 70% 视口 */
@@ -129,7 +129,10 @@ export function useArticleToc() {
   function scrollToHeading(id: string) {
     const el = document.getElementById(id);
     if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY - SCROLL_ANCHOR_OFFSET;
+    const cssOffset = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || SCROLL_ANCHOR_OFFSET;
+    const topbar = document.querySelector('.site-topbar:not(.site-topbar--focused) .site-topbar__frame');
+    const offset = Math.max(cssOffset, topbar ? topbar.getBoundingClientRect().bottom + 12 : 0);
+    const top = el.getBoundingClientRect().top + window.scrollY - offset;
     scrollToPosition(top);
   }
 

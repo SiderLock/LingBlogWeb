@@ -91,7 +91,11 @@ function handleBack() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && isFocusMode.value) focusModeStore.exitFocusMode();
+  if (event.defaultPrevented) return;
+  if (event.key === 'Escape' && isFocusMode.value) {
+    event.preventDefault();
+    focusModeStore.exitFocusMode();
+  }
 }
 
 onMounted(() => {
@@ -118,6 +122,7 @@ onUnmounted(() => {
       {
         'site-topbar--focused': isManualFocusMode,
         'site-topbar--reading': isReadingFocusMode,
+        'site-topbar--article': route.name === 'BlogDetail',
         'site-topbar--reduced-effects': props.reducedEffects,
       },
     ]"
@@ -196,6 +201,11 @@ onUnmounted(() => {
 .site-topbar--reading .site-topbar__island,
 .site-topbar--reading .site-topbar__public,
 .site-topbar--reading .site-topbar__music--bridge { background: color-mix(in srgb, var(--scene-shell-surface-strong, var(--bg-glass-strong)) 94%, transparent); }
+/* 文章正文紧贴顶栏经过：短阴影保留悬浮层次，避免滚动态的大阴影再压住一行字。 */
+.site-topbar--article .site-topbar__public {
+  background: rgba(var(--public-scrim-rgb), 0.96);
+  box-shadow: 0 2px 8px rgba(31, 22, 14, 0.1);
+}
 .site-topbar__island--leading { border-radius: 18px 8px 8px 18px; gap: 12px; }
 .site-topbar__island--trailing { border-radius: 8px 18px 18px 8px; gap: 6px; justify-content: flex-end; }
 .site-topbar__bridge { display: flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 10px; }
