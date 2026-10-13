@@ -19,7 +19,10 @@ export interface TrackBounds {
   height: number;
 }
 
-export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
+export function useKineticScroll(
+  lenisRef?: Ref<Lenis | null>,
+  onViewportResize?: (trackOffset: number) => void,
+) {
   const scrollContainer = ref<HTMLElement | null>(null);
   const currentTrackIndex = ref(resolveTrackIndex(window.location.hash));
   const scrollTop = ref(0);
@@ -28,6 +31,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   let resizeRafId: number | undefined;
   let restoreRafId: number | undefined;
   let nativeScrollRafId: number | undefined;
+  let trackOffset = 0;
   // 轨道几何缓存：滚动期间布局是稳定的，逐帧管线读缓存，
   // 避免 getBoundingClientRect 与同帧样式写入相撞触发强制同步布局
   // （首滚卡顿的主要来源）。resize / 轨道内容挂载后由外部失效重建。
@@ -39,10 +43,13 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
 
   function handleResize() {
     if (resizeRafId !== undefined) return;
+    // 保存重排前的阅读位置；resize 后浏览器可能先钳制 scrollTop。
+    const previousOffset = trackOffset;
     resizeRafId = requestAnimationFrame(() => {
       resizeRafId = undefined;
       windowHeight.value = window.innerHeight;
       boundsCache = null;
+      onViewportResize?.(previousOffset);
     });
   }
 
@@ -172,9 +179,11 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
   // scrollTop 仍保持响应式（KineticString 振动强度 + 顶栏依赖）。
   // currentTrackIndex 仅在跨越轨道时触发响应式更新，避免逐帧 Vue 抖动。
   function onScrollUpdate(scrollY: number) {
+    if (resizeRafId !== undefined) return;
     scrollTop.value = scrollY;
     const targetTrack = resolveTrackIndexFromScrollY(scrollY);
     if (targetTrack === null) return; // 几何未就绪：不判定，也不写 hash
+    trackOffset = Math.max(0, scrollY - (boundsCache?.[targetTrack]?.top ?? scrollY));
     if (currentTrackIndex.value !== targetTrack) {
       currentTrackIndex.value = targetTrack;
     }
@@ -212,6 +221,7 @@ export function useKineticScroll(lenisRef?: Ref<Lenis | null>) {
       }
       const target = getTrackTop(idx);
       if (lenisRef?.value) {
+        lenisRef.value.resize();
         lenisRef.value.scrollTo(target, { immediate: true, force: true });
       } else {
         scrollContainer.value.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior });

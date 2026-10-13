@@ -75,17 +75,12 @@ watch(
 );
 
 const signatureList = computed(() => props.signatures ?? []);
+const signatureVisible = computed(() =>
+  props.isOnFirstTrack !== false && !props.introActive && motionLifecycle.documentVisible.value,
+);
 
 const currentSignature = computed(() => {
-  return signatureList.value[currentSignatureIndex.value % signatureList.value.length];
-});
-
-// 跑马灯文本：用签名列表拼成一条磁带
-const marqueeText = computed(() => {
-  const list = signatureList.value.length > 0
-    ? signatureList.value
-    : ['保持热爱，奔赴山海'];
-  return list.join('  •  ') + '  •  ';
+  return signatureList.value[currentSignatureIndex.value % signatureList.value.length] ?? '';
 });
 
 // 时段动态问候文案（随机选择 + 颜文字）
@@ -227,9 +222,10 @@ function stopSignatureRotation() {
 // 签名自动轮换：每 6s 推进到下一条并重放打字动画。
 // 历史 bug：轮换 interval 在重构中丢失，签名永远停在第一条。
 function startSignatureRotation() {
+  if (!heroRef.value || !signatureVisible.value || motionLifecycle.reducedMotion.value) return;
   if (signatureList.value.length <= 1 || signatureTicker !== undefined) return;
   signatureTicker = window.setInterval(() => {
-    if (document.hidden) return;
+    if (!signatureVisible.value) return;
     currentSignatureIndex.value += 1;
     const el = heroRef.value?.querySelector('.hero__signature-text') as HTMLElement | null;
     if (!el) return;
@@ -248,7 +244,7 @@ function startSignatureRotation() {
 }
 
 function startSignatureAnimation() {
-  if (signatureAnimationStarted || !heroRef.value) return;
+  if (signatureAnimationStarted || !heroRef.value || !signatureVisible.value) return;
   const signatureElement = heroRef.value.querySelector('.hero__signature') as HTMLElement | null;
   const signatureTextElement = heroRef.value.querySelector('.hero__signature-text') as HTMLElement | null;
   if (!signatureElement || !signatureTextElement) return;
@@ -267,15 +263,18 @@ function startSignatureAnimation() {
   signatureTextElement.textContent = '';
   signatureStartTimer = window.setTimeout(async () => {
     signatureStartTimer = undefined;
-    await typeText(signatureTextElement, originalText, 25);
-    if (heroRef.value) signatureTextElement.classList.add('typing-complete');
+    const typing = typeText(signatureTextElement, originalText, 25);
+    const generation = signatureTypingGeneration;
+    await typing;
+    if (generation !== signatureTypingGeneration || !heroRef.value || !signatureVisible.value) return;
+    signatureTextElement.classList.add('typing-complete');
     startSignatureRotation();
   }, 620);
 }
 
 function bindInteractiveListeners() {
   clearInteractiveListeners();
-  if (!heroRef.value || isMobileViewport() || prefersReducedMotion() || motionLifecycle.reducedMotion.value || !motionLifecycle.documentVisible.value) return;
+  if (!heroRef.value || !signatureVisible.value || isMobileViewport() || prefersReducedMotion() || motionLifecycle.reducedMotion.value) return;
 
   const welcomeElement = heroRef.value.querySelector('.hero__welcome') as HTMLElement | null;
   if (welcomeElement) {
@@ -330,21 +329,15 @@ motionLifecycle.registerCleanup(() => {
   clearInteractiveListeners();
 });
 
-watch([motionLifecycle.documentVisible, motionLifecycle.reducedMotion], ([visible, reduced]) => {
-  if (!visible || reduced) {
-    stopSignatureRotation();
-    signatureAnimationStarted = false;
-    clearInteractiveListeners();
-    return;
-  }
-  if (!props.introActive) {
-    void nextTick(() => {
-      bindInteractiveListeners();
-      startSignatureAnimation();
-    });
-  } else {
-    void nextTick(() => bindInteractiveListeners());
-  }
+watch([signatureVisible, motionLifecycle.reducedMotion, signatureList], () => {
+  stopSignatureRotation();
+  signatureAnimationStarted = false;
+  clearInteractiveListeners();
+  if (!signatureVisible.value) return;
+  void nextTick(() => {
+    bindInteractiveListeners();
+    startSignatureAnimation();
+  });
 });
 
 onUnmounted(() => {
@@ -357,11 +350,6 @@ watch(() => props.title, async () => {
   setupTitleAnimation();
 });
 
-watch(() => props.introActive, async (active) => {
-  if (active) return;
-  await nextTick();
-  startSignatureAnimation();
-});
 </script>
 
 <template>
@@ -449,18 +437,11 @@ watch(() => props.introActive, async (active) => {
       </div>
     </section>
 
-    <!-- 底部贴边签名磁带：主题感知描边，跟随开屏常驻 -->
-    <div class="hero-marquee" aria-hidden="true">
-      <div class="marquee-track" data-animate>
-        <span>{{ marqueeText }}</span>
-        <span>{{ marqueeText }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
 <style scoped>
-/* === Hero Wrapper：撑满 snap-section，跑马灯挂底部 === */
+/* Hero Wrapper：在轨道可用区域内居中。 */
 .hero-wrapper {
   position: relative;
   width: 100%;
@@ -955,67 +936,6 @@ watch(() => props.introActive, async (active) => {
   50% { opacity: 0; }
 }
 
-/* === 底部贴边签名磁带 ===
-   描边颜色跟随主题 token（旧实现用白色描边，在浅色主题下完全不可见）；
-   贴住视口底边作为欢迎页的"地基"装饰带。 */
-.hero-marquee {
-  position: absolute;
-  /* 旋转补偿：容器带 rotate(-1.6deg)，包围盒左下角会比未旋转时下沉
-     (宽/2)·sin(1.6°) ≈ 0.014·宽。旧的 bottom:1.2vh 只按未旋转的盒子留白，
-     旋转后左半段字形会越过视口底边被切掉（900/768/1080 三档实测溢出 10–14px）。
-     补偿量随宽度同比给，故用 vw 而非固定 px。 */
-  bottom: calc(1.2vh + 1.3vw);
-  left: -4%;
-  width: 108%;
-  overflow: hidden;
-  transform: rotate(-1.6deg);
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.62;
-}
-
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: scroll-left 30s linear infinite;
-}
-
-.marquee-track span {
-  font-size: 1.9rem;
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 800;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--text-main) 26%, transparent);
-  white-space: nowrap;
-  padding-right: 2rem;
-  line-height: 1.3;
-}
-
-@keyframes scroll-left {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-@media (max-width: 768px) {
-  .hero-marquee {
-    /* 同上：移动端旋转 -1.2deg，底边同样需要按宽度补偿 */
-    bottom: calc(0.5vh + 1.1vw);
-    left: -6%;
-    width: 112%;
-    transform: rotate(-1.2deg);
-    opacity: 0.5;
-  }
-
-  .marquee-track {
-    animation-duration: 40s;
-  }
-
-  .marquee-track span {
-    font-size: 1.15rem;
-    -webkit-text-stroke: 0.7px color-mix(in srgb, var(--text-main) 22%, transparent);
-  }
-}
-
 /* 响应式 */
 @media (max-width: 768px) {
   /* 移动端 Hero Wrapper：垂直排列 hero + steam */
@@ -1164,11 +1084,6 @@ watch(() => props.introActive, async (active) => {
 }
 
 @media (max-width: 380px) {
-  .hero {
-    min-height: clamp(388px, 50dvh, 430px) !important;
-    padding-inline: 1rem !important;
-  }
-
   .hero__content {
     gap: 0.75rem;
   }
@@ -1328,7 +1243,6 @@ watch(() => props.introActive, async (active) => {
 .hero__welcome-text { color: var(--text-main); }
 .hero__subtitle { max-width: 42ch; margin: 0; color: var(--text-muted); font-size: clamp(.95rem, 1.4vw, 1.15rem); line-height: 1.75; }
 .hero__signature { align-self: flex-start; margin-top: .8rem; padding-top: 12px; border-top: 1px solid var(--home-liquid-border, var(--border-glass)); color: var(--color-primary); }
-.hero-marquee { opacity: .55; }
 @media (max-width: 768px) { .hero { width: calc(100% - 36px); padding: 0; }.hero__content { padding-left: 0; }.hero__welcome { font-size: clamp(3.6rem, 17vw, 6rem); }.hero__subtitle { font-size: .9rem; } }
 
 :global([data-theme="dark"] .hero__badge) {
@@ -1573,7 +1487,7 @@ watch(() => props.introActive, async (active) => {
   .hero__contact { width: 44px; height: 44px; }
   .hero__contacts { grid-template-columns: repeat(6, 44px); }
 }
-@media (max-width: 350px) {
+@media (max-width: 380px) {
   .hero__contacts { grid-template-columns: repeat(3, 44px); }
 }
 </style>

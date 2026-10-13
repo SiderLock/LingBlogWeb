@@ -180,7 +180,7 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 - `src/composables/useLenis.ts` — Lenis 滚动物理引擎封装（生命周期 + rAF + 原生滚动）
 - `src/composables/useKineticScroll.ts` — 离散轨道吸附、触摸手势、hash 同步
 - `src/components/home/KineticString.vue` — 弦线 + 左侧轨道中枢（文字/序号/指示点）
-- `src/components/home/HeroSection.vue` — 轨道 0：标题、时段问候、CTA、底部签名跑马灯
+- `src/components/home/HeroSection.vue` — 轨道 0：标题、时段问候、CTA、侧栏签名（仅当前轨播放）
 - `src/composables/useFocusMode.ts` — 博客聚焦模式（3s 悬停触发）
 - `src/composables/useDraft.ts` — 编辑器草稿自动保存（localStorage, 15s debounce）
 - `src/composables/useSpotlight.ts` — 鼠标跟随聚光灯

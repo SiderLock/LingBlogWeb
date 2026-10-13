@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { resolveTrackConfig, type WatermarkPlacement } from '@/data/tracks';
 import { useMotionLifecycle } from '@/composables/useMotionLifecycle';
-import { useGlobalPointerLight } from '@/composables/usePointerLight';
 import {
   resolveLetterExitY,
   resolveLetterMorphStagger,
@@ -47,7 +46,6 @@ function resetLetterEls() {
 const lifecycle = useMotionLifecycle();
 lifecycle.start();
 // 指针 = 全局光点：水印在光下接光回亮；半透卡会透光，卡下也能看到回光
-useGlobalPointerLight();
 
 let morphTimers: number[] = [];
 let morphAnimations: Animation[] = [];
@@ -275,7 +273,6 @@ onUnmounted(() => {
 <style scoped>
 /* 巨型轨道水印（单实例固定层）
    切轨：FLIP 落点位移 + 字面重排。
-   光：全局指针光点（--lx/--ly），screen 混合只加亮——禁止 soft-light（会压出暗块）。
    覆盖：卡片半透 + 外圈晕影做渗透衰减，光可透入卡下字面。 */
 
 .track-watermark-layer {
@@ -310,8 +307,7 @@ onUnmounted(() => {
   opacity: 0.1;
 }
 
-/* 字面：指针坐标只作动效辅助（--lx/--ly 驱动卡片 spotlight / 水印描边微亮），
-   不在指针上另画光圈——那是 CustomCursor 的事。 */
+/* 字面描边随轨道与落位状态更新；卡片聚光灯由卡片自身追踪。 */
 .track-watermark__body {
   position: relative;
   z-index: 1;

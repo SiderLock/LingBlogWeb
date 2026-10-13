@@ -1520,8 +1520,13 @@ body #app :is([data-theme="dark"], .dark-theme) .card:hover {
   }
 }
 
-/* 动画暂停类 - 性能优化 */
-.animation-paused {
+/* 轨道暂停覆盖后挂载子树与伪元素，保留进度，返回视口时续播。 */
+.animation-paused,
+.animation-paused::before,
+.animation-paused::after,
+.animation-paused *,
+.animation-paused *::before,
+.animation-paused *::after {
   animation-play-state: paused !important;
 }
 

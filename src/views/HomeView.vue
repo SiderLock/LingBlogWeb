@@ -98,7 +98,7 @@ const motionPaused = computed(() => motionLifecycle.reducedMotion.value || !moti
 // Lenis 滚动物理引擎 — 必须在 useKineticScroll 之前创建 ref，
 // 传入 useKineticScroll 供 restoreFromHash 同步引擎状态
 const lenisRef = shallowRef<Lenis | null>(null);
-const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring, getTrackBounds, getTrackTop, invalidateTrackBounds } = useKineticScroll(lenisRef);
+const { scrollContainer, currentTrackIndex, scrollTop, windowHeight, onScrollUpdate, restoreFromHash, isRestoring, getTrackBounds, getTrackTop, invalidateTrackBounds } = useKineticScroll(lenisRef, restoreViewportPosition);
 // 初始化 Lenis（onMounted 中创建实例并写入 lenisRef）
 const { startRaf: startLenisRaf } = useLenis(scrollContainer, lenisRef, onScrollUpdate);
 
@@ -395,9 +395,30 @@ function realignToTrack(index: number): boolean {
   if (isBouncing.value || isRestoring.value || motionLifecycle.reducedMotion.value) return false;
   const target = trackRealignTarget(getTrackTop(index), container.scrollTop);
   if (target === null) return false;
+  lenisRef.value.resize();
   lenisRef.value.scrollTo(target, { force: true, duration: 0.26, easing: easeOutQuart });
   startLenisRaf();
   return true;
+}
+
+/** 横竖屏重排后仍停在意图轨；保留轨内阅读偏移，不沿用旧的绝对像素落点。 */
+function restoreViewportPosition(previousOffset: number) {
+  const lenis = lenisRef.value;
+  if (!lenis || !scrollContainer.value || isRestoring.value) return;
+  const index = targetTrackIndex.value;
+  const bounds = getTrackBounds()[index];
+  if (!bounds) return;
+  const offset = isTransitioning.value || isBouncing.value ? 0 : previousOffset;
+  const target = bounds.top + Math.min(offset, Math.max(0, bounds.height - windowHeight.value));
+  clearTransitionSettleTimer();
+  isTransitioning.value = false;
+  isBouncing.value = false;
+  wheelAccumulator = 0;
+  lenis.resize();
+  lenis.scrollTo(target, { immediate: true, force: true });
+  onScrollUpdate(target);
+  setupFlyingScroll();
+  auroraScroll.refreshGeometry();
 }
 
 // 执行精准轨道跳跃（交给 Lenis 做动画）
@@ -416,6 +437,9 @@ function executeTrackSwitch(direction: number) {
     targetTrackIndex.value = nextTrack;
     playTrackTransition(nextTrack, currentTrackIndex.value);
     const isMovingUp = direction < 0;
+    // wrapper/content 共用固定视口时，Lenis 的 ResizeObserver 看不到子轨增高。
+    // 在离散导航前刷新上限，避免短屏目标被旧 limit 截在上一轨。
+    lenisRef.value.resize();
     lenisRef.value.scrollTo(getTrackTop(nextTrack), {
       force: true, // Lenis 已 stop()，程序化滚动必须显式 force
       // 上翻"轻抬"：expo 快释放 + 软着陆，比下翻更迅捷，无迟滞感；
@@ -648,6 +672,7 @@ function scrollToTrack(index: number) {
   playTrackTransition(index, currentTrackIndex.value);
   const distance = Math.abs(index - currentTrackIndex.value);
   const isMovingUp = direction < 0;
+  lenisRef.value.resize();
   lenisRef.value.scrollTo(getTrackTop(index), {
     force: true,
     duration: Math.min(1.08, (isMovingUp ? 0.68 : 0.86) + Math.max(0, distance - 1) * 0.1),
@@ -850,8 +875,7 @@ onMounted(() => {
     heroGeometryObserver = new ResizeObserver(syncFlyingRestTop);
     heroGeometryObserver.observe(heroContent);
   }
-  // 槽的位置随视口/字号/问候语长度变化，尺寸一变就重新对齐飞行标题的静止位。
-  window.addEventListener('resize', syncFlyingRestTop);
+  // 视口变化统一由 useKineticScroll 回调恢复轨道并重建飞行标题的几何。
   // 避开首次切轨热路径：首屏稳定后预取并隐藏挂载顶栏，同时预热 WAAPI 模块。
   globalUiPrewarmTimer = window.setTimeout(prewarmGlobalUi, 1200);
   // 开屏彩排：splash 揭幕（~2.8s，含逐字入场与稳定阅读）前完成，用户第一次滚动零冷启动。
@@ -1054,7 +1078,6 @@ function releaseHomeAnimationResources() {
 onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
   heroGeometryObserver?.disconnect();
-  window.removeEventListener('resize', syncFlyingRestTop);
   window.removeEventListener('keydown', handleTrackKeydown);
   releaseHomeAnimationResources();
   motionLifecycle.stop();
@@ -1823,9 +1846,22 @@ watch(heroTitle, () => {
 @media (max-width: 768px) {
   .home-layout { --home-content-width: 100%; }
   .snap-section, .snap-section:not(:first-child), .hero-track, .snap-section--profile, .history-section {
-    padding-inline: clamp(20px, 5vw, 32px);
+    padding-left: max(clamp(20px, 5vw, 32px), env(safe-area-inset-left, 0px));
+    padding-right: max(clamp(20px, 5vw, 32px), env(safe-area-inset-right, 0px));
   }
 }
+
+/* 横屏手机与矮窗口保留原有分栏，为固定顶栏与快捷舱让位。
+   内容超高时由现有 scrollWithinTrack 接管，不能裁掉首行或底部入口。 */
+@media (min-width: 769px) and (max-height: 700px) {
+  .snap-section:not(.dummy-loop-section) {
+    padding-top: calc(96px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 占位轨不继承移动端整屏高度与上下留白。 */
+.snap-section.dummy-loop-section { height: 1px; min-height: 0; padding: 0; }
 </style>
 
 <style>

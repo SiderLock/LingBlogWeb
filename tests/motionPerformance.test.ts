@@ -57,20 +57,16 @@ test('long-page work remains generation guarded and cancels pending frames', () 
   assert.match(timeline, /onUnmounted[\s\S]*clearTransitionTimer/);
 });
 
-test('track watermark drops the live-type pointer layer and keeps morph + global light', () => {
+test('track watermark keeps morph without the retired global pointer layer', () => {
   const watermark = source('src/components/home/TrackWatermark.vue');
   const home = source('src/views/HomeView.vue');
-  const pointerLight = source('src/composables/usePointerLight.ts');
   // 已删除活字指针：无点击落波 / 无 cursor-label 活字 / 无 soft-light 压暗块
   assert.doesNotMatch(watermark, /data-cursor-label="活字"/);
   assert.doesNotMatch(watermark, /onPointerEnter/);
   assert.doesNotMatch(watermark, /clearPulses\(/);
   assert.doesNotMatch(watermark, /mix-blend-mode:\s*soft-light/);
   assert.doesNotMatch(watermark, /wm-coverage-mask/);
-  // 指针坐标只作卡片/水印动效辅助，不在指针上另画光圈
-  assert.match(pointerLight, /--lx/);
-  assert.match(pointerLight, /requestAnimationFrame\(flush\)/);
-  assert.match(watermark, /useGlobalPointerLight/);
+  // 全局坐标已无视觉消费者，卡片继续使用自身的 spotlight 坐标。
   assert.doesNotMatch(watermark, /track-watermark__light/);
   // depth 相对定位，避免叠在首字母
   assert.match(watermark, /\.track-watermark__letter \{[^}]*position:\s*relative/);

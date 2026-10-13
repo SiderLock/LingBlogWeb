@@ -5,7 +5,6 @@ import CustomCursor from './components/common/CustomCursor.vue';
 import SceneShell from './components/layout/SceneShell.vue';
 import SiteTopBar from './components/layout/SiteTopBar.vue';
 import { useSceneTransition } from './composables/useSceneTransition';
-import { useGlobalPointerLight } from './composables/usePointerLight';
 
 const Toast = defineAsyncComponent(() => import('primevue/toast'));
 const ConfirmDialog = defineAsyncComponent(() => import('primevue/confirmdialog'));
@@ -16,8 +15,6 @@ const needsConfirmDialog = computed(() => route.path.startsWith('/admin-guanli')
 const isAdminRoute = computed(() => route.path.startsWith('/admin-guanli'));
 
 useSceneTransition(router);
-// 指针 = 全局光点（--lx/--ly），水印与半透卡共用
-useGlobalPointerLight();
 
 /**
  * 路由切换后的焦点接管。
