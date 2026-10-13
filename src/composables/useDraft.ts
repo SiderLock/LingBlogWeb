@@ -1,4 +1,4 @@
-import { ref, onUnmounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 
 export interface DraftData {
   content: string;
@@ -6,6 +6,9 @@ export interface DraftData {
   title: string;
   summary: string;
   savedAt: number;
+  cover?: string;
+  tags?: string[];
+  published?: boolean;
 }
 
 /**
@@ -16,7 +19,9 @@ export interface DraftData {
  */
 export function useDraft(slug: () => string) {
   const lastSaved = ref<Date | null>(null);
+  const storageError = ref('');
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let pending: { key: string; data: Omit<DraftData, 'savedAt'> } | null = null;
 
   function getStorageKey(): string {
     const s = slug();
@@ -25,7 +30,10 @@ export function useDraft(slug: () => string) {
 
   /** 保存草稿到 localStorage */
   function saveDraft(data: Omit<DraftData, 'savedAt'>) {
-    const key = getStorageKey();
+    return writeDraft(getStorageKey(), data);
+  }
+
+  function writeDraft(key: string, data: Omit<DraftData, 'savedAt'>): boolean {
     const draft: DraftData = {
       ...data,
       savedAt: Date.now(),
@@ -33,8 +41,12 @@ export function useDraft(slug: () => string) {
     try {
       localStorage.setItem(key, JSON.stringify(draft));
       lastSaved.value = new Date();
+      storageError.value = '';
+      return true;
     } catch (e) {
       console.warn('[useDraft] 保存草稿失败:', e);
+      storageError.value = '无法保存本机草稿，请先保存文章或复制内容备份。';
+      return false;
     }
   }
 
@@ -44,7 +56,16 @@ export function useDraft(slug: () => string) {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return null;
-      return JSON.parse(raw) as DraftData;
+      const parsed = JSON.parse(raw) as Partial<DraftData> | null;
+      if (!parsed || typeof parsed.content !== 'string' || typeof parsed.title !== 'string' || typeof parsed.summary !== 'string'
+        || typeof parsed.savedAt !== 'number' || !Number.isFinite(parsed.savedAt)) return null;
+      return {
+        content: parsed.content, markdown: typeof parsed.markdown === 'string' ? parsed.markdown : parsed.content,
+        title: parsed.title, summary: parsed.summary, savedAt: parsed.savedAt,
+        ...(typeof parsed.cover === 'string' ? { cover: parsed.cover } : {}),
+        ...(Array.isArray(parsed.tags) && parsed.tags.every(tag => typeof tag === 'string') ? { tags: parsed.tags } : {}),
+        ...(typeof parsed.published === 'boolean' ? { published: parsed.published } : {}),
+      };
     } catch {
       return null;
     }
@@ -52,15 +73,20 @@ export function useDraft(slug: () => string) {
 
   /** 清除当前 slug 的草稿 */
   function clearDraft() {
+    cancelPendingSave();
     const key = getStorageKey();
-    localStorage.removeItem(key);
-    lastSaved.value = null;
+    try {
+      localStorage.removeItem(key);
+      lastSaved.value = null;
+      storageError.value = '';
+    } catch {
+      storageError.value = '本机草稿无法清除。';
+    }
   }
 
   /** 检查是否有未保存的草稿 */
   function hasDraft(): boolean {
-    const key = getStorageKey();
-    return localStorage.getItem(key) !== null;
+    return loadDraft() !== null;
   }
 
   /**
@@ -76,12 +102,17 @@ export function useDraft(slug: () => string) {
 
   /** 延迟保存（15 秒 debounce） */
   function debouncedSave(data: Omit<DraftData, 'savedAt'>) {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-      saveDraft(data);
-    }, 15_000);
+    cancelPendingSave();
+    pending = { key: getStorageKey(), data: { ...data, ...(data.tags ? { tags: [...data.tags] } : {}) } };
+    debounceTimer = setTimeout(flushPendingSave, 15_000);
+  }
+
+  function flushPendingSave() {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = null;
+    if (!pending) return;
+    // 配额失败时保留内存中的待写草稿，页面离开时仍可再尝试一次。
+    if (writeDraft(pending.key, pending.data)) pending = null;
   }
 
   /** 取消待执行的延迟保存 */
@@ -90,14 +121,18 @@ export function useDraft(slug: () => string) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
+    pending = null;
   }
 
-  onUnmounted(() => {
-    cancelPendingSave();
+  onMounted(() => window.addEventListener('pagehide', flushPendingSave));
+  onBeforeUnmount(() => {
+    flushPendingSave();
+    window.removeEventListener('pagehide', flushPendingSave);
   });
 
   return {
     lastSaved,
+    storageError,
     saveDraft,
     loadDraft,
     clearDraft,
@@ -105,5 +140,6 @@ export function useDraft(slug: () => string) {
     hasNewerDraft,
     debouncedSave,
     cancelPendingSave,
+    flushPendingSave,
   };
 }

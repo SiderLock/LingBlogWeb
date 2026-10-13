@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { api } from '../../services/api';
 import { normalizeTimelineDocument } from '../../utils/timelineDocument.ts';
+import { reconcileTimelineSave, timelineScopeDraft, sameDraft } from '../../utils/adminDraft';
+import { useUnsavedChanges } from '../../composables/useUnsavedChanges';
 import type {
   TimelineDocument,
   TimelineEntry,
@@ -34,6 +36,7 @@ const searchQuery = ref('');
 const expandedMonths = ref<Set<string>>(new Set());
 // 按保存作用域标记脏状态：meta / release:<id> / month:<key>
 const dirtyScopes = ref<Set<string>>(new Set());
+useUnsavedChanges(() => dirtyScopes.value.size > 0 || savingScope.value !== null);
 
 const isSearching = computed(() => searchQuery.value.trim().length > 0);
 
@@ -194,16 +197,20 @@ async function load() {
 }
 
 async function reloadLatest() {
+  if (savingScope.value || (dirtyScopes.value.size > 0 && !window.confirm('重新载入会丢弃当前未保存的编年史编辑，确定继续吗？'))) return;
   await load();
 }
 
 async function save(payload: TimelinePatchPayload, scope: string) {
+  if (!draft.value || savingScope.value || loading.value) return;
+  const submitted = clone(draft.value);
   savingScope.value = scope;
   errorMessage.value = '';
   successMessage.value = '';
   try {
-    draft.value = clone(normalizeTimelineDocument(await api.updateTimeline(payload)));
-    dirtyScopes.value.delete(scope);
+    const saved = normalizeTimelineDocument(await api.updateTimeline(payload));
+    draft.value = reconcileTimelineSave(draft.value!, submitted, saved, scope, dirtyScopes.value);
+    if (sameDraft(timelineScopeDraft(draft.value, scope), timelineScopeDraft(saved, scope))) dirtyScopes.value.delete(scope);
     successMessage.value = '已保存当前编年史分组';
   } catch (error) {
     errorMessage.value = errorDetail(error);
@@ -227,13 +234,6 @@ function onGroupInput(group: ReleaseGroup, event: Event) {
   }
   const scope = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-month-scope]')?.dataset.monthScope;
   markDirty(scope ?? '');
-}
-
-function handleBeforeUnload(event: BeforeUnloadEvent) {
-  if (dirtyScopes.value.size > 0) {
-    event.preventDefault();
-    event.returnValue = '';
-  }
 }
 
 async function jumpTo(event: Event) {
@@ -285,12 +285,8 @@ function saveGroup(group: ReleaseGroup, month?: MonthGroup) {
 
 onMounted(() => {
   void load();
-  window.addEventListener('beforeunload', handleBeforeUnload);
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', handleBeforeUnload);
-});
 </script>
 
 <template>
@@ -309,6 +305,7 @@ onBeforeUnmount(() => {
 
     <p v-if="errorMessage" class="admin-timeline-editor__message admin-timeline-editor__message--error" role="alert">
       {{ errorMessage }}
+      <button v-if="!draft && !loading" type="button" class="admin-timeline-editor__reload" @click="reloadLatest">重新载入</button>
       <button v-if="conflictMode" type="button" class="admin-timeline-editor__reload" @click="reloadLatest">载入最新版本（当前草稿将被丢弃）</button>
     </p>
     <p v-if="successMessage" class="admin-timeline-editor__message admin-timeline-editor__message--success" role="status">{{ successMessage }}</p>
@@ -348,7 +345,7 @@ onBeforeUnmount(() => {
             type="button"
             class="admin-timeline-editor__save"
             :data-dirty="dirtyScopes.has('meta')"
-            :disabled="savingScope === 'meta'"
+            :disabled="savingScope !== null || !dirtyScopes.has('meta')"
             @click="saveMeta"
           >{{ savingScope === 'meta' ? '保存中…' : '保存文案' }}</button>
         </div>
@@ -372,7 +369,7 @@ onBeforeUnmount(() => {
             type="button"
             class="admin-timeline-editor__save"
             :data-dirty="dirtyScopes.has(`release:${group.id}`)"
-            :disabled="savingScope === `release:${group.id}`"
+            :disabled="savingScope !== null || !dirtyScopes.has(`release:${group.id}`)"
             @click="saveGroup(group)"
           >{{ savingScope === `release:${group.id}` ? '保存中…' : '保存版本' }}</button>
         </div>
@@ -429,7 +426,7 @@ onBeforeUnmount(() => {
               type="button"
               class="admin-timeline-editor__save"
               :data-dirty="dirtyScopes.has(`month:${month.key}`)"
-              :disabled="savingScope === `month:${month.key}`"
+              :disabled="savingScope !== null || !dirtyScopes.has(`month:${month.key}`)"
               @click="saveGroup(group, month)"
             >{{ savingScope === `month:${month.key}` ? '保存中…' : `保存 ${month.key}` }}</button>
           </div>

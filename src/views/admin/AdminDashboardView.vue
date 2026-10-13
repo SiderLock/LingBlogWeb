@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import Tabs from 'primevue/tabs';
@@ -29,6 +29,8 @@ import type { BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../../ty
 import { canonicalizeFriendUrl, resolveContactLinks } from '../../utils/contactLinks';
 import { CONTACT_ICON_OPTIONS, normalizeAdminContactIcon, validateAdminContactUrl } from '../../utils/adminWorkspace';
 import { useViewTransition } from '../../composables/useViewTransition';
+import { useUnsavedChanges } from '../../composables/useUnsavedChanges';
+import { sameDraft, reconcileDraft } from '../../utils/adminDraft';
 
 const route = useRoute();
 const router = useRouter();
@@ -39,6 +41,15 @@ const appStore = useAppStore();
 const authStore = useAuthStore();
 
 const { config, profile, posts } = storeToRefs(appStore);
+const ready = ref(false);
+const loadError = ref('');
+const configSaving = ref(false);
+const profileSaving = ref(false);
+const configBaseline = ref<SiteConfig | null>(null);
+const profileBaseline = ref<ProfileInfo | null>(null);
+const configDirty = computed(() => ready.value && !sameDraft(configDraft, configBaseline.value));
+const profileDirty = computed(() => ready.value && !sameDraft(profileDraft, profileBaseline.value));
+useUnsavedChanges(() => configDirty.value || profileDirty.value || configSaving.value || profileSaving.value);
 
 function deepClone<T>(value: T): T {
   // 先转换为普通对象，移除 Proxy 包装
@@ -86,6 +97,7 @@ function syncContactKeys(length: number) {
 function hydrateDrafts() {
   if (config.value) {
     Object.assign(configDraft, deepClone(config.value));
+    configBaseline.value = deepClone(configDraft);
   }
   if (profile.value) {
     const nextProfile = deepClone(profile.value);
@@ -95,29 +107,40 @@ function hydrateDrafts() {
     Object.assign(profileDraft, nextProfile);
     syncContactKeys(profileDraft.contacts.length);
     contactErrors.value = {};
+    profileBaseline.value = deepClone(profileDraft);
   }
 }
 
-onMounted(async () => {
-  if (!appStore.config) {
-    await appStore.bootstrap();
-  } else {
-    await appStore.refreshPosts();
+async function loadWorkspace() {
+  ready.value = false;
+  loadError.value = '';
+  await appStore.bootstrap(true);
+  if (appStore.error || !config.value || !profile.value) {
+    loadError.value = '工作台数据载入失败，请重试。当前不可保存，以免覆盖已有内容。';
+    return;
   }
   hydrateDrafts();
-});
-
-watch(config, hydrateDrafts);
-watch(profile, hydrateDrafts);
+  ready.value = true;
+}
+onMounted(() => { void loadWorkspace(); });
 
 async function saveConfig() {
+  if (!ready.value || configSaving.value) return;
+  const submitted = deepClone(configDraft);
+  configSaving.value = true;
   try {
-    await appStore.saveConfig(deepClone(configDraft));
+    await appStore.saveConfig(submitted);
+    if (appStore.config) {
+      Object.assign(configDraft, reconcileDraft(deepClone(configDraft), submitted, appStore.config));
+      configBaseline.value = deepClone(appStore.config);
+    }
     toast.add({ severity: 'success', summary: '已保存', detail: '主页配置已更新', life: 3000 });
   } catch (error: any) {
     console.error('[admin] save config failed', error);
     const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
     toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
+  } finally {
+    configSaving.value = false;
   }
 }
 
@@ -147,24 +170,35 @@ function validateContacts(): boolean {
 }
 
 async function saveProfile() {
+  await persistProfile('个人信息已更新');
+}
+
+async function persistProfile(detail: string) {
+  if (!ready.value || profileSaving.value) return;
+  profileSaving.value = true;
   try {
     if (!validateContacts()) {
       toast.add({ severity: 'warn', summary: '请检查联系方式', detail: '链接地址必须使用 http、https 或 mailto', life: 3200 });
       return;
     }
-    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
-    Object.assign(profileDraft, deepClone(savedProfile));
+    const submitted = deepClone(profileDraft);
+    const savedProfile = await appStore.saveProfileContacts(submitted);
+    Object.assign(profileDraft, reconcileDraft(deepClone(profileDraft), submitted, savedProfile));
+    profileBaseline.value = deepClone(savedProfile);
     syncContactKeys(profileDraft.contacts.length);
     delete profileDraft.socials;
-    toast.add({ severity: 'success', summary: '已保存', detail: '个人信息已更新', life: 3000 });
+    toast.add({ severity: 'success', summary: '已保存', detail, life: 3000 });
   } catch (error: any) {
     console.error('[admin] save profile failed', error);
     const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
     toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
+  } finally {
+    profileSaving.value = false;
   }
 }
 
 async function onFriendRowEditSave(event: DataTableRowEditSaveEvent) {
+  if (profileSaving.value) return;
   const candidate = event.newData as FriendLink;
   const url = canonicalizeFriendUrl(candidate.url);
   if (!url) {
@@ -173,17 +207,7 @@ async function onFriendRowEditSave(event: DataTableRowEditSaveEvent) {
     return;
   }
   profileDraft.friendLinks[event.index] = { ...candidate, url };
-  try {
-    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
-    Object.assign(profileDraft, deepClone(savedProfile));
-    syncContactKeys(profileDraft.contacts.length);
-    delete profileDraft.socials;
-    toast.add({ severity: 'success', summary: '已保存', detail: '友链变更已保存并同步到主页', life: 2500 });
-  } catch (error: any) {
-    console.error('[admin] save friend link edit failed', error);
-    const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
-    toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
-  }
+  await persistProfile('友链变更已保存并同步到主页');
 }
 
 // 生成兼容的 UUID
@@ -219,6 +243,7 @@ function addFriendLink() {
 }
 
 async function confirmAddFriendLink() {
+  if (profileSaving.value) return;
   if (!newFriendLink.name.trim()) {
     toast.add({ severity: 'warn', summary: '请填写友链名称', life: 2000 });
     return;
@@ -244,17 +269,7 @@ async function confirmAddFriendLink() {
   });
   
   friendLinkDialogVisible.value = false;
-  try {
-    const savedProfile = await appStore.saveProfileContacts(deepClone(profileDraft));
-    Object.assign(profileDraft, deepClone(savedProfile));
-    syncContactKeys(profileDraft.contacts.length);
-    delete profileDraft.socials;
-    toast.add({ severity: 'success', summary: '已添加', detail: `友链「${name}」已保存并同步到主页`, life: 3000 });
-  } catch (error: any) {
-    console.error('[admin] save friend link failed', error);
-    const errorMessage = error?.response?.data?.message || error?.message || '请稍后重试';
-    toast.add({ severity: 'error', summary: '保存失败', detail: errorMessage, life: 3200 });
-  }
+  await persistProfile(`友链「${name}」已保存并同步到主页`);
 }
 
 // The selector is deliberately derived from the Lucide allowlist; legacy
@@ -373,22 +388,25 @@ function removeFriendLink(event: MouseEvent, idx: number) {
 }
 
 async function togglePublishStatus(post: BlogPostMeta) {
+  if (pendingPosts.value.has(post.slug)) return;
+  pendingPosts.value.add(post.slug);
   try {
     const updatedPost = await api.updatePost(post.slug, {
-      ...post,
       published: !post.published,
-      updatedAt: new Date().toISOString(),
     });
-    await appStore.refreshPosts();
+    appStore.savePost(updatedPost);
     const status = updatedPost.published ? '已发布' : '已下架';
     toast.add({ severity: 'success', summary: status, detail: `《${post.title}》${status}`, life: 2500 });
   } catch (error) {
     console.error('[admin] toggle publish failed', error);
     toast.add({ severity: 'error', summary: '操作失败', detail: '请稍后重试', life: 3000 });
+  } finally {
+    pendingPosts.value.delete(post.slug);
   }
 }
 
 async function deletePost(event: MouseEvent, post: BlogPostMeta) {
+  if (pendingPosts.value.has(post.slug)) return;
   confirm.require({
     target: event.currentTarget as HTMLElement,
     message: `确认删除《${post.title}》？此操作不可恢复。`,
@@ -397,24 +415,38 @@ async function deletePost(event: MouseEvent, post: BlogPostMeta) {
     rejectLabel: '取消',
     acceptClass: 'p-button-danger',
     accept: async () => {
+      if (pendingPosts.value.has(post.slug)) return;
+      pendingPosts.value.add(post.slug);
       try {
         await api.deletePost(post.slug);
-        await appStore.refreshPosts();
+        appStore.posts = appStore.posts.filter(item => item.slug !== post.slug);
+        if (profileDraft.aboutPostSlug === post.slug) profileDraft.aboutPostSlug = '';
+        if (profileBaseline.value?.aboutPostSlug === post.slug) profileBaseline.value.aboutPostSlug = '';
         toast.add({ severity: 'success', summary: '已删除', detail: `《${post.title}》已删除`, life: 2500 });
       } catch (error) {
         console.error('[admin] delete post failed', error);
         toast.add({ severity: 'error', summary: '删除失败', detail: '请稍后重试', life: 3000 });
+      } finally {
+        pendingPosts.value.delete(post.slug);
       }
     },
   });
 }
 
 async function logout() {
-  await authStore.logout();
-  void navigateWithTransition({ name: 'AdminLogin' });
+  const failure = await router.push({ name: 'AdminLogin' });
+  if (!failure) await authStore.logout().catch(() => undefined);
 }
 
+const pendingPosts = ref(new Set<string>());
 const totalPosts = computed(() => posts.value.length);
+const postSearch = ref('');
+const postStatus = ref('all');
+const filteredPosts = computed(() => {
+  const query = postSearch.value.trim().toLowerCase();
+  return posts.value.filter(post => (postStatus.value === 'all' || post.published === (postStatus.value === 'published'))
+    && (!query || `${post.title} ${post.tags.join(' ')}`.toLowerCase().includes(query)));
+});
 const publishedCount = computed(() => posts.value.filter((post) => post.published).length);
 
 // 档案"阅读完整介绍"按钮的目标文章。只列已发布：
@@ -432,7 +464,7 @@ const aboutPostOptionMissing = computed(() => {
     <header class="admin-dashboard__header card">
       <div>
         <h1>管理控制台</h1>
-        <p>维护主页、友链与博客内容，所有数据以文件形式保存。</p>
+        <p>维护主页、个人资料、友链与博客内容。</p>
       </div>
       <div class="admin-dashboard__stats">
         <div>
@@ -456,12 +488,19 @@ const aboutPostOptionMissing = computed(() => {
       </div>
     </header>
 
-    <Tabs :value="activeTab" scrollable @update:value="onTabChange">
+    <div v-if="loadError" class="admin-load-state" role="alert"><p>{{ loadError }}</p><Button label="重新载入" @click="loadWorkspace" /></div>
+    <p v-else-if="!ready" class="admin-load-state" role="status">正在载入工作台…</p>
+    <Tabs v-else :value="activeTab" scrollable @update:value="onTabChange">
       <TabList>
         <Tab value="home">主页内容</Tab>
         <Tab value="profile">个人信息与友链</Tab>
         <Tab value="blog">博客管理</Tab>
       </TabList>
+      <div v-if="activeTab !== 'blog'" class="admin-savebar">
+        <span role="status">{{ activeTab === 'home' ? (configDirty ? '主页内容有未保存的更改' : '主页内容已同步') : (profileDirty ? '个人信息与友链有未保存的更改' : '个人信息与友链已同步') }}</span>
+        <Button v-if="activeTab === 'home'" label="保存主页内容" :loading="configSaving" :disabled="!configDirty || configSaving" @click="saveConfig" />
+        <Button v-else label="保存个人与友链" :loading="profileSaving" :disabled="!profileDirty || profileSaving" @click="saveProfile" />
+      </div>
       <TabPanels>
         <TabPanel value="home">
         <section class="panel-grid">
@@ -483,11 +522,6 @@ const aboutPostOptionMissing = computed(() => {
                 <span class="field-label">Hero 副标题</span>
                 <Textarea v-model="configDraft.heroSubtitle" auto-resize rows="2" placeholder="输入 Hero 副标题" />
               </label>
-              <div class="form-field full-width chips-field">
-                <span class="field-label">个性签名轮播（多条签名，自动切换）</span>
-                <InputTags v-model="configDraft.homeSignatures" delimiter="," placeholder="输入签名后按回车，支持多条" />
-                <small class="field-hint">支持多条签名，首页会自动轮播切换</small>
-              </div>
               <label class="form-field">
                 <span class="field-label">开屏 Tagline</span>
                 <InputText v-model="configDraft.splashTagline" placeholder="Interactive Web Odyssey" />
@@ -503,7 +537,7 @@ const aboutPostOptionMissing = computed(() => {
               </div>
             </div>
             <div class="panel-actions">
-              <Button label="保存主页配置" severity="success" @click="saveConfig">
+              <Button label="保存主页配置" severity="success" :loading="configSaving" :disabled="configSaving || !configDirty" @click="saveConfig">
                 <template #icon>
                   <AppIcon name="save" :size="16" />
                 </template>
@@ -624,7 +658,7 @@ const aboutPostOptionMissing = computed(() => {
             </div>
             
             <div class="panel-actions">
-              <Button label="保存资料" severity="success" @click="saveProfile">
+              <Button label="保存资料" severity="success" :loading="profileSaving" :disabled="profileSaving || !profileDirty" @click="saveProfile">
                 <template #icon>
                   <AppIcon name="save" :size="16" />
                 </template>
@@ -638,12 +672,12 @@ const aboutPostOptionMissing = computed(() => {
               友链管理
             </h2>
             <div class="friend-table">
-              <Button label="新增友链" outlined @click="addFriendLink">
+              <Button label="新增友链" outlined :disabled="profileSaving" @click="addFriendLink">
                 <template #icon>
                   <AppIcon name="plus" :size="16" />
                 </template>
               </Button>
-              <DataTable v-model:editing-rows="editingFriendRows" :value="profileDraft.friendLinks" edit-mode="row" data-key="id" @row-edit-save="onFriendRowEditSave">
+              <DataTable v-model:editing-rows="editingFriendRows" :value="profileDraft.friendLinks" :inert="profileSaving" :aria-busy="profileSaving" edit-mode="row" data-key="id" @row-edit-save="onFriendRowEditSave">
                 <Column field="name" header="名称" style="min-width: 140px">
                   <template #editor="{ data, field }">
                     <InputText v-model="data[field]" size="small" />
@@ -677,7 +711,7 @@ const aboutPostOptionMissing = computed(() => {
               </DataTable>
             </div>
             <div class="panel-actions">
-              <Button label="保存友链" severity="success" @click="saveProfile">
+              <Button label="保存友链" severity="success" :loading="profileSaving" :disabled="profileSaving || !profileDirty" @click="saveProfile">
                 <template #icon>
                   <AppIcon name="save" :size="16" />
                 </template>
@@ -700,18 +734,23 @@ const aboutPostOptionMissing = computed(() => {
                 </template>
               </Button>
             </div>
+            <div class="admin-post-filters">
+              <InputText v-model="postSearch" type="search" aria-label="搜索文章标题或标签" placeholder="搜索标题或标签" />
+              <select v-model="postStatus" aria-label="文章状态"><option value="all">全部状态</option><option value="published">已发布</option><option value="draft">草稿</option></select>
+              <span role="status">{{ filteredPosts.length }} 篇文章</span>
+            </div>
             <DataTable 
-              :value="posts" 
+              :value="filteredPosts"
               data-key="slug" 
               striped-rows
               responsive-layout="scroll"
-              :paginator="posts && posts.length > 10"
+              :paginator="filteredPosts.length > 10"
               :rows="10"
             >
               <template #empty>
                 <div class="table-empty">
                   <AppIcon name="inbox" :size="48" />
-                  <p>还没有文章,点击"新建文章"开始创作吧!</p>
+                  <p>{{ posts.length ? '没有符合筛选条件的文章，试试其他标题、标签或状态。' : '还没有文章，点击“新建文章”开始创作吧！' }}</p>
                 </div>
               </template>
               <Column field="title" header="标题" sortable style="min-width: 220px"></Column>
@@ -739,7 +778,7 @@ const aboutPostOptionMissing = computed(() => {
               </Column>
               <Column header="操作" style="min-width: 280px">
                 <template #body="{ data }">
-                  <div class="action-buttons">
+                  <div class="action-buttons" :inert="pendingPosts.has(data.slug)" :aria-busy="pendingPosts.has(data.slug)">
                     <Button 
                       label="编辑" 
                       size="small" 
@@ -781,7 +820,7 @@ const aboutPostOptionMissing = computed(() => {
     </Tabs>
 
     <!-- 添加社交链接对话框 -->
-    <Dialog v-model:visible="contactDialogVisible" modal header="添加社交链接" :style="{ width: '500px' }">
+    <Dialog v-model:visible="contactDialogVisible" modal header="添加社交链接" :style="{ width: 'min(500px, calc(100vw - 32px))' }">
       <div class="contact-dialog">
         <div class="form-field">
           <span class="field-label">选择平台</span>
@@ -817,7 +856,7 @@ const aboutPostOptionMissing = computed(() => {
     </Dialog>
 
     <!-- 添加友链对话框 -->
-    <Dialog v-model:visible="friendLinkDialogVisible" modal header="添加友链" :style="{ width: '500px' }">
+    <Dialog v-model:visible="friendLinkDialogVisible" modal header="添加友链" :style="{ width: 'min(500px, calc(100vw - 32px))' }">
       <div class="friend-link-dialog">
         <div class="form-field">
           <span class="field-label">名称 <span class="required">*</span></span>
@@ -945,6 +984,7 @@ const aboutPostOptionMissing = computed(() => {
 
 .panel-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-2xl);
 }
 
@@ -994,11 +1034,12 @@ const aboutPostOptionMissing = computed(() => {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-xl) var(--spacing-2xl);
 }
 
 .form-field {
+  min-width: 0;
   display: grid;
   gap: var(--spacing-sm);
   color: var(--color-text-secondary);
@@ -1412,13 +1453,14 @@ label {
 
   .admin-dashboard__stats {
     width: 100%;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: var(--spacing-md);
+    gap: var(--spacing-sm);
   }
   
   .admin-dashboard__stats > div {
-    padding: var(--spacing-md);
+    padding: var(--spacing-sm);
     background: rgba(var(--color-primary-rgb), 0.05);
     border-radius: var(--radius-md);
     text-align: center;
@@ -1469,7 +1511,7 @@ label {
   }
   
   /* 移动端表格横向滚动 */
-  :deep(.p-datatable-wrapper) {
+  :deep(.p-datatable-table-container) {
     overflow-x: auto;
   }
   
@@ -1480,6 +1522,24 @@ label {
   .platform-select :deep(.p-button:hover) {
     transform: none;
   }
+}
+
+.admin-savebar { position: sticky; top: 72px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+.admin-savebar > span { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.admin-post-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-post-filters :deep(input) { flex: 1 1 180px; min-width: 0; }
+.admin-post-filters select { font: inherit; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px; }
+.admin-post-filters > span { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.admin-load-state { padding: var(--spacing-lg); }
+.action-buttons[aria-busy="true"] { opacity: .5; }
+.panel, .friend-table, :deep(.p-tabs), :deep(.p-tabpanels), :deep(.p-tabpanel) { min-width: 0; }
+:deep(.p-inputtext), :deep(.p-textarea), :deep(.p-inputtags) { max-width: 100%; }
+@media (max-width: 768px) {
+  .admin-savebar { top: calc(60px + env(safe-area-inset-top, 0px)); padding: 10px 4px; }
+  .admin-savebar :deep(.p-button) { flex-shrink: 0; padding: 10px; }
+  .admin-dashboard__stats .value { font-size: var(--font-size-xl); }
+  .panel__header { flex-wrap: wrap; }
+  :deep(.p-tabpanels) { padding-inline: 0; }
 }
 </style>
 

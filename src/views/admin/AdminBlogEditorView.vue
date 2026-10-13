@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import Button from 'primevue/button';
@@ -16,12 +16,16 @@ import RichEditor from '../../components/admin/RichEditor.vue';
 import { useDraft, type DraftData } from '../../composables/useDraft';
 import type { BlogPostPayload } from '../../types/models';
 import { useViewTransition } from '../../composables/useViewTransition';
+import { useUnsavedChanges } from '../../composables/useUnsavedChanges';
+import { useAdminEditorStore } from '../../stores/adminEditor';
+import { cloneDraft, sameDraft } from '../../utils/adminDraft';
 
 const route = useRoute();
 const router = useRouter();
 const { navigateWithTransition } = useViewTransition(router);
 const toast = useToast();
 const appStore = useAppStore();
+const editorState = useAdminEditorStore();
 const { posts } = storeToRefs(appStore);
 
 const slug = computed(() => route.params.slug as string | undefined);
@@ -70,31 +74,49 @@ function onTagEnter(event: KeyboardEvent) {
 }
 
 // 自动保存草稿
-const { lastSaved, loadDraft, clearDraft, hasNewerDraft, debouncedSave, cancelPendingSave } = useDraft(
-  () => editorDraft.slug || '_new',
+// RouterView 按 path 重建编辑器；正在保存时离开页面，也仍对应原文章的草稿。
+const draftKey = slug.value || '_new';
+const { lastSaved, storageError, loadDraft, clearDraft, hasNewerDraft, debouncedSave, cancelPendingSave, flushPendingSave } = useDraft(
+  () => draftKey,
 );
 const draftConfirmVisible = ref(false);
 const pendingDraft = ref<DraftData | null>(null);
 const saving = ref(false);
+const ready = ref(false);
+const loadError = ref('');
+const savedSnapshot = ref<BlogPostPayload | null>(null);
+const dirty = computed(() => ready.value && savedSnapshot.value !== null && !sameDraft(editorDraft, savedSnapshot.value));
+let loadGeneration = 0;
+let disposed = false;
+useUnsavedChanges(() => dirty.value || saving.value);
+
+watchEffect(() => {
+  editorState.$patch({ ready: ready.value && !draftConfirmVisible.value, newArticle: !isEditing.value, saving: saving.value, dirty: dirty.value, draftSavedAt: lastSaved.value?.getTime() ?? null, draftError: storageError.value });
+});
+
+// 标题、摘要、标签、封面和发布状态与正文同等保护，离开页面时立即落盘。
+watch(editorDraft, () => {
+  if (!ready.value || draftConfirmVisible.value) return;
+  if (!dirty.value) { clearDraft(); return; }
+  debouncedSave({ content: editorDraft.content, markdown: editorDraft.content, title: editorDraft.title, summary: editorDraft.summary,
+    cover: editorDraft.cover, tags: editorDraft.tags, published: editorDraft.published });
+}, { deep: true });
 
 /** 内容变化时触发自动保存 */
 function onContentChange(markdown: string) {
   editorDraft.content = markdown;
-  debouncedSave({
-    content: markdown,
-    markdown,
-    title: editorDraft.title,
-    summary: editorDraft.summary,
-  });
 }
 
 /** 恢复草稿 */
 function restoreDraft() {
   if (pendingDraft.value) {
     Object.assign(editorDraft, {
-      title: pendingDraft.value.title || editorDraft.title,
-      summary: pendingDraft.value.summary || editorDraft.summary,
-      content: pendingDraft.value.content || editorDraft.content,
+      title: pendingDraft.value.title,
+      summary: pendingDraft.value.summary,
+      content: pendingDraft.value.content,
+      cover: pendingDraft.value.cover ?? editorDraft.cover,
+      tags: pendingDraft.value.tags ?? editorDraft.tags,
+      published: pendingDraft.value.published ?? editorDraft.published,
     });
   }
   pendingDraft.value = null;
@@ -110,26 +132,25 @@ function discardDraft() {
 
 /** 保存文章 */
 async function savePost() {
+  if (saving.value || !ready.value || draftConfirmVisible.value) return;
   if (!editorDraft.title.trim()) {
     toast.add({ severity: 'warn', summary: '提醒', detail: '请填写标题', life: 2800 });
     return;
   }
   saving.value = true;
   try {
-    if (isEditing.value) {
-      editorDraft.updatedAt = new Date().toISOString();
-      await api.updatePost(editorDraft.slug, { ...editorDraft });
-    } else {
-      await api.createPost(JSON.parse(JSON.stringify(editorDraft)));
-    }
-    await appStore.refreshPosts();
+    const payload = cloneDraft(editorDraft);
+    const saved = isEditing.value ? await api.updatePost(slug.value!, payload) : await api.createPost(payload);
+    // 写入已成功后直接接纳返回元数据，列表刷新失败不能被误报为保存失败。
+    appStore.savePost(saved);
     clearDraft();
     cancelPendingSave();
+    savedSnapshot.value = cloneDraft(editorDraft);
     toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
-    void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
+    if (!disposed) void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
   } catch (error: any) {
     console.error('[editor] save post failed', error);
-    const detail = error?.response?.data?.message || error?.message || '请检查后端服务是否启动（npm run dev:full）';
+    const detail = error?.response?.data?.message || '文章未保存，请检查网络后重试；当前编辑已保留。';
     toast.add({ severity: 'error', summary: '保存失败', detail, life: 5000 });
   } finally {
     saving.value = false;
@@ -138,8 +159,8 @@ async function savePost() {
 
 /** 取消编辑 */
 function cancelEdit() {
-  cancelPendingSave();
-  clearDraft();
+  if (saving.value) return;
+  flushPendingSave();
   void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
 }
 
@@ -159,47 +180,66 @@ function handleTopbarCancel() {
   cancelEdit();
 }
 
-onMounted(async () => {
-  document.addEventListener('keydown', handleKeydown);
-  window.addEventListener('admin-topbar-save', handleTopbarSave);
-  window.addEventListener('admin-topbar-cancel', handleTopbarCancel);
-  if (!appStore.posts.length) {
-    await appStore.refreshPosts();
-  }
-
-  if (isEditing.value) {
-    // 编辑已有文章：拉取正文
-    const full = await api.fetchPost(slug.value!);
-    Object.assign(editorDraft, full);
-    // 检查是否有比服务端更新的草稿
-    if (hasNewerDraft(full.updatedAt)) {
-      pendingDraft.value = loadDraft();
-      if (pendingDraft.value) {
+async function loadEditor() {
+  flushPendingSave();
+  const generation = ++loadGeneration;
+  ready.value = false;
+  loadError.value = '';
+  draftConfirmVisible.value = false;
+  pendingDraft.value = null;
+  try {
+    if (isEditing.value) {
+      // 编辑已有文章：拉取正文
+      const full = await api.fetchPost(slug.value!);
+      if (disposed || generation !== loadGeneration) return;
+      Object.assign(editorDraft, full);
+      // 检查是否有比服务端更新的草稿
+      if (hasNewerDraft(full.updatedAt)) {
+        pendingDraft.value = loadDraft();
+        if (pendingDraft.value) {
+          draftConfirmVisible.value = true;
+        }
+      }
+    } else {
+      // 新建文章：检查是否有未保存的草稿
+      Object.assign(editorDraft, {
+        slug: '',
+        title: '',
+        summary: '',
+        tags: [],
+        cover: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        published: true,
+        content: '# 新文章\n\n在此处书写内容。',
+      });
+      const draft = loadDraft();
+      if (draft && draft.savedAt) {
+        pendingDraft.value = draft;
         draftConfirmVisible.value = true;
       }
     }
-  } else {
-    // 新建文章：检查是否有未保存的草稿
-    Object.assign(editorDraft, {
-      slug: '',
-      title: '',
-      summary: '',
-      tags: [],
-      cover: '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      published: true,
-      content: '# 新文章\n\n在此处书写内容。',
-    });
-    const draft = loadDraft();
-    if (draft && draft.savedAt) {
-      pendingDraft.value = draft;
-      draftConfirmVisible.value = true;
-    }
+    savedSnapshot.value = cloneDraft(editorDraft);
+    ready.value = true;
+  } catch (error: unknown) {
+    if (disposed || generation !== loadGeneration) return;
+    loadError.value = '文章载入失败，请重试。为避免覆盖原文，编辑和保存暂不可用。';
   }
+}
+
+void loadEditor();
+
+onMounted(() => {
+  document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('admin-topbar-save', handleTopbarSave);
+  window.addEventListener('admin-topbar-cancel', handleTopbarCancel);
+  if (!appStore.posts.length) void appStore.refreshPosts().catch(() => undefined);
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
+  loadGeneration += 1;
+  editorState.$reset();
   document.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('admin-topbar-save', handleTopbarSave);
   window.removeEventListener('admin-topbar-cancel', handleTopbarCancel);
@@ -212,8 +252,12 @@ onBeforeUnmount(() => {
       <h1>{{ isEditing ? '编辑文章' : '新建文章' }}</h1>
     </header>
 
-    <main class="blog-editor-page__body">
-      <div class="editor-form">
+    <div v-if="loadError" class="editor-load-state" role="alert">
+      <p>{{ loadError }}</p><Button label="重新载入" @click="loadEditor" />
+    </div>
+    <p v-else-if="!ready" class="editor-load-state" role="status">正在载入文章…</p>
+    <main v-else class="blog-editor-page__body" :aria-busy="saving">
+      <div class="editor-form" :inert="saving">
         <div class="editor-form__meta">
           <label class="form-field full-width">
             <span class="field-label">
@@ -267,16 +311,17 @@ onBeforeUnmount(() => {
             正文内容
           </span>
           <RichEditor v-model="editorDraft.content" placeholder="开始创作精彩内容..." @update:markdown="onContentChange" />
-          <div v-if="lastSaved" class="editor-autosave-status">
+          <p v-if="storageError" role="alert">{{ storageError }}</p>
+          <div v-else-if="lastSaved" class="editor-autosave-status" role="status">
             <AppIcon name="save" :size="12" />
-            <span>已自动保存 {{ lastSaved.toLocaleTimeString() }}</span>
+            <span>本机草稿保存于 {{ lastSaved.toLocaleTimeString() }}，尚未提交到网站</span>
           </div>
         </label>
       </div>
     </main>
 
     <!-- 草稿恢复确认对话框 -->
-    <Dialog v-model:visible="draftConfirmVisible" modal header="发现未保存的草稿" :style="{ width: '420px' }">
+    <Dialog v-model:visible="draftConfirmVisible" modal header="发现未保存的草稿" :closable="false" :close-on-escape="false" :style="{ width: 'min(420px, calc(100vw - 32px))' }">
       <p>发现上次未保存的草稿（保存于 {{ pendingDraft ? new Date(pendingDraft.savedAt).toLocaleString() : '' }}），是否恢复？</p>
       <template #footer>
         <Button label="丢弃" severity="danger" text @click="discardDraft" />
@@ -290,7 +335,7 @@ onBeforeUnmount(() => {
 .blog-editor-page {
   max-width: 1100px;
   margin: 0 auto;
-  padding: var(--spacing-xl) var(--spacing-xl) var(--spacing-4xl);
+  padding: 82px var(--spacing-xl) var(--spacing-4xl);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xl);
@@ -319,7 +364,7 @@ onBeforeUnmount(() => {
 
 .editor-form__meta {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-lg);
   padding: var(--spacing-xl);
   background: var(--color-surface);
@@ -332,6 +377,7 @@ onBeforeUnmount(() => {
 }
 
 .form-field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
@@ -404,6 +450,11 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
+.editor-form :deep(.p-autocomplete) { min-width: 0; width: 100%; }
+.editor-form :deep(.p-autocomplete-input-multiple) { min-width: 0; min-height: 48px; flex: 1; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border: 2px solid rgba(var(--color-primary-rgb), .15); border-radius: var(--radius-md) 0 0 var(--radius-md); background: var(--color-surface); }
+.editor-form :deep(.p-autocomplete-input-multiple input) { min-width: 0; max-width: 100%; }
+.editor-form :deep(.p-autocomplete-dropdown) { min-width: 40px; }
+
 /* 深色主题适配 */
 .dark-theme .blog-editor-page__header {
   background: rgba(30, 35, 45, 0.85);
@@ -433,7 +484,8 @@ onBeforeUnmount(() => {
   }
 
   .editor-form__meta {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--spacing-lg);
   }
 }
 </style>

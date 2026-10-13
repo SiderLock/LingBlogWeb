@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Card from 'primevue/card';
 import DataTable from 'primevue/datatable';
+import type { DataTablePageEvent } from 'primevue/datatable';
 import Column from 'primevue/column';
 import Skeleton from 'primevue/skeleton';
 import { api } from '../../services/api';
@@ -81,7 +82,7 @@ const regionData = computed(() => {
     .map(([region, count]) => ({
       region,
       count,
-      percentage: stats.value ? (count / stats.value.summary.totalVisits * 100).toFixed(1) : 0,
+      percentage: stats.value?.summary.totalVisits ? (count / stats.value.summary.totalVisits * 100).toFixed(1) : 0,
     }));
 });
 
@@ -94,7 +95,7 @@ const countryData = computed(() => {
     .map(([country, count]) => ({
       country,
       count,
-      percentage: stats.value ? (count / stats.value.summary.totalVisits * 100).toFixed(1) : 0,
+      percentage: stats.value?.summary.totalVisits ? (count / stats.value.summary.totalVisits * 100).toFixed(1) : 0,
     }));
 });
 
@@ -115,43 +116,64 @@ const colors = [
   '#ffb74d',
 ];
 
+let statsRequest: AbortController | undefined;
+let visitorsRequest: AbortController | undefined;
+let visitorsGeneration = 0;
+let searchTimer: number | undefined;
+
 async function loadStats() {
+  statsRequest?.abort();
+  const request = new AbortController();
+  statsRequest = request;
   try {
     loading.value = true;
     statsError.value = '';
-    stats.value = await api.fetchAnalyticsStats();
-  } catch (err: any) {
-    statsError.value = err.message || '加载统计数据失败';
+    const response = await api.fetchAnalyticsStats(request.signal);
+    if (!request.signal.aborted) stats.value = response;
+  } catch {
+    if (!request.signal.aborted) statsError.value = '加载统计数据失败，请重试';
   } finally {
-    loading.value = false;
+    if (!request.signal.aborted) loading.value = false;
   }
 }
 
 async function loadVisitors(page = 1) {
+  window.clearTimeout(searchTimer);
+  visitorsRequest?.abort();
+  const generation = ++visitorsGeneration;
+  const request = new AbortController();
+  visitorsRequest = request;
+  currentPage.value = page;
   try {
     visitorsLoading.value = true;
     visitorsError.value = '';
-    visitors.value = await api.fetchVisitors({
+    const response = await api.fetchVisitors({
       page,
       limit: rowsPerPage.value,
       startDate: rangeStart(activeRange.value),
       q: searchQuery.value.trim() || undefined,
-    });
-    currentPage.value = page;
-  } catch (err: any) {
-    visitorsError.value = err.message || '加载访客记录失败';
+    }, request.signal);
+    if (generation === visitorsGeneration && !request.signal.aborted) visitors.value = response;
+  } catch {
+    if (generation === visitorsGeneration && !request.signal.aborted) {
+      visitors.value = null;
+      visitorsError.value = '加载访客记录失败，请重试';
+    }
   } finally {
-    visitorsLoading.value = false;
+    if (generation === visitorsGeneration && !request.signal.aborted) visitorsLoading.value = false;
   }
 }
 
-function onPageChange(event: any) {
-  loadVisitors(event.page + 1);
+function onPageChange(event: DataTablePageEvent) {
+  rowsPerPage.value = event.rows;
+  void loadVisitors(event.page + 1);
 }
 
-let searchTimer: number | undefined;
 watch(searchQuery, () => {
   window.clearTimeout(searchTimer);
+  visitorsRequest?.abort();
+  visitorsGeneration += 1;
+  visitorsLoading.value = true;
   searchTimer = window.setTimeout(() => { void loadVisitors(1); }, 350);
 });
 
@@ -175,13 +197,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('admin-topbar-refresh', refreshAll);
   window.clearTimeout(searchTimer);
+  statsRequest?.abort();
+  visitorsRequest?.abort();
+  visitorsGeneration += 1;
 });
 </script>
 
 <template>
   <div class="analytics-view">
     <h1 class="analytics-view__title">访客统计</h1>
-    <p v-if="statsError" class="analytics-view__error">{{ statsError }}</p>
+    <div v-if="statsError" class="analytics-view__error" role="alert">{{ statsError }} <button type="button" @click="loadStats">重试</button></div>
 
     <!-- 概览卡片 -->
     <div class="analytics-view__summary">
@@ -190,7 +215,7 @@ onBeforeUnmount(() => {
           <Skeleton height="80px" />
         </template>
       </Card>
-      <template v-else>
+      <template v-else-if="stats">
         <Card class="summary-card">
           <template #content>
             <div class="summary-card__icon">📊</div>
@@ -328,17 +353,21 @@ onBeforeUnmount(() => {
             aria-label="搜索访客记录"
           />
         </div>
-        <p v-if="visitorsError" class="analytics-view__error">{{ visitorsError }}</p>
+        <div v-if="visitorsError" class="analytics-view__error" role="alert">{{ visitorsError }} <button type="button" @click="loadVisitors(currentPage)">重试</button></div>
         <div class="visitors-card__table">
           <DataTable
             :value="visitors?.records || []"
             :loading="visitorsLoading"
             striped-rows
             paginator
+            lazy
+            :first="(currentPage - 1) * rowsPerPage"
             :rows="rowsPerPage"
+            :rows-per-page-options="[20, 50, 100]"
             :total-records="visitors?.total || 0"
             @page="onPageChange"
           >
+            <template #empty>{{ visitorsError ? '访客记录尚未载入' : '当前时间范围和搜索条件下没有访客记录' }}</template>
             <Column field="timestamp" header="时间" style="width: 170px">
               <template #body="{ data }">
                 {{ formatDate(data.timestamp) }}
@@ -370,7 +399,7 @@ onBeforeUnmount(() => {
 .analytics-view {
   max-width: var(--container-2xl);
   margin: 0 auto;
-  padding: var(--spacing-2xl);
+  padding: 82px var(--spacing-2xl) var(--spacing-2xl);
 }
 
 .analytics-view__title {
@@ -427,13 +456,13 @@ onBeforeUnmount(() => {
 
 .analytics-view__charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
   gap: var(--spacing-xl);
   margin-bottom: var(--spacing-2xl);
 }
 
 .chart-card {
-  min-height: 450px;
+  min-width: 0;
 }
 
 .bar-chart {
@@ -536,6 +565,7 @@ onBeforeUnmount(() => {
 }
 
 .visitors-card__search {
+  min-width: 0;
   flex: 1 1 220px;
   max-width: 320px;
   border: 1px solid var(--border-glass, rgba(255, 255, 255, 0.2));
@@ -571,7 +601,7 @@ onBeforeUnmount(() => {
   }
 
   .chart-card {
-    min-height: 350px;
+    min-height: 0;
   }
 
   .bar-chart__item {
@@ -581,6 +611,14 @@ onBeforeUnmount(() => {
   .visitors-card__search {
     max-width: none;
   }
+
+  .visitors-card__ranges { flex-wrap: wrap; }
+  .visitors-card__range { padding-inline: 9px; }
+  .analytics-view__summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .summary-card :deep(.p-card-body) { padding: 12px 6px; }
+  .summary-card__icon { font-size: 1.4rem; margin-bottom: 8px; }
+  .summary-card__value { font-size: 1.5rem; }
+  .summary-card__label { font-size: .75rem; }
 }
 
 /* 深色模式适配 */

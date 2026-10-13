@@ -8,11 +8,13 @@ import { ADMIN_WORKSPACE_NAV, type AdminWorkspaceNavItem } from '../../utils/adm
 import AppIcon from '../common/AppIcon.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useViewTransition } from '../../composables/useViewTransition';
+import { useAdminEditorStore } from '../../stores/adminEditor';
 
 const route = useRoute();
 const router = useRouter();
 const sceneStore = useSceneStore();
 const authStore = useAuthStore();
+const editorState = useAdminEditorStore();
 const { navigateWithTransition } = useViewTransition(router);
 const model = computed(() => resolveAdminTopBarModel({ path: route.path, name: String(route.name ?? ''), meta: route.meta }));
 const scenePhase = computed(() => sceneStore.transitionPhase);
@@ -37,8 +39,8 @@ function go(item: AdminWorkspaceNavItem) {
 }
 
 async function logout() {
-  await authStore.logout();
-  void navigateWithTransition({ name: 'AdminLogin' });
+  const failure = await router.push({ name: 'AdminLogin' });
+  if (!failure) await authStore.logout().catch(() => undefined);
 }
 
 function back(tab: 'home' | 'blog' = 'home') {
@@ -86,9 +88,9 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
         <template v-if="model.kind === 'editor'">
           <button type="button" class="admin-topbar__action" aria-label="返回博客管理" @click="back('blog')"><ArrowLeft :size="15" aria-hidden="true" />返回</button>
           <span class="admin-topbar__title" :title="model.title"><FileText :size="15" aria-hidden="true" />{{ model.title }}</span>
-          <span class="admin-topbar__autosave" role="status" aria-label="自动保存已启用">自动保存</span>
-          <button type="button" class="admin-topbar__action admin-topbar__action--quiet" aria-label="取消编辑" @click="dispatch('admin-topbar-cancel')"><X :size="15" aria-hidden="true" />取消</button>
-          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="保存文章" @click="dispatch('admin-topbar-save')"><Save :size="15" aria-hidden="true" />保存</button>
+          <span class="admin-topbar__autosave" role="status">{{ editorState.status }}</span>
+          <button type="button" class="admin-topbar__action admin-topbar__action--quiet" aria-label="取消编辑" :disabled="editorState.saving" @click="dispatch('admin-topbar-cancel')"><X :size="15" aria-hidden="true" />取消</button>
+          <button type="button" class="admin-topbar__action admin-topbar__action--primary" aria-label="保存文章" :disabled="!editorState.ready || editorState.saving" :aria-busy="editorState.saving" @click="dispatch('admin-topbar-save')"><Save :size="15" aria-hidden="true" />{{ editorState.saving ? '保存中…' : '保存' }}</button>
         </template>
         <template v-else-if="model.kind === 'analytics'">
           <span class="admin-topbar__title"><BarChart3 :size="15" aria-hidden="true" />{{ model.title }}</span>
@@ -127,6 +129,7 @@ function dispatch(name: 'admin-topbar-save' | 'admin-topbar-cancel' | 'admin-top
 .admin-topbar__autosave, .admin-topbar__status { color: var(--text-muted); font-size: .68rem; white-space: nowrap; }
 .admin-topbar__autosave::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #6aa879; }
 .admin-topbar__action--primary { color: var(--text-main); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.admin-topbar__action:disabled { opacity: .5; cursor: not-allowed; }
 .admin-topbar__action--primary:hover, .admin-topbar__action--primary:focus-visible { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 :where(.admin-topbar button):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 72%, white); outline-offset: 2px; }
 @media (max-width: 900px) { .admin-topbar__surface { gap: 6px; inset-inline: 10px; } .admin-topbar__crumbs, .admin-topbar__status { display: none; } .admin-topbar__links { gap: 1px; padding-left: 3px; } .admin-topbar__link { min-width: 44px; padding-inline: 5px; } .admin-topbar__link span { display: none; } .admin-topbar__title { max-width: 9rem; } }

@@ -154,8 +154,8 @@ export const api = {
   },
   
   // ========== 访客统计 API ==========
-  async fetchAnalyticsStats(): Promise<AnalyticsStats> {
-    const { data } = await client.get<AnalyticsStats>('/analytics/stats');
+  async fetchAnalyticsStats(signal?: AbortSignal): Promise<AnalyticsStats> {
+    const { data } = await client.get<AnalyticsStats>('/analytics/stats', { signal });
     return data;
   },
   
@@ -165,8 +165,8 @@ export const api = {
     startDate?: string;
     endDate?: string;
     q?: string;
-  }): Promise<VisitorsResponse> {
-    const { data } = await client.get<VisitorsResponse>('/analytics/visitors', { params });
+  }, signal?: AbortSignal): Promise<VisitorsResponse> {
+    const { data } = await client.get<VisitorsResponse>('/analytics/visitors', { params, signal });
     return data;
   },
   
