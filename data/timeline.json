@@ -3,10 +3,70 @@
   "meta": {
     "title": "网站编年史",
     "intro": "记录站点从构想到现在的每一次迭代。",
-    "currentReleaseId": "v7.5.2",
+    "currentReleaseId": "v7.6.0",
     "lastGitSyncAt": "2026-09-28T08:31:12.787Z"
   },
   "releases": [
+    {
+      "id": "v7.6.0",
+      "version": "v7.6.0",
+      "kind": "minor",
+      "date": "2026-10-15",
+      "title": "阅读往返皆安",
+      "summary": "内容加载、页面往返与后台保存具备完整的失败恢复路径。规模：11 组审查问题，310 项测试与 12 项浏览器回归通过。用独立数据状态、阅读落点恢复、版本冲突检测和接口契约校验。 提交：ab5a39d、a1ffa8e、ebc5a71、b9b8f17、ecf911b、c0faf67。",
+      "commit": "c0faf67",
+      "featured": true
+    },
+    {
+      "id": "v7.5.7",
+      "version": "v7.5.7",
+      "kind": "patch",
+      "date": "2026-10-15",
+      "title": "错处自有明示",
+      "summary": "文章临时故障在正文和顶栏给出一致提示，避免被误认作删除。规模：正文与顶栏 2 处反馈。用明确的不存在状态与浏览器故障回归。 提交：ecf911b。",
+      "commit": "ecf911b",
+      "featured": false
+    },
+    {
+      "id": "v7.5.6",
+      "version": "v7.5.6",
+      "kind": "patch",
+      "date": "2026-10-15",
+      "title": "新页及时抵达",
+      "summary": "网页入口及时更新，未知页面和接口给出一致的错误状态。指标：显式压缩入口缓存一年改为不存储，禁用 br 时正确选择 gzip。用统一缓存规则、标准编码协商与来源列表校验。 提交：b9b8f17。",
+      "commit": "b9b8f17",
+      "featured": false
+    },
+    {
+      "id": "v7.5.5",
+      "version": "v7.5.5",
+      "kind": "patch",
+      "date": "2026-10-15",
+      "title": "草稿各有所守",
+      "summary": "多个编辑页保存时，旧内容不会静默覆盖新版本，发生冲突仍保留草稿。规模：缺失版本、旧版本冲突和合并后保存 3 类场景。用读取版本比对、文件锁与本机草稿恢复。 提交：ebc5a71。",
+      "commit": "ebc5a71",
+      "featured": false
+    },
+    {
+      "id": "v7.5.4",
+      "version": "v7.5.4",
+      "kind": "patch",
+      "date": "2026-10-15",
+      "title": "阅读循迹而返",
+      "summary": "长文返回阅读原位，章节链接、回车登录与图片预览操作连贯。指标：后退落点从 0px 恢复至原 1800px，1440px 与 390px 章节标题均避开顶栏。用正文就绪信号、原生链接与键盘事件协调。 提交：a1ffa8e。",
+      "commit": "a1ffa8e",
+      "featured": false
+    },
+    {
+      "id": "v7.5.3",
+      "version": "v7.5.3",
+      "kind": "patch",
+      "date": "2026-10-15",
+      "title": "内容重拾回声",
+      "summary": "编年史重新显示，站点资料与文章独立加载，临时失败可原地重试。规模：3 类首屏数据、编年史与正文 2 条读取链路。用独立状态、共享请求和真实入册数据校验。 提交：ab5a39d。",
+      "commit": "ab5a39d",
+      "featured": false
+    },
     {
       "id": "v7.5.2",
       "version": "v7.5.2",
@@ -1989,6 +2049,138 @@
     }
   ],
   "entries": [
+    {
+      "id": "site-reliability-c0faf67",
+      "git": {
+        "sha": "c0faf67c742fa0a751992aa6b8c595653e343ace",
+        "subject": "记录内容可达与阅读保存体验的验证边界",
+        "date": "2026-10-15",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "阅读往返皆安",
+        "summary": "内容加载、页面往返与后台保存具备完整的失败恢复路径。规模：11 组审查问题，310 项测试与 12 项浏览器回归通过。用独立数据状态、阅读落点恢复、版本冲突检测和接口契约校验。 提交：ab5a39d、a1ffa8e、ebc5a71、b9b8f17、ecf911b、c0faf67。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.6.0",
+        "icon": "book-open",
+        "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-reliability-ecf911b",
+      "git": {
+        "sha": "ecf911b19b33a394d075bc3b52f524a86cec913d",
+        "subject": "让文章临时故障在正文和顶栏给出一致提示",
+        "date": "2026-10-15",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "错处自有明示",
+        "summary": "文章临时故障在正文和顶栏给出一致提示，避免被误认作删除。规模：正文与顶栏 2 处反馈。用明确的不存在状态与浏览器故障回归。 提交：ecf911b。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.5.7",
+        "icon": "file-text",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-reliability-b9b8f17",
+      "git": {
+        "sha": "b9b8f1723c934292972bf5e7f734bb02209dfb12",
+        "subject": "保证入口及时更新并统一接口与页面错误响应",
+        "date": "2026-10-15",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "新页及时抵达",
+        "summary": "网页入口及时更新，未知页面和接口给出一致的错误状态。指标：显式压缩入口缓存一年改为不存储，禁用 br 时正确选择 gzip。用统一缓存规则、标准编码协商与来源列表校验。 提交：b9b8f17。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.5.6",
+        "icon": "refresh-cw",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-reliability-ebc5a71",
+      "git": {
+        "sha": "ebc5a717cf113abb9e61159a3878a88728795f38",
+        "subject": "阻止旧编辑快照覆盖新版本并保留冲突草稿",
+        "date": "2026-10-15",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "草稿各有所守",
+        "summary": "多个编辑页保存时，旧内容不会静默覆盖新版本，发生冲突仍保留草稿。规模：缺失版本、旧版本冲突和合并后保存 3 类场景。用读取版本比对、文件锁与本机草稿恢复。 提交：ebc5a71。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.5.5",
+        "icon": "shield-check",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-reliability-a1ffa8e",
+      "git": {
+        "sha": "a1ffa8edb2661c224be9930d324ad0d1f19b28be",
+        "subject": "让阅读返回原位并恢复链接与键盘的自然操作",
+        "date": "2026-10-15",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "阅读循迹而返",
+        "summary": "长文返回阅读原位，章节链接、回车登录与图片预览操作连贯。指标：后退落点从 0px 恢复至原 1800px，1440px 与 390px 章节标题均避开顶栏。用正文就绪信号、原生链接与键盘事件协调。 提交：a1ffa8e。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.5.4",
+        "icon": "compass",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-reliability-ab5a39d",
+      "git": {
+        "sha": "ab5a39dfdf1c0c054bc6183e592bccb9f16d0b36",
+        "subject": "让内容独立加载并支持失败后恢复阅读",
+        "date": "2026-10-15",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "内容重拾回声",
+        "summary": "编年史重新显示，站点资料与文章独立加载，临时失败可原地重试。规模：3 类首屏数据、编年史与正文 2 条读取链路。用独立状态、共享请求和真实入册数据校验。 提交：ab5a39d。",
+        "detail": "本轮使用隔离的本地服务、公开数据快照与浏览器样例验证。未访问生产，未验收 Safari、实机安全区、真实第三方服务或真实账号的完整发布流程。验证说明见仓库 docs/reports/site-reliability-2026-10-15.md。",
+        "highlights": []
+      },
+      "presentation": {
+        "releaseId": "v7.5.3",
+        "icon": "book",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
     {
       "id": "blog-topbar-0ab0dff",
       "git": {
