@@ -4,7 +4,7 @@ import multer from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
 import { dirname, join, extname, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
-import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { statSync } from 'node:fs';
 import fs from 'fs-extra';
 const {
@@ -184,6 +184,10 @@ function escapeXml(input: any = '') {
 
 async function readPostContent(slug: any) {
   return readFile(join(CONTENT_DIR, `${slug}.md`), 'utf-8').catch(() => '');
+}
+
+function postRevision(post: object, content: string): string {
+  return createHash('sha256').update(JSON.stringify([withoutPostContent(post), content])).digest('hex');
 }
 
 /**
@@ -654,6 +658,7 @@ app.get('/api/posts', async (req, res) => {
 });
 
 app.get('/api/posts/:slug', async (req, res) => {
+  await withFileLock(POSTS_PATH, async () => {
   const { slug } = req.params;
   const posts = await readPosts();
   const post = posts.find((item) => item.slug === slug);
@@ -662,7 +667,8 @@ app.get('/api/posts/:slug', async (req, res) => {
   }
   const content = await readPostContent(slug);
   const enriched = await enrichPostMeta(post);
-  res.json({ ...rewritePostImage(enriched), content });
+  res.json({ ...rewritePostImage(enriched), content, revision: postRevision(post, content) });
+  });
 });
 
 app.get('/api/timeline', async (_req, res) => {
@@ -813,6 +819,19 @@ app.put('/api/posts/:slug', requireAuth, async (req, res) => {
       return res.status(404).json({ message: '文章不存在' });
     }
     const current = posts[index];
+    // 发布开关等局部命令保留原语义；整篇正文写入必须基于明确的读取版本。
+    const revision = req.body.revision;
+    if (payload.content !== undefined && revision === undefined) {
+      return res.status(428).json({ message: '请重新载入文章后再保存；当前编辑已保留。' });
+    }
+    if (revision !== undefined) {
+      if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) {
+        return res.status(400).json({ message: '文章版本格式不正确，请重新载入。' });
+      }
+      if (revision !== postRevision(current, await readPostContent(slug))) {
+        return res.status(409).json({ code: 'POST_REVISION_CONFLICT', message: '文章已在其他页面更新，本次未覆盖；请载入最新版本后合并修改。' });
+      }
+    }
     const newSlug = payload.slug ? slugify(payload.slug) : slug;
     if (!newSlug) {
       return res.status(400).json({ message: 'slug 不能为空' });

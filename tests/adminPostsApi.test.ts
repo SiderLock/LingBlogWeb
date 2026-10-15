@@ -66,13 +66,16 @@ dns.lookup = (...args) => { const cb = args.at(-1); queueMicrotask(() => cb(new 
     assert.equal((await (await request('/posts')).json() as unknown[]).length, 13);
     const sameSlug = await Promise.all([0, 1].map(() => request('/posts', 'POST', { slug: 'same-slug', title: '同名请求' })));
     assert.deepEqual(sameSlug.map(response => response.status).sort(), [201, 409]);
+    const initial = await (await request('/posts/legacy')).json() as Record<string, unknown>;
+    assert.match(String(initial.revision), /^[a-f0-9]{64}$/);
+    assert.equal((await request('/posts/legacy', 'PUT', { content: '无版本不可覆盖' })).status, 428);
+    assert.equal((await request('/posts/legacy', 'PUT', { title: '标题更新', content: '更新后的长正文'.repeat(1000), revision: initial.revision })).status, 200);
     const updates = await Promise.all([
-      request('/posts/legacy', 'PUT', { title: '标题更新', content: '更新后的长正文'.repeat(1000) }),
       request('/posts/legacy', 'PUT', { published: false }),
       request('/posts/parallel-0', 'DELETE'),
       request('/posts', 'POST', { slug: 'during-delete', title: '删除同时新增', content: '新增正文' }),
     ]);
-    assert.deepEqual(updates.map(response => response.status), [200, 200, 200, 201]);
+    assert.deepEqual(updates.map(response => response.status), [200, 200, 201]);
     const saved = await (await request('/posts/legacy')).json() as Record<string, unknown>;
     assert.equal(saved.title, '标题更新');
     assert.equal(saved.published, false);
@@ -88,6 +91,17 @@ dns.lookup = (...args) => { const cb = args.at(-1); queueMicrotask(() => cb(new 
       assert.equal((await request('/posts/legacy', 'PUT', body)).status, 400);
     }
     assert.equal(await readFile(join(temporary, 'data', 'posts.json'), 'utf8'), beforeInvalid);
+    // 两个编辑页读到同一个完整快照：第二次写入必须被拒绝，正文和标题均不能回退。
+    const editorA = await (await request('/posts/legacy')).json() as Record<string, unknown>;
+    const editorB = structuredClone(editorA);
+    assert.equal((await request('/posts/legacy', 'PUT', { ...editorA, title: '甲的新标题', content: '甲的新正文' })).status, 200);
+    const conflict = await request('/posts/legacy', 'PUT', { ...editorB, summary: '乙的新摘要' });
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json() as { code: string }).code, 'POST_REVISION_CONFLICT');
+    const latest = await (await request('/posts/legacy')).json() as Record<string, unknown>;
+    assert.equal(latest.title, '甲的新标题');
+    assert.equal(latest.content, '甲的新正文');
+    assert.equal((await request('/posts/legacy', 'PUT', { ...latest, summary: '合并后的摘要' })).status, 200);
     await request('/auth/logout', 'POST');
     assert.equal((await request('/posts/legacy', 'PUT', { title: '登出后不可写' })).status, 401);
   } finally {

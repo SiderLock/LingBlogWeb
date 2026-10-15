@@ -84,6 +84,7 @@ const pendingDraft = ref<DraftData | null>(null);
 const saving = ref(false);
 const ready = ref(false);
 const loadError = ref('');
+const saveConflict = ref(false);
 const savedSnapshot = ref<BlogPostPayload | null>(null);
 const dirty = computed(() => ready.value && savedSnapshot.value !== null && !sameDraft(editorDraft, savedSnapshot.value));
 let loadGeneration = 0;
@@ -138,6 +139,7 @@ async function savePost() {
     return;
   }
   saving.value = true;
+  saveConflict.value = false;
   try {
     const payload = cloneDraft(editorDraft);
     const saved = isEditing.value ? await api.updatePost(slug.value!, payload) : await api.createPost(payload);
@@ -149,6 +151,8 @@ async function savePost() {
     toast.add({ severity: 'success', summary: '已保存', detail: '文章已更新', life: 3200 });
     if (!disposed) void navigateWithTransition({ name: 'AdminDashboard', query: { tab: 'blog' } });
   } catch (error: any) {
+    saveConflict.value = error?.response?.data?.code === 'POST_REVISION_CONFLICT' || error?.response?.status === 428;
+    flushPendingSave();
     console.error('[editor] save post failed', error);
     const detail = error?.response?.data?.message || '文章未保存，请检查网络后重试；当前编辑已保留。';
     toast.add({ severity: 'error', summary: '保存失败', detail, life: 5000 });
@@ -158,6 +162,12 @@ async function savePost() {
 }
 
 /** 取消编辑 */
+async function reloadAfterConflict() {
+  if (saving.value || !window.confirm('本机草稿会保留。载入最新版本后可选择恢复草稿，请核对并合并其他页面的修改。继续吗？')) return;
+  saveConflict.value = false;
+  await loadEditor();
+}
+
 function cancelEdit() {
   if (saving.value) return;
   flushPendingSave();
@@ -257,6 +267,10 @@ onBeforeUnmount(() => {
     </div>
     <p v-else-if="!ready" class="editor-load-state" role="status">正在载入文章…</p>
     <main v-else class="blog-editor-page__body" :aria-busy="saving">
+      <div v-if="saveConflict" class="editor-load-state" role="alert">
+        <p>文章版本已变化，本次没有覆盖。当前编辑已保留，请载入最新版本并核对需要合并的修改。</p>
+        <Button label="载入最新版本" :disabled="saving" @click="reloadAfterConflict" />
+      </div>
       <div class="editor-form" :inert="saving">
         <div class="editor-form__meta">
           <label class="form-field full-width">

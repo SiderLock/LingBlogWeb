@@ -116,6 +116,8 @@ export interface BlogPostMeta {
 
 export interface BlogPostPayload extends BlogPostMeta {
   content: string;
+  /** 服务端读取快照的版本；编辑已有正文时必须原样回传。 */
+  revision?: string;
 }
 
 export interface AdminCredentials {

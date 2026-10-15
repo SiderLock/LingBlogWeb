@@ -101,5 +101,23 @@ try {
     await page.goto(base + '/admin-guanli/analytics'); await page.waitForURL('**/admin-guanli/login?*');
     assert.equal(new URL(page.url()).searchParams.get('redirect'), '/admin-guanli/analytics');
   });
+  await check('保存冲突不离开编辑器并保留草稿', async (page, context) => {
+    await page.addInitScript(() => sessionStorage.setItem('stringtrace-admin-token', 'editor-fixture'));
+    let submitted;
+    await context.route('**/api/posts/interaction-fixture', route => {
+      if (route.request().method() === 'PUT') {
+        submitted = route.request().postDataJSON();
+        return route.fulfill({ status: 409, json: { code: 'POST_REVISION_CONFLICT', message: '版本已更新' } });
+      }
+      return route.fulfill({ json: { ...sample, revision: 'a'.repeat(64) } });
+    });
+    await page.goto(base + '/admin-guanli/blog/interaction-fixture/edit');
+    await page.getByPlaceholder('输入文章标题').fill('保留我的修改');
+    await page.keyboard.press('Control+s');
+    await page.getByRole('button', { name: '载入最新版本', exact: true }).waitFor();
+    assert.equal(submitted.revision, 'a'.repeat(64));
+    assert.equal(await page.getByPlaceholder('输入文章标题').inputValue(), '保留我的修改');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('draft:interaction-fixture')).title), '保留我的修改');
+  });
   console.log(`浏览器回归通过：${passed} 项`);
 } finally { await browser.close(); }
