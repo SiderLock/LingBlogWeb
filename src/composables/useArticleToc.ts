@@ -1,5 +1,6 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { createHeadingIds } from '../utils/articleSlug';
+import { articleHeadingTop } from '../utils/articleScroll';
 
 /**
  * 文章目录（TOC）：生成、活跃章节追踪、弹簧指示器、锚点跳转。
@@ -17,7 +18,6 @@ export interface TocItem {
 }
 
 /** CSS 或顶栏尚不可测时的回退；正常落点复用标题的 scroll-margin-top。 */
-const SCROLL_ANCHOR_OFFSET = 80;
 /** 视口贴顶/贴底判定的容差（px） */
 const SCROLL_EDGE_TOLERANCE = 4;
 /** 活跃章节判定带：顶部让过 80px，底部让出 70% 视口 */
@@ -129,11 +129,7 @@ export function useArticleToc() {
   function scrollToHeading(id: string) {
     const el = document.getElementById(id);
     if (!el) return;
-    const cssOffset = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || SCROLL_ANCHOR_OFFSET;
-    const topbar = document.querySelector('.site-topbar:not(.site-topbar--focused) .site-topbar__frame');
-    const offset = Math.max(cssOffset, topbar ? topbar.getBoundingClientRect().bottom + 12 : 0);
-    const top = el.getBoundingClientRect().top + window.scrollY - offset;
-    scrollToPosition(top);
+    scrollToPosition(articleHeadingTop(el));
   }
 
   function scrollToPosition(top: number) {

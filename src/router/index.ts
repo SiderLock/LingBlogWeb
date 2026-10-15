@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import type { RouteLocationNormalized } from 'vue-router';
 import { getAdminToken } from '../services/adminToken';
 import { TRACKS } from '../data/tracks';
+import { articleHeadingTop, waitForArticleLayout } from '../utils/articleScroll';
 import {
   findRouteScroll,
   rememberRouteScroll,
@@ -16,6 +17,7 @@ const HOME_TRACK_HASHES = new Set(TRACKS.map(track => `#${track.slug}`));
  * 于是每次返回列表都被弹回顶部。这里自己记一份"离开时的滚动位置"。
  */
 let scrollMemory: RouteScrollEntry[] = [];
+let navigationId = 0;
 
 function rememberLeavingScroll(
   to: RouteLocationNormalized,
@@ -120,7 +122,17 @@ const router = createRouter({
       meta: { scene: 'public' },
     },
   ],
-  scrollBehavior(to, _from, savedPosition) {
+  async scrollBehavior(to, _from, savedPosition) {
+    const id = navigationId;
+    if (to.name === 'BlogDetail') {
+      if (!await waitForArticleLayout(String(to.params.slug), () => id === navigationId)) return false;
+      if (!savedPosition && to.hash) {
+        let headingId = to.hash.slice(1);
+        try { headingId = decodeURIComponent(headingId); } catch { /* 非法编码按原值查询 */ }
+        const heading = document.getElementById(headingId);
+        return heading ? { top: articleHeadingTop(heading), behavior: 'instant' } : { top: 0 };
+      }
+    }
     if (savedPosition) {
       // 浏览器后退：savedPosition 是权威位置，同时刷新记忆表以便再次前进时复用
       const top = resolveScrollTarget(scrollMemory, to.fullPath, savedPosition.top);
@@ -128,7 +140,7 @@ const router = createRouter({
     }
     // 首页 hash 表示动效轨道，不是 DOM 锚点；实际位置由 useKineticScroll + Lenis 管理。
     if (to.path === '/' && HOME_TRACK_HASHES.has(to.hash)) return false;
-    if (to.hash) return { el: to.hash, behavior: 'smooth' };
+    if (to.hash) return { el: to.hash, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' };
     // 列表 ⇄ 详情互切时恢复离开前的位置；跨页面转场由快照负责连续感，无记录则回顶
     const remembered = findRouteScroll(scrollMemory, to.fullPath);
     return { top: remembered ?? 0 };
@@ -159,6 +171,7 @@ function restoreTheme() {
 }
 
 router.beforeEach((to, from) => {
+  navigationId++;
   rememberLeavingScroll(to, from);
   if (to.meta.requiresAuth) {
     const token = getAdminToken();

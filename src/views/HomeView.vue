@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { onBeforeRouteLeave, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useViewTransition } from '@/composables/useViewTransition';
 import { useAppStore } from '../stores/app';
 import { useTopbarStore } from '../stores/topbar';
@@ -660,6 +660,14 @@ function handleTouchCancel() {
 }
 
 // 快捷舱导航
+const route = useRoute();
+function followTrackHash() {
+  const index = TRACKS.findIndex(track => `#${track.slug}` === window.location.hash);
+  if (index < 0 || index === currentTrackIndex.value || (isTransitioning.value && index === targetTrackIndex.value)) return;
+  scrollToTrack(index);
+}
+watch(() => route.hash, followTrackHash);
+
 function scrollToTrack(index: number) {
   if (!windowHeight.value || !lenisRef.value) return;
   const direction = Math.sign(index - currentTrackIndex.value);
@@ -883,6 +891,7 @@ onMounted(() => {
   rehearseTimer = window.setTimeout(rehearseScrollPipeline, 700);
   // 离散轨道引擎：wheel 劫持 + 触摸手势引擎通过模板事件绑定（触摸为非被动监听）
   window.addEventListener('keydown', handleTrackKeydown);
+  window.addEventListener('hashchange', followTrackHash);
 });
 
 watch(currentTrackIndex, (index) => prepareTrack(index));
@@ -1080,6 +1089,7 @@ onBeforeRouteLeave(releaseHomeAnimationResources);
 onBeforeUnmount(() => {
   heroGeometryObserver?.disconnect();
   window.removeEventListener('keydown', handleTrackKeydown);
+  window.removeEventListener('hashchange', followTrackHash);
   releaseHomeAnimationResources();
   motionLifecycle.stop();
 });

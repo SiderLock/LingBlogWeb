@@ -128,6 +128,8 @@ const filteredPosts = computed(() => {
 });
 
 function openPost(slug: string, event?: MouseEvent | KeyboardEvent) {
+  if (event instanceof MouseEvent && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+  event?.preventDefault();
   if (event?.currentTarget) {
     const card = event.currentTarget as HTMLElement;
     const cover = card.querySelector('.blog-card__cover') as HTMLElement | null;
@@ -307,17 +309,15 @@ watch(filteredPosts, () => {
           tag="div"
           class="blog-grid"
         >
-          <article
+          <a
             v-for="(post, index) in filteredPosts"
             :key="post.slug"
             class="blog-card spotlight-card"
-            tabindex="0"
-            role="article"
+            :href="router.resolve({ name: 'BlogDetail', params: { slug: post.slug } }).href"
             :aria-label="post.title"
             data-cursor-label="阅读"
             :style="{ '--reveal-delay': `${Math.min(index * 70, 350)}ms` }"
             @click="openPost(post.slug, $event)"
-            @keydown.enter="openPost(post.slug, $event)"
             @mousemove="updateSpotlight"
             @pointermove="(e) => coverTilt.track(e, e.currentTarget as HTMLElement)"
             @pointerleave="(e) => coverTilt.reset(e.currentTarget as HTMLElement)"
@@ -367,7 +367,7 @@ watch(filteredPosts, () => {
                 </span>
               </div>
             </div>
-          </article>
+          </a>
         </TransitionGroup>
 
         <div v-else class="blog-empty-state">
@@ -383,6 +383,7 @@ watch(filteredPosts, () => {
 </template>
 
 <style scoped>
+.blog-card { color: inherit; text-decoration: none; }
 .blog-list-view {
   /* 背景刻意"安静"：苹果式清晰感来自"安静底 + 明确表面"，
      而不是色彩堆叠。原来两层高饱和径向色斑隔着半透明卡片透上来，

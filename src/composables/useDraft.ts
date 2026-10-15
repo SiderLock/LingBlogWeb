@@ -124,10 +124,14 @@ export function useDraft(slug: () => string) {
     pending = null;
   }
 
-  onMounted(() => window.addEventListener('pagehide', flushPendingSave));
+  onMounted(() => {
+    window.addEventListener('pagehide', flushPendingSave);
+    window.addEventListener('admin-session-expired', flushPendingSave);
+  });
   onBeforeUnmount(() => {
     flushPendingSave();
     window.removeEventListener('pagehide', flushPendingSave);
+    window.removeEventListener('admin-session-expired', flushPendingSave);
   });
 
   return {

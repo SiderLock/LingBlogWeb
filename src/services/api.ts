@@ -55,8 +55,11 @@ client.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401 && getAdminToken()) {
       clearAdminToken();
-      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin-guanli')) {
-        window.location.assign('/admin-guanli/login');
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin-guanli') && window.location.pathname !== '/admin-guanli/login') {
+        // pagehide 也会保存草稿；在导航前同步刷新，覆盖请求期间仍未到防抖时刻的输入。
+        window.dispatchEvent(new Event('admin-session-expired'));
+        const redirect = window.location.pathname + window.location.search + window.location.hash;
+        window.location.replace(`/admin-guanli/login?${new URLSearchParams({ redirect })}`);
       }
     }
     return Promise.reject(error);

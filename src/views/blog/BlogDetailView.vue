@@ -45,6 +45,7 @@ motionLifecycle.start();
 const slug = computed(() => route.params.slug as string);
 const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
+const articleReady = ref(false);
 const error = ref<string | null>(null);
 const topbarStore = useTopbarStore();
 let articleContextPath = route.path;
@@ -178,6 +179,7 @@ async function loadPost() {
   if (disposed) return;
   const generation = ++postLoadGeneration;
   loading.value = true;
+  articleReady.value = false;
   error.value = null;
   try {
     // 邻篇数据不阻塞当前正文；共享请求在后台填入即可。
@@ -531,7 +533,7 @@ watch(slug, () => {
 </script>
 
 <template>
-  <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }">
+  <div class="blog-detail" :class="{ 'blog-detail--focused': isFocused }" :data-article-slug="slug" :data-article-ready="articleReady" :data-article-failed="!!error">
     <PageDecorations />
     <ScrollProgress :progress="scrollProgress" />
 
@@ -575,7 +577,7 @@ watch(slug, () => {
           </div>
 
           <!-- Article -->
-          <Transition name="fade-slide" appear>
+          <Transition name="fade-slide" appear @after-enter="articleReady = true">
             <section class="blog-detail__article">
               <header class="blog-detail__header">
                 <div class="blog-detail__meta-bar">

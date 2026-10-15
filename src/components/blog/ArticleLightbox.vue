@@ -67,6 +67,7 @@ function handleKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.key === 'Enter' || event.key === ' ') {
+    if (event.target instanceof Element && event.target.closest('button, a[href], input, textarea, select, [contenteditable="true"]')) return;
     event.preventDefault();
     toggleZoom();
     return;

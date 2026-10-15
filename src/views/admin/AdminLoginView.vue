@@ -18,9 +18,12 @@ const form = reactive({
 });
 
 async function handleSubmit() {
+  if (authStore.loading) return;
   try {
     await authStore.login(form.username, form.password);
-    const redirect = (route.query.redirect as string) ?? '/admin-guanli';
+    const requested = route.query.redirect;
+    const redirect = typeof requested === 'string' && /^\/admin-guanli(?:\/|\?|$)/.test(requested) && !requested.startsWith('/admin-guanli/login')
+      ? requested : '/admin-guanli';
     router.replace(redirect);
   } catch (error) {
     // handled in store
@@ -34,18 +37,18 @@ async function handleSubmit() {
       <template #title> 管理后台登录 </template>
       <template #subtitle> 请输入管理员账号与密码进入控制台 </template>
       <template #content>
-        <div class="admin-login__form">
+        <form class="admin-login__form" @submit.prevent="handleSubmit">
           <label>
             <span>管理员账号</span>
-            <InputText v-model="form.username" placeholder="输入用户名" autofocus />
+            <InputText v-model="form.username" placeholder="输入用户名" autocomplete="username" name="username" required autofocus />
           </label>
           <label>
             <span>管理员密码</span>
-            <Password v-model="form.password" :feedback="false" toggleMask placeholder="输入密码" />
+            <Password v-model="form.password" :feedback="false" toggleMask placeholder="输入密码" autocomplete="current-password" name="password" required />
           </label>
           <Message v-if="authStore.error" severity="error" :closable="false">{{ authStore.error }}</Message>
-          <Button label="登录" :loading="authStore.loading" @click="handleSubmit" />
-        </div>
+          <Button label="登录" type="submit" :loading="authStore.loading" :disabled="authStore.loading" />
+        </form>
       </template>
     </Card>
   </div>
