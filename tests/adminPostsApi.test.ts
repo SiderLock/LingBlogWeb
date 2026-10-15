@@ -8,8 +8,9 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 
-test('隔离后台接口：鉴权、并发写入、正文分离与非法输入', { timeout: 30_000 }, async () => {
+test('隔离后台接口：鉴权、并发写入、正文分离与非法输入', { timeout: 30_000 }, async (t) => {
   const repository = fileURLToPath(new URL('../', import.meta.url));
   const temporary = await mkdtemp(join(tmpdir(), 'stringtrace-admin-api-'));
   let child: ReturnType<typeof spawn> | undefined;
@@ -27,6 +28,12 @@ test('隔离后台接口：鉴权、并发写入、正文分离与非法输入',
     const legacy = { slug: 'legacy', title: '已有文章', summary: '', cover: '', tags: [], published: true, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', wordCount: 4, readingMinutes: 1, content: '错误嵌入索引的正文' };
     await writeFile(join(temporary, 'data', 'posts.json'), JSON.stringify([legacy]));
     await writeFile(join(temporary, 'content', 'legacy.md'), '原始正文');
+    await mkdir(join(temporary, 'dist', 'assets'), { recursive: true });
+    for (const [name, body] of [['index.html', '<html><head><title>隔离页面</title></head><body>应用入口</body></html>'], ['assets/app-fixture.js', 'export const value = 1;']]) {
+      await writeFile(join(temporary, 'dist', name), body);
+      await writeFile(join(temporary, 'dist', name + '.br'), brotliCompressSync(body));
+      await writeFile(join(temporary, 'dist', name + '.gz'), gzipSync(body));
+    }
     // 子进程禁止所有出站连接；图片与音乐刷新只能得到离线失败。
     const preload = join(temporary, 'offline.mjs');
     await writeFile(preload, `import net from 'node:net';
@@ -42,7 +49,7 @@ dns.lookup = (...args) => { const cb = args.at(-1); queueMicrotask(() => cb(new 
     const port = (reservation.address() as { port: number }).port;
     await new Promise<void>(done => reservation.close(() => done()));
     const password = randomUUID();
-    const env: NodeJS.ProcessEnv = { PORT: String(port), ADMIN_USERNAME: 'fixture', ADMIN_PASSWORD: password, ENABLE_GEO_LOOKUP: 'false' };
+    const env: NodeJS.ProcessEnv = { PORT: String(port), ADMIN_USERNAME: 'fixture', ADMIN_PASSWORD: password, ENABLE_GEO_LOOKUP: 'false', CORS_ORIGIN: 'https://allowed.example, https://second.example' };
     for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP']) if (process.env[key]) env[key] = process.env[key];
     child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, 'server/index.ts'], { cwd: temporary, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout!.on('data', chunk => { logs = (logs + chunk).slice(-8000); });
@@ -53,6 +60,46 @@ dns.lookup = (...args) => { const cb = args.at(-1); queueMicrotask(() => cb(new 
       try { if ((await fetch(`${base}/status`)).ok) break; } catch { /* 等待监听 */ }
       await new Promise(done => setTimeout(done, 50));
     }
+    const origin = `http://127.0.0.1:${port}`;
+    await t.test('压缩与原始 HTML 均不长缓存，编码协商尊重权重与禁止项', async () => {
+      for (const [accept, encoding] of [['br', 'br'], ['br;q=0, gzip;q=1', 'gzip'], ['gzip;q=0.2, br;q=0.8', 'br'], ['identity', null], ['*;q=0.8', 'br']] as const) {
+        const response = await fetch(origin + '/index.html', { headers: { 'Accept-Encoding': accept } });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('content-encoding'), encoding, accept);
+        assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+        assert.match(await response.text(), /应用入口/);
+      }
+      const asset = await fetch(origin + '/assets/app-fixture.js', { headers: { 'Accept-Encoding': 'br' } });
+      assert.match(asset.headers.get('cache-control') ?? '', /immutable/);
+      assert.equal((await fetch(origin + '/index.html', { headers: { 'Accept-Encoding': 'br;q=0,gzip;q=0,identity;q=0' } })).status, 406);
+    });
+    await t.test('未知页面保留应用错误页并返回 404，未知 API 返回 JSON', async () => {
+      for (const path of ['/missing-page', '/blog/missing-post']) {
+        const response = await fetch(origin + path);
+        assert.equal(response.status, 404);
+        assert.match(response.headers.get('content-type') ?? '', /text\/html/);
+      }
+      for (const path of ['/blog', '/timeline', '/blog/legacy', '/admin-guanli/blog/new']) assert.equal((await fetch(origin + path)).status, 200);
+      for (const method of ['GET', 'POST']) {
+        const response = await fetch(base + '/missing-endpoint', { method });
+        assert.equal(response.status, 404);
+        assert.deepEqual(await response.json(), { message: '接口不存在' });
+      }
+    });
+    await t.test('显式 CORS 来源列表与预检生效，无 Origin 的本地请求仍可用', async () => {
+      for (const allowed of ['https://allowed.example', 'https://second.example']) {
+        const response = await fetch(base + '/status', { headers: { Origin: allowed } });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('access-control-allow-origin'), allowed);
+      }
+      const denied = await fetch(base + '/status', { headers: { Origin: 'https://not-allowed.example' } });
+      assert.equal(denied.status, 403);
+      assert.equal(denied.headers.get('access-control-allow-origin'), null);
+      const preflight = await fetch(base + '/posts/legacy', { method: 'OPTIONS', headers: { Origin: 'https://allowed.example', 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization,content-type' } });
+      assert.equal(preflight.status, 204);
+      assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /PUT/);
+      assert.equal((await fetch(base + '/status')).status, 200);
+    });
     assert.equal((await fetch(`${base}/posts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
     const login = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'fixture', password }) });
     assert.equal(login.status, 200, logs);

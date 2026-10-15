@@ -444,6 +444,12 @@ const PRECOMPRESSED_ENCODINGS = [
   { token: 'gzip', ext: '.gz' },
 ];
 
+function assetCacheControl(filePath: string): string {
+  return /\.html(?:\.(?:br|gz))?$/i.test(filePath)
+    ? 'no-cache, no-store, must-revalidate'
+    : 'public, max-age=31536000, immutable';
+}
+
 function precompressedAssets(rootDir: any) {
   const root = resolve(rootDir);
   return (req, res, next) => {
@@ -453,7 +459,6 @@ function precompressedAssets(rootDir: any) {
     const ext = extname(req.path).toLowerCase();
     if (!PRECOMPRESSED_TYPES.has(ext)) return next();
 
-    const accept = String(req.headers['accept-encoding'] ?? '');
     // 告诉缓存/代理：这份响应随 Accept-Encoding 变化，别把 br 版本发给不支持它的客户端。
     // 用 res.vary 而不是 setHeader：前者会把 Accept-Encoding **追加**进已有的 Vary 列表。
     res.vary('Accept-Encoding');
@@ -462,22 +467,26 @@ function precompressedAssets(rootDir: any) {
     // 挡住 ../ 穿越：解析后的路径必须仍在 dist 内
     if (target !== root && !target.startsWith(root + sep)) return next();
 
-    for (const { token, ext: suffix } of PRECOMPRESSED_ENCODINGS) {
-      if (!accept.includes(token)) continue;
-      let stat;
+    const available = PRECOMPRESSED_ENCODINGS.filter(({ ext: suffix }) => {
       try {
-        stat = statSync(target + suffix);
+        return statSync(target + suffix).isFile();
       } catch {
-        continue; // 该资源没有这个编码的预压缩件，试下一个
+        return false;
       }
-      if (!stat.isFile()) continue;
+    });
+    // Express 的标准协商处理 q=0、权重与通配符；只把实际存在的编码交给它。
+    const accepted = req.acceptsEncodings([...available.map(item => item.token), 'identity']);
+    if (accepted === 'identity') return next();
+    const selected = available.find(item => item.token === accepted);
+    if (selected) {
+      const { token, ext: suffix } = selected;
 
       // Content-Type 按**原始**扩展名推断。这里必须传扩展名而不是完整路径：
       // Express 的 res.type 只要看到字符串里有 '/' 就原样当 Content-Type 用，
       // 传 '/assets/x.js' 会把头部填成那串路径本身。
       res.type(ext);
       res.setHeader('Content-Encoding', token);
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cache-Control', assetCacheControl(target));
       // 交给 res.sendFile 而不是自己读文件流转发，三个原因：
       // ① send 只在 Content-Type 未设置时才去推断（见它的 type()），所以上面那行能生效；
       // ② 它自带 ETag / Last-Modified / Range 处理，比自己转发完整；
@@ -488,6 +497,9 @@ function precompressedAssets(rootDir: any) {
         if (error && !res.headersSent) next(error);
       });
     }
+    if (!accepted) {
+      try { if (statSync(target).isFile()) return res.status(406).end(); } catch { /* 交给静态 404 */ }
+    }
     next();
   };
 }
@@ -496,11 +508,7 @@ function precompressedAssets(rootDir: any) {
 app.use(precompressedAssets(DIST_DIR));
 app.use(express.static(DIST_DIR, {
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
+    res.setHeader('Cache-Control', assetCacheControl(filePath));
   },
 }));
 app.use('/uploads', express.static(UPLOAD_DIR, {
@@ -517,8 +525,14 @@ app.use('/media-cache', express.static(IMAGE_CACHE_FILES_DIR, {
   },
 }));
 
-// 简化跨域配置，允许所有来源访问公开 API（管理后台有 Token 保护）
-app.use(cors());
+// 未配置时保留公共 API 开放口径；显式配置后只接受列表内来源。鉴权仍由 Token 执行。
+const corsOrigins = (process.env.CORS_ORIGIN ?? '').split(',').map(origin => origin.trim()).filter(Boolean);
+app.use(cors(corsOrigins.length ? {
+  origin(origin, callback) {
+    if (!origin || corsOrigins.includes(origin)) callback(null, true);
+    else callback(new Error('Not allowed by CORS'));
+  },
+} : undefined));
 app.use(express.json({ limit: '2mb' }));
 
 // 配置 Multer 图片上传（memoryStorage + Magic Number 检测）
@@ -659,15 +673,15 @@ app.get('/api/posts', async (req, res) => {
 
 app.get('/api/posts/:slug', async (req, res) => {
   await withFileLock(POSTS_PATH, async () => {
-  const { slug } = req.params;
-  const posts = await readPosts();
-  const post = posts.find((item) => item.slug === slug);
-  if (!post || (!post.published && !isAuthenticatedRequest(req))) {
-    return res.status(404).json({ message: '未找到文章' });
-  }
-  const content = await readPostContent(slug);
-  const enriched = await enrichPostMeta(post);
-  res.json({ ...rewritePostImage(enriched), content, revision: postRevision(post, content) });
+    const { slug } = req.params;
+    const posts = await readPosts();
+    const post = posts.find((item) => item.slug === slug);
+    if (!post || (!post.published && !isAuthenticatedRequest(req))) {
+      return res.status(404).json({ message: '未找到文章' });
+    }
+    const content = await readPostContent(slug);
+    const enriched = await enrichPostMeta(post);
+    res.json({ ...rewritePostImage(enriched), content, revision: postRevision(post, content) });
   });
 });
 
@@ -1359,15 +1373,20 @@ function injectPostMeta(html: any, post: any, config: any) {
 // History 路由兜底：API 与静态媒体缺失时不返回 HTML，避免浏览器把错误页当图片。
 // Express 5 起通配符必须命名（path-to-regexp v8）：旧的 '*' 会直接抛错、服务起不来。
 // 用 '/{*splat}' 而不是 '/*splat'——后者不匹配根路径 '/'，首页就没人兜了。
+app.use('/api', (_req, res) => res.status(404).json({ message: '接口不存在' }));
+
 app.get('/{*splat}', async (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/media-cache')) {
     return next();
   }
 
   const blogMatch = /^\/blog\/([^/]+)\/?$/.exec(req.path);
+  res.setHeader('Cache-Control', assetCacheControl('index.html'));
   if (blogMatch) {
-    const slug = decodeURIComponent(blogMatch[1]);
-    const post = (await readPosts().catch(() => [])).find(
+    let slug: string;
+    try { slug = decodeURIComponent(blogMatch[1]); }
+    catch { return res.status(400).type('text').send('地址编码不正确'); }
+    const post = (await readPosts()).find(
       (item) => item.published && item.slug === slug,
     );
     const html = await readIndexHtml();
@@ -1375,9 +1394,13 @@ app.get('/{*splat}', async (req, res, next) => {
       const config = await readConfig().catch(() => defaultConfig);
       return res.type('html').send(injectPostMeta(html, post, config));
     }
+    return res.status(404).sendFile(join(DIST_DIR, 'index.html'));
   }
 
-  res.sendFile(join(DIST_DIR, 'index.html'));
+  const pagePath = req.path.replace(/\/+$/, '') || '/';
+  const knownPage = ['/', '/blog', '/timeline'].includes(pagePath)
+    || /^\/admin-guanli(?:\/login|\/blog\/new|\/blog\/[^/]+\/edit|\/page-copy|\/timeline|\/analytics)?$/.test(pagePath);
+  res.status(knownPage ? 200 : 404).sendFile(join(DIST_DIR, 'index.html'));
 });
 
 app.use((error, _req, res, next) => {
