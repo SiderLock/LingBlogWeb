@@ -10,7 +10,7 @@ const ICON_NAMES = new Set([
   'disc', 'feather', 'image', 'monitor', 'flag', 'upload', 'bar-chart', 'globe', 'mail', 'share', 'images',
   'external-link', 'github', 'video', 'message-circle', 'twitter', 'gamepad-2', 'linkedin', 'youtube',
   // 数据与常见时间线叙事用到的 Lucide 名（music 见 data/timeline.json entries.4）
-  'music', 'headphones', 'cpu', 'cloud', 'server', 'package', 'book-open', 'database',
+  'music', 'headphones', 'cpu', 'cloud', 'server', 'package', 'book', 'book-open', 'database',
   'bot', 'code', 'hash', 'layers', 'git-commit', 'milestone', 'activity', 'radio',
 ]);
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;

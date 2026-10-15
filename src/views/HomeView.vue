@@ -5,6 +5,7 @@ import { useViewTransition } from '@/composables/useViewTransition';
 import { useAppStore } from '../stores/app';
 import { useTopbarStore } from '../stores/topbar';
 import HeroSection from '../components/home/HeroSection.vue';
+import LoadNotice from '../components/common/LoadNotice.vue';
 import ProfileBanner from '../components/home/ProfileBanner.vue';
 import HomeChroniclePreview from '../components/home/HomeChroniclePreview.vue';
 import KineticString from '../components/home/KineticString.vue';
@@ -1115,6 +1116,7 @@ watch(heroTitle, () => {
       ></div>
     </div>
     <div class="noise-overlay"></div>
+    <LoadNotice v-if="store.resources.config.error" class="home-load-notice" :message="store.resources.config.error" retry :loading="store.resources.config.loading" @retry="store.retryResource('config')" />
 
     <KineticString
       :scroll-top-ref="scrollSource.scrollTop"
@@ -1164,7 +1166,8 @@ watch(heroTitle, () => {
 
       <!-- 轨道 1: 个人信息 -->
       <section class="snap-section snap-section--profile">
-        <div v-if="store.loading" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
+        <div v-if="store.resources.profile.loading && !store.resources.profile.loaded" class="home-skeleton home-skeleton--profile" data-animate aria-hidden="true"></div>
+        <LoadNotice v-else-if="store.resources.profile.error && !store.profile" :message="store.resources.profile.error" retry :loading="store.resources.profile.loading" @retry="store.retryResource('profile')" />
         <div
           v-else
           class="profile-track-shell"
@@ -1177,8 +1180,9 @@ watch(heroTitle, () => {
       <!-- 轨道 2: 博客预览 -->
       <section class="snap-section">
         <div ref="blogWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 2 }">
-          <div v-if="store.loading || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
-          <Suspense v-else>
+          <LoadNotice v-if="store.resources.posts.error" :message="store.resources.posts.error" retry :loading="store.resources.posts.loading" @retry="store.retryResource('posts')" />
+          <div v-if="(store.resources.posts.loading && !store.resources.posts.loaded) || !mountedTracks[2]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
+          <Suspense v-else-if="store.resources.posts.loaded">
             <BlogPreviewPanel
               :posts="store.publishedPosts"
               :copy="pageCopy.blog"
@@ -1195,8 +1199,9 @@ watch(heroTitle, () => {
       <!-- 轨道 3: 友链 -->
       <section class="snap-section">
         <div ref="friendsWrapperEl" class="modern-wrapper surface-sheen" :class="{ 'is-shown': targetTrackIndex === 3 }">
-          <div v-if="store.loading || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
-          <Suspense v-else>
+          <LoadNotice v-if="store.resources.profile.error" :message="store.resources.profile.error" retry :loading="store.resources.profile.loading" @retry="store.retryResource('profile')" />
+          <div v-if="(store.resources.profile.loading && !store.resources.profile.loaded) || !mountedTracks[3]" class="home-skeleton home-skeleton--panel" data-animate aria-hidden="true"></div>
+          <Suspense v-else-if="store.resources.profile.loaded">
             <HomeHighlights :profile="store.profile" :copy="pageCopy.friends" />
             <template #fallback>
               <div class="home-skeleton home-skeleton--panel" aria-hidden="true"></div>
@@ -1239,6 +1244,7 @@ watch(heroTitle, () => {
 </template>
 
 <style scoped>
+.home-load-notice { position: absolute; top: calc(86px + env(safe-area-inset-top, 0px)); inset-inline: 16px; z-index: 31; max-width: 580px; margin-inline: auto; }
 .home-layout {
   --home-content-width: min(1240px, calc(100% - clamp(48px, 5vw, 96px)));
   width: 100vw;

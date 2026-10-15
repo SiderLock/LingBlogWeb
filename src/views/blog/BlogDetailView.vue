@@ -180,9 +180,8 @@ async function loadPost() {
   loading.value = true;
   error.value = null;
   try {
-    if (!appStore.posts.length) {
-      await appStore.refreshPosts();
-    }
+    // 邻篇数据不阻塞当前正文；共享请求在后台填入即可。
+    void appStore.loadResource('posts').catch(() => undefined);
     const payload = await api.fetchPost(slug.value);
     await ensureRenderersReady(payload.content);
     if (disposed || generation !== postLoadGeneration) return;
@@ -204,7 +203,10 @@ async function loadPost() {
   } catch (err) {
     if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
-    error.value = '未找到对应文章，可能已被删除。';
+    const status = (err as { response?: { status?: number } } | null)?.response?.status;
+    error.value = status === 404
+      ? '未找到对应文章，可能已被删除。'
+      : '文章暂时加载失败，请检查网络后重试。';
     loading.value = false;
   }
 }
@@ -619,6 +621,7 @@ watch(slug, () => {
         <!-- Error -->
         <section v-else-if="error" class="blog-detail__error">
           <p>{{ error }}</p>
+          <button type="button" class="blog-detail__back-button" @click="loadPost">重新加载文章</button>
           <button type="button" class="blog-detail__back-button" @click="goBack">
             <List :size="16" />
             <span>返回列表</span>

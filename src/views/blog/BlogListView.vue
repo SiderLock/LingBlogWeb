@@ -10,6 +10,7 @@ import Skeleton from 'primevue/skeleton';
 import { Calendar, Clock, SearchX } from '@lucide/vue';
 import { trackSpotlightMove } from '@/composables/useSpotlight';
 import { useTilt } from '@/composables/useTilt';
+import LoadNotice from '../../components/common/LoadNotice.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -95,7 +96,7 @@ watch(
 );
 
 const loading = computed(
-  () => store.loading || (store.posts.length === 0 && !store.bootstrapped),
+  () => store.resources.posts.loading && !store.resources.posts.loaded,
 );
 
 const allTags = computed(() => {
@@ -221,6 +222,7 @@ function setupReveal() {
 }
 
 onMounted(() => {
+  void store.loadResource('posts').catch(() => undefined);
   nextTick(setupReveal);
   window.addEventListener('keydown', handleKeydown);
 });
@@ -280,6 +282,8 @@ watch(filteredPosts, () => {
         共 {{ filteredPosts.length }} 篇文章
       </p>
 
+      <LoadNotice v-if="store.resources.posts.error" :message="store.resources.posts.error" retry :loading="store.resources.posts.loading" @retry="store.retryResource('posts')" />
+
       <div v-if="loading" class="blog-grid">
         <div
           v-for="i in 6"
@@ -296,7 +300,7 @@ watch(filteredPosts, () => {
         </div>
       </div>
 
-      <template v-else>
+      <template v-else-if="store.resources.posts.loaded">
         <TransitionGroup
           v-if="filteredPosts.length"
           name="shuffle"

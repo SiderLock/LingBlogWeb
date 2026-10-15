@@ -131,9 +131,7 @@ export interface AppState {
   config: SiteConfig | null;
   profile: ProfileInfo | null;
   posts: BlogPostMeta[];
-  loading: boolean;
-  bootstrapped: boolean;
-  error?: string;
+  resources: Record<'config' | 'profile' | 'posts', { loading: boolean; loaded: boolean; error: string | null }>;
 }
 
 export type SceneMode = 'home' | 'public' | 'admin' | 'auth';

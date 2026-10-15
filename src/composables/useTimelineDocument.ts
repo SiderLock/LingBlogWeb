@@ -16,15 +16,26 @@ const timelineDoc = shallowRef<TimelineDocument>(normalizeTimelineDocument([]));
 
 let inflight: Promise<void> | null = null;
 let refreshed = false;
+const loading = shallowRef(false);
+const error = shallowRef<string | null>(null);
+
+export function useTimelineStatus() {
+  return { loading, error };
+}
 
 async function fetchLatest(): Promise<void> {
+  loading.value = true;
+  error.value = null;
   try {
     const remote = await api.fetchTimeline();
     // 服务端已做 schema 校验；再 normalize 一次保持防御性一致。
     timelineDoc.value = normalizeTimelineDocument(remote);
-  } catch (error) {
-    // 保持空文档即可；消费方已有空态，仅留诊断线索。
-    console.warn('[timeline] 运行时文档拉取失败，编年史暂为空', error);
+    refreshed = true;
+  } catch (cause) {
+    error.value = '编年史加载失败，请重试。';
+    console.warn('[timeline] 运行时文档拉取失败', cause);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -32,7 +43,6 @@ async function fetchLatest(): Promise<void> {
 export function ensureFreshTimelineDocument(): Promise<void> {
   if (refreshed) return Promise.resolve();
   inflight ??= fetchLatest().finally(() => {
-    refreshed = true;
     inflight = null;
   });
   return inflight;

@@ -5,7 +5,8 @@ import type { ResolvedPageCopy } from '../../utils/pageCopy';
 import { groupTimelineByMonth } from '../../utils/timeline';
 import { commitTypeColor, commitTypeLabel } from '../../utils/chronicle';
 import type { TimelineEvent } from '../../types/models';
-import { useTimelineDocument } from '../../composables/useTimelineDocument';
+import { useTimelineDocument, useTimelineStatus, ensureFreshTimelineDocument } from '../../composables/useTimelineDocument';
+import LoadNotice from '../common/LoadNotice.vue';
 
 const props = defineProps<{
   copy: ResolvedPageCopy['chronicle'];
@@ -15,8 +16,9 @@ const emit = defineEmits<{
   open: [];
 }>();
 
-// 编年史文档：构建期快照即时渲染，/api/timeline 运行时刷新后热替换。
+// 与总览页共享运行时文档和失败状态。
 const timelineDocument = useTimelineDocument();
+const { loading: timelineLoading, error: timelineError } = useTimelineStatus();
 
 // 翻面角度累积制：点哪半边，哪半边被「推走」（右半 → +180，左半 → -180），
 // 连续同向点击会像真实卡片一样持续旋转。奇数个半圈 = 背面朝上。
@@ -144,7 +146,8 @@ function formatMonth(month: (typeof months.value)[number]): string {
 </script>
 
 <template>
-  <div class="home-chronicle">
+  <LoadNotice v-if="timelineLoading || timelineError" :message="timelineError ?? '正在加载编年史…'" :retry="!!timelineError" :loading="timelineLoading" @retry="ensureFreshTimelineDocument" />
+  <div v-else class="home-chronicle">
     <header class="home-chronicle__masthead">
       <span class="home-chronicle__eyebrow">{{ props.copy.coverEyebrow }}</span>
       <div class="home-chronicle__stats" aria-label="编年史统计">

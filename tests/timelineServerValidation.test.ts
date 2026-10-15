@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   mergeTimelinePatch,
   normalizeTimelineDocument,
@@ -20,6 +21,12 @@ function document() {
     }],
   });
 }
+
+test('当前入册的编年史能够通过正式接口校验', () => {
+  const actual = JSON.parse(readFileSync(new URL('../data/timeline.json', import.meta.url), 'utf8'));
+  const result = validateTimelineDocument(actual);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+});
 
 test('server document validation accepts v2 and legacy arrays but rejects unsafe or unknown fields', () => {
   assert.equal(validateTimelineDocument(document()).ok, true);

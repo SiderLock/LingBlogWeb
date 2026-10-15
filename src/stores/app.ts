@@ -2,19 +2,26 @@ import { defineStore } from 'pinia';
 import { api } from '../services/api';
 import { mergePageCopy } from '../utils/pageCopy';
 import type { AppState, BlogPostMeta, FriendLink, ProfileInfo, SiteConfig } from '../types/models';
-//设置基础访问内容，基本按钮 及 错误返回 方便调试
+type Resource = keyof AppState['resources'];
+const pendingLoads = new WeakMap<object, Map<Resource, Promise<void>>>();
+const resourceLabels = { config: '站点配置', profile: '个人资料', posts: '文章列表' };
 
 export const useAppStore = defineStore('app', {
   state: (): AppState => ({
     config: null,
     profile: null,
     posts: [],
-    loading: false,
-    bootstrapped: false,
-    error: undefined,
+    resources: {
+      config: { loading: false, loaded: false, error: null },
+      profile: { loading: false, loaded: false, error: null },
+      posts: { loading: false, loaded: false, error: null },
+    },
   }),
   //获取相关内容
   getters: {
+    loading: (state) => Object.values(state.resources).some(resource => resource.loading),
+    bootstrapped: (state) => Object.values(state.resources).every(resource => resource.loaded),
+    error: (state) => Object.values(state.resources).map(resource => resource.error).filter(Boolean).join('；') || undefined,
     heroBackgrounds(state): string[] {
       return state.config?.backgroundImages ?? [];
     },
@@ -30,36 +37,44 @@ export const useAppStore = defineStore('app', {
   },
   actions: {
     async bootstrap(force = false) {
-      if (this.loading || (this.bootstrapped && !force)) {
-        return;
-      }
-      this.loading = true;
-      try {
-        const [config, profile, posts] = await Promise.all([
-          api.fetchConfig(),
-          api.fetchProfile(),
-          api.fetchPosts(),
-        ]);
-        this.config = config;
-        this.profile = profile;
-        this.posts = posts;
-        this.bootstrapped = true;
-        this.error = undefined;
-      } catch (error) {
-        console.error('[store] bootstrap failed', error);
-        this.error = '无法加载站点数据';
-      } finally {
-        this.loading = false;
-      }
+      await Promise.allSettled((['config', 'profile', 'posts'] as const).map(key => this.loadResource(key, force)));
     }, //一些按钮的相应内容
+    async loadResource(key: Resource, force = false): Promise<void> {
+      let requests = pendingLoads.get(this);
+      if (!requests) pendingLoads.set(this, requests = new Map());
+      const pending = requests.get(key);
+      if (pending) return pending;
+      const state = this.resources[key];
+      if (state.loaded && !force) return;
+      state.loading = true;
+      state.error = null;
+      const request = (async () => {
+        try {
+          if (key === 'config') this.config = await api.fetchConfig();
+          else if (key === 'profile') this.profile = await api.fetchProfile();
+          else this.posts = await api.fetchPosts();
+          state.loaded = true;
+        } catch (error) {
+          state.error = `${resourceLabels[key]}加载失败，请重试。`;
+          throw error;
+        } finally {
+          state.loading = false;
+        }
+      })();
+      requests.set(key, request);
+      try { await request; } finally { requests.delete(key); }
+    },
+    async retryResource(key: Resource) {
+      await Promise.allSettled([this.loadResource(key, true)]);
+    },
     async refreshConfig() {
-      this.config = await api.fetchConfig();
+      await this.loadResource('config', true);
     },
     async saveConfig(payload: SiteConfig) {
       this.config = await api.updateConfig(payload);
     },
     async refreshProfile() {
-      this.profile = await api.fetchProfile();
+      await this.loadResource('profile', true);
     },
     async saveProfile(payload: ProfileInfo) {
       this.profile = await api.updateProfile(payload);
@@ -70,7 +85,7 @@ export const useAppStore = defineStore('app', {
       return this.profile;
     },
     async refreshPosts() {
-      this.posts = await api.fetchPosts();
+      await this.loadResource('posts', true);
     },
     async savePost(payload: BlogPostMeta) {
       const existingIndex = this.posts.findIndex((post) => post.slug === payload.slug);

@@ -5,7 +5,8 @@ import ClassicTimelineBoard, { type ReleaseGroup } from '../components/chronicle
 import ReleaseDetail from '../components/chronicle/ReleaseDetail.vue';
 import { useAppStore } from '../stores/app';
 import { setPageMeta } from '../services/seo';
-import { ensureFreshTimelineDocument, useTimelineDocument } from '../composables/useTimelineDocument';
+import { ensureFreshTimelineDocument, useTimelineDocument, useTimelineStatus } from '../composables/useTimelineDocument';
+import LoadNotice from '../components/common/LoadNotice.vue';
 import { primeRouteScroll } from '../router';
 import type { TimelineEvent } from '../types/models';
 import { useMotionLifecycle } from '../composables/useMotionLifecycle';
@@ -18,10 +19,10 @@ const appStore = useAppStore();
 const motionLifecycle = useMotionLifecycle();
 motionLifecycle.start();
 
-// 编年史文档：构建期快照先行渲染，挂载后由 /api/timeline 运行时热替换。
+// 编年史文档由运行时接口提供；失败与空档分开呈现。
 const timelineDocument = useTimelineDocument();
-const timelineReady = ref(false);
-void ensureFreshTimelineDocument().then(() => { if (!disposed) timelineReady.value = true; });
+const { loading: timelineLoading, error: timelineError } = useTimelineStatus();
+const timelineReady = computed(() => !timelineLoading.value && !timelineError.value);
 const pageCopy = computed(() => appStore.resolvedPageCopy.chronicle);
 
 // === 版本分组：一卡 = 一个 release，组内提交按时间升序 ===
@@ -383,8 +384,9 @@ onUnmounted(() => {
     <div class="timeline-view__container">
       <span class="timeline-view__kinetic-string" aria-hidden="true"></span>
 
+      <LoadNotice v-if="timelineLoading || timelineError" :message="timelineError ?? '正在加载编年史…'" :retry="!!timelineError" :loading="timelineLoading" @retry="ensureFreshTimelineDocument" />
       <ClassicTimelineBoard
-        v-if="stage === 'score'"
+        v-else-if="stage === 'score'"
         :groups="releaseGroups"
         :title="pageCopy.scoreTitle"
         :lifting-group-id="cardLifting ? selectedReleaseId : null"
