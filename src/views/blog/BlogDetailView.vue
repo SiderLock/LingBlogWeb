@@ -47,6 +47,7 @@ const post = ref<BlogPostPayload | null>(null);
 const loading = ref(true);
 const articleReady = ref(false);
 const error = ref<string | null>(null);
+const postMissing = ref(false);
 const topbarStore = useTopbarStore();
 let articleContextPath = route.path;
 watch([slug, post, loading, error], () => {
@@ -56,7 +57,7 @@ watch([slug, post, loading, error], () => {
   topbarStore.setDetail({
     path: route.path,
     identity: 'article:' + slug.value,
-    label: currentPost?.title ?? (error.value ? '文章未找到' : '文章加载中'),
+    label: currentPost?.title ?? (error.value ? (postMissing.value ? '文章未找到' : '文章加载失败') : '文章加载中'),
     marker: '阅读',
     ready: !loading.value,
   });
@@ -181,6 +182,7 @@ async function loadPost() {
   loading.value = true;
   articleReady.value = false;
   error.value = null;
+  postMissing.value = false;
   try {
     // 邻篇数据不阻塞当前正文；共享请求在后台填入即可。
     void appStore.loadResource('posts').catch(() => undefined);
@@ -206,6 +208,7 @@ async function loadPost() {
     if (disposed || generation !== postLoadGeneration) return;
     console.error('[blog] load detail failed', err);
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
+    postMissing.value = status === 404;
     error.value = status === 404
       ? '未找到对应文章，可能已被删除。'
       : '文章暂时加载失败，请检查网络后重试。';

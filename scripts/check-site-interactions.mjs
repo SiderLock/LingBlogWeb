@@ -4,10 +4,10 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.SITE_CHECK_URL ?? 'http://127.0.0.1:4000';
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname), '仅允许隔离本地服务');
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const timelineResponse = await fetch(base + '/api/timeline');
 assert.equal(timelineResponse.status, 200, '当前真实编年史必须可读取');
 const timeline = await timelineResponse.json();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const sample = { slug: 'interaction-fixture', title: '阅读恢复验证', summary: '', cover: '', tags: [], published: true, createdAt: '2026-10-15T00:00:00Z', updatedAt: '2026-10-15T00:00:00Z',
   content: '## 开始\n\n![测试图片](/interaction-fixture.svg)\n\n' + Array.from({ length: 35 }, () => '验证正文阅读位置与导航。'.repeat(12)).join('\n\n') + '\n\n## 目标章节\n\n' + '后续内容。'.repeat(300) };
 let passed = 0;
@@ -42,6 +42,7 @@ try {
     await context.route('**/api/posts/interaction-fixture', route => ++attempts === 1 ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: sample }));
     await page.goto(base + '/blog/interaction-fixture');
     assert.match(await page.locator('.blog-detail__error').innerText(), /暂时加载失败/);
+    assert.match(await page.locator('.site-topbar').innerText(), /文章加载失败/);
     await page.getByRole('button', { name: '重新加载文章', exact: true }).click();
     await page.locator('.article-content').waitFor();
     assert.equal(attempts, 2);
