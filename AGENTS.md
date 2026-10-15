@@ -10,7 +10,7 @@ npm run dev          # Vite dev server only
 npm run server       # Express API only（经 scripts/dev-server.mjs 启动，见下方 Linux/WSL 一节）
 npm run build        # vue-tsc -b && vite build (type check THEN build)
 npm run preview      # Preview production build
-npm test             # 全部单测：node --test "tests/*.test.ts"（37 文件 / 297 用例）
+npm test             # 全部单测：node --test "tests/*.test.ts"（42 文件 / 310 用例）
 npm run test:music-capability  # node --test: 音乐能力门禁 + 模块作用域守卫
 npm run test:music-metadata    # node --test: 音乐元数据与 UI 测试
 npm run music:capability       # 网易云能力门禁校验（校验 data/music-capability.json 快照）
@@ -18,7 +18,7 @@ npm run music:guard            # 音乐模块作用域守卫检查
 npm run image-cache:refresh    # 刷新远程图片缓存（-- --force 强制全量）
 ```
 
-No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 37 个文件（297 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
+No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm run build`. Unit tests use the Node built-in test runner：`npm test` 跑全部 42 个文件（310 用例，覆盖场景切换/编年史/博客渲染/光标/音乐/服务端校验等）。glob 必须加引号交给 Node 自己解析——`node --test tests/` 这种目录写法在 Node 22 下不成立。
 
 > **代理变量的坑**：`musicCapability` / `musicScopeGuard` 里有 4 个用例断言子进程 `stderr` 必须为空。若 shell 里设了 `HTTP_PROXY` / `HTTPS_PROXY`（或 `NODE_USE_ENV_PROXY=1`），Node 会打印 `UNDICI-EHPA` 实验性警告，这 4 个用例会**误红**。那是环境噪音而非代码缺陷——清掉代理变量即全绿。
 
@@ -27,7 +27,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 
 以下操作在本仓库**已知安全**：全本地执行、无生产访问、无外部副作用。直接跑，失败时修掉由本次改动引起的问题并重跑，**不要每步请求批准**。
 
-- `npm test` —— 297 个用例。全程用 `mkdtemp` 建临时目录并在结束时清理，不连数据库、不发网络请求。
+- `npm test` —— 310 个用例。接口用例用 `mkdtemp` 建临时目录并清理，只访问隔离本地服务，不连数据库或外部网络。
 - `npx vue-tsc -b` —— 类型检查。
 - `npm run build` —— 只写本地产物 `dist/`。约 1 分钟，按需跑。
 - `npm run music:guard` / `npm run music:capability` —— 离线校验快照。
@@ -40,7 +40,7 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 任务要同时满足下列条件才算完成。**不要做出第一版实现就停下来等评审**——把下面几步做完再交付。
 
 1. 实现完整，不留未完成的占位或注释掉的半成品。
-2. `npm test` 全绿（297 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
+2. `npm test` 全绿（310 用例）。若因 shell 代理变量误红，见 `## Commands` 的说明。
 3. `npx vue-tsc -b` 通过。
 4. 触及构建链、依赖或资源处理时，`npm run build` 通过。
 5. 按 `## Git 提交约定` 提交。
@@ -100,6 +100,17 @@ No linter or formatter configured. Type check runs via `vue-tsc -b` inside `npm 
 > 打开首页少背约 350KB 历史数据。指标：首页编年史相关代码 350KB → 3KB。用运行时接口拉取。
 
 **禁止**：summary 以「对应提交 xxx」开头（hash 写在 `release.commit` / `entry.git.sha`）；只列改动清单不说结果；实现细节占满整段。`detail` 可稍展开，但仍以结果与指标为主，实现最多一两句带过。
+
+## 内容加载与保存的回归约定
+
+- 公共配置、资料、文章使用 `stores/app.ts` 的独立资源状态与共享请求；骨架屏只对应正在加载的资源。失败、成功空列表和保留的旧数据必须区分，重试不可依赖刷新整页。
+- 编年史图标白名单需兼容真实 `data/timeline.json`；`tests/timelineServerValidation.test.ts` 会验证当前入册数据。请求失败不标记为已刷新。
+- 文章锚点及历史滚动由路由等待正文装饰和入场完成后恢复，目录共用顶栏让位；用户滚动、触摸或键盘操作会取消等待。不要重新在异步正文出现前直接应用滚动位置。
+- `GET /api/posts/:slug` 返回 `revision`。更新已有正文时必须原样回传；缺少版本为 428，旧版本为 409 `POST_REVISION_CONFLICT`。发布开关等不含正文的局部命令保持原语义；文件锁与读取版本校验各自负责写入顺序和旧快照冲突。
+- 登录过期跳回时携带 `redirect`，并同步触发草稿落盘。登录页仅接受后台站内目标地址。
+- HTML（包含 `.html.br` / `.html.gz`）不使用长缓存；压缩协商复用 Express，不能靠字符串包含判断编码。未知页面返回 404，未知 API 返回 JSON 404。
+- `node scripts/check-site-interactions.mjs` 对隔离本地服务运行 12 项浏览器回归，默认 `http://127.0.0.1:4000`，可设 `SITE_CHECK_URL`；需要本机 Chrome。脚本屏蔽浏览器外部请求，登录和编辑写入使用浏览器桩，不向真实服务提交文章。它不属于 `npm test`，也不代表线上或实机验收。
+- 本轮修复与证据边界见 [站点接入与交互修复记录](docs/reports/site-reliability-2026-10-15.md)。
 
 ## Type checking
 
@@ -168,10 +179,10 @@ API proxy: Vite dev server forwards `/api`、`/media-cache`、`/rss.xml`、`/sit
 - **`KineticString`**：`position: fixed; left: 8%` 的 1px 弦线 + 弦上「中枢」（`hub__dot` / `hub__text` / `hub__index`）。中枢挂在 8% 处向右伸出，**会压到 86% 内容列的左缘**——这是既有构图而非遮挡 bug，但要保证它压在面板上时仍可读
 - **`.aurora-bg`**：三个色球 + 每轨一层 `track-color-layer`，位置由 `useAuroraScroll` 追赶写入
 - **Flying title**：离开轨道 0 时 Hero 标题 FLIP 飞到顶栏位置
-- **`FloatingNavPod`**：右下角快捷舱，键盘可达——纯键盘用户切换轨道的唯一入口（方向键/PageDown/Space 在首页不切轨）
+- **`FloatingNavPod`**：右下角快捷舱，键盘可达；首页也支持 PageDown/PageUp/Home/End 切轨，方向键留给内容阅读
 - **滚动驱动**：`useLenis`（lerp 0.08）+ `useKineticScroll`（监听原生 scrollTop，驱动离散吸附、触摸手势、hash 同步）
 - **无限循环**：底部克隆 Hero 轨道，触底 `lenis.scrollTo(0)` 物理回弹
-- **hash 深链接**：`#welcome/#profile/#blog/#friends/#chronicle` 均可用，但**只在首次导航时生效**；同一文档内改 hash 不触发恢复
+- **hash 深链接**：`#welcome/#profile/#blog/#friends/#chronicle` 均可用；首次进入按 hash 恢复，同文档 hash 与浏览器历史变更也会调用既有切轨逻辑
 
 > **零引用组件已删除**：`KaomojiPop.vue`、`TrackIndicator.vue`、`ProfileSidebar.vue` 与 `DEGREES_PER_TRACK` 已移除；改首页时不要再按旧黑胶范式理解现状。
 
@@ -262,7 +273,7 @@ First run requires `data/admin.json` or env vars `ADMIN_USERNAME`/`ADMIN_PASSWOR
 ## Backend environment variables
 
 - `SITE_URL` — public site URL (default `http://localhost:5173`)
-- `CORS_ORIGIN` — comma-separated allowed origins
+- `CORS_ORIGIN` — comma-separated allowed origins；未配置时公共 API 保持开放，配置后按来源列表校验并支持预检，无 Origin 的服务端请求仍可用
 - `ADMIN_TOKEN_TTL_MS` — login token TTL (default 8h)
 - `TRUST_PROXY` — set `true` behind reverse proxy
 - `ENABLE_GEO_LOOKUP` — set `true` for IP geolocation (off by default)
