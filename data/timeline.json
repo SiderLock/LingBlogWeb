@@ -160,12 +160,12 @@
     {
       "id": "v7.2.1",
       "version": "v7.2.1",
-      "kind": "patch",
+      "kind": "minor",
       "date": "2026-10-11",
-      "title": "五句诗各有起落",
-      "summary": "切到首页各轨道后，五句导语完整演完各自意象，返回可重播。规模：5 组分镜，修复屏外抢播、整行叠加和移动端时长覆盖 3 类偏差。用可见性与轨道到位状态驱动分段关键帧。",
+      "title": "星轨可触",
+      "summary": "可点表面有了按下回弹，大卡随指针倾斜出景深，图表可放大点选，导语与档案轨完成意象入场。规模：15 个提交，触感、视差、图表和诗行 4 类交互。用正交 transform 管线、SVG 放大层与分镜关键帧。 提交：a9d2069、b33bc3b、a6bce0f、a055869、e1ef7c7、c84462d、4b3dda9、54bcb79、54a1c7e、e6d4442、f3a73c5、055fbf2、4929ae2、80d5de3、ac2dc47。",
       "commit": "ac2dc47",
-      "featured": false
+      "featured": true
     },
     {
       "id": "v7.2.0",
@@ -2420,6 +2420,218 @@
         "releaseId": "v7.3.0",
         "icon": "feather",
         "featured": true,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "touch-magnetic-a9d2069",
+      "git": {
+        "sha": "a9d206976e49d303e8c17aeb70d12f4d4d5e2445",
+        "subject": "统一按压触感并给主出口加磁吸与成功反馈",
+        "date": "2026-10-06",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "按下有回弹",
+        "summary": "可点表面补齐按下回弹，主出口指针靠近时轻微跟手，复制与切换完成后有一瞬成功弹跳。规模：磁吸工具与测试 2 套，覆盖主 CTA 与主题切换。用独立 scale 与 translate 正交叠加。",
+        "detail": "按压走独立 scale，与悬停抬升、磁吸位移互不抢道，触屏同样生效。规模：主 CTA、主题切换、复制等可点表面接入，磁吸计算收在 utils/magnetic.ts。用指针距离驱动跟手强度，离开即复位。",
+        "highlights": [
+          "可点表面按下回弹，与悬停抬升正交",
+          "主 CTA 指针靠近时轻微跟手",
+          "复制与切换完成有一瞬成功弹跳",
+          "触屏与减少动画偏好分别处理"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "zap",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "tilt-depth-b33bc3b",
+      "git": {
+        "sha": "b33bc3beadcf1199cf5c94b5087bdc26fb707340",
+        "subject": "大卡可捏：2.5D 倾斜与封面景深视差",
+        "date": "2026-10-06",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "大卡可捏出景深",
+        "summary": "首页精选博客卡随指针轻微倾斜，封面反向漂出景深；堆叠卡只倾不视差，列表卡只做轻量封面视差。规模：倾斜组件与测试 2 套，3 类卡片各一档。用共用 transform 管线，触屏与减少动画整段关闭。",
+        "detail": "倾斜与悬停抬升共用 transform 管线，按压与磁吸仍走独立属性，三者叠加不打架。规模：2.5D 倾斜限在精选大卡，堆叠与列表按角色降档。用指针位置映射倾角与封面偏移，离开缓动回正。",
+        "highlights": [
+          "精选大卡倾斜并带封面景深",
+          "堆叠卡只倾不视差，列表卡轻量视差",
+          "与按压、磁吸正交叠加",
+          "触屏与减少动画时整段关闭"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "layers",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "cover-crop-a6bce0f",
+      "git": {
+        "sha": "a6bce0f1ef982c2a26c423f798ee01d0101caa2a",
+        "subject": "优化卡片封面与头像的裁切、加载与失败态",
+        "date": "2026-10-08",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "封面裁切保住主体",
+        "summary": "列表卡封面改真实图片淡入落定，加载中微光，失败退回渐变；全站封面裁切统一偏上三分之一，头像再略高。规模：列表、相关文、友链和资料 4 处封面与头像。用真实 img 与加载态。",
+        "detail": "之前用背景图居中裁切，人脸与主体常被切掉。改真实 img 后淡入落定，失败退回渐变不空窗；相关文缩略图补首字占位。规模：裁切规则 1 套，主体上移约三分之一处。用 object-position 与加载状态，不增加布局抖动。",
+        "highlights": [
+          "封面与头像裁切偏上，主体不再被居中切掉",
+          "加载微光与失败渐变，不留空窗",
+          "相关文缩略图有首字占位",
+          "真实 img 淡入落定"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "image",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "mermaid-zoom-a055869",
+      "git": {
+        "sha": "a05586910be3cff4b20f3cadec02c464a3c4e330",
+        "subject": "博客 Mermaid 图表可缩放预览与节点点选",
+        "date": "2026-10-08",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "图表可放大细看",
+        "summary": "点击 Mermaid 图表打开放大层，滚轮与双指捏合缩放，拖拽平移，点选节点高亮。规模：放大层 1 套，桌面与触屏 2 类输入。用克隆 SVG，正文原图与滚动度量不动。 提交：a055869、e1ef7c7。",
+        "detail": "节点不做物理拖拽，布局连线已写死，挪节点会扯断边；点选高亮，再点取消。触屏横滑不再误开预览，工具按钮抬到 44px 热区，无 hover 时常驻「缩放」提示。规模：视口计算收在 utils/mermaidViewport.ts。用克隆 SVG 进放大层，正文排版不受影响。",
+        "highlights": [
+          "滚轮与双指捏合缩放，拖拽平移",
+          "点选节点高亮，再点取消",
+          "触屏横滑不误开，按钮 44px 热区",
+          "克隆 SVG，正文原图不动"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "eye",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "design-lab-c84462d",
+      "git": {
+        "sha": "c84462db7d0a7ee9374e45ebece1f0e3ddc4bf67",
+        "subject": "新增设计精进对照台，新旧方案可勾选对比",
+        "date": "2026-10-08",
+        "type": "update",
+        "source": "git"
+      },
+      "content": {
+        "title": "新旧方案可对照",
+        "summary": "新增设计精进对照台，新旧方案可勾选对比；诗行导语与档案轨意象先在实验台定稿。规模：对照台 1 套，诗行、档案和博客 3 组意象实验。用静态对照页，不进正式构建。 提交：c84462d、4b3dda9、54bcb79、54a1c7e、e6d4442。",
+        "detail": "对照台把待定方案与现网并排勾选切换，诗行分镜、档案铸星入轨、博客洇墨与暖瓷底色都在这里迭代后再进真站。规模：design-compare 静态页多组方案。不进正式构建，只服务方案取舍。",
+        "highlights": [
+          "新旧方案勾选对照，方便取舍",
+          "诗行、档案、博客意象先在实验台定稿",
+          "静态对照页，不进正式构建"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "palette",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "site-fixes-f3a73c5",
+      "git": {
+        "sha": "f3a73c548836bff44cd8826aedf8e18889d5b0e4",
+        "subject": "修复编年史图标白名单打空接口，友链副标题随节点数切换",
+        "date": "2026-10-08",
+        "type": "fix",
+        "source": "git"
+      },
+      "content": {
+        "title": "白名单与副标题归位",
+        "summary": "编年史图标白名单不再打空接口，友链副标题随节点数切换。规模：2 处修正。用校验安全默认值与节点计数。",
+        "detail": "图标白名单缺失时校验不再把接口打空，友链只有一个节点时副标题换成对应文案。规模：服务端校验与友链展示各 1 处。用安全默认值与长度判断。",
+        "highlights": [
+          "图标白名单缺失时接口仍可用",
+          "友链副标题随节点数切换"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "wrench",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "motion-rhythm-055fbf2",
+      "git": {
+        "sha": "055fbf2a9df7493f3da239c60b49f0cf7ef303c2",
+        "subject": "统一拨弦错峰节奏，切轨色场过门，空态呼吸与列表空间交错",
+        "date": "2026-10-08",
+        "type": "optimization",
+        "source": "git"
+      },
+      "content": {
+        "title": "节奏统一不抢拍",
+        "summary": "拨弦错峰节奏统一，切轨色场过门，空态呼吸与列表空间交错。规模：首页、编年史和博客列表 3 处节奏。用节奏令牌与共享时序。",
+        "detail": "多处动效原各用各的时长，现在错峰节奏与色场过门共用一套参数，空态呼吸与列表入场交错开，不叠在同一拍上。规模：设计令牌新增一组节奏值。用 CSS 变量统一时长与延迟。",
+        "highlights": [
+          "拨弦错峰与切轨色场共用节奏",
+          "空态呼吸与列表入场交错",
+          "时长与延迟收到设计令牌"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "activity",
+        "featured": false,
+        "visibility": "public"
+      }
+    },
+    {
+      "id": "poem-lead-80d5de3",
+      "git": {
+        "sha": "80d5de33a7265f128b5857af04c21e32534e3384",
+        "subject": "导语诗行动效落地：五句分镜入场组件与意象动效",
+        "date": "2026-10-08",
+        "type": "feature",
+        "source": "git"
+      },
+      "content": {
+        "title": "诗行落进真站",
+        "summary": "诗行导语从实验台接入档案、博客、友链、编年史与站题，五句分镜组件落地，站题逐字轻落。规模：5 处页面文案、1 个分镜组件。用可见性门控与意象关键帧。 提交：4929ae2、80d5de3。",
+        "detail": "先在对照台试句式与入场，再做成 PoemLead 组件进真站。档案流光、博客洇墨、友链灯窗、编年史拨弦、站题逐字各有意象。规模：组件约 500 行，5 处接入。用进入视野播放、离开可重播，减少动画时静态可读。",
+        "highlights": [
+          "五句导语各有意象分镜",
+          "站题逐字轻落",
+          "进入视野播放，返回可重播",
+          "减少动画时静态可读"
+        ]
+      },
+      "presentation": {
+        "releaseId": "v7.2.1",
+        "icon": "feather",
+        "featured": false,
         "visibility": "public"
       }
     },
